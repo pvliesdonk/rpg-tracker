@@ -187,8 +187,8 @@ jobs:
       - name: Check for SONAR_TOKEN
         id: token
         env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN_THROWAWAY_ABSENT }}
-          FROM_FORK: "true"
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          FROM_FORK: ${{ github.event.pull_request.head.repo.fork == true }}
         run: |
           if [ -n "$SONAR_TOKEN" ]; then
             echo "present=true" >> "$GITHUB_OUTPUT"
