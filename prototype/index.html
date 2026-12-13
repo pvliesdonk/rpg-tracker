@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Party notebook prototype</title>
+<meta name="claude:search" content="Clickable prototype of a shared tabletop RPG party notebook. Lists of quests, places, people and things, lore and loot sit side by side as columns on graph-paper ground; tapping an entry opens a panel with a session-stamped timeline and @-mentions that link entries together. Works one column at a time on a phone and as several columns on a tablet. Similar to a campaign tracker or quest log.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@700;800&family=Sofia+Sans+Semi+Condensed:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+/* Plan: graph-paper ground (the dungeon-mapping pad), graphite ink, one coloured pencil per list. The list colour is information: column tab, mention links, entry header. Everything else stays quiet. */
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfcfa,#11181a);--grid:light-dark(#e1ecf1,#18252a);--ink:light-dark(#22272a,#e4ebe8);--mute:light-dark(#5b6469,#9aa8a7);
+--line:light-dark(#d3dde1,#263439);--panel:light-dark(#ffffff,#152024);--on:light-dark(#ffffff,#0f171a);
+--q:light-dark(#1f57a8,#86b4ff);--p:light-dark(#3b7834,#93cf82);--c:light-dark(#8a3d7c,#e3a0d6);--l:light-dark(#985f00,#e7b85c);--t:light-dark(#0e7a72,#66d3c8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Sofia Sans Semi Condensed",system-ui,sans-serif;overflow:hidden;
+background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:22px 22px}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div id="app">
+
+<style>
+#app{height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr)}
+.top{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px max(16px,env(safe-area-inset-left)) 8px;background:var(--bg);border-bottom:1px solid var(--line)}
+.top h1{margin:0;font:800 30px/1 "Sofia Sans Extra Condensed",sans-serif}
+.top small{color:var(--mute);font-size:13px}
+.sess{margin-left:auto;border:1.5px solid var(--ink);background:var(--panel);border-radius:6px;padding:8px 12px;min-height:44px;font-weight:600;cursor:pointer}
+.find{flex:1 1 100%;display:flex}
+.find input{width:100%;min-height:44px;font-size:16px;border:1.5px solid var(--line);border-radius:6px;background:var(--panel);padding:8px 12px}
+@media(min-width:760px){.find{flex:0 1 340px;order:2}.sess{order:3;margin-left:0}.top .t{margin-right:auto}}
+.sw{display:flex;gap:6px;overflow-x:auto;padding:8px 16px;scrollbar-width:none;background:var(--bg)}
+.sw button{flex:none;border:1.5px solid var(--k);color:var(--k);background:var(--panel);border-radius:999px;padding:6px 14px;min-height:40px;font-weight:700;cursor:pointer}
+.sw button[aria-current=true]{background:var(--k);color:var(--on)}
+</style>
+<header class="top">
+  <div class="t"><h1>Ashfall</h1><small>Sample campaign for this prototype</small></div>
+  <div class="find"><input id="q" type="search" placeholder="Search names and notes" aria-label="Search"></div>
+  <button class="sess" id="sb">Session 13 · today</button>
+</header>
+<nav class="sw" id="sw" aria-label="Lists"></nav>
+
+<style>
+.cols{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scroll-behavior:smooth}
+.col{flex:0 0 100%;scroll-snap-align:start;display:flex;flex-direction:column;border-right:1px solid var(--line);min-height:0}
+@media(min-width:700px){.col{flex-basis:50%}}
+@media(min-width:1000px){.col{flex-basis:33.334%}}
+@media(min-width:1300px){.col{flex-basis:25%}}
+@media(min-width:1600px){.col{flex-basis:20%}}
+.col>header{background:var(--k);color:var(--on);padding:10px 16px 8px;display:flex;align-items:baseline;gap:8px}
+.col h2{margin:0;font:800 28px/1 "Sofia Sans Extra Condensed",sans-serif}
+.col header span{font-size:14px;opacity:.85}
+.list{overflow-y:auto;flex:1;padding:6px 0 96px}
+.row{display:flex;align-items:flex-start;gap:4px;padding:0 10px 0 calc(8px + var(--d,0)*18px)}
+.row .go{flex:1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;text-align:left;background:none;border:0;padding:9px 6px;border-radius:6px;cursor:pointer;min-height:44px}
+.row .go:hover{background:color-mix(in srgb,var(--k) 8%,transparent)}
+.row b{font-weight:700;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.row i{font-style:normal;color:var(--mute);font-size:14px;grid-column:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row em{font-style:normal;color:var(--mute);font-size:13px;grid-row:1;grid-column:2;font-variant-numeric:tabular-nums}
+.row.done b{text-decoration:line-through;color:var(--mute);font-weight:400}
+.ck{width:44px;height:44px;flex:none;display:grid;place-items:center;background:none;border:0;cursor:pointer}
+.ck::before{content:"";width:20px;height:20px;border:2px solid var(--k);border-radius:4px}
+.row.done .ck::before{background:var(--k);box-shadow:inset 0 0 0 3px var(--panel)}
+.cr{width:28px;height:44px;flex:none;background:none;border:0;color:var(--mute);cursor:pointer;font-size:12px}
+.cr.no{visibility:hidden}
+details.dn{margin:6px 0 0}
+details.dn summary{color:var(--mute);padding:8px 18px;cursor:pointer;min-height:40px}
+.flash{animation:fl 1.2s ease-out}
+@keyframes fl{from{background:color-mix(in srgb,var(--k) 25%,transparent)}to{background:transparent}}
+.purse{margin:8px 14px 6px;padding:10px 12px;border:1.5px solid var(--k);border-radius:8px;background:var(--panel)}
+.coins{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:center}
+.coins strong{display:block;font:800 30px/1 "Sofia Sans Extra Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.coins span{font-size:14px;color:var(--mute)}
+.purse .chg{width:100%;margin-top:8px}
+.purse form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}
+.purse form input{width:100%;min-height:44px;font-size:16px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);padding:6px;text-align:center}
+.purse form .wide{grid-column:1/-1;text-align:left}
+.purse p{margin:8px 0 0;font-size:14px;color:var(--mute)}
+.btn{min-height:44px;border-radius:6px;border:1.5px solid var(--ink);background:var(--panel);padding:8px 14px;font-weight:700;cursor:pointer}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.empty{color:var(--mute);padding:14px 18px;font-size:15px}
+</style>
+<main class="cols" id="cols"></main>
+
+<style>
+.fab{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);font-size:34px;line-height:1;cursor:pointer;box-shadow:0 3px 0 color-mix(in srgb,var(--ink) 35%,transparent);z-index:5}
+.scrim{position:fixed;inset:0;background:color-mix(in srgb,#000 28%,transparent);opacity:0;pointer-events:none;transition:opacity .2s;z-index:8}
+.scrim.on{opacity:1;pointer-events:auto}
+#panel{position:fixed;top:0;right:0;bottom:0;width:100%;background:var(--panel);z-index:9;transform:translateX(101%);transition:transform .22s ease-out;overflow-y:auto;padding:0 0 40px;border-left:1px solid var(--line)}
+@media(min-width:700px){#panel{width:min(560px,62vw)}}
+#panel.on{transform:none}
+.ph{position:sticky;top:0;display:flex;align-items:center;gap:10px;background:var(--k);color:var(--on);padding:6px 6px 6px 18px;z-index:1}
+.ph span{font-weight:700}
+.ph button{margin-left:auto;width:44px;height:44px;border:0;background:none;color:inherit;font-size:28px;cursor:pointer}
+.pb{padding:4px 20px 0;max-width:68ch}
+.pb h2{font:800 clamp(34px,6vw,46px)/1.02 "Sofia Sans Extra Condensed",sans-serif;margin:14px 0 4px}
+.pb .in{color:var(--mute);margin:0 0 8px}
+.pb .sum{font-size:18px;margin:0 0 12px}
+.pb h3{font:800 22px/1 "Sofia Sans Extra Condensed",sans-serif;margin:22px 0 8px;color:var(--mute)}
+a.m{color:var(--k);font-weight:700;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:2px}
+.tog{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;font-weight:600}
+.tog input{width:22px;height:22px;accent-color:var(--k)}
+ol.tl{list-style:none;margin:0;padding:0;border-left:2px solid var(--line)}
+ol.tl li{padding:6px 0 10px 14px;position:relative}
+ol.tl li::before{content:"";position:absolute;left:-6px;top:13px;width:10px;height:10px;border-radius:50%;background:var(--panel);border:2px solid var(--k)}
+.st{display:flex;gap:8px;align-items:baseline;font-size:14px;color:var(--mute)}
+.st button{border:0;background:none;padding:0;color:var(--ink);font-weight:700;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;font-variant-numeric:tabular-nums;min-height:24px}
+li.auto>div{color:var(--mute);font-style:italic}
+form.nf{position:relative;margin-top:10px}
+textarea{width:100%;min-height:84px;font-size:16px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);padding:10px;resize:vertical}
+.nfb{display:flex;gap:8px;align-items:center;margin-top:8px}
+.nfb small{color:var(--mute);margin-right:auto}
+.pop{position:absolute;left:0;right:0;bottom:calc(100% + 4px);background:var(--panel);border:1.5px solid var(--ink);border-radius:8px;box-shadow:0 6px 18px color-mix(in srgb,#000 18%,transparent);overflow-y:auto;max-height:min(340px,42vh);z-index:3}
+.sheet .pop{bottom:auto;top:calc(100% - 40px)}
+.pop button{display:flex;gap:10px;align-items:center;width:100%;border:0;background:none;padding:10px 12px;min-height:44px;text-align:left;cursor:pointer}
+.pop button:hover,.pop button.sel{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.pop .dot{width:10px;height:10px;border-radius:50%;background:var(--k);flex:none}
+.pop .nm{font-weight:700}.pop .ls{color:var(--mute);font-size:14px;margin-left:auto}
+.pop .cre{border-top:1px solid var(--line);padding:8px 12px}
+.pop .cre p{margin:0 0 6px;font-size:14px;color:var(--mute)}
+.pop .cre div{display:flex;flex-wrap:wrap;gap:6px}
+.pop .cre button{width:auto;min-height:36px;border:1.5px solid var(--k);color:var(--k);border-radius:999px;padding:4px 10px;font-weight:700;font-size:14px}
+ul.mi{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px 14px}
+.sl{list-style:none;padding:0;margin:0}
+.sl li{border-bottom:1px solid var(--line);padding:10px 0}
+.sl li>a{font-size:18px}
+.sl p{margin:4px 0 0}
+.ses{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.ses button{min-width:52px;min-height:44px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);font-weight:700;cursor:pointer;font-variant-numeric:tabular-nums}
+.ses button[aria-current=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.note{font-size:14px;color:var(--mute)}
+</style>
+<button class="fab" id="fab" aria-label="Add entry">+</button>
+<div class="scrim" id="scrim"></div>
+<aside id="panel" aria-label="Entry" tabindex="-1"></aside>
+
+<style>
+.sheet{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:2px solid var(--ink);border-radius:14px 14px 0 0;padding:16px max(18px,env(safe-area-inset-left)) max(18px,env(safe-area-inset-bottom));z-index:10;transform:translateY(105%);transition:transform .22s ease-out;max-width:640px;margin:0 auto}
+.sheet.on{transform:none}
+.sheet h2{font:800 28px/1 "Sofia Sans Extra Condensed",sans-serif;margin:0 0 12px}
+.sheet input[type=text]{width:100%;min-height:48px;font-size:18px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);padding:8px 12px}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.seg label{cursor:pointer}
+.seg input{position:absolute;opacity:0}
+.seg span{display:inline-block;border:1.5px solid var(--k);color:var(--k);border-radius:999px;padding:7px 12px;font-weight:700;min-height:40px}
+.seg input:checked+span{background:var(--k);color:var(--on)}
+.seg input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
+.sheet form{position:relative}
+</style>
+<div class="sheet" id="sheet" role="dialog" aria-label="Add entry">
+  <h2>Add to the notebook</h2>
+  <form id="af" autocomplete="off">
+    <input type="text" id="at" placeholder="Name, e.g. Brother Tamsin" aria-label="Name" required>
+    <div class="seg" id="as"></div>
+    <textarea id="an" placeholder="First note (optional). Type @ to link."></textarea>
+    <div class="nfb"><small>Stamped session 13</small><button type="button" class="btn" id="ac">Cancel</button><button class="btn pri">Add</button></div>
+  </form>
+</div>
+</div>
+
+<script>
+{
+const L={q:{n:'Quests',done:1},p:{n:'Places'},c:{n:'People & things'},l:{n:'Lore & rumours'},t:{n:'Loot',done:1}};
+const O=['q','p','c','l','t'];
+const NOW=13,ME='ruben';
+const n=(s,who,text,auto)=>({s,who,text,auto});
+const E=[
+{id:'p1',list:'p',title:'Redbrook',sum:'Mill town on the river. Our base.',notes:[n(1,'anouk','Arrived by barge. Mayor is nervous about the mill.')]},
+{id:'p2',list:'p',parent:'p1',title:'The Gilded Pike',sum:'Inn on the square, run by @{c1}.',notes:[n(1,'ruben','Rooms upstairs, 2 sp a night.')]},
+{id:'p3',list:'p',parent:'p1',title:'Old Mill',sum:'Burnt out. Something lives in the cellar.',notes:[n(3,'joost','Cellar door chained from the inside.'),n(10,'anouk','@{c1} betrayed us here.')]},
+{id:'p4',list:'p',title:'Greyfen Marsh',sum:'Fog, reeds, a drowned chapel. Half a day east.',notes:[n(6,'ruben','Lost a horse to the bog.')]},
+{id:'p5',list:'p',parent:'p4',title:'Drowned chapel',sum:'Bell still rings at night.',notes:[n(8,'joost','Bell rang three times when @{c3} prayed.')]},
+{id:'p6',list:'p',title:'Castle Varn',sum:'Seat of @{c2}, on the north ridge.',notes:[n(12,'anouk','Gate opens only at dusk.')]},
+{id:'c1',list:'c',title:'Mira',sum:'Innkeeper at @{p2}. Gave us the amulet quest.',notes:[n(1,'ruben','Met at the inn.'),n(5,'anouk','Revealed as working for @{c2}.'),n(10,'joost','Betrayed us at @{p3}.')]},
+{id:'c2',list:'c',title:'Count Aldric Varn',sum:'Rules from @{p6}. Wants the @{c5}.',notes:[n(5,'anouk','Never seen in daylight.')]},
+{id:'c3',list:'c',title:'Brother Tamsin',sum:'Hermit priest from @{p4}.',notes:[n(7,'ruben','Escorted him to @{p1}.'),n(9,'joost','Gave us a scroll of shield.')]},
+{id:'c4',list:'c',title:'The Ash Circle',sum:'Cult in grey robes.',notes:[n(9,'anouk','Meets on the new moon, see @{l2}.')]},
+{id:'c5',list:'c',parent:'c4',title:'Amulet of Embers',sum:'Warm to the touch. Glows near undead.',notes:[n(4,'ruben','Found it under the floor of @{p3}.')]},
+{id:'q1',list:'q',title:'Find Mira\'s amulet',sum:'For @{c1}.',done:1,notes:[n(1,'ruben','Given by @{c1}.'),n(4,'ruben','Done',1)]},
+{id:'q2',list:'q',title:'Who poisoned the well in Redbrook?',sum:'Three sick, one dead.',notes:[n(11,'joost','Started after the mill fire, see @{l3}.')]},
+{id:'q3',list:'q',title:'Ring the drowned bell three times at midnight',sum:'In the @{p5}.',notes:[n(8,'anouk','@{c3} says it wakes something.')]},
+{id:'q4',list:'q',title:'Escort Tamsin to Redbrook',sum:'',done:1,notes:[n(6,'ruben','He asked at the chapel.'),n(7,'ruben','Done',1)]},
+{id:'q5',list:'q',title:'Get into Castle Varn',sum:'Through the gate at dusk, or the sewers?',notes:[n(12,'anouk','@{c1} might know a way in.')]},
+{id:'l1',list:'l',title:'The Count cannot cross running water',sum:'Rumour from the bargemen.',notes:[n(6,'joost','Heard at @{p2}.')]},
+{id:'l2',list:'l',title:'The Ash Circle meets on the new moon',sum:'',notes:[n(9,'anouk','Overheard in @{p3}.')]},
+{id:'l3',list:'l',title:'The mill fire was no accident',sum:'',notes:[n(10,'joost','Smelled lamp oil in the ashes.')]},
+{id:'t1',list:'t',title:'3× potion of healing',sum:'Found in @{p3}.',notes:[n(10,'ruben','Found.')]},
+{id:'t2',list:'t',title:'Silver dagger',sum:'',notes:[n(11,'joost','Found.')]},
+{id:'t3',list:'t',title:'12 arrows',sum:'',notes:[n(12,'anouk','Found.')]},
+{id:'t4',list:'t',title:'Rope, 50 ft',sum:'',done:1,notes:[n(3,'ruben','Taken by joost.',1)]},
+{id:'t5',list:'t',title:'Scroll of shield',sum:'Given by @{c3}.',done:1,notes:[n(9,'joost','Taken by anouk.',1)]}
+];
+const purse={pp:2,gp:347,sp:18,cp:40},plog=[{s:12,who:'anouk',t:'+40 gp, from @{c3}'}];
+let query='',collapsed=new Set(),cur=null;
+const $=s=>document.querySelector(s);
+const byId=id=>E.find(e=>e.id===id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const plain=t=>t.replace(/@\{(\w+)\}/g,(m,id)=>byId(id)?.title||'');
+const rich=t=>esc(t).replace(/@\{(\w+)\}/g,(m,id)=>{const e=byId(id);return e?`<a href="#" class="m" data-id="${id}" style="--k:var(--${e.list})">${esc(e.title)}</a>`:''});
+const lastS=e=>Math.max(0,...e.notes.map(x=>x.s));
+const hit=e=>!query||norm(e.title+' '+plain(e.sum)+' '+e.notes.map(x=>plain(x.text)).join(' ')).includes(query);
+const kids=id=>E.filter(e=>e.parent===id);
+const deep=e=>hit(e)||kids(e.id).some(deep);
+
+function row(e,d){
+  const k=kids(e.id),can=L[e.list].done;
+  const cr=`<button class="cr${k.length?'':' no'}" data-cr="${e.id}" aria-label="Toggle children">${collapsed.has(e.id)?'▶':'▼'}</button>`;
+  return `<div class="row${e.done?' done':''}" style="--d:${d}" id="r-${e.id}">${can?`<button class="ck" data-ck="${e.id}" aria-label="Mark ${e.done?'open':'done'}"></button>`:cr}<button class="go" data-id="${e.id}"><b>${esc(e.title)}</b><em>S${lastS(e)}</em>${e.sum?`<i>${esc(plain(e.sum))}</i>`:''}</button></div>`;
+}
+function tree(list,parent,d){
+  return E.filter(e=>e.list===list&&(e.parent||null)===parent&&deep(e)).map(e=>row(e,d)+(collapsed.has(e.id)&&!query?'':tree(list,e.id,d+1))).join('');
+}
+function col(l){
+  const items=E.filter(e=>e.list===l&&hit(e));
+  let body;
+  if(L[l].done){
+    const open=items.filter(e=>!e.done).sort((a,b)=>lastS(b)-lastS(a)),dn=items.filter(e=>e.done);
+    body=(l==='t'?purseHTML():'')+(open.map(e=>row(e,0)).join('')||'<p class="empty">Nothing open.</p>')+(dn.length?`<details class="dn"><summary>${dn.length} ${l==='t'?'taken':'done'}</summary>${dn.map(e=>row(e,0)).join('')}</details>`:'');
+  }else body=tree(l,null,0)||`<p class="empty">${query?'No matches.':'Nothing yet. Tap + to add.'}</p>`;
+  return `<section class="col" id="c-${l}" style="--k:var(--${l})"><header><h2>${L[l].n}</h2><span>${E.filter(e=>e.list===l).length}</span></header><div class="list">${body}</div></section>`;
+}
+function purseHTML(){
+  return `<div class="purse"><div class="coins">${Object.keys(purse).map(k=>`<div><strong>${purse[k]}</strong><span>${k}</span></div>`).join('')}</div><button class="btn chg" data-chg>Change coins</button><p>Last: ${rich(plog[0].t)}, S${plog[0].s} · ${esc(plog[0].who)}</p></div>`;
+}
+function render(){
+  const sc=$('#cols').scrollLeft;
+  $('#cols').innerHTML=O.map(col).join('');
+  $('#cols').scrollLeft=sc;
+}
+$('#sw').innerHTML=O.map((l,i)=>`<button data-l="${l}" style="--k:var(--${l})" aria-current="${i===0}">${L[l].n}</button>`).join('');
+$('#sw').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b)$('#c-'+b.dataset.l).scrollIntoView({inline:'start',block:'nearest'})});
+$('#cols').addEventListener('scroll',()=>{const c=$('#cols'),w=c.firstElementChild.offsetWidth,i=Math.round(c.scrollLeft/w),vis=Math.round(c.clientWidth/w);
+  document.querySelectorAll('#sw button').forEach((b,j)=>b.setAttribute('aria-current',j>=i&&j<i+vis))},{passive:true});
+$('#q').addEventListener('input',ev=>{query=norm(ev.target.value.trim());render()});
+
+function openPanel(html,list){
+  const p=$('#panel');p.style.setProperty('--k',`var(--${list||'ink'})`);p.innerHTML=html;p.classList.add('on');$('#scrim').classList.add('on');p.scrollTop=0;p.focus({preventScroll:true});
+}
+function close(){$('#panel').classList.remove('on');$('#scrim').classList.remove('on');cur=null}
+function entry(id){
+  const e=byId(id);cur=id;const par=e.parent&&byId(e.parent);
+  const ment=E.filter(x=>x.id!==id&&(x.sum+x.notes.map(y=>y.text).join(' ')).includes('@{'+id+'}'));
+  const notes=[...e.notes].sort((a,b)=>a.s-b.s);
+  openPanel(`<div class="ph"><span>${L[e.list].n}</span><button data-x aria-label="Close">×</button></div><div class="pb">
+  <h2>${esc(e.title)}</h2>${par?`<p class="in">in ${rich('@{'+par.id+'}')}</p>`:''}
+  ${e.sum?`<p class="sum">${rich(e.sum)}</p>`:''}
+  ${L[e.list].done?`<label class="tog"><input type="checkbox" data-dt ${e.done?'checked':''}> ${e.list==='t'?'Taken from the stash':'Done'}</label>`:''}
+  <h3>Timeline</h3><ol class="tl">${notes.map(x=>`<li class="${x.auto?'auto':''}"><div class="st"><button data-s="${x.s}">S${x.s}</button><span>${esc(x.who)}</span></div><div>${rich(x.text)}</div></li>`).join('')}</ol>
+  <form class="nf" id="nf" autocomplete="off"><textarea id="nt" placeholder="Add a note. Type @ to link." aria-label="New note"></textarea>
+  <div class="nfb"><small>Stamped session ${NOW}</small><button class="btn pri">Add note</button></div></form>
+  <h3>Mentioned in</h3>${ment.length?`<ul class="mi">${ment.map(x=>`<li>${rich('@{'+x.id+'}')}</li>`).join('')}</ul>`:'<p class="note">Not mentioned anywhere yet.</p>'}
+  </div>`,e.list);
+  mention($('#nt'));
+}
+function session(s){
+  const hits=E.filter(e=>e.notes.some(x=>x.s===s));
+  const max=Math.max(NOW,...E.map(lastS));
+  openPanel(`<div class="ph" style="--k:var(--ink)"><span>Sessions</span><button data-x aria-label="Close">×</button></div><div class="pb">
+  <h2>Session ${s}${s===NOW?', today':''}</h2>
+  <div class="ses">${Array.from({length:max},(_, i)=>max-i).map(i=>`<button data-s="${i}" aria-current="${i===s}">S${i}</button>`).join('')}</div>
+  <p class="note">Everything the notebook recorded in this session. Support for a recap, not the whole story.</p>
+  ${hits.length?`<ul class="sl">${hits.map(e=>`<li style="--k:var(--${e.list})">${rich('@{'+e.id+'}')} <span class="note">${L[e.list].n}</span>${e.notes.filter(x=>x.s===s).map(x=>`<p>${rich(x.text)} <span class="note">${esc(x.who)}</span></p>`).join('')}</li>`).join('')}</ul>`:'<p class="empty">Nothing recorded yet.</p>'}
+  </div>`,null);
+  $('#panel').style.setProperty('--k','var(--ink)');
+}
+function toggle(id){const e=byId(id);e.done=!e.done;e.notes.push(n(NOW,ME,e.done?(e.list==='t'?'Taken from the stash':'Done'):'Reopened',1));render();if(cur===id)entry(id)}
+
+function mention(ta){
+  if(!ta)return;ta._m={};
+  const pop=document.createElement('div');pop.className='pop';pop.hidden=true;ta.after(pop);
+  const word=()=>ta.value.slice(0,ta.selectionStart).match(/@([^@\n]{0,24})$/);
+  const insert=e=>{const pos=ta.selectionStart,b=ta.value.slice(0,pos).replace(/@([^@\n]{0,24})$/,'@'+e.title+' ');ta.value=b+ta.value.slice(pos);ta._m[e.title]=e.id;ta.setSelectionRange(b.length,b.length);pop.hidden=true;ta.focus()};
+  ta.addEventListener('input',()=>{
+    const m=word();if(!m){pop.hidden=true;return}
+    const q=norm(m[1]),rk=t=>t.startsWith(q)?0:(' '+t).includes(' '+q)?1:2;
+    const c=E.filter(e=>e.id!==cur&&norm(e.title).includes(q)).sort((a,b)=>rk(norm(a.title))-rk(norm(b.title))||lastS(b)-lastS(a)).slice(0,5);
+    pop.innerHTML=c.map((e,i)=>`<button type="button" data-p="${e.id}" class="${i?'':'sel'}" style="--k:var(--${e.list})"><span class="dot"></span><span class="nm">${esc(e.title)}</span><span class="ls">${L[e.list].n}</span></button>`).join('')+
+      (m[1].trim()?`<div class="cre"><p>Create “${esc(m[1].trim())}” in</p><div>${O.map(l=>`<button type="button" data-new="${l}" style="--k:var(--${l})">${L[l].n}</button>`).join('')}</div></div>`:'');
+    pop.hidden=!pop.innerHTML;
+  });
+  ta.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&!pop.hidden){const f=pop.querySelector('[data-p]');if(f){ev.preventDefault();insert(byId(f.dataset.p))}}if(ev.key==='Escape')pop.hidden=true});
+  pop.addEventListener('mousedown',ev=>ev.preventDefault());
+  pop.addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;
+    if(b.dataset.p)insert(byId(b.dataset.p));
+    else{const e={id:'n'+Date.now(),list:b.dataset.new,title:word()[1].trim(),sum:'',notes:[n(NOW,ME,'Created from a mention.',1)]};E.push(e);insert(e);render()}});
+}
+const tokens=(t,m)=>Object.keys(m).sort((a,b)=>b.length-a.length).reduce((s,k)=>s.split('@'+k).join('@{'+m[k]+'}'),t);
+
+document.addEventListener('click',ev=>{
+  const t=ev.target.closest('[data-id],[data-ck],[data-cr],[data-x],[data-s],[data-chg],[data-dt]');if(!t)return;
+  if(t.dataset.x!==undefined)return close();
+  if(t.matches('a.m,.go')){ev.preventDefault();return entry(t.dataset.id)}
+  if(t.dataset.ck)return toggle(t.dataset.ck);
+  if(t.dataset.dt!==undefined)return toggle(cur);
+  if(t.dataset.cr){collapsed.has(t.dataset.cr)?collapsed.delete(t.dataset.cr):collapsed.add(t.dataset.cr);return render()}
+  if(t.dataset.s)return session(+t.dataset.s);
+  if(t.dataset.chg!==undefined){const p=t.closest('.purse');if(p.querySelector('form'))return p.querySelector('form').remove();
+    t.insertAdjacentHTML('afterend',`<form id="pf">${Object.keys(purse).map(k=>`<input type="number" inputmode="numeric" name="${k}" placeholder="± ${k}" aria-label="Change ${k}">`).join('')}<input class="wide" name="note" placeholder="Note, e.g. from @Mira" aria-label="Note"><button class="btn pri wide">Apply</button></form>`);
+    mention($('#pf [name=note]'));}
+});
+document.addEventListener('submit',ev=>{
+  ev.preventDefault();const f=ev.target;
+  if(f.id==='nf'){const ta=$('#nt'),v=ta.value.trim();if(!v)return;byId(cur).notes.push(n(NOW,ME,tokens(v,ta._m)));render();entry(cur);}
+  if(f.id==='pf'){const d=[];for(const k in purse){const v=parseInt(f[k].value,10);if(v){purse[k]+=v;d.push((v>0?'+':'')+v+' '+k)}}
+    if(d.length){const nt=f.note.value.trim();plog.unshift({s:NOW,who:ME,t:d.join(', ')+(nt?', '+tokens(nt,f.note._m):'')})}render();}
+  if(f.id==='af'){const t=$('#at').value.trim();if(!t)return;const l=f.querySelector('input[name=al]:checked').value,v=$('#an').value.trim();
+    const e={id:'n'+Date.now(),list:l,title:t,sum:'',notes:v?[n(NOW,ME,tokens(v,$('#an')._m))]:[n(NOW,ME,'Added.',1)]};E.push(e);
+    f.reset();setList(l);sheet(false);render();
+    const r=$('#r-'+e.id);if(r){$('#c-'+l).scrollIntoView({inline:'start',block:'nearest'});r.scrollIntoView({block:'center'});r.classList.add('flash')}}
+});
+$('#scrim').addEventListener('click',()=>{close();sheet(false)});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'){close();sheet(false)}});
+$('#sb').addEventListener('click',()=>session(NOW));
+
+$('#as').innerHTML=O.map(l=>`<label style="--k:var(--${l})"><input type="radio" name="al" value="${l}"><span>${L[l].n}</span></label>`).join('');
+const setList=l=>{const r=$(`#as input[value="${l}"]`);if(r)r.checked=true};
+function sheet(on){$('#sheet').classList.toggle('on',on);$('#scrim').classList.toggle('on',on||$('#panel').classList.contains('on'));if(on){
+  const c=$('#cols'),i=Math.round(c.scrollLeft/c.firstElementChild.offsetWidth);setList(O[i]||'q');setTimeout(()=>$('#at').focus(),60)}}
+$('#fab').addEventListener('click',()=>sheet(true));
+$('#ac').addEventListener('click',()=>sheet(false));
+mention($('#an'));
+render();
+$('#cols').dispatchEvent(new Event('scroll'));
+}
+</script>
+</body>
+</html>
