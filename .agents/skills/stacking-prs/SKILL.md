@@ -3,18 +3,23 @@ name: stacking-prs
 description: >-
   Use when work ships as several dependent pull requests that reach main one
   by one: when asked to build stacked pull requests or a stack, when a change
-  builds on another open pull request, or when a change splits into more than
-  one pull request. Sets the plan's shape, the self-review between layers, and
+  builds on another open pull request, when a change splits into more than
+  one pull request, or when pull requests open at the same time edit the same
+  lines (such as needs: of ci-success in ci.yml), even with independent
+  behaviours. Sets the plan's shape, the self-review between layers, and
   the restack after a squash merge; the gh-stack skill gives the commands.
 ---
 
 # Stacking pull requests
 
 A stack is a chain of dependent pull requests, each based on the branch of the
-one below it, that reach `main` one by one. `AGENTS.md` says how a stack is
-made here: with `gh stack`, never by branching one pull request off another
-by hand. The `gh-stack` skill gives its commands and the flags that keep them
-non-interactive; this skill adds the order of work around them.
+one below it, that reach `main` one by one. Pull requests open at the same
+time that edit the same lines go in one stack too, even when their behaviours
+are independent: otherwise each merge leaves the others conflicting.
+`AGENTS.md` says how a stack is made here: with `gh stack`, never by
+branching one pull request off another by hand. The `gh-stack` skill gives
+its commands and the flags that keep them non-interactive; this skill adds
+the order of work around them.
 
 ## 1. Plan the stack before the first edit
 
