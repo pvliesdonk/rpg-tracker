@@ -14,6 +14,7 @@ import yaml
 from scripts.check_references import (
     DEFAULT_ROOT,
     REQUIRED_KEYS,
+    TEXT_KEYS,
     Reference,
     bundle_findings,
     discover,
@@ -81,21 +82,21 @@ def test_type_must_be_reference() -> None:
 
 
 @pytest.mark.small
-@pytest.mark.parametrize("value", ["  ", 3.11, ["a"]])
-def test_a_text_key_must_be_text_that_is_not_blank(value: object) -> None:
-    assert problems(title=value) == ["`title` must be text that is not blank"]
+@pytest.mark.parametrize("key", TEXT_KEYS)
+@pytest.mark.parametrize("value", ["  ", 1.0, ["a"]])
+def test_a_text_key_must_be_text_that_is_not_blank(key: str, value: object) -> None:
+    # The two axes are independent; each key is checked against each kind of value.
+    assert problems(**{key: value}) == [f"`{key}` must be text that is not blank"]
 
 
 @pytest.mark.small
 @pytest.mark.parametrize(
     "value",
     [
-        dt.date(2027, 6, 1),
         "2027-06-01",
         "2027-06-01T10:00:00+02:00",
         "2027-06-01T10:00:00.123456789z",
         "2026-12-31T23:59:60Z",  # a leap second
-        dt.datetime(2027, 6, 1, 10, tzinfo=dt.UTC),
     ],
 )
 def test_stale_after_takes_a_date_or_a_date_time_with_an_offset(value: object) -> None:
@@ -107,7 +108,7 @@ def test_stale_after_takes_a_date_or_a_date_time_with_an_offset(value: object) -
     "value",
     [
         "2027-06-01T10:00:00",  # no offset
-        dt.datetime(2027, 6, 1, 10),  # noqa: DTZ001 - the missing offset is the case
+        "2027-06-01 10:00:00 +2",  # a YAML timestamp, not RFC 3339
         "20270601",  # ISO basic form
         "2027-02-30",
         "2027-13-01T10:00:00Z",
@@ -179,6 +180,21 @@ def test_each_verified_entry_is_checked() -> None:
 
 
 @pytest.mark.small
+def test_the_actor_and_timestamp_of_a_verified_entry_are_checked() -> None:
+    found = problems(verified=[{"by": "Jane Doe", "at": "2 December 2026"}])
+    assert found == [
+        (
+            "`verified[0].by` must be an OKF actor (<scheme>:<id> or <producer>/<version>), "
+            "got 'Jane Doe'"
+        ),
+        (
+            "`verified[0].at` must be a date (YYYY-MM-DD) or a date-time with an offset, "
+            "got '2 December 2026'"
+        ),
+    ]
+
+
+@pytest.mark.small
 @pytest.mark.parametrize("status", ["final", ["stable"], {"stable": True}])
 def test_status_outside_the_three_is_a_finding(status: object) -> None:
     assert problems(status=status) == [
@@ -233,14 +249,10 @@ def test_sources_is_a_non_empty_list(sources: object) -> None:
             {"id": "b", "resource": "r", "accessed": "2026-12-01T10:00:00Z"},
             "sources[1] needs `accessed` as a date (YYYY-MM-DD)",
         ),
-        (
-            {"id": "b", "resource": "r", "accessed": dt.datetime(2026, 12, 1, tzinfo=dt.UTC)},
-            "sources[1] needs `accessed` as a date (YYYY-MM-DD)",
-        ),
     ],
 )
 def test_each_source_has_an_id_a_resource_and_an_accessed_date(entry: object, finding: str) -> None:
-    first = {"id": "spec", "resource": "https://example.org", "accessed": dt.date(2026, 12, 1)}
+    first = {"id": "spec", "resource": "https://example.org", "accessed": "2026-12-01"}
     assert problems(sources=[first, entry]) == [finding]
 
 
@@ -263,11 +275,26 @@ def test_frontmatter_may_close_at_the_end_of_the_file() -> None:
         ("title: A\n", "no frontmatter block (--- ... ---) at the top"),
         ("---\ntitle: A\n", "no frontmatter block (--- ... ---) at the top"),
         ("---\ntitle: [A\n---\n", "frontmatter is not valid YAML"),
+        ("---\nat: !!timestamp 2027-06-01\n---\n", "frontmatter is not valid YAML"),
+        ("---\nn: !!int x\n---\n", "frontmatter is not valid YAML"),
     ],
 )
-def test_frontmatter_that_cannot_be_read_says_why(text: str, message: str) -> None:
-    with pytest.raises(ValueError, match=r"^" + message.replace("(", r"\(").replace(")", r"\)")):
+def test_frontmatter_that_cannot_be_read_says_why_on_one_line(text: str, message: str) -> None:
+    with pytest.raises(
+        ValueError, match=r"^" + message.replace("(", r"\(").replace(")", r"\)")
+    ) as raised:
         read_frontmatter(text)
+    assert "\n" not in str(raised.value)
+
+
+@pytest.mark.small
+def test_timestamps_are_read_as_written() -> None:
+    text = "---\nday: 2027-06-01\nleap: 2026-12-31T23:59:60Z\nloose: 2027-06-01 10:00:00 +2\n---\n"
+    assert read_frontmatter(text) == {
+        "day": "2027-06-01",
+        "leap": "2026-12-31T23:59:60Z",
+        "loose": "2027-06-01 10:00:00 +2",
+    }
 
 
 @pytest.mark.small
@@ -375,6 +402,13 @@ def test_log_headings_are_dates(bundle: Path) -> None:
     log = bundle / "log.md"
     log.write_text("# Log\r\n\r\n## 2026-12-13\r\n\r\n## December\r\n\r\n### Detail\r\n")
     assert bundle_findings(bundle) == [f"{log}: heading `## December` is not `## YYYY-MM-DD`"]
+
+
+@pytest.mark.medium
+def test_a_log_that_is_not_utf8_is_a_finding(bundle: Path) -> None:
+    log = bundle / "log.md"
+    log.write_bytes(b"# Log\n\n## 2026-12-13\n\xff\n")
+    assert bundle_findings(bundle) == [f"{log}: not UTF-8 text"]
 
 
 @pytest.mark.medium

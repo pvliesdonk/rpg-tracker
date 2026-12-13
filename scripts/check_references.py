@@ -27,7 +27,9 @@ For each page, it checks that the frontmatter:
   is a timestamp;
 * has a timestamp in ``stale_after``. A timestamp is a calendar date
   (``YYYY-MM-DD``, the start of that day in UTC) or an RFC 3339 date-time
-  with an offset; a date-time without one is refused;
+  with an offset; a date-time without one is refused. Timestamps are checked
+  as written: YAML's own timestamp type is not used, so a quoted and an
+  unquoted value read the same, and a ``!!timestamp`` tag is refused;
 * has ``status``, when present, as one of ``draft``, ``stable`` or
   ``deprecated``; ``deprecated`` needs ``superseded_by``, and
   ``superseded_by`` needs ``deprecated``. ``superseded_by`` names another page
@@ -39,7 +41,8 @@ The page bodies are not read.
 
 A page whose ``stale_after`` day (in UTC) has come is marked ``RE-RESEARCH``
 in its summary line, and fails the run only with ``--strict``. Without
-``--quiet``, each page prints one summary line: status, trust tier, dates.
+``--quiet``, each page whose frontmatter can be read prints one summary line
+on stdout: status, trust tier, dates.
 
 Exit status 1 with one line per finding on stderr; 0 when there is none.
 """
@@ -84,6 +87,22 @@ _DATE_TIME_RE = re.compile(
 )
 
 
+class _Loader(yaml.SafeLoader):
+    """YAML's safe loader without its timestamp type: a timestamp stays the text written."""
+
+
+_TIMESTAMP_TAG = "tag:yaml.org,2002:timestamp"
+_Loader.yaml_implicit_resolvers = {
+    first: [(tag, regex) for tag, regex in resolvers if tag != _TIMESTAMP_TAG]
+    for first, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
+}
+_Loader.yaml_constructors = {
+    tag: constructor
+    for tag, constructor in yaml.SafeLoader.yaml_constructors.items()
+    if tag != _TIMESTAMP_TAG
+}
+
+
 def _normalise(text: str) -> str:
     """``text`` without a byte-order mark, with Windows line endings made line feeds."""
     return text.removeprefix("\ufeff").replace("\r\n", "\n")
@@ -103,9 +122,10 @@ def read_frontmatter(text: str) -> dict[str, Any]:
         msg = "no frontmatter block (--- ... ---) at the top"
         raise ValueError(msg)
     try:
-        meta = yaml.safe_load(match.group("yaml") or "")
-    except yaml.YAMLError as exc:
-        msg = f"frontmatter is not valid YAML: {exc}"
+        meta = yaml.load(match.group("yaml") or "", Loader=_Loader)  # noqa: S506 - a safe loader
+    except (yaml.YAMLError, ValueError) as exc:
+        # On one line: PyYAML's messages span several.
+        msg = f"frontmatter is not valid YAML: {' '.join(str(exc).split())}"
         raise ValueError(msg) from exc
     if not isinstance(meta, dict):
         msg = "frontmatter must be a mapping"
@@ -114,11 +134,7 @@ def read_frontmatter(text: str) -> dict[str, Any]:
 
 
 def as_day(value: object) -> dt.date | None:
-    """A calendar date written ``YYYY-MM-DD`` (or read as one by YAML), else ``None``."""
-    if isinstance(value, dt.datetime):
-        return None
-    if isinstance(value, dt.date):
-        return value
+    """A calendar date written ``YYYY-MM-DD``, else ``None``."""
     if isinstance(value, str) and _DAY_RE.fullmatch(value):
         try:
             return dt.date.fromisoformat(value)
@@ -148,8 +164,6 @@ def _date_time(text: str) -> dt.datetime | None:
 
 def as_instant(value: object) -> dt.datetime | None:
     """An OKF timestamp as an aware instant, else ``None``. A date is midnight UTC."""
-    if isinstance(value, dt.datetime):
-        return value if value.tzinfo is not None else None
     day = as_day(value)
     if day is not None:
         return dt.datetime.combine(day, dt.time.min, tzinfo=dt.UTC)
@@ -330,7 +344,10 @@ def bundle_findings(root: Path) -> list[str]:
                 problems.append(f'{index}: must declare `okf_version: "{OKF_VERSION}"`')
     log = root / "log.md"
     if log.is_file():
-        text = _normalise(log.read_text(encoding="utf-8"))
+        try:
+            text = _normalise(log.read_text(encoding="utf-8"))
+        except UnicodeDecodeError:
+            return [*problems, f"{log}: not UTF-8 text"]
         for match in _LOG_HEADING_RE.finditer(text):
             heading = match.group("date").strip()
             if as_day(heading) is None:
