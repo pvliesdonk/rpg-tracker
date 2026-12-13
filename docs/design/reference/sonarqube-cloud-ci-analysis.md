@@ -119,17 +119,20 @@ TypeScript.
   the code the test patterns must also be excluded from the sources.
   [unverified] The scanner's refusal was not reproduced; this project
   follows the pattern (`sonar.test.inclusions` restated in
-  `sonar.exclusions`), and a run without the restatement would settle it.
+  `sonar.exclusions`), and a run without the restatement would settle it
+  (#90).
 - Files that git ignores are left out of the analysis: a run after
-  `npm ci` and `npm run generate` reported "11170 files ignored because of
-  scm ignore settings" and indexed 90 files, against the 92 that git
-  tracks outside `prototype/`, so `client/node_modules`, Paraglide's output and
-  `client/.svelte-kit` were not indexed. [observed: run 49138677448, job SonarQube]
+  `npm ci` reported "11170 files ignored because of scm ignore settings"
+  and indexed 90 files, against the 92 that git tracks outside
+  `prototype/`, so `client/node_modules`, which no exclusion names, was not
+  indexed. [observed: run 49138677448, job SonarQube]
 - The TypeScript analysis reads the client's `tsconfig.json`; when the
   configuration it extends (`client/.svelte-kit/tsconfig.json`, written by
   `svelte-kit sync`) is absent, the scanner warns "At least one
   referenced/extended tsconfig.json could not be resolved" and still
-  analyses. [observed: run 49138297417 of CI on pull request #83, job SonarQube, before the job ran `make install-client`]
+  analyses. [observed: run 49138297417 of CI on pull request #83, job SonarQube, which installs no dependencies] This project accepts that
+  warning for now rather than install dependencies in the job that holds
+  the token; #89 tracks it.
 - Svelte components (`.svelte`) are not analysed: the JavaScript analyzer's
   supported tools list React JSX, Angular, Vue.js, Node.js, Express and
   Flow, and the `main` analysis holds no `.svelte` file
@@ -198,7 +201,7 @@ TypeScript.
   computable gate (the API's `NONE`, which `main` showed before its first
   analysis from CI) and how the scanner treats it under
   `sonar.qualitygate.wait` is not documented. [unverified] The first run on
-  `main` after this change settles it.
+  `main` after this change settles it (#90).
 
 ### Runs without the token
 
@@ -218,8 +221,9 @@ TypeScript.
 ## Not covered
 
 - Whether a scan with test patterns not restated in `sonar.exclusions`
-  fails, or only warns (see Analysis scope).
+  fails, or only warns (see Analysis scope): #90.
 - How the scanner treats a `NONE` gate status under
-  `sonar.qualitygate.wait` (see Quality gate).
+  `sonar.qualitygate.wait` (see Quality gate): #90.
+- The TypeScript analysis with the client's full `tsconfig.json`: #89.
 - Analysis of Svelte components: none is offered; #88 tracks what to do
   about it.
