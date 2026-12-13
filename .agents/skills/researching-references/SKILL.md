@@ -61,10 +61,12 @@ Format](https://github.com/pvliesdonk/claude-plugins/tree/main/plugins/open-know
 
 - **Checked:** the directory exists; `index.md` exists and its frontmatter
   declares `okf_version: "0.3"`; every line of `log.md` that starts with `## `
-  is a date heading, `## YYYY-MM-DD`.
+  is a date heading, `## YYYY-MM-DD`, also inside a fenced code block.
 - **Checked:** a page is a `*.md` entry directly in `docs/design/reference/`,
   other than `index.md` and `log.md`. Files in subdirectories are not read,
   so never put a page in one.
+- **Checked:** a page's file name ends in the lowercase `.md`; an entry
+  ending in `.MD`, `.Md` and so on (`INDEX.MD` too) is a finding.
 - **Checked:** a directory that cannot be listed, a page, `index.md` or
   `log.md` that cannot be read or is not UTF-8 text, and a `*.md` entry that
   is no regular file (a directory, a FIFO, a broken link) are findings.
