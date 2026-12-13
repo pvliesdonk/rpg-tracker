@@ -151,12 +151,9 @@ def test_a_pin_that_names_no_pytest_function_is_a_finding(pin: str) -> None:
         ("class TestA:\n    def test_a(self):\n        pass\n", False),
         ("def helper():\n    def test_a():\n        pass\n", False),
         ("def test_a(:\n", False),
-        (b"\xff\xfe def test_a(): pass", False),
     ],
 )
-def test_defines_finds_a_function_at_the_top_level_only(
-    source: str | bytes, *, found: bool
-) -> None:
+def test_defines_finds_a_function_at_the_top_level_only(source: str, *, found: bool) -> None:
     assert defines(source, "test_a") is found
 
 
@@ -187,6 +184,14 @@ def test_a_pin_to_an_undefined_test_is_a_finding(repo: Path) -> None:
             "`[pins: tests/test_a.py::test_gone]` names no function `test_gone` "
             "defined at the top level of tests/test_a.py"
         )
+    ]
+
+
+@pytest.mark.medium
+def test_a_pinned_file_that_cannot_be_read_is_a_finding(repo: Path) -> None:
+    (repo / "tests" / "test_a.py").write_bytes(b"def test_a(): pass\n\xff\n")
+    assert problems(f"[pins: {PIN}]", repo) == [
+        f"`[pins: {PIN}]` names tests/test_a.py: not UTF-8 text"
     ]
 
 

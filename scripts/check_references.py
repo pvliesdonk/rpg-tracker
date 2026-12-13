@@ -421,7 +421,7 @@ def markers(body: str) -> list[tuple[str, str]]:
     ]
 
 
-def defines(source: str | bytes, name: str) -> bool:
+def defines(source: str, name: str) -> bool:
     """Whether Python ``source`` defines a function ``name`` at its top level."""
     try:
         tree = ast.parse(source)
@@ -440,9 +440,13 @@ def _check_pin(pin: str, repo_root: Path) -> str | None:
     path = repo_root / match["file"]
     if not path.resolve().is_relative_to((repo_root / "tests").resolve()):
         return f"`[pins: {pin}]` names a file outside tests/"
-    if not path.is_file():
+    if not path.exists():
         return f"`[pins: {pin}]` names {match['file']}, which does not exist"
-    if not defines(path.read_bytes(), match["name"]):
+    try:
+        source = read_text(path)
+    except ValueError as exc:
+        return f"`[pins: {pin}]` names {match['file']}: {exc}"
+    if not defines(source, match["name"]):
         return (
             f"`[pins: {pin}]` names no function `{match['name']}` "
             f"defined at the top level of {match['file']}"
