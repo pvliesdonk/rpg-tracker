@@ -7,11 +7,12 @@ other domain modules, and nothing else: not FastAPI, Pydantic or Starlette,
 not a database library, not another part of the application. The rule is an
 allow list, so a dependency added later is refused without a change here.
 Of the standard library, refused by name are its storage modules (sqlite3,
-dbm, shelve) and the modules that import by name (importlib, runpy,
-builtins); a bare call of the builtins __import__, exec, eval and compile is
-refused too. Those are the routes to a module named in a string that this
-check sees; one that reaches them some other way, as through
-globals()["__builtins__"], it does not.
+dbm, shelve) and the modules that import or run code by name (importlib,
+runpy, builtins, pkgutil, zipimport, code, codeop, timeit); a bare call of
+the builtins __import__, exec, eval and compile is refused too. That list of
+routes to a module named in a string is best effort and incomplete: a module
+not on it, or reaching the builtins some other way, as through
+globals()["__builtins__"], passes. Issue #92 tracks the gap.
 
 Usage: ``python -m scripts.check_boundary src/rpg_tracker/domain``
 """
@@ -33,7 +34,10 @@ _STORAGE = frozenset({"_dbm", "_gdbm", "_sqlite3", "dbm", "shelve", "sqlite3"})
 
 # Standard library modules whose purpose is to import a module named by a
 # string or to reach the builtins below by another route.
-_BY_NAME = frozenset({"builtins", "importlib", "runpy"})
+# Incomplete by nature (#92).
+_BY_NAME = frozenset(
+    {"builtins", "code", "codeop", "importlib", "pkgutil", "runpy", "timeit", "zipimport"}
+)
 
 # The builtins that import a module named by a string or run a string as code.
 # Only a bare call is refused: re.compile() is another function.
@@ -76,7 +80,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Returns:
         0 when the rule holds, 1 when an import breaks it, 2 when the
-        directory holds no Python file or a file does not parse.
+        directory holds no Python file or a file cannot be read or parsed.
     """
     parser = argparse.ArgumentParser(description="Hold the domain's boundary rule.")
     parser.add_argument("root", type=Path, help=f"the directory of the package {DOMAIN}")
@@ -92,6 +96,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             found = violations(path.read_text(encoding="utf-8"), module, is_package=is_package)
         except SyntaxError as error:
             sys.stderr.write(f"{path}:{error.lineno}: {error.msg}\n")
+            return 2
+        # UnicodeDecodeError, a ValueError, for a file that is not UTF-8 text.
+        except (OSError, ValueError) as error:
+            sys.stderr.write(f"{path}: {error}\n")
             return 2
         for line, problem in found:
             sys.stderr.write(f"{path}:{line}: {problem}\n")

@@ -58,6 +58,8 @@ def test_standard_library_and_domain_imports_pass(source: str) -> None:
         ("from importlib import import_module", "importlib"),
         ("import runpy", "runpy"),
         ("import builtins", "builtins"),
+        ("from pkgutil import resolve_name", "pkgutil"),
+        ("import timeit", "timeit"),
         # Another part of the application, such as the web layer.
         ("from rpg_tracker.api import schemas", "rpg_tracker.api"),
         ("from rpg_tracker import api", "rpg_tracker.api"),
@@ -156,3 +158,13 @@ def test_main_reports_a_file_that_does_not_parse(
 
     assert main([str(tmp_path)]) == 2
     assert f"{tmp_path / 'broken.py'}:1: " in capsys.readouterr().err
+
+
+@pytest.mark.medium
+def test_main_reports_a_file_that_is_not_utf8(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "latin1.py").write_bytes(b"# caf\xe9\n")
+
+    assert main([str(tmp_path)]) == 2
+    assert f"{tmp_path / 'latin1.py'}: 'utf-8' codec can't decode" in capsys.readouterr().err
