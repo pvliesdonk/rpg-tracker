@@ -14,8 +14,10 @@ export type VersionInfo = components['schemas']['VersionInfo'];
 
 /**
  * Why there is no usable answer: the server answered with an error status,
- * the request never reached it, or what came back was not what the API
- * describes (the client's own fallback page, say, when /api is not passed on).
+ * the request never reached it, or a success came back empty or not as JSON
+ * (the client's own fallback page, say, when /api is not passed on). The
+ * shape of a JSON answer is not checked here; the contract check keeps the
+ * types and the server in step.
  */
 export type Failure =
 	{ reason: 'status'; status: number } | { reason: 'unreachable' } | { reason: 'unreadable' };

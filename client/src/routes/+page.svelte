@@ -24,8 +24,12 @@ SPDX-License-Identifier: MIT
 		{:then answer}
 			{#if answer.ok}
 				{m.server_version(answer.value)}
+			{:else if answer.reason === 'status'}
+				{m.server_error({ status: answer.status })}
+			{:else if answer.reason === 'unreadable'}
+				{m.server_unreadable()}
 			{:else}
-				{m.server_unavailable()}
+				{m.server_unreachable()}
 			{/if}
 		{/await}
 	</p>
