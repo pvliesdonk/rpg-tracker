@@ -21,7 +21,8 @@ non-interactive; this skill adds the order of work around them.
 - Write the plan with one section per pull request, bottom first. Head each
   with the title, the branch, and the base: `main` for the bottom one, the
   branch below for every other.
-- Sizing each pull request waits on #70, which adds the limits and the step.
+- Size each pull request with the `authoring-issues-prs` skill, "Size the
+  change before coding".
 - End every section with this task: run `make check`, run the
   `self-reviewing` skill against the section's base and record its review,
   then push.
