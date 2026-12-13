@@ -32,7 +32,7 @@ install-hooks: install-server ## Install the git hooks of lefthook.yml (not run 
 .PHONY: serve-api serve-client
 serve-api: ## Run the server on port 8000, where the client's dev server sends /api
 	uv run uvicorn --factory rpg_tracker.api.app:create_app --port 8000
-serve-client: ## Run the client's dev server; start `make serve-api` beside it
+serve-client: ## Run the client's dev server, which sends /api to API_PROXY_TARGET (default http://127.0.0.1:8000)
 	cd client && npm run dev
 
 .PHONY: lint lint-server lint-client
@@ -112,10 +112,17 @@ uv run python -m scripts.export_openapi > $(API_SCRATCH)/openapi.json && \
 { printf '%s\n' '// SPDX-FileCopyrightText: 2026 Peter van Liesdonk' '// SPDX-License-Identifier: MIT' ''; cat $(API_SCRATCH)/raw.ts; } > $(1)
 endef
 
+# The generator is a client dependency: without it, npx would fail with a
+# message that does not say what to do.
+.PHONY: api-generator
+api-generator:
+	@test -x client/node_modules/.bin/openapi-typescript || { \
+	  echo "the API client's generator is not installed; run 'make install-client' first" >&2; exit 1; }
+
 .PHONY: api-client contract
-api-client: ## Regenerate the client's API types from the server's API description
+api-client: api-generator ## Regenerate the client's API types from the server's API description
 	@$(call generate-api-schema,$(API_SCHEMA))
-contract: ## Fail when the client's API types differ from what the server's API description gives
+contract: api-generator ## Fail when the client's API types differ from what the server's API description gives
 	@$(call generate-api-schema,$(API_SCRATCH)/schema.ts) && \
 	if ! diff -u --label '$(API_SCHEMA) (as it is)' --label '$(API_SCHEMA) (as generated)' $(API_SCHEMA) $(API_SCRATCH)/schema.ts; then \
 	  echo "contract: the client's API types do not match the server's API; run 'make api-client' and commit the result" >&2; \

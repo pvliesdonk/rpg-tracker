@@ -50,7 +50,7 @@ describe('the page', { tags: ['medium'] }, () => {
 	});
 
 	it('says so when the server gave no answer', async () => {
-		renderWith(Promise.resolve({ ok: false }));
+		renderWith(Promise.resolve({ ok: false, reason: 'unreachable' }));
 
 		expect(await screen.findByText(m.server_unavailable())).toBeTruthy();
 	});

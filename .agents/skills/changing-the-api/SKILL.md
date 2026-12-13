@@ -33,4 +33,4 @@ It prints the difference between the committed types and the generated ones. Run
 - `scripts/export_openapi.py`: writes the API description from the application, with no server running.
 - `Makefile`, `api-client` and `contract`: run the export and the generator (`openapi-typescript`), and add the header lines.
 - `client/src/lib/config.ts`: the API's base address, `VITE_API_BASE_URL` at build time, or the page's own origin when unset.
-- `make serve-api` and `make serve-client`: the server, and the client's dev server, which passes `/api` on to it.
+- `make serve-api` and `make serve-client`: the server, and the client's dev server, which passes `/api` on to `API_PROXY_TARGET` (default `http://127.0.0.1:8000`, where `make serve-api` listens).

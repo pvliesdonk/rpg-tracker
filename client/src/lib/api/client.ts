@@ -12,8 +12,16 @@ import type { components, paths } from './generated/schema.ts';
 
 export type VersionInfo = components['schemas']['VersionInfo'];
 
-/** What the server answered, or that it gave no usable answer. */
-export type Answer<T> = { ok: true; value: T } | { ok: false };
+/**
+ * Why there is no usable answer: the server answered with an error status,
+ * the request never reached it, or what came back was not what the API
+ * describes (the client's own fallback page, say, when /api is not passed on).
+ */
+export type Failure =
+	{ reason: 'status'; status: number } | { reason: 'unreachable' } | { reason: 'unreadable' };
+
+/** What the server answered, or why it gave no usable answer. */
+export type Answer<T> = { ok: true; value: T } | ({ ok: false } & Failure);
 
 export interface ApiOptions {
 	/** Where the API is, without the /api prefix: '' for the page's own origin. */
@@ -31,10 +39,12 @@ export type Api = ReturnType<typeof createApi>;
 /** Ask the server which software is answering, and which version of it. */
 export async function readVersion(api: Api): Promise<Answer<VersionInfo>> {
 	try {
-		const { data } = await api.GET('/api/version');
-		return data === undefined ? { ok: false } : { ok: true, value: data };
-	} catch {
-		// No answer at all: the server is unreachable, or the address is wrong.
-		return { ok: false };
+		const { data, response } = await api.GET('/api/version');
+		if (!response.ok) return { ok: false, reason: 'status', status: response.status };
+		return data === undefined ? { ok: false, reason: 'unreadable' } : { ok: true, value: data };
+	} catch (error) {
+		// openapi-fetch throws a SyntaxError for a success whose body is not
+		// JSON; anything else thrown is the request failing on its way.
+		return { ok: false, reason: error instanceof SyntaxError ? 'unreadable' : 'unreachable' };
 	}
 }

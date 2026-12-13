@@ -24,7 +24,7 @@ make serve-api      # in one terminal
 make serve-client   # in another
 ```
 
-`make serve-api` serves <http://127.0.0.1:8000/api/version>. `make serve-client` serves the client's page and prints its address; it passes `/api` on to the server, and the page shows the server's version. `make help` lists the single checks, and [`AGENTS.md`](AGENTS.md) holds the conventions.
+`make serve-api` serves <http://127.0.0.1:8000/api/version>. `make serve-client` serves the client's page and prints its address; it passes `/api` on to the server at `API_PROXY_TARGET` (default `http://127.0.0.1:8000`), and the page shows the server's version. `make help` lists the single checks, and [`AGENTS.md`](AGENTS.md) holds the conventions.
 
 ## Feedback and contributing
 

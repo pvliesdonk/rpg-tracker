@@ -35,19 +35,44 @@ describe('readVersion', { tags: ['small'] }, () => {
 		expect(answer).toEqual({ ok: true, value: { name: 'rpg-tracker', version: '1.2.3' } });
 	});
 
-	it('gives no answer when the server answers with an error', async () => {
+	it('names the status when the server answers with an error', async () => {
 		const server = answering(() => Response.json({ detail: 'Not Found' }, { status: 404 }));
 
 		const answer = await readVersion(createApi({ baseUrl: BASE, fetch: server.fetch }));
 
-		expect(answer).toEqual({ ok: false });
+		expect(answer).toEqual({ ok: false, reason: 'status', status: 404 });
 	});
 
-	it('gives no answer when the server cannot be reached', async () => {
+	it('names the status of an error whose body is not JSON', async () => {
+		const server = answering(() => new Response('Bad Gateway', { status: 502 }));
+
+		const answer = await readVersion(createApi({ baseUrl: BASE, fetch: server.fetch }));
+
+		expect(answer).toEqual({ ok: false, reason: 'status', status: 502 });
+	});
+
+	it('says the server could not be reached when the request fails', async () => {
 		const fetch = () => Promise.reject(new TypeError('fetch failed'));
 
 		const answer = await readVersion(createApi({ baseUrl: BASE, fetch }));
 
-		expect(answer).toEqual({ ok: false });
+		expect(answer).toEqual({ ok: false, reason: 'unreachable' });
+	});
+
+	it('says the answer was unreadable when a success is not JSON', async () => {
+		// What the page gets when /api reaches the client's own fallback page.
+		const server = answering(() => new Response('<!doctype html>', { status: 200 }));
+
+		const answer = await readVersion(createApi({ baseUrl: BASE, fetch: server.fetch }));
+
+		expect(answer).toEqual({ ok: false, reason: 'unreadable' });
+	});
+
+	it('says the answer was unreadable when a success is empty', async () => {
+		const server = answering(() => new Response(null, { status: 204 }));
+
+		const answer = await readVersion(createApi({ baseUrl: BASE, fetch: server.fetch }));
+
+		expect(answer).toEqual({ ok: false, reason: 'unreadable' });
 	});
 });
