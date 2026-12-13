@@ -10,7 +10,7 @@ generated:
 stale_after: 2027-06-13T17:20:00+00:00
 verified:
   - by: process:researching-references
-    at: 2026-12-13T17:35:00+00:00
+    at: 2026-12-13T17:25:00+00:00
 status: stable
 sources:
   - id: js-coverage
@@ -135,9 +135,11 @@ TypeScript.
   the token; #89 tracks it.
 - Svelte components (`.svelte`) are not analysed: the JavaScript analyzer's
   supported tools list React JSX, Angular, Vue.js, Node.js, Express and
-  Flow, and the `main` analysis holds no `.svelte` file
-  (`client/src/routes/+page.svelte` is not found through the API, and the
-  language distribution is js, py, ts, web and yaml). [source: js-language] [observed: the SonarQube tools on project `pvliesdonk_rpg-tracker`, 2026-12-13]
+  Flow, and not Svelte. [source: js-language] A throwaway commit that put
+  `40 + (40 - 40)` in `client/src/routes/+page.svelte` left that file out
+  of the pull-request analysis (2 files, ts and yaml; the API does not find
+  it) and raised no issue, while the same rule (typescript:S1764) had
+  flagged `amount - amount` in a `.ts` file. [observed: run 49140078383 of CI on pull request #83, commit 2d54558, read through the SonarQube tools]
 
 ### Running from GitHub Actions
 
@@ -197,11 +199,14 @@ TypeScript.
 - The fudge factor ignores the coverage and duplication conditions until a
   change has at least 20 new lines; it is on by default for an organisation
   and a project administrator can override it. [source: quality-gates]
-- The status a gate check reports when the analysed branch has no
-  computable gate (the API's `NONE`, which `main` showed before its first
-  analysis from CI) and how the scanner treats it under
+- A quality gate is not computed after only one analysis (it is computed
+  from the second), nor when the project has no new code definition.
+  [source: quality-gates] `main` showed the status `NONE` with one
+  analysis, made by automatic analysis before CI analysis began.
+  [observed: the SonarQube tools on project `pvliesdonk_rpg-tracker`, 2026-12-13]
+- How the scanner treats a gate that is not computed under
   `sonar.qualitygate.wait` is not documented. [unverified] The first run on
-  `main` after this change settles it (#90).
+  `main` after this change, its second analysis, settles it (#90).
 
 ### Runs without the token
 
