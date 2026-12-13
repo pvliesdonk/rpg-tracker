@@ -107,8 +107,10 @@ def test_relative_import_of_a_package_starts_from_the_package_itself() -> None:
 
 
 @pytest.mark.small
-def test_relative_import_above_the_top_package_is_refused() -> None:
-    assert violations("from .... import x", MODULE) == [(1, "imports beyond the top package")]
+# rpg_tracker.domain.rules sits two packages deep: three dots is one step above the top.
+@pytest.mark.parametrize("source", ["from ... import x", "from .... import x"])
+def test_relative_import_above_the_top_package_is_refused(source: str) -> None:
+    assert violations(source, MODULE) == [(1, "imports beyond the top package")]
 
 
 @pytest.mark.small
@@ -188,3 +190,14 @@ def test_main_reports_a_file_that_is_not_utf8(
 
     assert main([str(tmp_path)]) == 2
     assert f"{tmp_path / 'latin1.py'}: 'utf-8' codec can't decode" in capsys.readouterr().err
+
+
+@pytest.mark.medium
+def test_main_reports_a_file_that_cannot_be_read(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # A directory named like a module: reading it fails with an OSError.
+    (tmp_path / "x.py").mkdir()
+
+    assert main([str(tmp_path)]) == 2
+    assert capsys.readouterr().err.startswith(f"{tmp_path / 'x.py'}: ")
