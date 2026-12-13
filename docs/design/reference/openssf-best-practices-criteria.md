@@ -446,11 +446,11 @@ text.
 ## Where this project departs from the subject
 
 None: the badge is a set of criteria, not a behaviour the project's code
-relies on. The foundation design (§ 8) decides which criteria the project
+relies on. The foundation design ([§ 8](../../superpowers/specs/2026-12-13-repo-foundation-design.md#8-the-practice-checklist)) decides which criteria the project
 meets now, which are designer's calls, and which it records as not met (a
 second maintainer and reviewer; signed releases, release notes and an
 upgrade path; a security review; reproducible builds). Obtaining the badge
-is a non-goal (§ 2).
+is a non-goal ([§ 2](../../superpowers/specs/2026-12-13-repo-foundation-design.md#2-goals-non-goals-anti-goals)).
 
 ## Not covered
 
