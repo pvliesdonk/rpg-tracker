@@ -6,12 +6,35 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from scripts.check_boundary import main, violations
+from scripts.check_boundary import BUILTINS_BY_NAME, BY_NAME, STORAGE, main, violations
 
 if TYPE_CHECKING:
     from pathlib import Path
 
 MODULE = "rpg_tracker.domain.rules"
+
+# The standard library modules the rule refuses, written out so that a name
+# dropped from the script's sets fails a case below.
+REFUSED_STANDARD_MODULES = [
+    # Storage, and the private modules under it.
+    "sqlite3",
+    "_sqlite3",
+    "dbm",
+    "_dbm",
+    "_gdbm",
+    "shelve",
+    # Modules that import or run code by name.
+    "builtins",
+    "code",
+    "codeop",
+    "importlib",
+    "pkgutil",
+    "runpy",
+    "timeit",
+    "zipimport",
+]
+
+REFUSED_BUILTINS = ["__import__", "compile", "eval", "exec"]
 
 
 @pytest.mark.small
@@ -48,18 +71,8 @@ def test_standard_library_and_domain_imports_pass(source: str) -> None:
         ("import starlette.requests", "starlette.requests"),
         # Not a dependency today: the allow list refuses it all the same.
         ("import sqlalchemy", "sqlalchemy"),
-        # The standard library's own database modules.
-        ("import sqlite3", "sqlite3"),
         ("from dbm import open", "dbm"),
-        ("import shelve", "shelve"),
-        ("import _sqlite3", "_sqlite3"),
-        # Modules that import a module named by a string.
-        ("import importlib", "importlib"),
         ("from importlib import import_module", "importlib"),
-        ("import runpy", "runpy"),
-        ("import builtins", "builtins"),
-        ("from pkgutil import resolve_name", "pkgutil"),
-        ("import timeit", "timeit"),
         # Another part of the application, such as the web layer.
         ("from rpg_tracker.api import schemas", "rpg_tracker.api"),
         ("from rpg_tracker import api", "rpg_tracker.api"),
@@ -69,6 +82,19 @@ def test_standard_library_and_domain_imports_pass(source: str) -> None:
 )
 def test_framework_and_other_imports_are_refused(source: str, refused: str) -> None:
     assert violations(source, MODULE) == [(1, f"imports {refused}")]
+
+
+@pytest.mark.small
+@pytest.mark.parametrize("name", REFUSED_STANDARD_MODULES)
+def test_standard_storage_and_by_name_modules_are_refused(name: str) -> None:
+    assert violations(f"import {name}", MODULE) == [(1, f"imports {name}")]
+
+
+@pytest.mark.small
+def test_every_refused_name_in_the_script_has_a_case() -> None:
+    # A name added to the script without a case above fails here.
+    assert sorted(STORAGE | BY_NAME) == sorted(REFUSED_STANDARD_MODULES)
+    assert sorted(BUILTINS_BY_NAME) == sorted(REFUSED_BUILTINS)
 
 
 @pytest.mark.small
@@ -98,17 +124,11 @@ def test_import_inside_a_function_or_type_checking_block_is_refused() -> None:
 
 
 @pytest.mark.small
-@pytest.mark.parametrize(
-    "source",
-    [
-        '__import__("fastapi")',
-        'exec("import fastapi")',
-        'eval("1")',
-        'compile("import fastapi", "", "exec")',
-    ],
-)
-def test_import_by_name_or_from_a_string_is_refused(source: str) -> None:
-    assert violations(source, MODULE) == [(1, "imports a module or runs code by name at run time")]
+@pytest.mark.parametrize("name", REFUSED_BUILTINS)
+def test_bare_call_of_a_builtin_by_name_is_refused(name: str) -> None:
+    assert violations(f'{name}("import fastapi")', MODULE) == [
+        (1, "imports a module or runs code by name at run time")
+    ]
 
 
 @pytest.mark.medium

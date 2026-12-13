@@ -30,18 +30,18 @@ DOMAIN = "rpg_tracker.domain"
 
 # Standard library modules that store data, and the private modules under
 # them: a database import all the same.
-_STORAGE = frozenset({"_dbm", "_gdbm", "_sqlite3", "dbm", "shelve", "sqlite3"})
+STORAGE = frozenset({"_dbm", "_gdbm", "_sqlite3", "dbm", "shelve", "sqlite3"})
 
 # Standard library modules whose purpose is to import a module named by a
 # string or to reach the builtins below by another route.
 # Incomplete by nature (#92).
-_BY_NAME = frozenset(
+BY_NAME = frozenset(
     {"builtins", "code", "codeop", "importlib", "pkgutil", "runpy", "timeit", "zipimport"}
 )
 
 # The builtins that import a module named by a string or run a string as code.
 # Only a bare call is refused: re.compile() is another function.
-_DYNAMIC = frozenset({"__import__", "compile", "eval", "exec"})
+BUILTINS_BY_NAME = frozenset({"__import__", "compile", "eval", "exec"})
 
 _RULE = "the domain imports no framework: only the standard library and other domain modules"
 
@@ -128,7 +128,7 @@ def _problem(node: ast.Import | ast.ImportFrom | ast.Call, package: str) -> str 
         if base is None:
             return "imports beyond the top package"
         refused = [] if _allowed(base) else _refused_from(base, node.names)
-    elif _called_name(node.func) in _DYNAMIC:
+    elif _called_name(node.func) in BUILTINS_BY_NAME:
         return "imports a module or runs code by name at run time"
     else:
         return None
@@ -163,7 +163,7 @@ def _allowed(name: str) -> bool:
     if name == DOMAIN or name.startswith(f"{DOMAIN}."):
         return True
     top = name.partition(".")[0]
-    return top in sys.stdlib_module_names and top not in _STORAGE | _BY_NAME
+    return top in sys.stdlib_module_names and top not in STORAGE | BY_NAME
 
 
 def _called_name(func: ast.expr) -> str | None:
