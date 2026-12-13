@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+# SPDX-License-Identifier: MIT
+
+name: Question
+description: >
+  Ask a question about using or running the notebook, or about working on
+  it. Keeps questions out of the bug and feature queues.
+title: "[Question]: "
+labels: ["question"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What I have already tried
+    validations:
+      required: false
