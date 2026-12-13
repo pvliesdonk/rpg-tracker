@@ -1,0 +1,168 @@
+# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+# SPDX-License-Identifier: MIT
+
+# Applies the repository's protection from its files, and checks that the
+# live state matches them:
+#   - .github/repository-settings.json: the merge settings (squash only, the
+#     pull request's title and description as the commit message);
+#   - .github/rulesets/*.json: the rulesets, upserted by name.
+#
+# The files own this state. A change made by hand in GitHub's settings is
+# reset by the next apply, and reported by the weekly check until then.
+# Rulesets that no file names are not changed or deleted, but the check
+# reports them. The skill repository-protection says how to change the rules.
+#
+# Triggers: a push to main that touches the files, this workflow or the check
+# script applies, checks and probes; workflow_dispatch does the same on
+# demand; the schedule only checks.
+#
+# Auth: the settings and the rulesets need `administration: write`, which
+# GITHUB_TOKEN cannot be given, so apply and check use RELEASE_TOKEN, a
+# repository admin's token. The check needs it too: GitHub shows a ruleset's
+# bypass list only to those who may edit it.
+name: Repository protection
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/repository-settings.json
+      - .github/rulesets/**
+      - .github/workflows/protection.yml
+      - scripts/check_protection.py
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 * * 1"
+
+# Two runs never apply at once.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  apply:
+    name: Apply settings and rulesets
+    if: ${{ github.event_name != 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Apply the repository settings
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh api -X PATCH "repos/${REPO}" \
+            --input .github/repository-settings.json >/dev/null
+          echo "Applied .github/repository-settings.json"
+
+      - name: Apply the rulesets
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          # Upsert by name: PUT onto the ruleset of the same name, POST when
+          # there is none. A PUT replaces the whole ruleset with the file.
+          # includes_parents=false keeps rulesets of an owner organisation out
+          # of the match: they must never receive a repository-level PUT.
+          existing=$(gh api \
+            "repos/${REPO}/rulesets?per_page=100&includes_parents=false")
+          for file in .github/rulesets/*.json; do
+            name=$(jq -r '.name' "$file")
+            id=$(jq -r --arg name "$name" \
+              'map(select(.name == $name)) | first | .id // empty' \
+              <<<"$existing")
+            if [ -n "$id" ]; then
+              echo "Updating ruleset '${name}' (id ${id}) from ${file}"
+              gh api -X PUT "repos/${REPO}/rulesets/${id}" \
+                --input "$file" >/dev/null
+            else
+              echo "Creating ruleset '${name}' from ${file}"
+              gh api -X POST "repos/${REPO}/rulesets" \
+                --input "$file" >/dev/null
+            fi
+          done
+
+  check:
+    name: Check live protection against the files
+    needs: apply
+    # Also on the schedule, where apply is skipped; never after a failed apply.
+    if: ${{ !cancelled() && (needs.apply.result == 'success' || needs.apply.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fetch the live settings and rulesets
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh api "repos/${REPO}" > "${RUNNER_TEMP}/live-settings.json"
+          # The list gives a summary of each ruleset; its rules and bypass
+          # list come only from the ruleset's own address.
+          ids=$(gh api \
+            "repos/${REPO}/rulesets?per_page=100&includes_parents=false" \
+            --jq '.[].id')
+          for id in $ids; do
+            gh api "repos/${REPO}/rulesets/${id}"
+          done | jq -s . > "${RUNNER_TEMP}/live-rulesets.json"
+
+      # The script uses the standard library only, so the runner's Python
+      # serves and nothing is installed.
+      - name: Compare them with the files
+        run: |
+          python3 -m scripts.check_protection \
+            --live-settings "${RUNNER_TEMP}/live-settings.json" \
+            --live-rulesets "${RUNNER_TEMP}/live-rulesets.json"
+
+  probe:
+    name: See a direct push to main refused
+    needs: check
+    if: ${{ github.event_name != 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # The one job that may write, and only to try a push the rules must
+    # refuse. GITHUB_TOKEN acts as the GitHub Actions app, which is not in
+    # the bypass list, so the rules hold for it as for any non-admin.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Push an empty commit to main and expect a refusal
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The token reaches git only for this step, through gh.
+          gh auth setup-git
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --allow-empty --quiet \
+            -m "chore: probe the branch rules; this commit must be refused"
+          # GH013 is GitHub's code for a push refused by a ruleset. Any other
+          # refusal (a race with a new commit on main, say) proves nothing.
+          # Should the push be accepted, main gains this empty commit; the
+          # job then fails, and the rules need mending before anything else.
+          if output=$(git push origin HEAD:refs/heads/main 2>&1); then
+            echo "$output"
+            echo "::error::A direct push to main was accepted: the branch rules are not in force."
+            exit 1
+          fi
+          echo "$output"
+          if ! grep -q "GH013" <<<"$output"; then
+            echo "::error::The push was refused, but not by a ruleset (no GH013)."
+            exit 1
+          fi
+          echo "A direct push to main was refused by the rulesets."

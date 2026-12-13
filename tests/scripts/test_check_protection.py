@@ -1,0 +1,217 @@
+# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+# SPDX-License-Identifier: MIT
+"""Tests of the script that compares live repository protection with its files."""
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from scripts.check_protection import Json, differences, evaluate, main
+
+ROOT = Path(__file__).resolve().parents[2]
+
+SETTINGS: Json = {"allow_squash_merge": True, "allow_merge_commit": False}
+
+RULESET: Json = {
+    "name": "protect-main",
+    "enforcement": "active",
+    "rules": [
+        {"type": "deletion"},
+        {
+            "type": "required_status_checks",
+            "parameters": {"required_status_checks": [{"context": "CI Success"}]},
+        },
+    ],
+}
+
+# As GitHub returns it: the same rules in another order, with fields of its own.
+LIVE_RULESET: Json = {
+    "id": 7,
+    "name": "protect-main",
+    "enforcement": "active",
+    "_links": {"self": {"href": "https://api.github.com/repos/o/r/rulesets/7"}},
+    "rules": [
+        {
+            "type": "required_status_checks",
+            "parameters": {
+                "required_status_checks": [{"context": "CI Success", "integration_id": None}]
+            },
+        },
+        {"type": "deletion"},
+    ],
+}
+
+NO_MATCH_FOR_THE_CHECK_RULE = (
+    'ruleset protect-main.rules: no live item matches {"type": "required_status_checks", '
+    '"parameters": {"required_status_checks": [{"context": "CI Success"}]}}'
+)
+
+LIVE_SETTINGS: Json = {"name": "r", "allow_squash_merge": True, "allow_merge_commit": False}
+
+
+@pytest.mark.small
+def test_live_state_with_extra_fields_and_another_order_matches() -> None:
+    assert evaluate(SETTINGS, [RULESET], LIVE_SETTINGS, [LIVE_RULESET]) == []
+
+
+@pytest.mark.small
+def test_a_setting_changed_by_hand_is_reported() -> None:
+    live: Json = {"allow_squash_merge": True, "allow_merge_commit": True}
+
+    assert evaluate(SETTINGS, [], live, []) == [
+        "settings.allow_merge_commit: expected false, found true"
+    ]
+
+
+@pytest.mark.small
+def test_a_missing_key_is_reported() -> None:
+    assert differences({"a": 1}, {}, "x") == ["x.a: missing, expected 1"]
+
+
+@pytest.mark.small
+def test_an_unapplied_ruleset_is_reported() -> None:
+    assert evaluate({}, [RULESET], {}, []) == ["ruleset protect-main: not applied"]
+
+
+@pytest.mark.small
+def test_a_live_ruleset_no_file_names_is_reported() -> None:
+    assert evaluate({}, [], {}, [LIVE_RULESET]) == [
+        "ruleset protect-main: live, but no file names it"
+    ]
+
+
+@pytest.mark.small
+def test_a_required_check_added_by_hand_is_reported() -> None:
+    live = json.loads(json.dumps(LIVE_RULESET))
+    live["rules"][0]["parameters"]["required_status_checks"].append({"context": "Other"})
+
+    assert evaluate({}, [RULESET], {}, [live]) == [
+        (
+            "ruleset protect-main.rules[required_status_checks].parameters.required_status_checks: "
+            'expected [{"context": "CI Success"}], '
+            'found [{"context": "CI Success", "integration_id": null}, {"context": "Other"}]'
+        )
+    ]
+
+
+@pytest.mark.small
+def test_a_rule_replaced_by_hand_is_reported() -> None:
+    live = json.loads(json.dumps(LIVE_RULESET))
+    live["rules"] = [{"type": "deletion"}, {"type": "non_fast_forward"}]
+
+    assert evaluate({}, [RULESET], {}, [live]) == [NO_MATCH_FOR_THE_CHECK_RULE]
+
+
+@pytest.mark.small
+@pytest.mark.parametrize(
+    ("expected", "live", "message"),
+    [
+        ({"a": 1}, [1], "x: expected an object, found [1]"),
+        ([1], {"a": 1}, 'x: expected a list, found {"a": 1}'),
+        ([1], [1, 2], "x: expected [1], found [1, 2]"),
+        ("active", "evaluate", 'x: expected "active", found "evaluate"'),
+        # Equal in Python, but not the same JSON value.
+        (False, 0, "x: expected false, found 0"),
+    ],
+)
+def test_a_value_of_another_shape_or_value_is_reported(
+    expected: Json, live: Json, message: str
+) -> None:
+    assert differences(expected, live, "x") == [message]
+
+
+@pytest.mark.small
+@pytest.mark.parametrize(
+    ("rulesets", "live", "kind", "error"),
+    [
+        ([{"target": "branch"}], [], TypeError, "a file ruleset has no name"),
+        ([RULESET, RULESET], [], ValueError, "two file rulesets are named protect-main"),
+        ([], {"name": "x"}, TypeError, "the live rulesets are not a list"),
+    ],
+)
+def test_rulesets_that_cannot_be_matched_by_name_are_refused(
+    rulesets: list[Json], live: Json, kind: type[Exception], error: str
+) -> None:
+    with pytest.raises(kind, match=error):
+        evaluate({}, rulesets, {}, live)
+
+
+def _write(directory: Path, live_settings: Json, live_rulesets: Json) -> list[str]:
+    """Write files and live state as the workflow does; return the script's arguments."""
+    (directory / "rulesets").mkdir()
+    (directory / "settings.json").write_text(json.dumps(SETTINGS), encoding="utf-8")
+    (directory / "rulesets" / "protect-main.json").write_text(json.dumps(RULESET), encoding="utf-8")
+    (directory / "live-settings.json").write_text(json.dumps(live_settings), encoding="utf-8")
+    (directory / "live-rulesets.json").write_text(json.dumps(live_rulesets), encoding="utf-8")
+    return [
+        "--settings",
+        str(directory / "settings.json"),
+        "--rulesets",
+        str(directory / "rulesets"),
+        "--live-settings",
+        str(directory / "live-settings.json"),
+        "--live-rulesets",
+        str(directory / "live-rulesets.json"),
+    ]
+
+
+@pytest.mark.medium
+def test_main_reads_the_files_and_passes_when_they_match(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(_write(tmp_path, LIVE_SETTINGS, [LIVE_RULESET])) == 0
+    assert capsys.readouterr().out == "The live settings and 1 ruleset(s) match the files.\n"
+
+
+@pytest.mark.medium
+def test_main_fails_and_names_each_difference(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(_write(tmp_path, {"allow_squash_merge": True}, [])) == 1
+    assert capsys.readouterr().err == (
+        "settings.allow_merge_commit: missing, expected false\nruleset protect-main: not applied\n"
+    )
+
+
+@pytest.mark.medium
+@pytest.mark.parametrize(
+    ("content", "error"),
+    [
+        (None, "No such file or directory"),
+        (b"{", "not JSON"),
+        (b"\xff", "not JSON"),
+        (b'{"name": "x"}', "the live rulesets are not a list"),
+    ],
+)
+def test_main_reports_a_file_it_cannot_use(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], content: bytes | None, error: str
+) -> None:
+    arguments = _write(tmp_path, LIVE_SETTINGS, [])
+    live_rulesets = tmp_path / "live-rulesets.json"
+    if content is None:
+        live_rulesets.unlink()
+    else:
+        live_rulesets.write_bytes(content)
+
+    assert main(arguments) == 2
+    assert error in capsys.readouterr().err
+
+
+@pytest.mark.medium
+def test_every_required_check_is_the_name_of_a_job_in_ci() -> None:
+    # A required check that no job reports blocks every merge, and the check
+    # is named by the job's `name:`, so a renamed job must fail here.
+    ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    job_names = set(re.findall(r"^    name: (.+)$", ci, flags=re.MULTILINE))
+    required = [
+        check["context"]
+        for path in (ROOT / ".github/rulesets").glob("*.json")
+        for rule in json.loads(path.read_text(encoding="utf-8"))["rules"]
+        if rule["type"] == "required_status_checks"
+        for check in rule["parameters"]["required_status_checks"]
+    ]
+
+    assert required == ["CI Success"]
+    assert set(required) <= job_names
