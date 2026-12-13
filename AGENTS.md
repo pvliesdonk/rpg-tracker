@@ -18,6 +18,10 @@ The roadmap index is `docs/design/roadmap.md`; milestones are in this repository
 - For every item you leave out of a change (a review finding, a follow-up, a known gap), either do it in that change or file an issue for it in the milestone it belongs to before you open the pull request, and write the issue number wherever the item is listed. An item listed as deferred without an issue number counts as skipped.
 - Start every source file with the two header lines, in the file's comment syntax: `SPDX-FileCopyrightText: <year> Peter van Liesdonk` and `SPDX-License-Identifier: MIT`.
 - Write commit subjects as Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `build:`, `ci:`, `refactor:`, `chore:`) and sign off every commit with `git commit -s`.
+- Pull requests are squash-merged: write a pull request's title as a Conventional Commit subject and its description so that it reads as the commit message on `main`.
+- When a pull request builds on another open one, create both with `gh stack` (`gh stack init --base main <lower> <upper>`, then `gh stack submit --auto`) and run `gh stack sync` after the lower one merges. Never branch one pull request off another by hand: its history breaks when the lower one is squash-merged.
+- Only the owner marks a pull request ready for review, approves it and merges it. Open a pull request as a draft; when its checks and its review are done, tell the owner in the first line of your reply: its number, what it waits on, and the order to merge in when there are several.
+- Record a rule the owner gives for this project in this file, in the change at hand or in a pull request of its own. An agent's own memory stays on one machine and is lost when work resumes elsewhere.
 - Code under `src/rpg_tracker/domain/` imports the standard library and other domain modules only: no FastAPI, Pydantic or database imports.
 - Code under `client/src/lib/domain/` imports other domain modules only: no Svelte, no SvelteKit, no browser-only API.
 - Take every text a user reads from `client/messages/en.json` (`m.some_message()`), never from a literal in a component.
