@@ -35,3 +35,11 @@ async def test_api_description_names_the_version_route(client: httpx2.AsyncClien
     response = await client.get("/api/openapi.json")
     assert response.status_code == 200
     assert "/api/version" in response.json()["paths"]
+
+
+async def test_a_trailing_slash_is_a_json_404_not_a_redirect(client: httpx2.AsyncClient) -> None:
+    # A redirect under /api is how an expired login will look to the client,
+    # so the application itself never answers with one.
+    response = await client.get("/api/version/")
+    assert response.status_code == 404
+    assert response.headers["content-type"] == "application/json"

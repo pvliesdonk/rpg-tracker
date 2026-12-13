@@ -25,6 +25,13 @@ def create_app() -> FastAPI:
         openapi_url="/api/openapi.json",
         docs_url="/api/docs",
         redoc_url=None,
+        # FastAPI would otherwise register this helper page at /docs/…,
+        # outside /api; nothing here signs in through the interactive page.
+        swagger_ui_oauth2_redirect_url=None,
+        # A path that differs only by a trailing slash is unknown, not
+        # redirected: a redirect under /api is how an expired login will
+        # look to the client.
+        redirect_slashes=False,
     )
 
     @app.get("/api/version")
