@@ -89,12 +89,20 @@ _VITEST_PIN_RE = re.compile(r"^(?P<file>client/[^:\s]+\.test\.(?:ts|js))::(?P<na
 _VITEST_NAME_SEPARATOR = " > "
 # The callee of a Vitest title: describe, suite, it or test, with modifiers
 # such as `.skip` or `.each`, and the arguments of `.each(...)` before the
-# call that takes the title. `.each`'s arguments may nest one level of
-# brackets inside the parentheses, as in `it.each([[1, 2], [3, 4]])`.
+# call that takes the title. `.each`'s arguments may hold one level of
+# parentheses and any brackets, as in `it.each([[1, 2], [3, 4]])`.
 # What `_call_end` steps over: comments, string and template literals (with
 # their escapes), and the parentheses it counts.
 _JS_TOKEN_RE = re.compile(
     r"//[^\n]*|/\*.*?\*/|'(?:[^'\\\n]|\\.)*'|\"(?:[^\"\\\n]|\\.)*\"|`(?:[^`\\]|\\.)*`|[()]",
+    re.DOTALL,
+)
+# Comments, blanked out before titles are looked for, so that a commented-out
+# test is not found. String literals are matched first, so that `//` inside a
+# string is not taken for a comment.
+_JS_COMMENT_RE = re.compile(
+    r"(?P<string>'(?:[^'\\\n]|\\.)*'|\"(?:[^\"\\\n]|\\.)*\"|`(?:[^`\\]|\\.)*`)"
+    r"|//[^\n]*|/\*.*?\*/",
     re.DOTALL,
 )
 _TEST_CALL_RE = re.compile(
@@ -491,6 +499,7 @@ def _first_problem(source: str, titles: list[str]) -> tuple[int, bool] | None:
     or block inside the ``outer`` block. The result is the title's index and
     whether it was found but skipped (``.skip``, ``.skipIf``, ``.todo``).
     """
+    source = _JS_COMMENT_RE.sub(lambda m: m.group("string") or " " * len(m.group()), source)
     start, end = 0, len(source)
     for index, title in enumerate(titles):
         match = _title_call(title).search(source, start, end)
@@ -549,7 +558,11 @@ def _defined(source: str, parts: list[str]) -> str:
         classes = [n for n in body if isinstance(n, ast.ClassDef) and n.name == part]
         if not classes:
             return "missing"
-        skipped = skipped or _skips(classes[0].decorator_list)
+        skipped = (
+            skipped
+            or _skips(classes[0].decorator_list)
+            or any(_skips_module(n) for n in classes[0].body)
+        )
         body = classes[0].body
     functions = [
         n
@@ -562,26 +575,37 @@ def _defined(source: str, parts: list[str]) -> str:
 
 
 def _skips(marks: list[ast.expr]) -> bool:
-    """Tell whether one of ``marks`` is ``pytest.mark.skip`` or ``skipif``, called or not."""
+    """Tell whether one of ``marks`` is ``pytest.mark.skip`` or ``skipif``, called or not.
+
+    ``mark.skip``, after ``from pytest import mark``, counts too.
+    """
     for mark in marks:
         target = mark.func if isinstance(mark, ast.Call) else mark
         if (
             isinstance(target, ast.Attribute)
             and target.attr in {"skip", "skipif"}
-            and isinstance(target.value, ast.Attribute)
-            and target.value.attr == "mark"
+            and (
+                (isinstance(target.value, ast.Attribute) and target.value.attr == "mark")
+                or (isinstance(target.value, ast.Name) and target.value.id == "mark")
+            )
         ):
             return True
     return False
 
 
 def _skips_module(statement: ast.stmt) -> bool:
-    """Tell whether ``statement`` sets ``pytestmark`` to a skip mark, or a list holding one."""
-    if not isinstance(statement, ast.Assign) or not any(
-        isinstance(t, ast.Name) and t.id == "pytestmark" for t in statement.targets
-    ):
+    """Tell whether ``statement`` sets ``pytestmark`` to a skip mark, or a list holding one.
+
+    Used for a module's and a class's body; an annotated assignment counts.
+    """
+    if isinstance(statement, ast.Assign):
+        targets, value = statement.targets, statement.value
+    elif isinstance(statement, ast.AnnAssign) and statement.value is not None:
+        targets, value = [statement.target], statement.value
+    else:
         return False
-    value = statement.value
+    if not any(isinstance(t, ast.Name) and t.id == "pytestmark" for t in targets):
+        return False
     return _skips(list(value.elts) if isinstance(value, ast.List | ast.Tuple) else [value])
 
 

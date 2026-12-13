@@ -56,7 +56,7 @@ and where; the foundation design's section 8 decides which it aims for.
   3 shown on the all-levels page.
 - Depended on by: the criteria map in `docs/contribute/` (#34);
   `docs/superpowers/specs/2026-12-13-repo-foundation-design.md` § 8.
-- Size: about 45 KB, above the skill's 25 KB. Kept whole on purpose: it has
+- Size: about 47 KB, above the skill's 25 KB. Kept whole on purpose: it has
   one consumer, the criteria map, which judges each criterion against its
   exact words, and a criterion that tightens from one level to the next
   should be read beside its earlier form.

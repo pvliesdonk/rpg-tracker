@@ -414,6 +414,16 @@ def test_skipped_if():
 class TestSkipped:
     def test_inside(self):
         pass
+
+class TestMarkedInside:
+    pytestmark = pytest.mark.skip
+
+    def test_inside(self):
+        pass
+
+@mark.skip
+def test_bare_mark():
+    pass
 """
 
 PYTEST_SKIPPED_MODULES = {
@@ -422,6 +432,10 @@ PYTEST_SKIPPED_MODULES = {
         "pytestmark = [pytest.mark.small, pytest.mark.skipif(True, reason='x')]\n"
         "def test_top():\n    pass\n"
     ),
+    "test_skip_annotated.py": (
+        "pytestmark: list = [pytest.mark.skip]\ndef test_top():\n    pass\n"
+    ),
+    "test_annotated_only.py": "pytestmark: list\ndef test_top():\n    pass\n",
     "test_marked.py": "pytestmark = pytest.mark.small\nother = 1\ndef test_top():\n    pass\n",
 }
 
@@ -437,6 +451,9 @@ const note = 'not a title';
 expect(note).toBe('only asserted');
 test.each([[1, 2], [3, 4]])('adds %i and %i', () => {});
 it.skip('skipped', () => {});
+// it('commented out', () => {});
+/* it('block commented', () => {}); */
+it('a // b', () => {});
 it.todo('to do');
 test.skipIf(true)('skipped if', () => {});
 describe.skip('skipped block', () => {
@@ -485,6 +502,8 @@ def repo(tmp_path: Path) -> Path:
         "client/src/purse.test.ts::unclosed > inside",
         "tests/test_x.py::TestGroup::test_marked",
         "tests/test_marked.py::test_top",
+        "tests/test_annotated_only.py::test_top",
+        "client/src/purse.test.ts::a // b",
     ],
 )
 def test_a_pin_to_an_existing_test_holds(repo: Path, pin: str) -> None:
@@ -522,6 +541,11 @@ def test_a_pin_to_an_existing_test_holds(repo: Path, pin: str) -> None:
         ("tests/test_x.py::test_skipped_if", "which is marked to be skipped in"),
         ("tests/test_x.py::TestSkipped::test_inside", "which is marked to be skipped in"),
         ("tests/test_skip_one.py::test_top", "which is marked to be skipped in"),
+        ("tests/test_skip_annotated.py::test_top", "which is marked to be skipped in"),
+        ("tests/test_x.py::TestMarkedInside::test_inside", "which is marked to be skipped in"),
+        ("tests/test_x.py::test_bare_mark", "which is marked to be skipped in"),
+        ("client/src/purse.test.ts::commented out", "names 'commented out', which is not the"),
+        ("client/src/purse.test.ts::block commented", "names 'block commented', which is"),
         ("tests/test_skip_list.py::test_top", "which is marked to be skipped in"),
         ("client/src/gone.test.ts::purse", "names client/src/gone.test.ts, which does not exist"),
         ("client/../out.test.ts::purse", "resolves outside client/"),
