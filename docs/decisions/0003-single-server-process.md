@@ -10,7 +10,7 @@ The product spec (`docs/superpowers/specs/2026-12-12-party-notebook-design.md`, 
 
 The foundation design's section 13 states the constraint that follows: "Live updates held in the server's memory mean one server process. Fine for six people; to be recorded as a decision rather than left as an accident."
 
-The roadmap records it the same way, under Live between devices: "Live updates held in the server's memory mean one server process. Recorded as a decision in the foundation; not knowing more changes nothing now."
+The roadmap records it the same way, under Live between devices: "Live updates held in the server's memory mean one server process. Recorded as a decision in the foundation […]; not knowing more changes nothing now."
 
 ## Options considered
 
@@ -28,5 +28,5 @@ The notebook runs as one server process, in one container. State that must reach
 - No horizontal scaling. The notebook serves one group; a second group runs its own.
 - A restart drops every live connection and whatever was held in memory. Clients reconnect and catch up; how they catch up is open, and research issue #13 asks whether change history and the live-update stream are one mechanism or two.
 - One process is one point of failure (threat model, T5). For this group that is accepted; the operator restarts it.
-- The server must not be started with several workers (`uvicorn --workers N`, or several replicas in compose). The image and its compose example (#20) start exactly one.
+- The server must not be started with several workers (`uvicorn --workers N`, or several replicas in compose). The image and its compose example must start exactly one (noted on #20).
 - Revisit if the notebook is offered to more than one group per install, or if #13's answer puts live updates in the database, which would remove the reason for this constraint.

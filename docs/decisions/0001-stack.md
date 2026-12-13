@@ -39,4 +39,4 @@ Approach A. From the design's section 5, the owner's decisions: "The stack in 4A
 - The OpenAPI document is the contract. An API change shows up in review as a diff of the generated client, and CI fails when the committed client does not match the server (#18).
 - Because the client is static files, it can be wrapped in a native shell later without a rewrite; the design's section 12 lists the three constraints that keep that possible, and they cost nothing now.
 - The client does all rendering, so its domain rules live in a module free of Svelte and browser APIs (`client/src/lib/domain/`), matching the server's `rpg_tracker.domain`.
-- The product spec's section 12 named Svelte with Vite; this record supersedes that line, as the spec's header says.
+- The product spec's section 12 named Svelte with Vite; the foundation design superseded that line, as the spec's header says, and this record carries the decision.

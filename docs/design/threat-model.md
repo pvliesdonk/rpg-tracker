@@ -8,7 +8,7 @@ Where this page describes the notebook as it is meant to run, it quotes the prod
 
 **Today.** Nothing is released and there is nothing to use. The server stores nothing, has no login, and answers anyone who can reach it with its name, its version and a description of its API. Do not run it where anyone you do not trust can reach it; there is no reason to run it anywhere but on your own machine.
 
-**Intended, once the group uses it** (product spec, sections 3 and 10):
+**Intended, once the group uses it** (product spec, sections 3, 6, 7, 10 and 11):
 
 You can expect:
 
@@ -32,7 +32,7 @@ You cannot expect:
 | Pictures from the table | none exist | may show faces and places; uploads from phones carry location data |
 | Who is in the group | none | usernames from the proxy, mapped to a roster |
 | The code and what is built from it | the repository on GitHub, CI runs, the dependencies both sides install | the same, plus a published image |
-| Secrets of the repository | `CLAUDE_CODE_OAUTH_TOKEN`, used by the two Claude workflows | also the SonarQube and Renovate tokens (#24, #28) |
+| Secrets of the repository | `CLAUDE_CODE_OAUTH_TOKEN`, used by the two Claude workflows | also the SonarQube token (#24) and Renovate's token or app access (#28) |
 | The owner's GitHub account | agents post and push under it | the same |
 
 ## Trust boundaries
@@ -50,18 +50,18 @@ Each row names the boundary, the threat, what stands against it today, and what 
 
 | # | Boundary | Threat | Today | Open |
 |---|---|---|---|---|
-| T1 | 1 | Anyone who reaches the server reads `/api/version`, `/api/openapi.json` and `/api/docs` without a login | Accepted: the slice holds no data, and the repository and its versions are public | Login arrives with Running at home; whether `/api/docs` is served at all, and to whom: #42 |
+| T1 | 1 | Anyone who reaches the server reads `/api/version`, `/api/openapi.json` and `/api/docs` without a login | Accepted: the slice holds no data, and the repository and its versions are public | Login arrives with Running at home (#2); whether `/api/docs` is served at all, and to whom: #42 |
 | T2 | 3 | A script loaded by `/api/docs` from an outside host is changed or the host is taken over. Once the client is served from the same origin (#20) and users have a login session, such a script runs with the user's access | Nothing: the page uses FastAPI's default asset addresses, which load the latest 5.x release from the CDN without integrity checks | #42 |
-| T3 | 1, 2 | Spoofing: a request claims a user it is not | No users exist | *Intended*: the header is believed only from the proxy's addresses, a request without it gets 401, and API tests cover both modes (product spec, sections 10 and 12). Built with Running at home |
+| T3 | 1, 2 | Spoofing: a request claims a user it is not | No users exist | *Intended*: the header is believed only from the proxy's addresses, a request without it gets 401, and API tests cover both modes (product spec, sections 10 and 12). Built with Running at home (#2) |
 | T4 | 1 | Malformed or hostile input reaches a rule that assumes it is valid | The design rule below; Pydantic schemas describe every response; the domain functions refuse values outside their domain (`purseTotals` raises on an amount or total that is not an exact whole number) | Tests generated from the API description send generated input to every endpoint: #22 |
 | T5 | 1 | Denial of service: one client exhausts the single process | Nothing beyond the proxy, which does not exist yet | Accepted for a group of six by decision [0003](../decisions/0003-single-server-process.md); revisited if the notebook is offered beyond one group |
-| T6 | 4 | A pull request changes CI to read secrets or to write to the repository | Workflows get `contents: read` by default; runs for pull requests from forks get no secrets | Branch rules requiring a pull request and `CI Success` on `main`: #29. Workflow permissions scored by OpenSSF Scorecard: #25 |
+| T6 | 4 | A pull request changes CI to read secrets or to write to the repository | Each workflow sets `contents: read` at its top, and the two Claude jobs add only `id-token: write` and read scopes; runs for pull requests from forks get no secrets | Branch rules requiring a pull request and `CI Success` on `main`: #29. Workflow permissions scored by OpenSSF Scorecard: #25 |
 | T7 | 4 | A secret is committed | Nothing automatic | Secret scan: #25 |
 | T8 | 5 | A dependency, or a new version of one, is malicious or has a known vulnerability | Lockfiles on both sides; CI installs exactly them (`UV_LOCKED=1`, `npm ci`); actions are pinned by commit hash | Dependency audit on both sides and CodeQL: #25. Updates through Renovate, where a person merges major versions: #28 |
-| T9 | 6 | Text in an issue or pull request steers an agent into an action the owner did not want (prompt injection) | The mention workflow (`claude.yml`) starts only for the owner, members and collaborators; the review workflow only for a pull request from a branch of this repository, not from a fork. Only the owner marks a pull request ready, approves and merges it (`AGENTS.md`), and every agent post carries a footer saying it is not the owner's decision | Claude writes to the repository as the Claude GitHub App, whose rights are set where the app is installed, not by the workflows; branch rules on `main` (#29) bound what any push can reach |
+| T9 | 6 | Text in an issue or pull request steers an agent into an action the owner did not want (prompt injection) | The mention workflow (`claude.yml`) starts only for the owner, members and collaborators; the review workflow only for a pull request from a branch of this repository, not from a fork. Only the owner marks a pull request ready, approves and merges it (`AGENTS.md`), and posts an agent makes under the owner's account end with an agent-authored footer (a practice, not checked; written down in `CONTRIBUTING.md` by #34). When Claude reviews a pull request, its prompt tells it to treat the pull request's content as material, never as instructions | Claude writes to the repository as the Claude GitHub App, whose rights are set where the app is installed, not by the workflows; branch rules on `main` (#29) bound what any push can reach. A stranger's comment in a thread the owner calls Claude into is still read: #65 |
 | T10 | 2 | The app's port is published past the proxy, so anyone can send the trusted header | | *Intended*: the compose example shows the port unpublished (product spec, section 12). Image and compose example: #20 |
 
-Threats that arrive with later milestones and are written down when they are built: a picture that attacks the decoder, or leaks location data (Pictures); a wrong edit or delete that cannot be undone, and a backup that cannot be restored (Nothing is lost); a device that looks connected after its login expired (Live between devices).
+Threats that arrive with later milestones and are written down when they are built: a picture that attacks the decoder, or leaks location data (Pictures, #7); a wrong edit or delete that cannot be undone, and a backup that cannot be restored (Nothing is lost, #4); a device that looks connected after its login expired (Live between devices, #5).
 
 ## Design rules
 
@@ -71,5 +71,5 @@ Threats that arrive with later milestones and are written down when they are bui
 
 ## Not yet done
 
-- No security review has been done. One is planned before the first release; who performs it is an unknown of that milestone ([roadmap](roadmap.md), First release).
+- No security review has been done. One is planned before the first release; who performs it is an unknown of that milestone ([roadmap](roadmap.md), First release, #11).
 - `SECURITY.md`, with how to report a vulnerability privately: #34.
