@@ -47,12 +47,15 @@ types-server: ## Check the server's types
 types-client: ## Check the client's types
 	cd client && npm run check
 
-.PHONY: test
-test: ## Run the tests with coverage
+.PHONY: test test-server test-client
+test: test-server test-client ## Run the tests of both sides
+test-server: ## Run the server's tests with coverage
 	uv run pytest --cov --cov-report=term-missing --cov-report=xml
+test-client: ## Run the client's tests
+	cd client && npm test
 
 .PHONY: coverage
-coverage: test ## Hold the coverage floors: statements, branches and changed lines
+coverage: test-server ## Hold the coverage floors: statements, branches and changed lines
 	@# One recipe line, so that a missed total floor does not stop the
 	@# changed-line check from running and naming its own failure.
 	@total=0; changed=0; \

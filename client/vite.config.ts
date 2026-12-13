@@ -26,5 +26,22 @@ export default defineConfig({
 			strategy: ['baseLocale'],
 			emitTsDeclarations: true
 		})
-	]
+	],
+	test: {
+		include: ['src/**/*.test.ts'],
+		environment: 'node',
+		// Every test carries one size, as a tag. A tag that is not listed here
+		// fails the file (strictTags).
+		tags: [
+			{ name: 'small', description: 'One process, one thread: no sleep, subprocess, socket.' },
+			{ name: 'medium', description: 'One machine: threads, subprocesses, localhost, files.' },
+			{ name: 'large', description: 'A browser, or anything beyond one machine.' }
+		],
+		strictTags: true,
+		// Random order of files and of tests; the seed is printed with each run.
+		sequence: { shuffle: true },
+		// Bounds a hang, not speed.
+		testTimeout: 300_000,
+		expect: { requireAssertions: true }
+	}
 });

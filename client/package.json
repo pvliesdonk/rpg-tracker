@@ -17,7 +17,9 @@
 		"generate": "svelte-kit sync && paraglide-js compile --project ./project.inlang --outdir ./src/lib/paraglide --strategy baseLocale --silent",
 		"format": "prettier --write .",
 		"lint": "npm run generate && prettier --check . && eslint --max-warnings=0 .",
-		"check": "npm run generate && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
+		"check": "npm run generate && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+		"test": "vitest run",
+		"test:small": "vitest run --tags-filter=small"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
