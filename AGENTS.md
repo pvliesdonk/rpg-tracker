@@ -20,7 +20,8 @@ The roadmap index is `docs/design/roadmap.md`; milestones are in this repository
 - Write commit subjects as Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `build:`, `ci:`, `refactor:`, `chore:`) and sign off every commit with `git commit -s`.
 - Pull requests are squash-merged: write a pull request's title as a Conventional Commit subject and its description so that it reads as the commit message on `main`.
 - When a pull request builds on another open one, create both with `gh stack` (`gh stack init --base main <lower> <upper>`, then `gh stack submit --auto`) and run `gh stack sync` after the lower one merges. Never branch one pull request off another by hand: its history breaks when the lower one is squash-merged.
-- Only the owner marks a pull request ready for review, approves it and merges it. Open a pull request as a draft; when its checks and its review are done, tell the owner in the first line of your reply: its number, what it waits on, and the order to merge in when there are several.
+- Only the owner marks a pull request ready for review, approves it and merges it. Open a pull request as a draft; when its checks are green and your own review of it is done, tell the owner in the first line of your reply: its number, what it waits on, and the order to merge in when there are several.
+- Claude reviews a pull request when the owner marks it ready for review, and again when the owner comments `@claude review` on it; a push starts no review. Keep the text `@claude` out of an issue, a comment and a review unless you mean to call Claude: a workflow run starts on it, also inside a longer word.
 - Record a rule the owner gives for this project in this file, in the change at hand or in a pull request of its own. An agent's own memory stays on one machine and is lost when work resumes elsewhere.
 - Code under `src/rpg_tracker/domain/` imports the standard library and other domain modules only: no FastAPI, Pydantic or database imports.
 - Code under `client/src/lib/domain/` imports other domain modules only: no Svelte, no SvelteKit, no browser-only API.
@@ -29,6 +30,17 @@ The roadmap index is `docs/design/roadmap.md`; milestones are in this repository
 - Import a module under `client/src/lib/` as `#lib/...` with the file extension (`#lib/domain/purse.ts`), never as `$lib/...`; a file in the same directory may be imported relatively.
 - After changing the client's dependencies, run `npm install` in `client/` and commit `package-lock.json`.
 - Silence a lint or type finding on the one line or file that needs it, with the reason in a comment beside it.
+
+## Review
+
+For Claude's review of a pull request (`.github/workflows/claude-code-review.yml` and `claude.yml`):
+
+- Run no test, build or gate. CI has run them, and a second run gives the same result. Read CI's result for the commit you review: the run of the workflow `CI` on that commit, the latest one that was not cancelled. Runs of other workflows do not count.
+- Report a finding only when it is worth a change in this pull request or an issue of its own, and say which: "fix here", or "fix here or track in an issue". Leave out what is worth neither. "Worth considering in a follow-up" is not a finding.
+- An item that the change, its description or a comment leaves for later is left out unless an issue tracks it and the issue's number stands where the item is listed. Report every one that is not.
+- Open the report with the commit you reviewed and one of two verdicts:
+  - `Ready to merge`: that CI run succeeded, the review posted no finding, and nothing is left out without an issue.
+  - `Actions required`: followed by the actions as a numbered list, each with its place (`file:line`) and what to do. Every finding posted on a line is an action, and so is a CI run that failed, has not finished or does not exist.
 
 ## Testing
 
