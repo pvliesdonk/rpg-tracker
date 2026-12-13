@@ -40,7 +40,10 @@ jobs:
         with:
           token: ${{ secrets.RELEASE_TOKEN }}
           # The Renovate release, exact: `make check-renovate` validates
-          # renovate.json5 with the same one. Renovate updates this line.
+          # renovate.json5 with the same one. Renovate updates this line
+          # without an annotation: its github-actions manager reads this
+          # input of renovatebot/github-action as the image
+          # ghcr.io/renovatebot/renovate.
           renovate-version: 45.32.2
         env:
           RENOVATE_REPOSITORIES: ${{ github.repository }}
