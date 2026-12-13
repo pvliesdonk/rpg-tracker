@@ -34,8 +34,12 @@ test: ## Run the tests with coverage
 
 .PHONY: coverage
 coverage: test ## Hold the coverage floors: statements, branches and changed lines
-	uv run python -m scripts.check_coverage coverage.xml --min-lines 90 --min-branches 80
-	uv run diff-cover coverage.xml --compare-branch=origin/main --fail-under=90
+	@# One recipe line, so that a missed total floor does not stop the
+	@# changed-line check from running and naming its own failure.
+	@total=0; changed=0; \
+	uv run python -m scripts.check_coverage coverage.xml --min-lines 90 --min-branches 80 || total=$$?; \
+	uv run diff-cover coverage.xml --compare-branch=origin/main --fail-under=90 || changed=$$?; \
+	[ $$total -eq 0 ] && [ $$changed -eq 0 ]
 
 .PHONY: check
 check: lint types coverage ## Run every gate

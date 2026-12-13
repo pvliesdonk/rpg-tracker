@@ -33,7 +33,7 @@ The roadmap index is `docs/design/roadmap.md`; milestones are in this repository
 - Timeout: 300 s per test.
 - Quarantine: not adopted; no scheduled run exists yet.
 - Property tests: not adopted yet.
-- Coverage: 90 % of statements and 80 % of branches (`scripts/check_coverage.py`), 90 % of both combined (`fail_under` in `pyproject.toml`), 90 % of lines changed against `origin/main` (diff-cover). `make coverage` runs all three.
+- Coverage: 90 % of statements and 80 % of branches (`scripts/check_coverage.py`), 90 % of lines changed against `origin/main` (diff-cover). `make coverage` holds all three; `make test` alone holds none.
 - CI: expected to run `make check` on pull requests; not yet wired (#23).
 - Test-practice plugin assets: version 1.0.0 in `tests/support/`, copied unchanged and excluded from Ruff.
 - Known exceptions: none.

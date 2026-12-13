@@ -109,11 +109,9 @@ source_pkgs = ["rpg_tracker", "scripts"]
 relative_files = true
 
 [tool.coverage.report]
-# A floor on lines and branches combined. scripts/check_coverage.py holds the
-# separate statement and branch floors.
-fail_under = 90
-# Without this the total is rounded to a whole number first, and 89.5 passes.
-precision = 2
+# No fail_under here: it is one figure for statements and branches pooled,
+# which asks more of branches than the design's floor. `make coverage` holds
+# the floors: statements and branches each on its own, and changed lines.
 show_missing = true
 exclude_also = [
     "if TYPE_CHECKING:",
