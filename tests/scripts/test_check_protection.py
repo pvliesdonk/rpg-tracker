@@ -255,7 +255,7 @@ def test_every_step_of_the_protection_workflow_fails_on_a_failed_pipe() -> None:
     )
     default = workflow.get("defaults", {}).get("run", {}).get("shell")
     shells = [
-        step.get("shell", default)
+        step.get("shell", job.get("defaults", {}).get("run", {}).get("shell", default))
         for job in workflow["jobs"].values()
         for step in job["steps"]
         if "run" in step
