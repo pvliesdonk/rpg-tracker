@@ -14,7 +14,7 @@ description: >-
 
 Never change protection in GitHub's settings: the next apply resets it, and the weekly check fails until then. Change the files. A ruleset with a name no file has is left in place by the apply and reported by the check; delete it by hand or give it a file.
 
-The check compares only the keys a file sets, so write every parameter of a rule out in the file: a parameter left out is whatever GitHub defaults it to, and a change made to it by hand goes unseen. The one left out is a required check's `integration_id` (which app must report it): an app pinned there by hand is not seen.
+The check compares only the keys a file sets, so write every parameter of a rule out in the file: a parameter left out is whatever GitHub defaults it to, and a change made to it by hand goes unseen. The one left out is a required check's `integration_id` (which app must report it): an app pinned there by hand is not seen (#95).
 
 ## Who bypasses
 
