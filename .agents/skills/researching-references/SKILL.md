@@ -95,6 +95,8 @@ missing.
 **Checked:** a timestamp is a calendar date (`YYYY-MM-DD`, read as the start
 of that day in UTC) or an RFC 3339 date-time with an offset
 (`2026-12-13T14:30:00+01:00`); a date-time without an offset is refused.
+Timestamps are read as written: quoted or not reads the same, and a
+`!!timestamp` tag is refused.
 
 The summary line `make references` prints for each page gives its trust
 tier. Only a `verified` entry whose `at` is no earlier than `generated.at`
@@ -111,22 +113,23 @@ possible. Each carries a marker that says how you know:
 | `[source: id]` | `id` is the `id` of an entry in the page's `sources`. | Read in that source on its `accessed` date. Quote or paraphrase closely, and give the section. |
 | `[observed: how]` | `how` is not empty; a bare `[observed]` is a finding. | The documentation was silent or vague, so you reproduced the behaviour: name the fixture, script or command, and the version you saw it on. |
 | `[unverified]`, `[unverified: why]` | Recognised; nothing to check. | From memory or a secondary source, not confirmed. Allowed, but a debt the next reader must see: say what would verify it. |
-| `[pins: tests/<path>/test_<file>.py::test_<name>]` | Names a function `test_*` defined at the top level of a `test_*.py` file under `tests/`, and that function exists. Separate several pins with commas. | A test in this repository asserts that the project honours the claim. |
+| `[pins: tests/<path>/test_<file>.py::test_<name>]` | Names a function `test_*` defined at the top level of a `test_*.py` file under `tests/`, and that function exists. Separate several pins with commas. Anything else is a finding: a test method in a class (`TestX::test_y`), a file not named `test_*.py`, a file outside `tests/`, and a client (Vitest) test, whose pins come with #98. | A test in this repository asserts that the project honours the claim. |
 
 **Checked**, about where markers are read: a marker inside a fenced code
 block, a code span or an HTML comment is not read. Neither is a marker
 followed by `(` or by a bracketed label that is no marker (a link), nor a
 marker without an argument that starts a line and is followed by `:` (a link
-definition). So write examples of markers in code spans, as this skill does.
+definition). Whichever of a fence, a comment or a code span opens first runs
+to its end; a fence or a comment that is not closed runs to the end of the
+page and hides every marker after it. A code span stays within its
+paragraph. So write examples of markers in code spans, as this skill does,
+and close every fence and comment.
 
 **Not checked:**
 
 - That every claim carries a marker, or that a page has any claim at all.
   Practice: every claim does.
 - Whether a pinned test is skipped. Practice: pin only a test that runs.
-- A test method in a class (`TestX::test_y`), a test in a file not named
-  `test_*.py`, and a client (Vitest) test cannot be pinned; client-test pins
-  come with #98.
 
 Practice: a claim the code depends on gets a pin. If no test exists, write
 one in the same change, or mark the claim `[unverified: why]`.
