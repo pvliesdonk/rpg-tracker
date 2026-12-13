@@ -124,7 +124,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version-file: client/.node-version
-      - run: make install
+      # Not `make install`, which also installs the git hooks.
+      - run: make install-server install-client
       - run: make coverage-client
       # For the sonar job: SonarQube Cloud reads the client's coverage as
       # LCOV, not as the Cobertura report the changed-line floor reads.

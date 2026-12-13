@@ -89,8 +89,9 @@ or a refinement has decided it is.
 
 1. Branch from the latest `origin/main`. A pull request that builds on another
    open one is a stack: follow `AGENTS.md` (`gh stack`).
-2. Before the first push and every later one, run `make check` and do your
-   own review of the diff.
+2. Before the first push and every later one, run `make check` and the
+   `self-reviewing` skill, which records the review the pre-push hook asks
+   for.
 3. Open the pull request as a draft and fill every section of
    `.github/PULL_REQUEST_TEMPLATE.md`, deleting its comments. The title and
    the description become the squash commit on `main`, so they read as one.

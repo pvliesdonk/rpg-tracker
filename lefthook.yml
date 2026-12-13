@@ -1,0 +1,52 @@
+# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+# SPDX-License-Identifier: MIT
+
+# Git hooks, run by lefthook and installed by `make install`.
+#
+# pre-commit: the fast gates of CI (lint and types, both sides), each only
+# when the commit stages a file it reads. They call the same `make` targets as
+# the CI jobs, so they cannot drift from them; like those targets, they read
+# the working tree, not only what is staged. Tests and coverage stay in
+# `make check`, which AGENTS.md asks for before every push.
+#
+# pre-push: a recorded self-review of the tip of every branch the push sends
+# (scripts/check_self_review.py, the self-reviewing skill).
+#
+# When the hook cannot find lefthook (no `lefthook` on PATH, the environment
+# `make install-hooks` ran in deleted, and `uv run lefthook` failing), it
+# prints "Can't find lefthook in PATH" and lets the commit or push through.
+# That is deliberate: a branch from before this file then still pushes.
+#
+# Skip one check for one git command by its name or tag, for example
+# `LEFTHOOK_EXCLUDE=self-review git push`; the self-reviewing skill says when
+# that is right.
+
+pre-commit:
+  # The client targets write the same generated files: one at a time.
+  parallel: false
+  commands:
+    lint-server:
+      glob: ["*.py", "pyproject.toml"]
+      run: make lint-server
+    types-server:
+      glob: ["*.py", "pyproject.toml"]
+      run: make types-server
+    lint-client:
+      glob: "client/**"
+      run: make lint-client
+    types-client:
+      glob: "client/**"
+      run: make types-client
+
+pre-push:
+  # A script, not a command: lefthook skips a pre-push command when the
+  # current branch changes no file against its remote, and this check must
+  # run on every push, whichever branches it sends. The script is in
+  # .lefthook/pre-push/.
+  scripts:
+    "self-review.sh":
+      runner: sh
+      # git writes the pushed refs to the hook's stdin; the script reads them.
+      use_stdin: true
+      # LEFTHOOK_EXCLUDE selects a script by tag, not by name.
+      tags: [self-review]
