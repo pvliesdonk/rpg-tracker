@@ -160,7 +160,7 @@ Set up with `test-practice:setting-up-tests` on both sides. That skill presents 
 
 ## 8. The practice checklist
 
-The criteria are recorded as a reference page (section 9), researched from the criteria pages themselves. `docs/contribute/` holds a criteria map: one row per criterion at passing, silver and gold, saying met, not yet, or not applicable, and where. The map is how "we follow the practices" stays checkable without the badge.
+The criteria are recorded as a reference page (section 9), researched from the criteria pages themselves: `docs/design/reference/openssf-best-practices-criteria.md`. `docs/contribute/` holds a criteria map: one row per criterion at passing, silver and gold, saying met, not yet, or not applicable, and where. The map is how "we follow the practices" stays checkable without the badge.
 
 ### Met by the foundation
 

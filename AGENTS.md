@@ -29,6 +29,7 @@ The roadmap index is `docs/design/roadmap.md`; milestones are in this repository
 - Run the Svelte plugin's `svelte-autofixer` on every `.svelte` file you write or change, until it reports nothing.
 - Import a module under `client/src/lib/` as `#lib/...` with the file extension (`#lib/domain/purse.ts`), never as `$lib/...`; a file in the same directory may be imported relatively.
 - After changing the client's dependencies, run `npm install` in `client/` and commit `package-lock.json`.
+- Before relying on how something outside this repository behaves (a standard, a tool, a vendor API), read its page under `docs/design/reference/`; when there is none or it is stale, write it with the `researching-references` skill. `make references` checks the pages.
 - Silence a lint or type finding on the one line or file that needs it, with the reason in a comment beside it.
 
 ## Review
