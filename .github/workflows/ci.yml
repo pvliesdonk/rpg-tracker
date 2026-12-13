@@ -345,6 +345,21 @@ jobs:
           echo "Scanning $range"
           make secrets SECRETS_RANGE="$range"
 
+  check-renovate:
+    name: Renovate settings
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      # Node only: the validator comes from npm, at the release the Renovate
+      # workflow runs.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version-file: client/.node-version
+      - run: make check-renovate
+
   ci-success:
     name: CI Success
     # The one check the branch rules require. It runs whatever happened
@@ -369,6 +384,7 @@ jobs:
       - audit-server
       - audit-client
       - secrets
+      - check-renovate
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -1,0 +1,46 @@
+# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+# SPDX-License-Identifier: MIT
+
+# Runs Renovate, self-hosted as in the sibling projects, on this repository.
+# Its settings are in renovate.json5, which Renovate reads from the default
+# branch: what it updates, what merges itself and what waits for a person.
+#
+# It runs with RELEASE_TOKEN rather than the workflow's own token: a pull
+# request or push made with the workflow's token starts no workflow, so CI
+# would never run on Renovate's pull requests, and that token cannot change
+# files under .github/workflows/.
+name: Renovate
+
+on:
+  schedule:
+    # Every 4 hours, 7 minutes past to sidestep GitHub's top-of-hour delay.
+    # Renovate merges a routine update on the first run after its checks
+    # have passed, so this is also how long a green update waits.
+    - cron: "7 */4 * * *"
+  workflow_dispatch:
+
+# One run at a time; a run that is due while another works waits for it.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  renovate:
+    name: Renovate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Run Renovate
+        # Exact pin: renovatebot/github-action publishes no floating major
+        # tag. Renovate keeps this pin current like every other action.
+        uses: renovatebot/github-action@ebcbb513d07ead4d9c0c2139064301db05e84a3e  # v46.3.15
+        with:
+          token: ${{ secrets.RELEASE_TOKEN }}
+          # The Renovate release, exact: `make check-renovate` validates
+          # renovate.json5 with the same one. Renovate updates this line.
+          renovate-version: 45.32.2
+        env:
+          RENOVATE_REPOSITORIES: ${{ github.repository }}

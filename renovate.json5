@@ -1,0 +1,90 @@
+// SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+// SPDX-License-Identifier: MIT
+
+// Renovate's settings for this repository. .github/workflows/renovate.yml
+// runs Renovate; `make check-renovate` validates this file.
+//
+// Routine updates (minor, patch, digest) merge themselves once every check on
+// the pull request is green; major updates, the lockfile refresh and the
+// build backend wait for a person.
+{
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+  extends: [
+    'config:recommended',
+    // One pull request for all routine updates, so a merge rebases one
+    // branch rather than one per dependency.
+    'group:allNonMajor',
+    // Every action is referred to by commit, with its version in a comment;
+    // Renovate keeps both current and pins any action added by tag.
+    'helpers:pinGitHubActionDigests',
+  ],
+  // Only these managers: the repository holds files other managers would
+  // read without being meant as dependencies (the prototype's HTML).
+  enabledManagers: [
+    'pep621', // pyproject.toml and uv.lock
+    'pyenv', // .python-version
+    'npm', // client/package.json and package-lock.json
+    'nodenv', // client/.node-version
+    'github-actions',
+    // The image base. No Dockerfile exists yet (#20); the manager finds it
+    // when one does.
+    'dockerfile',
+  ],
+  // The version ranges in pyproject.toml and package.json state what the
+  // code needs; an update that fits them changes only the lockfile.
+  rangeStrategy: 'update-lockfile',
+  semanticCommits: 'enabled',
+  // Every commit carries a sign-off (the sign-off check, #26). The body is
+  // built from the author, so the two cannot differ.
+  gitAuthor: 'Renovate Bot <bot@renovateapp.com>',
+  commitBody: 'Signed-off-by: {{{gitAuthor}}}',
+  // Renovate merges by itself, on a later run, once every check on the pull
+  // request is green. GitHub's own auto-merge waits only for the checks the
+  // branch rules require, and main requires none yet (#29).
+  platformAutomerge: false,
+  automergeStrategy: 'squash',
+  // A refresh of every locked version, direct and indirect. It can take a
+  // new major version of an indirect dependency, so it waits for a person.
+  lockFileMaintenance: {
+    enabled: true,
+    // All of Monday: GitHub starts scheduled workflows late or not at all,
+    // so a window of a few hours can be missed.
+    schedule: ['* * * * 1'],
+    automerge: false,
+  },
+  packageRules: [
+    {
+      description: 'Routine updates merge themselves once every check is green.',
+      matchUpdateTypes: ['minor', 'patch', 'digest', 'pin', 'pinDigest'],
+      automerge: true,
+    },
+    {
+      description: 'A release is taken three days after it is published: a compromised release is usually withdrawn before then, and nobody reads a routine update before it merges.',
+      matchDatasources: ['npm', 'pypi'],
+      minimumReleaseAge: '3 days',
+    },
+    {
+      description: "typescript-eslint's strictTypeChecked preset can add findings in a minor release. In a group of its own, such an update waits for a person without holding back the other routine updates.",
+      matchPackageNames: ['typescript-eslint', '@typescript-eslint/**'],
+      groupName: 'typescript-eslint',
+    },
+    {
+      description: 'Node and its types move together: client/.node-version, which CI installs, and @types/node.',
+      matchPackageNames: ['node', '@types/node'],
+      groupName: 'Node',
+    },
+    {
+      description: 'A new Python release (.python-version, and the image base once #20 adds it) waits for a person, in a group of its own: the dependencies may not support it yet, and a failure would hold back the other routine updates.',
+      matchPackageNames: ['python'],
+      groupName: 'Python',
+      automerge: false,
+    },
+    {
+      description: 'uv_build must stay inside [tool.uv] required-version in pyproject.toml, which Renovate does not update: move that range by hand in the same pull request.',
+      matchManagers: ['pep621'],
+      matchDepTypes: ['build-system.requires'],
+      rangeStrategy: 'replace',
+      automerge: false,
+    },
+  ],
+}
