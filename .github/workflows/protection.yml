@@ -44,6 +44,13 @@ concurrency:
 permissions:
   contents: read
 
+# Named explicitly, bash runs with pipefail as well as -e: without it a failed
+# ruleset fetch in a pipe would leave the live list short and the check green.
+# tests/scripts/test_check_protection.py holds every step to it.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   apply:
     name: Apply settings and rulesets

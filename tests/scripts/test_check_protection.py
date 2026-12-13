@@ -243,3 +243,23 @@ def test_one_live_item_is_not_matched_twice() -> None:
     live: Json = [{"context": "CI Success"}, {"context": "Other"}]
 
     assert differences(expected, live, "x") == ['x: no live item matches {"context": "CI Success"}']
+
+
+@pytest.mark.medium
+def test_every_step_of_the_protection_workflow_fails_on_a_failed_pipe() -> None:
+    # A step without an explicit shell runs `bash -e`, without pipefail: a
+    # failed ruleset fetch inside `for ... | jq -s` would then pass unseen.
+    # An explicit `shell: bash` runs `bash -eo pipefail`.
+    workflow = yaml.safe_load(
+        (ROOT / ".github/workflows/protection.yml").read_text(encoding="utf-8")
+    )
+    default = workflow.get("defaults", {}).get("run", {}).get("shell")
+    shells = [
+        step.get("shell", default)
+        for job in workflow["jobs"].values()
+        for step in job["steps"]
+        if "run" in step
+    ]
+
+    assert shells
+    assert set(shells) == {"bash"}
