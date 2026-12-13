@@ -16,7 +16,8 @@ For the bundle, this script checks that:
 
 For each page, it checks that the frontmatter:
 
-* is a YAML mapping between two ``---`` lines at the top of the file;
+* is a YAML mapping between two ``---`` lines at the top of the file, with no
+  key repeated;
 * has a value for every key in ``REQUIRED_KEYS``; a key with no value counts
   as missing;
 * has ``type: Reference``, and non-blank text in ``title``, ``description``,
@@ -55,9 +56,12 @@ import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import yaml
+
+if TYPE_CHECKING:
+    from collections.abc import Hashable
 
 DEFAULT_ROOT = Path("docs/design/reference")
 BUNDLE_FILES = frozenset({"index.md", "log.md"})
@@ -88,7 +92,26 @@ _DATE_TIME_RE = re.compile(
 
 
 class _Loader(yaml.SafeLoader):
-    """YAML's safe loader without its timestamp type: a timestamp stays the text written."""
+    """YAML's safe loader without its timestamp type, and refusing a repeated key.
+
+    A timestamp stays the text written. PyYAML keeps the last of two equal
+    keys and drops the first without a word; this loader raises instead.
+    """
+
+    def construct_mapping(
+        self,
+        node: yaml.MappingNode,
+        deep: bool = False,  # noqa: FBT001, FBT002 - PyYAML's signature
+    ) -> dict[Hashable, Any]:
+        seen: set[tuple[str, str]] = set()
+        for key_node, _ in node.value:
+            if isinstance(key_node, yaml.ScalarNode):
+                key = (key_node.tag, key_node.value)
+                if key in seen:
+                    msg = f"repeated key {key_node.value!r}"
+                    raise yaml.constructor.ConstructorError(None, None, msg, key_node.start_mark)
+                seen.add(key)
+        return super().construct_mapping(node, deep=deep)
 
 
 _TIMESTAMP_TAG = "tag:yaml.org,2002:timestamp"
@@ -144,7 +167,10 @@ def as_day(value: object) -> dt.date | None:
 
 
 def _date_time(text: str) -> dt.datetime | None:
-    """An RFC 3339 date-time as an aware instant; a leap second names the next second."""
+    """An RFC 3339 date-time as an instant in UTC; a leap second names the next second.
+
+    ``None`` when it is no date-time, or when it falls outside the years 1 to 9999.
+    """
     match = _DATE_TIME_RE.fullmatch(text)
     if match is None:
         return None
@@ -157,13 +183,15 @@ def _date_time(text: str) -> dt.datetime | None:
     zone = dt.UTC if zulu else dt.timezone(offset if sign == "+" else -offset)
     try:
         base = dt.datetime(year, month, day, hour, minute, min(second, 59), micro, zone)
-    except ValueError:
+        if second == 60:  # noqa: PLR2004 - a leap second
+            base += dt.timedelta(seconds=1)
+        return base.astimezone(dt.UTC)
+    except ValueError, OverflowError:
         return None
-    return base + dt.timedelta(seconds=1) if second == 60 else base  # noqa: PLR2004 - leap second
 
 
 def as_instant(value: object) -> dt.datetime | None:
-    """An OKF timestamp as an aware instant, else ``None``. A date is midnight UTC."""
+    """An OKF timestamp as an instant in UTC, else ``None``. A date is midnight UTC."""
     day = as_day(value)
     if day is not None:
         return dt.datetime.combine(day, dt.time.min, tzinfo=dt.UTC)
@@ -356,10 +384,10 @@ def bundle_findings(root: Path) -> list[str]:
 
 
 def discover(root: Path) -> list[Path]:
-    """The pages: every ``*.md`` directly in ``root`` but ``index.md`` and ``log.md``."""
+    """The pages: every ``*.md`` file directly in ``root`` but ``index.md`` and ``log.md``."""
     if not root.is_dir():
         return []
-    return sorted(p for p in root.glob("*.md") if p.name not in BUNDLE_FILES)
+    return sorted(p for p in root.glob("*.md") if p.is_file() and p.name not in BUNDLE_FILES)
 
 
 def load(path: Path) -> Reference:
@@ -380,7 +408,7 @@ def expiry(ref: Reference, today: dt.date) -> str | None:
     stale_after = as_instant(ref.meta.get("stale_after"))
     if ref.status == "deprecated" or stale_after is None:
         return None
-    stale_day = stale_after.astimezone(dt.UTC).date()
+    stale_day = stale_after.date()
     return f"stale since {stale_day.isoformat()} (`stale_after`)" if today >= stale_day else None
 
 

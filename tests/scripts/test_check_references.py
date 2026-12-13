@@ -114,6 +114,8 @@ def test_stale_after_takes_a_date_or_a_date_time_with_an_offset(value: object) -
         "2027-13-01T10:00:00Z",
         "2027-06-01T10:00:61Z",
         "2027-06-01T10:00:00+24:00",
+        "9999-12-31T23:59:60Z",  # the leap second falls past year 9999
+        "0001-01-01T00:00:00+01:00",  # in UTC, before year 1
         "1 June 2027",
         2027,
     ],
@@ -277,6 +279,12 @@ def test_frontmatter_may_close_at_the_end_of_the_file() -> None:
         ("---\ntitle: [A\n---\n", "frontmatter is not valid YAML"),
         ("---\nat: !!timestamp 2027-06-01\n---\n", "frontmatter is not valid YAML"),
         ("---\nn: !!int x\n---\n", "frontmatter is not valid YAML"),
+        ("---\n? [a]\n: 1\n---\n", "frontmatter is not valid YAML"),  # a key that is no scalar
+        (
+            "---\nstale_after: 2027-06-01\nstale_after: 2028-06-01\n---\n",
+            "frontmatter is not valid YAML",
+        ),
+        ("---\ngenerated:\n  at: a\n  at: b\n---\n", "frontmatter is not valid YAML"),
     ],
 )
 def test_frontmatter_that_cannot_be_read_says_why_on_one_line(text: str, message: str) -> None:
@@ -285,6 +293,12 @@ def test_frontmatter_that_cannot_be_read_says_why_on_one_line(text: str, message
     ) as raised:
         read_frontmatter(text)
     assert "\n" not in str(raised.value)
+
+
+@pytest.mark.small
+def test_a_repeated_key_is_named() -> None:
+    with pytest.raises(ValueError, match="repeated key 'stale_after'"):
+        read_frontmatter("---\nstale_after: 2027-06-01\nstale_after: 2028-06-01\n---\n")
 
 
 @pytest.mark.small
@@ -422,7 +436,9 @@ def test_pages_are_the_files_directly_in_the_root(bundle: Path) -> None:
     (bundle / "page.md").write_text(page_text(meta()), encoding="utf-8")
     (bundle / "sub").mkdir()
     (bundle / "sub" / "nested.md").write_text("not read", encoding="utf-8")
+    (bundle / "folder.md").mkdir()
     assert discover(bundle) == [bundle / "page.md"]
+    assert main(["--root", str(bundle), "--quiet"]) == 0
 
 
 @pytest.mark.medium
