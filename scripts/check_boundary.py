@@ -9,10 +9,14 @@ allow list, so a dependency added later is refused without a change here.
 Of the standard library, refused by name are its storage modules (sqlite3,
 dbm, shelve) and the modules that import or run code by name (importlib,
 runpy, builtins, pkgutil, zipimport, code, codeop, timeit); a bare call of
-the builtins __import__, exec, eval and compile is refused too. That list of
-routes to a module named in a string is best effort and incomplete: a module
-not on it, or reaching the builtins some other way, as through
-globals()["__builtins__"], passes. Issue #92 tracks the gap.
+the builtins __import__, exec, eval and compile is refused too, so those
+four names are reserved in the domain: a function of its own called
+compile() fails the check. The whole importlib package is refused on
+purpose, importlib.metadata and importlib.resources included: domain rules
+need neither. That list of routes to a module named in a string is best
+effort and incomplete: a module not on it, or reaching the builtins some
+other way, as through globals()["__builtins__"], passes. Issue #92 tracks
+the gap.
 
 Usage: ``python -m scripts.check_boundary src/rpg_tracker/domain``
 """
@@ -40,7 +44,9 @@ BY_NAME = frozenset(
 )
 
 # The builtins that import a module named by a string or run a string as code.
-# Only a bare call is refused: re.compile() is another function.
+# Only a bare call is refused: re.compile() is another function. A bare call
+# of the domain's own function of that name is refused too: the names are
+# reserved.
 BUILTINS_BY_NAME = frozenset({"__import__", "compile", "eval", "exec"})
 
 _RULE = "the domain imports no framework: only the standard library and other domain modules"

@@ -73,6 +73,8 @@ def test_standard_library_and_domain_imports_pass(source: str) -> None:
         ("import sqlalchemy", "sqlalchemy"),
         ("from dbm import open", "dbm"),
         ("from importlib import import_module", "importlib"),
+        # The whole package, on purpose.
+        ("import importlib.metadata", "importlib.metadata"),
         # Another part of the application, such as the web layer.
         ("from rpg_tracker.api import schemas", "rpg_tracker.api"),
         ("from rpg_tracker import api", "rpg_tracker.api"),
@@ -201,3 +203,11 @@ def test_main_reports_a_file_that_cannot_be_read(
 
     assert main([str(tmp_path)]) == 2
     assert capsys.readouterr().err.startswith(f"{tmp_path / 'x.py'}: ")
+
+
+@pytest.mark.small
+def test_a_domain_function_named_like_a_refused_builtin_is_refused() -> None:
+    # The four names are reserved in the domain: a bare call is refused even
+    # when the module defines the function itself.
+    source = "def compile():\n    pass\ncompile()\n"
+    assert violations(source, MODULE) == [(3, "imports a module or runs code by name at run time")]
