@@ -507,11 +507,13 @@ def test_an_md_entry_that_is_no_file_is_a_finding(
     bundle: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     (bundle / "folder.md").mkdir()
+    os.mkfifo(bundle / "pipe.md")  # reading it would block
     (bundle / "gone.md").symlink_to(bundle / "missing")
     assert main(["--root", str(bundle), "--quiet"]) == 1
     assert capsys.readouterr().err.splitlines() == [
-        f"{bundle / 'folder.md'}: cannot be read: Is a directory",
+        f"{bundle / 'folder.md'}: not a regular file",
         f"{bundle / 'gone.md'}: cannot be read: No such file or directory",
+        f"{bundle / 'pipe.md'}: not a regular file",
     ]
 
 
@@ -523,7 +525,7 @@ def test_a_bundle_file_that_is_no_file_is_a_finding(bundle: Path) -> None:
     (bundle / "log.md").mkdir()
     assert bundle_findings(bundle) == [
         f"{bundle / 'index.md'}: cannot be read: No such file or directory",
-        f"{bundle / 'log.md'}: cannot be read: Is a directory",
+        f"{bundle / 'log.md'}: not a regular file",
     ]
 
 

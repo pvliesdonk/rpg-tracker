@@ -152,9 +152,13 @@ def read_text(path: Path) -> str:
     """The text of ``path``.
 
     Raises:
-        ValueError: when the file cannot be read or is not UTF-8 text, with
-            the reason on one line.
+        ValueError: when the file is no regular file, cannot be read, or is
+            not UTF-8 text, with the reason on one line.
     """
+    # A FIFO or a device would block the read or never end it.
+    if path.exists() and not path.is_file():
+        msg = "not a regular file"
+        raise ValueError(msg)
     try:
         return path.read_text(encoding="utf-8")
     except UnicodeDecodeError:
@@ -420,8 +424,8 @@ def bundle_findings(root: Path) -> list[str]:
 def discover(root: Path) -> list[Path]:
     """The pages: every ``*.md`` entry directly in ``root`` but ``index.md`` and ``log.md``.
 
-    An entry that is no file (a directory, a broken link) is a page that
-    cannot be read, and so a finding.
+    An entry that is no regular file (a directory, a FIFO, a broken link) is
+    a page that cannot be read, and so a finding.
 
     Raises:
         ValueError: when ``root`` cannot be listed.
