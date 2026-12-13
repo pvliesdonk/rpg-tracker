@@ -35,8 +35,8 @@ def problems(body: str, repo_root: Path = Path("/nonexistent")) -> list[str]:
         "Guessed [unverified].",
         "Guessed [unverified: from the changelog].",
         "See the [source](https://example.org) and [pins](#pins).",  # links, not markers
-        "See the [source][1].\n\n[source]: https://example.org",  # a reference link
-        "Text\n   [pins]: #pins",  # an indented link definition
+        "See the [source][1].\n\n[1]: https://example.org",  # a reference link
+        "Text\n\n   [pins]: #pins",  # an indented link definition
     ],
 )
 def test_a_well_formed_marker_has_no_finding(body: str) -> None:
@@ -101,6 +101,9 @@ def test_markers_in_code_and_comments_are_not_read(body: str) -> None:
         "<!-- a ` b -->\n[source: x] and `c`",  # a span opens only outside a comment
         "Use \\` then [source: x] and `c`",  # an escaped backtick opens no span
         "`<!--` [source: x] `-->`",  # a comment opens only outside a code span
+        "```code``` [source: x]",  # a span at the start of a line, not a fence
+        "`[pins: tests/x.py` then [source: x]",  # a marker in code ends with the code
+        "\\\\`[source: y]` [source: x]",  # an escaped backslash, then a code span
     ],
 )
 def test_a_marker_beside_code_is_read(body: str) -> None:
