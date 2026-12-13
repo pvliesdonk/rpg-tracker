@@ -1,8 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
 
-# Runs the gates of `make check` on every pull request and on main, one job
-# per gate and side (server, client), and reports them through one job:
+# Runs the gates of `make check`, and the dependency audits and the secret
+# scan, which `make check` leaves out (they need the network and Docker), on
+# every pull request and on main, one job per gate and side (server,
+# client), and reports them through one job:
 # CI Success. Branch rules require only that job, so adding a gate never
 # means editing the rules. One more gate, pr-title, checks a pull request's
 # title: it runs only on pull requests and is not part of `make check`.
