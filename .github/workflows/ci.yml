@@ -2,10 +2,12 @@
 # SPDX-License-Identifier: MIT
 
 # Runs the gates of `make check` on every pull request and on main, one job
-# per gate, and reports them through one job: CI Success. Branch rules
-# require only that job, so adding a gate never means editing the rules.
+# per gate and side (server, client), and reports them through one job:
+# CI Success. Branch rules require only that job, so adding a gate never
+# means editing the rules.
 #
-# To add a gate: add a job, and add its id to `needs` of ci-success.
+# To add a gate: add a job that calls a `make` target, and add its id to
+# `needs` of ci-success.
 name: CI
 
 on:
@@ -29,8 +31,8 @@ env:
   UV_LOCKED: "1"
 
 jobs:
-  lint:
-    name: Lint
+  lint-server:
+    name: Lint (server)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -39,11 +41,11 @@ jobs:
           persist-credentials: false
       # The uv version comes from `required-version` in pyproject.toml.
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
-      - run: make install
-      - run: make lint
+      - run: make install-server
+      - run: make lint-server
 
-  types:
-    name: Types
+  types-server:
+    name: Types (server)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -51,11 +53,11 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
-      - run: make install
-      - run: make types
+      - run: make install-server
+      - run: make types-server
 
-  coverage:
-    name: Tests and coverage
+  coverage-server:
+    name: Tests and coverage (server)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -66,8 +68,70 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - run: make install-server
+      - run: make coverage-server
+
+  lint-client:
+    name: Lint (client)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      # Node only: the npm that ships with it installs from the lockfile.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version-file: client/.node-version
+      - run: make install-client
+      - run: make lint-client
+
+  types-client:
+    name: Types (client)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version-file: client/.node-version
+      - run: make install-client
+      - run: make types-client
+
+  coverage-client:
+    name: Tests and coverage (client)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          # For the changed-line floor, as in coverage-server.
+          fetch-depth: 0
+          persist-credentials: false
+      # uv as well as Node: the changed-line check is diff-cover, from the
+      # root's Python environment.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version-file: client/.node-version
       - run: make install
-      - run: make coverage
+      - run: make coverage-client
+
+  build-client:
+    name: Build (client)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version-file: client/.node-version
+      - run: make install-client
+      - run: make build-client
 
   ci-success:
     name: CI Success
@@ -76,7 +140,14 @@ jobs:
     # required check as passed, so this job must never be skipped itself.
     # A gate that may legitimately be skipped (one that runs only on pull
     # requests, say) has to be allowed for by name here when it is added.
-    needs: [lint, types, coverage]
+    needs:
+      - lint-server
+      - types-server
+      - coverage-server
+      - lint-client
+      - types-client
+      - coverage-client
+      - build-client
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
