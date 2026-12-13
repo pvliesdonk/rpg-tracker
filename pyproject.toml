@@ -20,6 +20,12 @@ dependencies = [
 requires = ["uv_build>=0.13.7,<0.14.0"]
 build-backend = "uv_build"
 
+[tool.uv]
+# One statement of which uv this project is built and checked with: uv itself
+# refuses to run outside it, and CI installs the newest version inside it.
+# Keep it in step with the uv_build range under [build-system].
+required-version = ">=0.13.7,<0.14.0"
+
 [tool.ruff]
 line-length = 100
 # The test-practice plugin asset is copied unchanged and keeps its own style.

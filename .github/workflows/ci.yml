@@ -1,0 +1,96 @@
+# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+# SPDX-License-Identifier: MIT
+
+# Runs the gates of `make check` on every pull request and on main, one job
+# per gate, and reports them through one job: CI Success. Branch rules
+# require only that job, so adding a gate never means editing the rules.
+#
+# To add a gate: add a job, and add its id to `needs` of ci-success.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A pull request's runs share one group, so a new push cancels the run for
+# the commit it replaced. A run on main is grouped by commit, so it is never
+# cancelled or replaced.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  # `uv run` otherwise rewrites a uv.lock that no longer matches
+  # pyproject.toml and carries on. With this it fails instead.
+  UV_LOCKED: "1"
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      # The uv version comes from `required-version` in pyproject.toml.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - run: make install
+      - run: make lint
+
+  types:
+    name: Types
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - run: make install
+      - run: make types
+
+  coverage:
+    name: Tests and coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          # The changed-line floor compares with origin/main, which a
+          # checkout of one commit does not have.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - run: make install
+      - run: make coverage
+
+  ci-success:
+    name: CI Success
+    # The one check the branch rules require. It runs whatever happened
+    # upstream and fails unless every gate succeeded: GitHub counts a skipped
+    # required check as passed, so this job must never be skipped itself.
+    # A gate that may legitimately be skipped (one that runs only on pull
+    # requests, say) has to be allowed for by name here when it is added.
+    needs: [lint, types, coverage]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Verify every gate passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Gate results: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" != "success" ]; then
+              echo "::error::A gate did not pass (result: $result)"
+              exit 1
+            fi
+          done
+          echo "Every gate passed."
