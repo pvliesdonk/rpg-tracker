@@ -32,7 +32,7 @@ You cannot expect:
 | Pictures from the table | none exist | may show faces and places; uploads from phones carry location data |
 | Who is in the group | none | usernames from the proxy, mapped to a roster |
 | The code and what is built from it | the repository on GitHub, CI runs, the dependencies both sides install | the same, plus a published image |
-| Secrets of the repository | `CLAUDE_CODE_OAUTH_TOKEN`, used by the two Claude workflows | also the SonarQube token (#24) and Renovate's token or app access (#28) |
+| Secrets of the repository | `CLAUDE_CODE_OAUTH_TOKEN`, used by the two Claude workflows; `SONAR_TOKEN` (#83), present only in CI's `sonar` job, which installs no dependencies and skips the scan for a pull request from a fork | also Renovate's token or app access (#28) |
 | The owner's GitHub account | agents post and push under it | the same |
 
 ## Trust boundaries
