@@ -8,6 +8,10 @@
 # An issue form whose label is missing on GitHub files its issue without the
 # label and says nothing; tests/scripts/test_labels.py checks that every
 # form's label is listed here.
+#
+# A label on GitHub that this file does not list is meant to go. The commands
+# the script prints never delete or rename one: that is done by hand, once,
+# after the owner approves it.
 
 # Kinds of issue: each issue form applies one.
 

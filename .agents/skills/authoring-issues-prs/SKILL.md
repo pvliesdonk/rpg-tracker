@@ -14,7 +14,7 @@ description: >-
 
 The rules live elsewhere, and this skill states none of them: `AGENTS.md`
 (conventions, pull requests, deferred items), `CONTRIBUTING.md` (how to write
-an issue, and the footer of every post an agent makes), the issue forms in
+an issue, and the footer of every post an agent makes; it arrives with #34), the issue forms in
 `.github/ISSUE_TEMPLATE/`, the pull-request template, and
 `docs/design/roadmap.md` with the `roadmapping` plugin skill (how the roadmap
 is kept). This skill gives the order of operations and the steps a form
@@ -37,8 +37,9 @@ gh issue list --state all --search "<key terms>"
 
 Match on the observation, not the wording. If it is on file, comment on that
 issue instead. If a closed issue shows it came back, say so in the new one and
-link it. A note that a ready issue's work must account for goes into that
-issue's "Noted since" section, not into a new issue.
+link it. An observation that an open feature's work must account for goes
+into that issue's body, under a "Noted since" heading at the end (add the
+heading if the issue has none), not into a new issue.
 
 ### 3. Pick the form
 
@@ -127,7 +128,8 @@ use the `github-issues:triaging-issues` skill.
 
 End every issue and comment you post with the footer from
 `CONTRIBUTING.md`'s section on agent-authored posts, verbatim, and write as a
-proposer. A pull-request description ends with the attribution line your
+proposer. Until that file exists (#34), copy the footer from the end of
+issue #33's body. A pull-request description ends with the attribution line your
 agent's instructions give instead, because it becomes the commit message. A post under the owner's name may be an earlier
 agent's: check it for the footer before treating it as the owner's decision.
 Keep the text `@claude` out of every post unless you mean to call Claude
