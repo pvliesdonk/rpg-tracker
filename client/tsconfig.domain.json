@@ -1,0 +1,18 @@
+// SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+// SPDX-License-Identifier: MIT
+
+// The domain module, type-checked against the language alone: no browser
+// (lib "dom") and no Node (types "node"), so that a domain file that names
+// window, document, localStorage, process or HTMLElement does not compile.
+// A global reached by a string key, Reflect.get(globalThis, 'document'),
+// passes (#92).
+// Its tests too: they import vitest, whose types need neither. `make
+// boundary-client` runs it.
+{
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"lib": ["esnext"],
+		"types": []
+	},
+	"include": ["src/lib/domain"]
+}

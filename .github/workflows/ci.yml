@@ -66,6 +66,18 @@ jobs:
       - run: make install-server
       - run: make types-server
 
+  boundary-server:
+    name: Boundary (server)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - run: make install-server
+      - run: make boundary-server
+
   coverage-server:
     name: Tests and coverage (server)
     runs-on: ubuntu-latest
@@ -117,6 +129,20 @@ jobs:
           node-version-file: client/.node-version
       - run: make install-client
       - run: make types-client
+
+  boundary-client:
+    name: Boundary (client)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version-file: client/.node-version
+      - run: make install-client
+      - run: make boundary-client
 
   coverage-client:
     name: Tests and coverage (client)
@@ -273,9 +299,11 @@ jobs:
     needs:
       - lint-server
       - types-server
+      - boundary-server
       - coverage-server
       - lint-client
       - types-client
+      - boundary-client
       - coverage-client
       - build-client
       - references

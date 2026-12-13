@@ -11,6 +11,15 @@ import ts from 'typescript-eslint';
 
 const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 
+// The domain module (src/lib/domain/) holds the rules of the game and must
+// run anywhere TypeScript runs: in a browser, in Node, in a native shell.
+const domainOnly =
+	'Domain code imports only other domain modules: ./x.ts in the same directory, #lib/domain/x.ts otherwise. No Svelte, SvelteKit or other package.';
+
+// Matches every import path that is not ./x or #lib/domain/x, and every one
+// with a .. step in it.
+const domainImport = /^(?!(?:\.\/|#lib\/domain\/)(?!(?:.*\/)?\.\.(?:\/|$)))/;
+
 const fromCatalogue =
 	'Text for the user must come from the message catalogue: use {m.some_message()}.';
 
@@ -60,6 +69,44 @@ export default defineConfig(
 		}
 	},
 	{
+		// The boundary rule, for imports: domain code imports other domain
+		// modules only. tsconfig.domain.json holds the other half: no browser
+		// or Node API, checked by `make boundary-client`. Nothing tests these
+		// rules yet (#74): after changing one, trip it by hand.
+		files: ['src/lib/domain/**'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					patterns: [{ regex: domainImport.source, message: domainOnly }]
+				}
+			],
+			'no-restricted-syntax': [
+				'error',
+				{ selector: 'ImportExpression', message: domainOnly },
+				{ selector: 'TSImportType', message: domainOnly }
+			],
+			// /// <reference lib="dom" /> would bring back what
+			// tsconfig.domain.json leaves out.
+			'@typescript-eslint/triple-slash-reference': [
+				'error',
+				{ lib: 'never', path: 'never', types: 'never' }
+			]
+		}
+	},
+	{
+		// A domain module's tests also import the test framework.
+		files: ['src/lib/domain/**/*.test.ts'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					patterns: [{ regex: `${domainImport.source}(?!vitest$)`, message: domainOnly }]
+				}
+			]
+		}
+	},
+	{
 		// Text in a component's markup, and in the attributes a person reads or
 		// hears, must contain no letters of its own. What this does not see is
 		// in issue #49: a string from <script>, an attribute that is not
@@ -78,6 +125,18 @@ export default defineConfig(
 					message: fromCatalogue
 				},
 				{ selector: `${readAttribute} > SvelteMustacheTag ${builtText}`, message: fromCatalogue }
+			]
+		}
+	},
+	{
+		// Runes ($state, $derived) need no import, so the rules above do not
+		// see them: no Svelte module or component lives in the domain module.
+		// Last, so that no later block's no-restricted-syntax replaces this one.
+		files: ['src/lib/domain/**/*.svelte', 'src/lib/domain/**/*.svelte.{ts,js}'],
+		rules: {
+			'no-restricted-syntax': [
+				'error',
+				{ selector: 'Program', message: 'The domain module holds no Svelte file.' }
 			]
 		}
 	}

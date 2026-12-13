@@ -18,6 +18,7 @@
 		"format": "prettier --write .",
 		"lint": "npm run generate && prettier --check . && eslint --max-warnings=0 .",
 		"check": "npm run generate && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+		"boundary": "npm run generate && tsc -p tsconfig.domain.json",
 		"test": "vitest run",
 		"test:small": "vitest run --tags-filter=small",
 		"test:coverage": "vitest run --coverage --tags-filter='!large'"
