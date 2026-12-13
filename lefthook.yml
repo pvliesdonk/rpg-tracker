@@ -38,4 +38,9 @@ pre-push:
     self-review:
       # git writes the pushed refs to the hook's stdin; the script reads them.
       use_stdin: true
+      # lefthook skips a pre-push command when it finds no changed file that
+      # exists (a new branch, a push of commits that change no file). This
+      # one must run on every push, so its file list is a file that always
+      # exists here.
+      files: echo lefthook.yml
       run: uv run python -m scripts.check_self_review --hook
