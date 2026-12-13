@@ -4,7 +4,7 @@ Party notebook: a self-hosted, shared notebook for a tabletop roleplaying group,
 
 ## Status
 
-Nothing is released, and there is no notebook to use yet. The repository holds the design, a clickable prototype, the roadmap, and the first slice of the server: one route, and the checks every later change has to pass. The first milestone builds the repository's foundation: toolchains, tests and checks, before any feature.
+Nothing is released, and there is no notebook to use yet. The repository holds the design, a clickable prototype, the roadmap, and a first slice of the server and of the client: one route, one page, and the checks every later change has to pass. The first milestone builds the repository's foundation: toolchains, tests and checks, before any feature.
 
 ## Where to look
 
@@ -14,15 +14,16 @@ Nothing is released, and there is no notebook to use yet. The repository holds t
 
 ## Development
 
-You need [uv](https://docs.astral.sh/uv/) and `make`; uv fetches the right Python.
+You need [uv](https://docs.astral.sh/uv/), `make`, and [Node.js](https://nodejs.org/) 26 with its npm; uv fetches the right Python.
 
 ```sh
-make install   # install the locked dependencies
-make check     # lint, types, tests and the coverage floors
+make install   # install the locked dependencies of the server and the client
+make check     # lint, types, tests, the coverage floors and the client build
 uv run uvicorn rpg_tracker.api.app:create_app --factory
+npm --prefix client run dev
 ```
 
-The last command serves <http://127.0.0.1:8000/api/version>. `make help` lists the single checks, and [`AGENTS.md`](AGENTS.md) holds the conventions.
+The third command serves <http://127.0.0.1:8000/api/version>; the fourth serves the client's page and prints its address. The two do not talk to each other yet ([#18](https://github.com/pvliesdonk/rpg-tracker/issues/18)). `make help` lists the single checks, and [`AGENTS.md`](AGENTS.md) holds the conventions.
 
 ## Feedback and contributing
 
