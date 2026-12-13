@@ -22,10 +22,12 @@ if TYPE_CHECKING:
 
 DOMAIN = "rpg_tracker.domain"
 
-# Standard library modules that store data: a database import all the same.
-_STORAGE = frozenset({"dbm", "shelve", "sqlite3"})
+# Standard library modules that store data, and the private modules under
+# them: a database import all the same.
+_STORAGE = frozenset({"_dbm", "_gdbm", "_sqlite3", "dbm", "shelve", "sqlite3"})
 
-_DYNAMIC = frozenset({"__import__", "import_module"})
+# Calls that import a module named by a string, or run a string as code.
+_DYNAMIC = frozenset({"__import__", "compile", "eval", "exec", "import_module"})
 
 _RULE = "the domain imports no framework: only the standard library and other domain modules"
 
@@ -109,7 +111,7 @@ def _problem(node: ast.Import | ast.ImportFrom | ast.Call, package: str) -> str 
             return "imports beyond the top package"
         refused = [] if _allowed(base) else _refused_from(base, node.names)
     elif _called_name(node.func) in _DYNAMIC:
-        return "imports a module by name at run time"
+        return "imports a module or runs code by name at run time"
     else:
         return None
     return f"imports {', '.join(refused)}" if refused else None

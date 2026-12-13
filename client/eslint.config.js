@@ -84,6 +84,12 @@ export default defineConfig(
 				'error',
 				{ selector: 'ImportExpression', message: domainOnly },
 				{ selector: 'TSImportType', message: domainOnly }
+			],
+			// /// <reference lib="dom" /> would bring back what
+			// tsconfig.domain.json leaves out.
+			'@typescript-eslint/triple-slash-reference': [
+				'error',
+				{ lib: 'never', path: 'never', types: 'never' }
 			]
 		}
 	},
@@ -96,17 +102,6 @@ export default defineConfig(
 				{
 					patterns: [{ regex: `${domainImport.source}(?!vitest$)`, message: domainOnly }]
 				}
-			]
-		}
-	},
-	{
-		// Runes ($state, $derived) need no import, so the rules above do not
-		// see them: no Svelte module or component lives in the domain module.
-		files: ['src/lib/domain/**/*.svelte', 'src/lib/domain/**/*.svelte.{ts,js}'],
-		rules: {
-			'no-restricted-syntax': [
-				'error',
-				{ selector: 'Program', message: 'The domain module holds no Svelte file.' }
 			]
 		}
 	},
@@ -129,6 +124,18 @@ export default defineConfig(
 					message: fromCatalogue
 				},
 				{ selector: `${readAttribute} > SvelteMustacheTag ${builtText}`, message: fromCatalogue }
+			]
+		}
+	},
+	{
+		// Runes ($state, $derived) need no import, so the rules above do not
+		// see them: no Svelte module or component lives in the domain module.
+		// Last, so that no later block's no-restricted-syntax replaces this one.
+		files: ['src/lib/domain/**/*.svelte', 'src/lib/domain/**/*.svelte.{ts,js}'],
+		rules: {
+			'no-restricted-syntax': [
+				'error',
+				{ selector: 'Program', message: 'The domain module holds no Svelte file.' }
 			]
 		}
 	}

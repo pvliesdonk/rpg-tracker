@@ -49,6 +49,7 @@ def test_standard_library_and_domain_imports_pass(source: str) -> None:
         ("import sqlite3", "sqlite3"),
         ("from dbm import open", "dbm"),
         ("import shelve", "shelve"),
+        ("import _sqlite3", "_sqlite3"),
         # Another part of the application, such as the web layer.
         ("from rpg_tracker.api import schemas", "rpg_tracker.api"),
         ("from rpg_tracker import api", "rpg_tracker.api"),
@@ -89,10 +90,15 @@ def test_import_inside_a_function_or_type_checking_block_is_refused() -> None:
 @pytest.mark.small
 @pytest.mark.parametrize(
     "source",
-    ['__import__("fastapi")', 'importlib.import_module("fastapi")', 'import_module("x")'],
+    [
+        '__import__("fastapi")',
+        'importlib.import_module("fastapi")',
+        'import_module("x")',
+        'exec("import fastapi")',
+    ],
 )
-def test_dynamic_import_is_refused(source: str) -> None:
-    assert violations(source, MODULE) == [(1, "imports a module by name at run time")]
+def test_import_by_name_or_from_a_string_is_refused(source: str) -> None:
+    assert violations(source, MODULE) == [(1, "imports a module or runs code by name at run time")]
 
 
 @pytest.mark.medium
