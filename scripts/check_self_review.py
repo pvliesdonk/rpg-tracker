@@ -168,6 +168,10 @@ def main(argv: list[str] | None = None, stdin: TextIO = sys.stdin) -> int:
             f"self-review: {command} failed: {reason[0] if reason else error.returncode}\n"
         )
         return 1
+    except OSError as error:
+        # git not on PATH, or a record that cannot be written.
+        sys.stderr.write(f"self-review: {error}\n")
+        return 1
 
 
 if __name__ == "__main__":

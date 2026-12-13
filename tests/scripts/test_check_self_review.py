@@ -206,3 +206,14 @@ def test_a_failing_git_command_is_reported_in_one_line(
     err = capsys.readouterr().err
     assert err.startswith("self-review: git rev-parse")
     assert err.count("\n") == 1
+
+
+@pytest.mark.medium
+def test_git_missing_from_path_is_reported_in_one_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert main(["--hook"], stdin=io.StringIO(line(HEAD))) == 1
+    err = capsys.readouterr().err
+    assert err.startswith("self-review: ")
+    assert err.count("\n") == 1
