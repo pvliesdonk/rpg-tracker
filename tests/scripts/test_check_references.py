@@ -88,6 +88,12 @@ def test_parse_reads_a_page_with_windows_line_endings() -> None:
 
 
 @pytest.mark.small
+def test_parse_reads_frontmatter_that_ends_the_file() -> None:
+    ref = parse_reference(Path("p.md"), "---\ntitle: T\n---")
+    assert (ref.meta, ref.body) == ({"title": "T"}, "")
+
+
+@pytest.mark.small
 def test_parse_splits_frontmatter_from_body() -> None:
     ref = parse_reference(Path("p.md"), "---\ntitle: T\n---\nbody\n")
     assert (ref.meta, ref.body) == ({"title": "T"}, "body\n")
@@ -100,6 +106,8 @@ def test_parse_splits_frontmatter_from_body() -> None:
         ("no frontmatter\n", "no YAML frontmatter block"),
         ("---\ntitle: [unclosed\n---\nbody\n", "frontmatter is not valid YAML"),
         ("---\n- a list\n---\nbody\n", "frontmatter must be a YAML mapping"),
+        ("---\n---\nbody\n", "frontmatter must be a YAML mapping"),
+        ("---\ntitle: T\n---body\n", "no YAML frontmatter block"),
     ],
 )
 def test_parse_refuses_a_page_without_a_frontmatter_mapping(text: str, message: str) -> None:
@@ -389,7 +397,33 @@ def helper():
 class TestGroup:
     def test_inside(self):
         pass
+
+    @pytest.mark.small
+    def test_marked(self):
+        pass
+
+    @pytest.mark.skip
+    def test_skipped(self):
+        pass
+
+@pytest.mark.skipif(True, reason="never")
+def test_skipped_if():
+    pass
+
+@pytest.mark.skip(reason="later")
+class TestSkipped:
+    def test_inside(self):
+        pass
 """
+
+PYTEST_SKIPPED_MODULES = {
+    "test_skip_one.py": "pytestmark = pytest.mark.skip\ndef test_top():\n    pass\n",
+    "test_skip_list.py": (
+        "pytestmark = [pytest.mark.small, pytest.mark.skipif(True, reason='x')]\n"
+        "def test_top():\n    pass\n"
+    ),
+    "test_marked.py": "pytestmark = pytest.mark.small\nother = 1\ndef test_top():\n    pass\n",
+}
 
 VITEST_SOURCE = """
 describe('purse', { tags: ['small'] }, () => {
@@ -401,7 +435,13 @@ describe('purse', { tags: ['small'] }, () => {
 });
 const note = 'not a title';
 expect(note).toBe('only asserted');
-test.skip.each([[1, 2], [3, 4]])('adds %i and %i', () => {});
+test.each([[1, 2], [3, 4]])('adds %i and %i', () => {});
+it.skip('skipped', () => {});
+it.todo('to do');
+test.skipIf(true)('skipped if', () => {});
+describe.skip('skipped block', () => {
+	it('runs not', () => {});
+});
 test("outside", () => {});
 describe("wallet", () => {
 	// a comment with ( a parenthesis
@@ -419,6 +459,8 @@ def repo(tmp_path: Path) -> Path:
     (tmp_path / "tests").mkdir()
     (tmp_path / "tests" / "test_x.py").write_text(PYTEST_SOURCE)
     (tmp_path / "tests" / "test_broken.py").write_text("def test_(:\n")
+    for name, source in PYTEST_SKIPPED_MODULES.items():
+        (tmp_path / "tests" / name).write_text(source)
     (tmp_path / "scripts").mkdir()
     (tmp_path / "scripts" / "test_out.py").write_text(PYTEST_SOURCE)
     (tmp_path / "client" / "src").mkdir(parents=True)
@@ -441,6 +483,8 @@ def repo(tmp_path: Path) -> Path:
         "client/src/purse.test.ts::wallet > it's [%s] here",
         "client/src/purse.test.ts::wallet > back\\slash",
         "client/src/purse.test.ts::unclosed > inside",
+        "tests/test_x.py::TestGroup::test_marked",
+        "tests/test_marked.py::test_top",
     ],
 )
 def test_a_pin_to_an_existing_test_holds(repo: Path, pin: str) -> None:
@@ -470,6 +514,15 @@ def test_a_pin_to_an_existing_test_holds(repo: Path, pin: str) -> None:
         ("client/src/purse.test.ts::purse > wallet", "names 'wallet', which is not the"),
         ("client/src/purse.test.ts::wallet > purse", "names 'purse', which is not the"),
         ("client/src/purse.test.ts::wallet2 > outside", "names 'wallet2', which is not the"),
+        ("client/src/purse.test.ts::skipped", "names 'skipped', which is skipped in"),
+        ("client/src/purse.test.ts::to do", "names 'to do', which is skipped in"),
+        ("client/src/purse.test.ts::skipped if", "names 'skipped if', which is skipped in"),
+        ("client/src/purse.test.ts::skipped block > runs not", "names 'skipped block', which is"),
+        ("tests/test_x.py::TestGroup::test_skipped", "which is marked to be skipped in"),
+        ("tests/test_x.py::test_skipped_if", "which is marked to be skipped in"),
+        ("tests/test_x.py::TestSkipped::test_inside", "which is marked to be skipped in"),
+        ("tests/test_skip_one.py::test_top", "which is marked to be skipped in"),
+        ("tests/test_skip_list.py::test_top", "which is marked to be skipped in"),
         ("client/src/gone.test.ts::purse", "names client/src/gone.test.ts, which does not exist"),
         ("client/../out.test.ts::purse", "resolves outside client/"),
     ],

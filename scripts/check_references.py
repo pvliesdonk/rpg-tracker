@@ -69,7 +69,8 @@ REQUIRED_KEYS: tuple[str, ...] = (
 STATUSES = frozenset({"draft", "stable", "deprecated"})
 MARKER_KINDS = ("source", "observed", "unverified", "pins")
 
-_FRONTMATTER_RE = re.compile(r"\A---\n(?P<yaml>.*?)\n---\n(?P<body>.*)\Z", re.DOTALL)
+# The closing `---` may end the file, and the block may be empty.
+_FRONTMATTER_RE = re.compile(r"\A---\n(?:(?P<yaml>.*?)\n)?---(?:\n(?P<body>.*))?\Z", re.DOTALL)
 # A `]` inside a marker's argument (a Vitest title such as `adds [%s]`) is
 # written `\]`; any other backslash is kept as written.
 _MARKER_RE = re.compile(
@@ -97,8 +98,11 @@ _JS_TOKEN_RE = re.compile(
     re.DOTALL,
 )
 _TEST_CALL_RE = re.compile(
-    r"\b(?:describe|suite|it|test)(?:\.\w+)*(?:\((?:[^()]|\([^()]*\))*\))?\s*", re.DOTALL
+    r"\b(?:describe|suite|it|test)(?P<modifiers>(?:\.\w+)*)(?:\((?:[^()]|\([^()]*\))*\))?\s*",
+    re.DOTALL,
 )
+# Modifiers that keep a Vitest test or block from running.
+_SKIPPING_MODIFIERS = frozenset({"skip", "skipIf", "todo"})
 # Several pins in one marker are separated by commas; a comma inside a Vitest
 # title does not start a new pin, because a new pin starts with its directory.
 _PIN_SEPARATOR_RE = re.compile(r",\s*(?=(?:tests|client)/)")
@@ -198,14 +202,14 @@ def parse_reference(path: Path, text: str) -> Reference:
         message = "no YAML frontmatter block (--- ... ---) at the top"
         raise ValueError(message)
     try:
-        meta = yaml.safe_load(m.group("yaml"))
+        meta = yaml.safe_load(m.group("yaml") or "")
     except yaml.YAMLError as exc:
         message = f"frontmatter is not valid YAML: {exc}"
         raise ValueError(message) from exc
     if not isinstance(meta, dict):
         message = "frontmatter must be a YAML mapping"
         raise ValueError(message)  # noqa: TRY004 - reported as a finding, like the other two
-    return Reference(path=path, meta=meta, body=m.group("body"))
+    return Reference(path=path, meta=meta, body=m.group("body") or "")
 
 
 def _as_day(value: object) -> dt.date | None:
@@ -452,8 +456,11 @@ def _check_pytest_pin(pin: str, file: str, qualname: str, repo_root: Path) -> st
     path, problem = _test_file(pin, file, "tests", repo_root)
     if path is None:
         return problem
-    if not _defined(path.read_text(encoding="utf-8"), qualname.split("::")):
-        return f"`[pins: {pin}]` names {qualname!r}, which is not defined in {file}"
+    match _defined(path.read_text(encoding="utf-8"), qualname.split("::")):
+        case "missing":
+            return f"`[pins: {pin}]` names {qualname!r}, which is not defined in {file}"
+        case "skipped":
+            return f"`[pins: {pin}]` names {qualname!r}, which is marked to be skipped in {file}"
     return ""
 
 
@@ -463,28 +470,34 @@ def _check_vitest_pin(pin: str, file: str, name: str, repo_root: Path) -> str:
         return problem
     source = path.read_text(encoding="utf-8")
     titles = [title.strip() for title in name.split(_VITEST_NAME_SEPARATOR)]
-    missing = _first_missing(source, titles)
-    if missing is not None:
-        where = f" inside {titles[missing - 1]!r}" if missing else ""
-        return (
-            f"`[pins: {pin}]` names {titles[missing]!r}, which is not the title of a describe "
-            f"block or test{where} in {file}"
-        )
-    return ""
+    problem_at = _first_problem(source, titles)
+    if problem_at is None:
+        return ""
+    index, skipped = problem_at
+    if skipped:
+        return f"`[pins: {pin}]` names {titles[index]!r}, which is skipped in {file}"
+    where = f" inside {titles[index - 1]!r}" if index else ""
+    return (
+        f"`[pins: {pin}]` names {titles[index]!r}, which is not the title of a describe "
+        f"block or test{where} in {file}"
+    )
 
 
-def _first_missing(source: str, titles: list[str]) -> int | None:
-    """Return the index of the first title not nested in the one before it, or ``None``.
+def _first_problem(source: str, titles: list[str]) -> tuple[int, bool] | None:
+    """Find the first title that is missing or skipped; ``None`` when every one holds.
 
     Each title after the first is looked for only inside the call the title
     before it opens, so ``outer > inner`` holds only when ``inner`` is a test
-    or block inside the ``outer`` block.
+    or block inside the ``outer`` block. The result is the title's index and
+    whether it was found but skipped (``.skip``, ``.skipIf``, ``.todo``).
     """
     start, end = 0, len(source)
     for index, title in enumerate(titles):
         match = _title_call(title).search(source, start, end)
         if match is None:
-            return index
+            return index, False
+        if _SKIPPING_MODIFIERS & set(match.group("modifiers").split(".")):
+            return index, True
         start, end = match.end(), _call_end(source, match.start("open"))
     return None
 
@@ -520,20 +533,56 @@ def _call_end(source: str, open_paren: int) -> int:
     return len(source)
 
 
-def _defined(source: str, parts: list[str]) -> bool:
-    """Tell whether ``Class::...::function`` exists in ``source`` with that nesting."""
+def _defined(source: str, parts: list[str]) -> str:
+    """Find ``Class::...::function`` in ``source`` with that nesting.
+
+    Returns "missing" when it is not there, "skipped" when it, a class around
+    it or the module is marked ``skip`` or ``skipif``, and "" otherwise.
+    """
     try:
-        body: list[ast.stmt] = ast.parse(source).body
+        module = ast.parse(source)
     except SyntaxError:
-        return False
+        return "missing"
+    skipped = any(_skips_module(n) for n in module.body)
+    body: list[ast.stmt] = module.body
     for part in parts[:-1]:
         classes = [n for n in body if isinstance(n, ast.ClassDef) and n.name == part]
         if not classes:
-            return False
+            return "missing"
+        skipped = skipped or _skips(classes[0].decorator_list)
         body = classes[0].body
-    return any(
-        isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef) and n.name == parts[-1] for n in body
-    )
+    functions = [
+        n
+        for n in body
+        if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef) and n.name == parts[-1]
+    ]
+    if not functions:
+        return "missing"
+    return "skipped" if skipped or _skips(functions[0].decorator_list) else ""
+
+
+def _skips(marks: list[ast.expr]) -> bool:
+    """Tell whether one of ``marks`` is ``pytest.mark.skip`` or ``skipif``, called or not."""
+    for mark in marks:
+        target = mark.func if isinstance(mark, ast.Call) else mark
+        if (
+            isinstance(target, ast.Attribute)
+            and target.attr in {"skip", "skipif"}
+            and isinstance(target.value, ast.Attribute)
+            and target.value.attr == "mark"
+        ):
+            return True
+    return False
+
+
+def _skips_module(statement: ast.stmt) -> bool:
+    """Tell whether ``statement`` sets ``pytestmark`` to a skip mark, or a list holding one."""
+    if not isinstance(statement, ast.Assign) or not any(
+        isinstance(t, ast.Name) and t.id == "pytestmark" for t in statement.targets
+    ):
+        return False
+    value = statement.value
+    return _skips(list(value.elts) if isinstance(value, ast.List | ast.Tuple) else [value])
 
 
 def findings(ref: Reference, *, repo_root: Path, root: Path) -> list[str]:
@@ -553,7 +602,7 @@ def _declared_okf_version(index: Path) -> object | None:
     if not m:
         return None
     try:
-        meta = yaml.safe_load(m.group("yaml"))
+        meta = yaml.safe_load(m.group("yaml") or "")
     except yaml.YAMLError:
         return None
     return meta.get("okf_version", "") if isinstance(meta, dict) else None
