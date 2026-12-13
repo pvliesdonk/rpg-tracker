@@ -241,21 +241,19 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
       # The title is read from the API, not from the event: a re-run replays
-      # the event as it was, title included. It reaches the script through
+      # the event as it was, title included. It reaches the check through
       # the environment, never through `${{ }}` in the script, so that no
-      # title can inject a command.
-      - name: Read the current title
+      # title can inject a command. The assignment stands on its own line so
+      # that a failing `gh` fails the step.
+      - name: Check the current title
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          {
-            echo "PR_TITLE<<END_OF_TITLE_${GITHUB_RUN_ID}"
-            gh api "repos/${REPO}/pulls/${PR_NUMBER}" --jq .title
-            echo "END_OF_TITLE_${GITHUB_RUN_ID}"
-          } >> "$GITHUB_ENV"
-      - run: make pr-title
+          PR_TITLE="$(gh api "repos/${REPO}/pulls/${PR_NUMBER}" --jq .title)"
+          export PR_TITLE
+          make pr-title
 
   ci-success:
     name: CI Success
@@ -289,12 +287,16 @@ jobs:
         # on an event that is not a pull request.
         run: |
           failed=0
+          seen=0
           while read -r gate result; do
+            seen=$((seen + 1))
             echo "$gate: $result"
             if [ "$result" = "success" ]; then continue; fi
             if [ "$gate" = "pr-title" ] && [ "$result" = "skipped" ] && [ "$EVENT" != "pull_request" ]; then continue; fi
             echo "::error::Gate $gate did not pass (result: $result)"
             failed=1
           done < <(jq -r 'to_entries[] | "\(.key) \(.value.result)"' <<< "$NEEDS")
+          # No line read means jq failed: that is not a pass.
+          if [ "$seen" -eq 0 ]; then echo "::error::No gate results were read"; exit 1; fi
           if [ "$failed" -ne 0 ]; then exit 1; fi
           echo "Every gate passed."
