@@ -11,6 +11,15 @@ import ts from 'typescript-eslint';
 
 const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 
+// The domain module (src/lib/domain/) holds the rules of the game and must
+// run anywhere TypeScript runs: in a browser, in Node, in a native shell.
+const domainOnly =
+	'Domain code imports only other domain modules: ./x.ts in the same directory, #lib/domain/x.ts otherwise. No Svelte, SvelteKit or other package.';
+
+// Matches every import path that is not ./x or #lib/domain/x, and every one
+// with a .. step in it.
+const domainImport = /^(?!(?:\.\/|#lib\/domain\/)(?!(?:.*\/)?\.\.(?:\/|$)))/;
+
 const fromCatalogue =
 	'Text for the user must come from the message catalogue: use {m.some_message()}.';
 
@@ -57,6 +66,48 @@ export default defineConfig(
 				extraFileExtensions: ['.svelte'],
 				parser: ts.parser
 			}
+		}
+	},
+	{
+		// The boundary rule, for imports: domain code imports other domain
+		// modules only. tsconfig.domain.json holds the other half: no browser
+		// or Node API. `make boundary-client` runs both.
+		files: ['src/lib/domain/**'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					patterns: [{ regex: domainImport.source, message: domainOnly }]
+				}
+			],
+			'no-restricted-syntax': [
+				'error',
+				{ selector: 'ImportExpression', message: domainOnly },
+				{ selector: 'TSImportType', message: domainOnly }
+			]
+		}
+	},
+	{
+		// A domain module's tests also import the test framework.
+		files: ['src/lib/domain/**/*.test.ts'],
+		rules: {
+			'no-restricted-imports': [
+				'error',
+				{
+					patterns: [{ regex: `${domainImport.source}(?!vitest$)`, message: domainOnly }]
+				}
+			]
+		}
+	},
+	{
+		// Runes ($state, $derived) need no import, so the rules above do not
+		// see them: no Svelte module or component lives in the domain module.
+		files: ['src/lib/domain/**/*.svelte', 'src/lib/domain/**/*.svelte.{ts,js}'],
+		rules: {
+			'no-restricted-syntax': [
+				'error',
+				{ selector: 'Program', message: 'The domain module holds no Svelte file.' }
+			]
 		}
 	},
 	{

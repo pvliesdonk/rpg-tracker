@@ -1,0 +1,159 @@
+# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+# SPDX-License-Identifier: MIT
+"""Hold the server's boundary rule: the domain package imports no framework.
+
+A module under ``rpg_tracker.domain`` may import the standard library and
+other domain modules, and nothing else: not FastAPI, Pydantic or Starlette,
+not a database library, not another part of the application. The rule is an
+allow list, so a dependency added later is refused without a change here.
+Only the standard library's own database modules are refused by name.
+
+Usage: ``python -m scripts.check_boundary src/rpg_tracker/domain``
+"""
+
+import argparse
+import ast
+import sys
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator, Sequence
+
+DOMAIN = "rpg_tracker.domain"
+
+# Standard library modules that store data: a database import all the same.
+_STORAGE = frozenset({"dbm", "shelve", "sqlite3"})
+
+_DYNAMIC = frozenset({"__import__", "import_module"})
+
+_RULE = "the domain imports no framework: only the standard library and other domain modules"
+
+
+def violations(source: str, module: str, *, is_package: bool = False) -> list[tuple[int, str]]:
+    """Find the imports in one domain module that break the rule.
+
+    Args:
+        source: The text of the module.
+        module: Its dotted name, to resolve relative imports.
+        is_package: Whether it is a package's ``__init__``, whose relative
+            imports start from the package itself.
+
+    Returns:
+        The line and a description of each import that breaks the rule, in
+        the order they appear.
+
+    Raises:
+        SyntaxError: If the text is not Python.
+    """
+    package = module if is_package else module.rpartition(".")[0]
+    found = [
+        (node.lineno, problem)
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.Import | ast.ImportFrom | ast.Call)
+        and (problem := _problem(node, package)) is not None
+    ]
+    return sorted(found)
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Check every module under the directory named on the command line.
+
+    Args:
+        argv: The arguments; the process's own when omitted.
+
+    Returns:
+        0 when the rule holds, 1 when an import breaks it, 2 when the
+        directory holds no Python file or a file does not parse.
+    """
+    parser = argparse.ArgumentParser(description="Hold the domain's boundary rule.")
+    parser.add_argument("root", type=Path, help=f"the directory of the package {DOMAIN}")
+    root: Path = parser.parse_args(argv).root
+
+    paths = sorted(root.rglob("*.py"))
+    if not paths:
+        sys.stderr.write(f"{root}: no Python files to check\n")
+        return 2
+    broken = False
+    for path, module, is_package in _modules(root, paths):
+        try:
+            found = violations(path.read_text(encoding="utf-8"), module, is_package=is_package)
+        except SyntaxError as error:
+            sys.stderr.write(f"{path}:{error.lineno}: {error.msg}\n")
+            return 2
+        for line, problem in found:
+            sys.stderr.write(f"{path}:{line}: {problem}\n")
+        broken = broken or bool(found)
+    if broken:
+        sys.stderr.write(f"{_RULE}\n")
+    return 1 if broken else 0
+
+
+def _modules(root: Path, paths: Sequence[Path]) -> Iterator[tuple[Path, str, bool]]:
+    """Give each file under the domain directory its dotted name."""
+    for path in paths:
+        parts = path.relative_to(root).with_suffix("").parts
+        is_package = parts[-1] == "__init__"
+        if is_package:
+            parts = parts[:-1]
+        yield path, ".".join((DOMAIN, *parts)), is_package
+
+
+def _problem(node: ast.Import | ast.ImportFrom | ast.Call, package: str) -> str | None:
+    """Describe how one syntax node breaks the rule, or return None."""
+    if isinstance(node, ast.Import):
+        refused = [alias.name for alias in node.names if not _allowed(alias.name)]
+    elif isinstance(node, ast.ImportFrom):
+        base = _resolve(node, package)
+        if base is None:
+            return "imports beyond the top package"
+        refused = [] if _allowed(base) else _refused_from(base, node.names)
+    elif _called_name(node.func) in _DYNAMIC:
+        return "imports a module by name at run time"
+    else:
+        return None
+    return f"imports {', '.join(refused)}" if refused else None
+
+
+def _refused_from(base: str, names: Sequence[ast.alias]) -> list[str]:
+    """Name what "from base import names" refuses, base itself being refused.
+
+    From a package above the domain (rpg_tracker), each name is a module of
+    its own: "from rpg_tracker import domain" keeps the rule, and "from
+    rpg_tracker import api" breaks it as an import of rpg_tracker.api.
+    """
+    if not DOMAIN.startswith(f"{base}."):
+        return [base]
+    return [f"{base}.{alias.name}" for alias in names if not _allowed(f"{base}.{alias.name}")]
+
+
+def _resolve(node: ast.ImportFrom, package: str) -> str | None:
+    """Give the absolute name a from-import starts from, or None above the top."""
+    if node.level == 0:
+        return node.module
+    parts = package.split(".")
+    if node.level > len(parts):
+        return None
+    base = ".".join(parts[: len(parts) - node.level + 1])
+    return f"{base}.{node.module}" if node.module else base
+
+
+def _allowed(name: str) -> bool:
+    """Whether the rule allows importing the module of this dotted name."""
+    if name == DOMAIN or name.startswith(f"{DOMAIN}."):
+        return True
+    top = name.partition(".")[0]
+    return top in sys.stdlib_module_names and top not in _STORAGE
+
+
+def _called_name(func: ast.expr) -> str | None:
+    """The name a call is made through: f() and module.f() both give f."""
+    if isinstance(func, ast.Name):
+        return func.id
+    if isinstance(func, ast.Attribute):
+        return func.attr
+    return None
+
+
+if __name__ == "__main__":
+    sys.exit(main())

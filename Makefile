@@ -50,6 +50,13 @@ types-server: ## Check the server's types
 types-client: ## Check the client's types
 	cd client && npm run check
 
+.PHONY: boundary boundary-server boundary-client
+boundary: boundary-server boundary-client ## Check on both sides that domain code imports no framework
+boundary-server: ## Check that the server's domain imports only the standard library and itself
+	uv run python -m scripts.check_boundary src/rpg_tracker/domain
+boundary-client: ## Check that the client's domain imports only itself and uses no browser or Node API
+	cd client && npm run boundary
+
 .PHONY: test test-server test-client
 test: test-server test-client ## Run the tests of both sides
 test-server: ## Run the server's tests with coverage
@@ -99,4 +106,4 @@ pr-title: ## Check that PR_TITLE is a Conventional Commit subject (CI runs it on
 	uv run python -m scripts.check_pr_title "$$PR_TITLE"
 
 .PHONY: check
-check: lint types coverage build-client references ## Run every gate
+check: lint types boundary coverage build-client references ## Run every gate
