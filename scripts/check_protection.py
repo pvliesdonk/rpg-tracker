@@ -140,17 +140,23 @@ def main(argv: Sequence[str] | None = None) -> int:
 def _list_differences(expected: list[Json], live: list[Json], where: str) -> list[str]:
     """Match each expected item with a distinct live item, in any order.
 
-    A rule that no live item matches is compared with the one live rule of
-    its type, when there is one, so that the message names the field.
+    The pairing is a maximum matching, not a first fit: an item that fits
+    several live items must not take the one that only another item fits.
+    A rule left unmatched is compared with the one unmatched live rule of its
+    type, when there is one, so that the message names the field.
     """
     if len(expected) != len(live):
         return [f"{where}: expected {json.dumps(expected)}, found {json.dumps(live)}"]
-    unmatched = list(live)
+    fits = [
+        [index for index, other in enumerate(live) if not differences(item, other, where)]
+        for item in expected
+    ]
+    partner = _match(fits)
+    taken = set(partner.values())
+    unmatched = [other for index, other in enumerate(live) if index not in taken]
     found: list[str] = []
-    for item in expected:
-        match = next((other for other in unmatched if not differences(item, other, where)), None)
-        if match is not None:
-            unmatched.remove(match)
+    for index, item in enumerate(expected):
+        if index in partner:
             continue
         kind = _rule_type(item)
         same_kind = [other for other in unmatched if kind is not None and _rule_type(other) == kind]
@@ -160,6 +166,35 @@ def _list_differences(expected: list[Json], live: list[Json], where: str) -> lis
         else:
             found.append(f"{where}: no live item matches {json.dumps(item)}")
     return found
+
+
+def _match(fits: list[list[int]]) -> dict[int, int]:
+    """Pair expected items with live items they fit, as many as can be paired.
+
+    Kuhn's augmenting paths: for each expected item, look for a free live
+    item, moving earlier pairs to other live items they also fit.
+
+    Args:
+        fits: For each expected item, the indexes of the live items it fits.
+
+    Returns:
+        The pairs, from expected index to live index.
+    """
+    owner: dict[int, int] = {}  # live index -> expected index
+
+    def place(item: int, seen: set[int]) -> bool:
+        for other in fits[item]:
+            if other in seen:
+                continue
+            seen.add(other)
+            if other not in owner or place(owner[other], seen):
+                owner[other] = item
+                return True
+        return False
+
+    for item in range(len(fits)):
+        place(item, set())
+    return {item: other for other, item in owner.items()}
 
 
 def _rule_type(value: Json) -> Json:

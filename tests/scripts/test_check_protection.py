@@ -3,10 +3,10 @@
 """Tests of the script that compares live repository protection with its files."""
 
 import json
-import re
 from pathlib import Path
 
 import pytest
+import yaml
 
 from scripts.check_protection import Json, differences, evaluate, main
 
@@ -203,8 +203,9 @@ def test_main_reports_a_file_it_cannot_use(
 def test_every_required_check_is_the_name_of_a_job_in_ci() -> None:
     # A required check that no job reports blocks every merge, and the check
     # is named by the job's `name:`, so a renamed job must fail here.
-    ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-    job_names = set(re.findall(r"^    name: (.+)$", ci, flags=re.MULTILINE))
+    ci = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
+    # A check is named by the job's `name:`, or by its id when it has none.
+    job_names = {job.get("name", job_id) for job_id, job in ci["jobs"].items()}
     required = [
         check["context"]
         for path in (ROOT / ".github/rulesets").glob("*.json")
@@ -215,3 +216,20 @@ def test_every_required_check_is_the_name_of_a_job_in_ci() -> None:
 
     assert required == ["CI Success"]
     assert set(required) <= job_names
+
+
+@pytest.mark.small
+def test_a_list_matches_when_only_one_pairing_of_items_fits() -> None:
+    # The first expected item fits both live items, the second only the first.
+    expected: Json = [{"a": 1}, {"a": 1, "b": 2}]
+    live: Json = [{"a": 1, "b": 2}, {"a": 1, "b": 3}]
+
+    assert differences(expected, live, "x") == []
+
+
+@pytest.mark.small
+def test_one_live_item_is_not_matched_twice() -> None:
+    expected: Json = [{"context": "CI Success"}, {"context": "CI Success"}]
+    live: Json = [{"context": "CI Success"}, {"context": "Other"}]
+
+    assert differences(expected, live, "x") == ['x: no live item matches {"context": "CI Success"}']
