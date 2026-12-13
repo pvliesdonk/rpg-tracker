@@ -11,19 +11,13 @@
 
 import { aroundEach } from 'vitest';
 import { assertReported, SmallGuard } from './small-guard.ts';
-import type { SmallTestViolation } from './small-guard.ts';
 
 const guard = new SmallGuard();
 
 aroundEach(async (runTest, { task }) => {
-	let violations: SmallTestViolation[];
 	if (task.tags?.includes('small')) {
 		guard.install();
 	}
-	try {
-		await runTest();
-	} finally {
-		violations = guard.uninstall();
-	}
-	assertReported(violations, task.result?.errors);
+	await runTest();
+	assertReported(guard.uninstall(), task.result?.errors);
 });

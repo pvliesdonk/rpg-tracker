@@ -17,16 +17,23 @@
 //
 // A spy that only listens (no `mockImplementation`) still passes the call on,
 // and the test fails. A method that is a mock before the test starts (from a
-// `beforeAll`) is left alone.
+// `beforeAll`) is left alone. A spy that the test leaves on a watched method
+// is overwritten when the test ends; when Vitest restores that spy later
+// (`vi.restoreAllMocks()`), the remembering method comes back; what it is
+// given before the next test starts is passed on and not counted.
 //
-// It does not see:
+// It does not see (#54):
 //
 // - a warning logged outside a single test: module top level and `beforeAll`;
-// - a warning of the process that the test did not wait for: Node emits it on
-//   the next tick, so it counts for the test that runs when it arrives;
+// - a warning of the process that arrives later than the tick after the
+//   test: it counts for the test that runs then, or for none;
+// - a warning from a method that is a mock before the test starts, also when
+//   that mock only listens;
 // - output that does not pass through `console.warn` or `console.error`;
 // - tests that run concurrently in one file (`test.concurrent`): the lines
 //   of all of them go to the one that ends first.
+//
+// A `test.fails` takes the failure of this check for the one it expects (#55).
 
 import { format } from 'node:util';
 import { vi } from 'vitest';
@@ -59,13 +66,19 @@ export function assertQuiet(logged: readonly string[]): void {
 export class WarningWatch {
 	readonly #target: WatchedConsole;
 	readonly #source: WarningSource;
-	readonly #originals = new Map<Watched, Log>();
+	/** The method that remembers, one for each watched method, the same for every test. */
+	readonly #remembering: Record<Watched, Log>;
+	/** What each remembering method passes the call on to: the method it replaced last. */
+	readonly #replaced = new Map<Watched, Log>();
+	/** The methods that are watched in the test that runs now. */
+	readonly #watching = new Set<Watched>();
 	#started = false;
 	#logged: string[] = [];
 
 	constructor(target: WatchedConsole = console, source: WarningSource = process) {
 		this.#target = target;
 		this.#source = source;
+		this.#remembering = { warn: this.#remember('warn'), error: this.#remember('error') };
 	}
 
 	/** Replace the watched methods with ones that remember, and listen to the process. */
@@ -74,41 +87,44 @@ export class WarningWatch {
 			return;
 		}
 		this.#started = true;
+		// A new list: what a remembering method was given between two tests is dropped.
 		this.#logged = [];
 		for (const method of WATCHED) {
-			const original = this.#target[method];
+			const current = this.#target[method];
 			// A mock from before the test belongs to the test file: it expects the call.
-			if (!vi.isMockFunction(original)) {
-				this.#originals.set(method, original);
-				this.#target[method] = (...args) => {
-					this.#logged.push(`console.${method}: ${format(...args)}`);
-					original.apply(this.#target, args);
-				};
+			if (!vi.isMockFunction(current)) {
+				// The remembering method can be in place already: a spy that an
+				// earlier test left on it was restored after that test.
+				if (current !== this.#remembering[method]) {
+					this.#replaced.set(method, current);
+					this.#target[method] = this.#remembering[method];
+				}
+				this.#watching.add(method);
 			}
 		}
 		this.#source.on('warning', this.#onWarning);
 	}
 
-	/** Put everything back, and give the lines since start(). */
+	/** Put the watched methods back, and give the lines since start(). */
 	stop(): string[] {
-		if (!this.#started) {
-			return [];
-		}
-		this.#started = false;
-		for (const [method, original] of this.#originals) {
-			// A spy the test left behind would put the remembering method back
-			// when it is restored later: restore it now.
-			const current = this.#target[method];
-			if (vi.isMockFunction(current)) {
-				current.mockRestore();
+		for (const method of this.#watching) {
+			const replaced = this.#replaced.get(method);
+			if (replaced !== undefined) {
+				this.#target[method] = replaced;
 			}
-			this.#target[method] = original;
 		}
-		this.#originals.clear();
+		this.#watching.clear();
+		this.#started = false;
 		this.#source.off('warning', this.#onWarning);
-		const logged = this.#logged;
-		this.#logged = [];
-		return logged;
+		return this.#logged;
+	}
+
+	/** The method that stands in for `method`: it remembers, and passes the call on. */
+	#remember(method: Watched): Log {
+		return (...args) => {
+			this.#logged.push(`console.${method}: ${format(...args)}`);
+			this.#replaced.get(method)?.apply(this.#target, args);
+		};
 	}
 
 	readonly #onWarning = (warning: Error): void => {

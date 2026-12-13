@@ -134,6 +134,42 @@ describe('WarningWatch', { tags: ['small'] }, () => {
 		expect(target).toEqual(original);
 	});
 
+	it('counts a warning once when vi.restoreAllMocks() brought its method back after a test', () => {
+		const { target, original, reached } = madeConsole();
+		const watch = new WarningWatch(target, new EventEmitter());
+
+		watch.start();
+		vi.spyOn(target, 'warn').mockImplementation(() => undefined);
+		watch.stop();
+		vi.restoreAllMocks();
+		target.warn('between the tests');
+		watch.start();
+		target.warn('in the next test');
+		const logged = watch.stop();
+
+		expect(logged).toEqual(['console.warn: in the next test']);
+		expect(reached).toEqual([
+			['warn', 'between the tests'],
+			['warn', 'in the next test']
+		]);
+		expect(target).toEqual(original);
+	});
+
+	it('leaves a spy alone that came between two tests', () => {
+		const { target } = madeConsole();
+		const watch = new WarningWatch(target, new EventEmitter());
+
+		watch.start();
+		watch.stop();
+		const spy = vi.spyOn(target, 'warn').mockImplementation(() => undefined);
+		watch.start();
+		watch.stop();
+		const after = target.warn;
+		spy.mockRestore();
+
+		expect(after).toBe(spy);
+	});
+
 	it('leaves a spy alone that was there before the test', () => {
 		const { target, original } = madeConsole();
 		const watch = new WarningWatch(target, new EventEmitter());
@@ -157,6 +193,21 @@ describe('WarningWatch', { tags: ['small'] }, () => {
 
 		expect(watch.stop()).toEqual([]);
 		expect(target).toEqual(original);
+	});
+
+	it('stays one watch when it is started twice with both methods mocked', () => {
+		const { target } = madeConsole();
+		const source = new EventEmitter();
+		const watch = new WarningWatch(target, source);
+		vi.spyOn(target, 'warn').mockImplementation(() => undefined);
+		vi.spyOn(target, 'error').mockImplementation(() => undefined);
+
+		watch.start();
+		watch.start();
+		const listening = source.listenerCount('warning');
+		watch.stop();
+
+		expect(listening).toBe(1);
 	});
 
 	it('stays one watch when it is started twice', () => {

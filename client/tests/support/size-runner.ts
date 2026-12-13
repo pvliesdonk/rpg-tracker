@@ -8,6 +8,9 @@
 // tag at all passes, and a `--tags-filter` then leaves it out of every
 // selection. This runner looks at each file right after collection, so it
 // also sees the tests a filter skipped, and no command-line flag turns it off.
+//
+// Vitest reports the failure as an unhandled error of the run, not as a
+// failed file (#56).
 
 import { TestRunner } from 'vitest';
 import type { RunnerTestFile } from 'vitest';

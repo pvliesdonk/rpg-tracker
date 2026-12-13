@@ -12,13 +12,16 @@ import { assertQuiet, WarningWatch } from './no-warnings.ts';
 
 const watch = new WarningWatch();
 
+// Kept from before any test, so that fake timers cannot replace it.
+const nextTick = process.nextTick.bind(process);
+
 aroundEach(async (runTest) => {
-	let logged: string[];
 	watch.start();
-	try {
-		await runTest();
-	} finally {
-		logged = watch.stop();
-	}
-	assertQuiet(logged);
+	await runTest();
+	// Node emits a warning of the process on the next tick: wait for that
+	// tick, so that the warning counts for the test that raised it.
+	await new Promise<void>((resolve) => {
+		nextTick(resolve);
+	});
+	assertQuiet(watch.stop());
 });

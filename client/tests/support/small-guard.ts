@@ -5,27 +5,39 @@
 // one thread. `small-guard.setup.ts` puts it around every small test.
 //
 // A small test may not wait on a real timer, start a child process, open a
-// network socket or start a worker thread. While a small test runs (its own
-// beforeEach hooks, its body and its afterEach hooks), the calls that do
-// those things are replaced with ones that throw, naming the action and the
-// remedy. A violation is also remembered and reported after the test, so
-// code under test that catches the error cannot hide it. Everything is
-// restored when the test ends, passed or failed. Tests with another size are
-// not affected.
+// network socket or start a worker thread. While a small test runs (its
+// beforeEach hooks, its body and its afterEach hooks), the real functions
+// that do those things are replaced with ones that throw, naming the action
+// and the remedy. A violation is also remembered and reported after the
+// test, so code under test that catches the error cannot hide it. Tests with
+// another size are not affected.
 //
-// It does not see:
+// Only a real function is replaced. A test double that is in place before
+// the test starts (fake timers or a spy from a `beforeAll`) stays as it is.
+// After the test the real function is put back where its replacement still
+// is. Where the test left a double of its own on top (fake timers, a spy, a
+// stubbed global), that double stays, and whatever restores it later brings
+// the replacement back: outside a small test a replacement passes the call
+// on to the real function, and inside one it refuses.
+//
+// It does not see (#53):
 //
 // - disk access;
 // - a reference taken before the test started (`const run = spawnSync`, a
 //   Worker class, `setTimeout`); `spawn`, `exec`, `execFile`, `fork`, sockets
 //   and `fetch` are caught even then, because they are stopped further down;
 // - code that runs outside a single test: module top level and `beforeAll`;
-// - an action the code under test puts off until after the test has ended;
+// - an action the code under test puts off until after the test has ended:
+//   it passes unseen, or is refused in a later small test, which then fails;
 // - DNS queries, `setImmediate`, and a loop that spins until a time has passed;
-// - a real timer in a test that started with fake timers on (from `beforeAll`)
-//   and turned them off itself: the timers of such a test are left alone;
+// - a wait inside Vitest itself (`vi.waitFor`, `expect.poll`): Vitest keeps
+//   its own reference to the real timers;
+// - a real timer in a test that started with fake timers on (from a
+//   `beforeAll`) and turned them off itself;
 // - tests that run concurrently in one file (`test.concurrent`): the guard is
 //   one set of module-level replacements.
+//
+// A test with `retry` can also pass a refusal that its code caught (#55).
 
 import childProcess from 'node:child_process';
 import dgram from 'node:dgram';
@@ -46,7 +58,6 @@ export class SmallTestViolation extends Error {
 	}
 }
 
-type Restore = () => void;
 type Refuse = (action: string) => never;
 type AnyFunction = (...args: never[]) => unknown;
 
@@ -87,46 +98,61 @@ export function assertReported(
 	}
 }
 
-/** The replacements for one test: put in place by install(), taken away by uninstall(). */
+/** One function the guard replaces: where it lives, the real one, and its replacement. */
+interface Replaced {
+	readonly owner: object;
+	readonly name: string;
+	/** The owner's own property, or undefined where the function is inherited. */
+	readonly own: PropertyDescriptor | undefined;
+	readonly real: unknown;
+	readonly replacement: unknown;
+}
+
+/**
+ * The replacements for small tests: put in place by install(), taken away by
+ * uninstall(). The real functions are the ones in place when it is made.
+ */
 export class SmallGuard {
+	readonly #replaced: Replaced[] = [];
 	#installed = false;
-	#fakeTimersBefore = false;
-	#restores: Restore[] = [];
 	#violations: SmallTestViolation[] = [];
 
-	/** Replace every prohibited call with one that throws a SmallTestViolation. */
-	install(): void {
-		this.#installed = true;
-		// Fake timers that are already on belong to the test file (a beforeAll):
-		// the timer functions are fake ones then, and stay as they are.
-		this.#fakeTimersBefore = vi.isFakeTimers();
-		if (!this.#fakeTimersBefore) {
-			this.#guardTimers();
-		}
-		this.#refuseCall(Atomics, 'wait', 'blocked the thread (Atomics.wait)');
+	constructor() {
+		this.#guardTimers();
 		this.#guardProcesses();
 		this.#guardSockets();
 		this.#guardThreads();
+	}
+
+	/** Replace every real prohibited call with one that throws a SmallTestViolation. */
+	install(): void {
+		this.#installed = true;
+		for (const { owner, name, own, real, replacement } of this.#replaced) {
+			if (Reflect.get(owner, name) === real) {
+				Object.defineProperty(owner, name, {
+					configurable: true,
+					enumerable: own?.enumerable ?? false,
+					writable: true,
+					value: replacement
+				});
+			}
+		}
 		// Make `import { spawn } from 'node:child_process'` see the replacements.
 		syncBuiltinESMExports();
 	}
 
-	/** Put everything back, and give the violations since install(). */
+	/** Put back what is still replaced, and give the violations since install(). */
 	uninstall(): SmallTestViolation[] {
-		if (!this.#installed) {
-			return [];
-		}
 		this.#installed = false;
-		// Fake timers that the test turned on remember the guarded functions as
-		// the "real" ones: take them away first, so that a later
-		// vi.useRealTimers() cannot bring the guard back.
-		if (!this.#fakeTimersBefore && vi.isFakeTimers()) {
-			vi.useRealTimers();
+		for (const { owner, name, own, replacement } of this.#replaced) {
+			if (Reflect.get(owner, name) === replacement) {
+				if (own === undefined) {
+					Reflect.deleteProperty(owner, name);
+				} else {
+					Object.defineProperty(owner, name, own);
+				}
+			}
 		}
-		for (const restore of this.#restores.reverse()) {
-			restore();
-		}
-		this.#restores = [];
 		syncBuiltinESMExports();
 		const violations = this.#violations;
 		this.#violations = [];
@@ -139,91 +165,85 @@ export class SmallGuard {
 		throw violation;
 	};
 
-	/** Replace `owner[name]` until uninstall(); `name` may be inherited. */
-	#replace<T extends object, K extends keyof T>(owner: T, name: K, replacement: T[K]): void {
-		const own = Object.getOwnPropertyDescriptor(owner, name);
-		Object.defineProperty(owner, name, {
-			configurable: true,
-			enumerable: own?.enumerable ?? false,
-			writable: true,
-			value: replacement
-		});
-		this.#restores.push(() => {
-			if (own === undefined) {
-				Reflect.deleteProperty(owner, name);
-			} else {
-				Object.defineProperty(owner, name, own);
-			}
-		});
-	}
-
-	/** Replace the function `owner[name]` with one that refuses `action`. */
-	#refuseCall<T extends object>(owner: T, name: keyof T & string, action: string): void {
+	/**
+	 * Have the function `owner[name]` replaced with one that refuses `action`
+	 * while the guard is installed, except for arguments that are `allowed`.
+	 */
+	#refuseCall(
+		owner: object,
+		name: string,
+		action: string,
+		allowed: (args: readonly unknown[]) => boolean = () => false
+	): void {
+		const real = Reflect.get(owner, name) as AnyFunction;
+		const installed = (): boolean => this.#installed;
 		const refuse = this.#refuse;
-		const refused = (() => refuse(action)) as T[keyof T & string];
-		this.#replace(owner, name, refused);
+		const replacement = function (this: unknown, ...args: unknown[]): unknown {
+			if (installed() && !allowed(args)) {
+				return refuse(action);
+			}
+			return Reflect.apply(real, this, args);
+		};
+		const own = Object.getOwnPropertyDescriptor(owner, name);
+		this.#replaced.push({ owner, name, own, real, replacement });
 	}
 
 	#guardTimers(): void {
-		for (const name of ['setTimeout', 'setInterval'] as const) {
+		for (const name of ['setTimeout', 'setInterval']) {
 			const action = `waited on a real timer (${name})`;
 			this.#refuseCall(globalThis, name, action);
 			this.#refuseCall(timers, name, `${action} from node:timers`);
 			this.#refuseCall(timersPromises, name, `${action} from node:timers/promises`);
 		}
 		this.#refuseCall(timersPromises.scheduler, 'wait', 'waited on a real timer (scheduler.wait)');
+		this.#refuseCall(Atomics, 'wait', 'blocked the thread (Atomics.wait)');
+		this.#refuseCall(Atomics, 'waitAsync', 'waited on shared memory (Atomics.waitAsync)');
 	}
 
 	#guardProcesses(): void {
 		// spawn, exec, execFile and fork all start their process through this method,
 		// so it also stops a caller that kept a reference to one of them.
-		this.#refuseCall(
-			childProcess.ChildProcess.prototype as unknown as Record<'spawn', AnyFunction>,
-			'spawn',
-			'started a child process (node:child_process)'
-		);
-		for (const name of ['spawn', 'exec', 'execFile', 'fork'] as const) {
+		const kept = 'started a child process (node:child_process)';
+		this.#refuseCall(childProcess.ChildProcess.prototype, 'spawn', kept);
+		for (const name of ['spawn', 'exec', 'execFile', 'fork']) {
 			this.#refuseCall(childProcess, name, `started a child process (child_process.${name})`);
 		}
 		// The synchronous starters do not go through ChildProcess.
-		for (const name of ['spawnSync', 'execSync', 'execFileSync'] as const) {
+		for (const name of ['spawnSync', 'execSync', 'execFileSync']) {
 			this.#refuseCall(childProcess, name, `started a child process (child_process.${name})`);
 		}
 	}
 
 	#guardSockets(): void {
-		const refuse = this.#refuse;
-
-		// eslint-disable-next-line @typescript-eslint/unbound-method -- called with the socket as `this`
-		const connect = net.Socket.prototype.connect as AnyFunction;
-		const guardedConnect = function (this: net.Socket, ...args: unknown[]): unknown {
-			if (isLocalPipe(args)) {
-				return connect.apply(this, args as never[]);
-			}
-			return refuse('opened a network socket (net.Socket.connect)');
-		};
-		this.#replace(net.Socket.prototype, 'connect', guardedConnect as net.Socket['connect']);
-
-		// eslint-disable-next-line @typescript-eslint/unbound-method -- called with the server as `this`
-		const listen = net.Server.prototype.listen as AnyFunction;
-		const guardedListen = function (this: net.Server, ...args: unknown[]): unknown {
-			if (isLocalPipe(args)) {
-				return listen.apply(this, args as never[]);
-			}
-			return refuse('opened a listening network socket (net.Server.listen)');
-		};
-		this.#replace(net.Server.prototype, 'listen', guardedListen as net.Server['listen']);
-
+		const connect = 'opened a network socket (net.Socket.connect)';
+		const listen = 'opened a listening network socket (net.Server.listen)';
+		this.#refuseCall(net.Socket.prototype, 'connect', connect, isLocalPipe);
+		this.#refuseCall(net.Server.prototype, 'listen', listen, isLocalPipe);
 		this.#refuseCall(dgram, 'createSocket', 'opened a network socket (dgram.createSocket)');
 		this.#refuseCall(globalThis, 'fetch', 'opened a network socket (fetch)');
 	}
 
 	#guardThreads(): void {
+		const RealWorker = workerThreads.Worker;
+		const installed = (): boolean => this.#installed;
 		const refuse = this.#refuse;
-		const RefusedWorker = function (): never {
-			return refuse('started a thread (worker_threads.Worker)');
+		// Called with `new`: the worker it returns is the result of the `new`.
+		const replacement = function (
+			...args: ConstructorParameters<typeof workerThreads.Worker>
+		): workerThreads.Worker {
+			if (installed()) {
+				return refuse('started a thread (worker_threads.Worker)');
+			}
+			return new RealWorker(...args);
 		};
-		this.#replace(workerThreads, 'Worker', RefusedWorker as unknown as typeof workerThreads.Worker);
+		const own = Object.getOwnPropertyDescriptor(workerThreads, 'Worker');
+		this.#replaced.push({
+			owner: workerThreads,
+			name: 'Worker',
+			own,
+			real: RealWorker,
+			replacement
+		});
 	}
 }
 

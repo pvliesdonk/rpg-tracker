@@ -55,6 +55,21 @@ describe('the test support code, in a run of Vitest', { tags: ['medium'] }, () =
 		expect(run.status).toBe(0);
 	});
 
+	it('passes a small test that is the first to turn fake timers on', async () => {
+		const run = await runFixture('small-fake-timers');
+
+		expect(run.output).toMatch(/Tests {2}1 passed \(1\)/);
+		expect(run.status).toBe(0);
+	});
+
+	it('takes the small-test guard away after a test that the warnings check fails', async () => {
+		const run = await runFixture('warns-then-timer');
+
+		expect(run.output).toContain('- console.warn: the fixture warns');
+		expect(run.output).toMatch(/Tests {2}1 failed \| 1 passed \(2\)/);
+		expect(run.status).toBe(1);
+	});
+
 	it('takes the small-test guard away after a test whose own afterEach hook fails', async () => {
 		const run = await runFixture('after-each-fails');
 
@@ -96,6 +111,12 @@ describe('the test support code, in a run of Vitest', { tags: ['medium'] }, () =
 			'warns',
 			'Error: the test logged 1 warning(s) or error(s); fix the cause, or expect it with a spy:\n' +
 				'  - console.warn: the fixture warns'
+		],
+		[
+			'a test that raises a process warning without waiting for it',
+			'process-warning',
+			'Error: the test logged 1 warning(s) or error(s); fix the cause, or expect it with a spy:\n' +
+				'  - process warning: DeprecationWarning: the fixture warns'
 		]
 	])('fails %s', async (_name, fixture, message) => {
 		const run = await runFixture(fixture);
