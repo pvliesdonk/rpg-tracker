@@ -49,8 +49,8 @@ export default defineConfig({
 		strictTags: true,
 		runner: './tests/support/size-runner.ts',
 		// Around every test: a small test may not sleep, start a process or a
-		// thread, or open a network socket.
-		setupFiles: ['./tests/support/small-guard.setup.ts'],
+		// thread, or open a network socket; no test may log a warning or an error.
+		setupFiles: ['./tests/support/small-guard.setup.ts', './tests/support/no-warnings.setup.ts'],
 		// Random order of files and of tests; the seed is printed with each run.
 		sequence: { shuffle: true },
 		// Bounds a hang, not speed.

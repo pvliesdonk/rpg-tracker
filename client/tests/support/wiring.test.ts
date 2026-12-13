@@ -3,8 +3,9 @@
 
 // The test support code is switched on in vite.config.ts. Each test here runs
 // Vitest itself on one fixture, with the project's own test options, and
-// looks at how the run ends: that shows the check is still in place after a
-// change to the configuration or an upgrade of Vitest.
+// looks at how the run ends: that shows the size check, the small-test guard
+// and the warnings check are still in place after a change to the
+// configuration or an upgrade of Vitest.
 
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -89,6 +90,12 @@ describe('the test support code, in a run of Vitest', { tags: ['medium'] }, () =
 			'a small test whose code catches the error of the guard',
 			'small-caught',
 			"Error: the code under test caught the guard's error, but a small test waited on a real timer (setTimeout); mark the test medium, or use a test double"
+		],
+		[
+			'a test that logs a warning',
+			'warns',
+			'Error: the test logged 1 warning(s) or error(s); fix the cause, or expect it with a spy:\n' +
+				'  - console.warn: the fixture warns'
 		]
 	])('fails %s', async (_name, fixture, message) => {
 		const run = await runFixture(fixture);
