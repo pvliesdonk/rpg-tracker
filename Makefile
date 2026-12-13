@@ -3,30 +3,49 @@
 
 # One documented way to run each gate, and all of them. `make check` is what
 # a change must pass before it is pushed.
+#
+# Each gate has one target per side (`lint-server`, `lint-client`), which is
+# what CI runs, and one target for both (`lint`).
+
+# Two client targets write the same generated files, so nothing here runs
+# side by side.
+.NOTPARALLEL:
 
 .DEFAULT_GOAL := help
 
 .PHONY: help
 help: ## List the targets
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 12
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 18
 
-.PHONY: install
-install: ## Install the locked dependencies
+.PHONY: install install-server install-client
+install: install-server install-client ## Install the locked dependencies of both sides
+install-server: ## Install the server's locked dependencies
 	uv sync --locked
+install-client: ## Install the client's locked dependencies
+	cd client && npm ci
+	@# For an editor: the gates below generate these files themselves.
+	cd client && npm run generate
 
-.PHONY: lint
-lint: ## Lint and check formatting
+.PHONY: lint lint-server lint-client
+lint: lint-server lint-client ## Lint and check formatting on both sides
+lint-server: ## Lint the server and check its formatting
 	uv run ruff check .
 	uv run ruff format --check .
+lint-client: ## Lint the client and check its formatting
+	cd client && npm run lint
 
 .PHONY: format
-format: ## Apply lint fixes and formatting
+format: ## Apply lint fixes and formatting on both sides
 	uv run ruff check --fix .
 	uv run ruff format .
+	cd client && npm run format
 
-.PHONY: types
-types: ## Check types
+.PHONY: types types-server types-client
+types: types-server types-client ## Check types on both sides
+types-server: ## Check the server's types
 	uv run mypy
+types-client: ## Check the client's types
+	cd client && npm run check
 
 .PHONY: test
 test: ## Run the tests with coverage
@@ -41,5 +60,11 @@ coverage: test ## Hold the coverage floors: statements, branches and changed lin
 	uv run diff-cover coverage.xml --compare-branch=origin/main --fail-under=90 || changed=$$?; \
 	[ $$total -eq 0 ] && [ $$changed -eq 0 ]
 
+.PHONY: build-client
+build-client: ## Build the client and check that it is a single-page build
+	cd client && npm run build
+	@# The page that answers every path the build does not know.
+	test -f client/build/200.html
+
 .PHONY: check
-check: lint types coverage ## Run every gate
+check: lint types coverage build-client ## Run every gate
