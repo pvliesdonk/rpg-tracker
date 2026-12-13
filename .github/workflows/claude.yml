@@ -34,21 +34,51 @@ env:
 jobs:
   claude:
     name: Claude
-    # Only a mention written by the owner, a member or a collaborator starts
-    # a run. This is a public repository, and the run can push and holds the
-    # sign-in for Claude, so a stranger's comment must not steer it. The
-    # action checks the writer and the mention again, more strictly: this
-    # condition only keeps a run from starting at all.
+    # A run starts only when both the person who writes the mention and the
+    # person who opened the issue or pull request are owner, member or
+    # collaborator; the opener may also be an installed app, such as Claude
+    # itself. This is a public repository, and the run can edit, run the
+    # tests and push, so a stranger must not be able to start it or to open
+    # the thread it works in. A stranger's comment inside such a thread is
+    # still read (#65). The action checks the writer and the mention again,
+    # more strictly: this condition only keeps a run from starting at all.
     #
     # The two pull-request events also require a branch of this repository: for
     # a fork they run without secrets, and Claude could not sign in. A comment
-    # in the conversation of a fork's pull request does start a run, and the
-    # action then skips the fork (`allow_fork_prs` is off).
-    if: |
-      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude') && contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)) ||
-      (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')) && contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.issue.author_association)) ||
-      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude') && contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association) && github.event.pull_request.head.repo.full_name == github.repository) ||
-      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude') && contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.review.author_association) && github.event.pull_request.head.repo.full_name == github.repository)
+    # in the conversation of a fork's pull request can start a run, and the
+    # action then skips the fork (`allow_fork_prs` is off, #61).
+    if: >-
+      (
+        github.event_name == 'issue_comment' &&
+        contains(github.event.comment.body, '@claude') &&
+        contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association) &&
+        (
+          contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.issue.author_association) ||
+          github.event.issue.user.type == 'Bot'
+        )
+      ) || (
+        github.event_name == 'issues' &&
+        (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')) &&
+        contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.issue.author_association)
+      ) || (
+        github.event_name == 'pull_request_review_comment' &&
+        contains(github.event.comment.body, '@claude') &&
+        contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association) &&
+        (
+          contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.pull_request.author_association) ||
+          github.event.pull_request.user.type == 'Bot'
+        ) &&
+        github.event.pull_request.head.repo.full_name == github.repository
+      ) || (
+        github.event_name == 'pull_request_review' &&
+        contains(github.event.review.body, '@claude') &&
+        contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.review.author_association) &&
+        (
+          contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.pull_request.author_association) ||
+          github.event.pull_request.user.type == 'Bot'
+        ) &&
+        github.event.pull_request.head.repo.full_name == github.repository
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 60
     # These are the rights of the workflow's own token, which only checks out
