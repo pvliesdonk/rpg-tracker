@@ -1,6 +1,6 @@
 # rpg-tracker
 
-A self-hosted, shared notebook for a tabletop roleplaying group ("Party notebook"). The server slice exists in `src/rpg_tracker/`; the client, the container image and CI do not yet.
+A self-hosted, shared notebook for a tabletop roleplaying group ("Party notebook"). The server slice exists in `src/rpg_tracker/` and the client slice in `client/`; the container image does not yet.
 
 ## Roadmap
 
@@ -19,23 +19,31 @@ The roadmap index is `docs/design/roadmap.md`; milestones are in this repository
 - Start every source file with the two header lines, in the file's comment syntax: `SPDX-FileCopyrightText: <year> Peter van Liesdonk` and `SPDX-License-Identifier: MIT`.
 - Write commit subjects as Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `build:`, `ci:`, `refactor:`, `chore:`) and sign off every commit with `git commit -s`.
 - Code under `src/rpg_tracker/domain/` imports the standard library and other domain modules only: no FastAPI, Pydantic or database imports.
+- Code under `client/src/lib/domain/` imports other domain modules only: no Svelte, no SvelteKit, no browser-only API.
+- Take every text a user reads from `client/messages/en.json` (`m.some_message()`), never from a literal in a component.
+- Run the Svelte plugin's `svelte-autofixer` on every `.svelte` file you write or change, until it reports nothing.
+- Import a module under `client/src/lib/` as `#lib/...` with the file extension (`#lib/domain/purse.ts`), never as `$lib/...`; a file in the same directory may be imported relatively.
+- After changing the client's dependencies, run `npm install` in `client/` and commit `package-lock.json`.
 - Silence a lint or type finding on the one line or file that needs it, with the reason in a comment beside it.
 
 ## Testing
 
-- Fast run: `make test`. Full run: `make check` (lint, types, tests, coverage floors).
-- Sizes: `small`, `medium`, `large` (strict markers). `tests/support/size_guard.py` fails a `small` test that sleeps or starts a subprocess, thread or network socket. Every test must carry a size: yes, `require_size` is on.
+- Fast run: `make test` (both sides; `make test-server`, `make test-client`). Full run: `make check` (lint, types, tests, coverage floors, client build).
+- Sizes: `small`, `medium`, `large`. Every test carries exactly one.
+  - Server: pytest marks (strict markers, `require_size` on). `tests/support/size_guard.py` fails a `small` test that sleeps or starts a subprocess, thread or network socket.
+  - Client: Vitest tags, `{ tags: ['small'] }` on a test or a `describe`. An unknown tag fails the file. Not yet checked on the client, arriving with the second part of #17: that every test has a size (a test without one still runs in every gate), the small-test rules, and a warning logged by a test.
 - Large tests: none yet; automatic marking is not adopted.
 - API tests: take the `client` fixture from `tests/api/conftest.py` and mark the test `anyio`. Starlette's `TestClient` starts a thread, so a `small` test that uses it fails.
-- Fakes: `tests/fakes/`, empty so far; a fake added there passes the contract suite of the implementation it stands in for.
+- Component tests: put `// @vitest-environment jsdom` right after the header lines, render through `@testing-library/svelte`, and tag the tests `medium`.
+- Fakes: `tests/fakes/` (server, empty so far) and `client/tests/fakes/` (created with the first fake); a fake added there passes the contract suite of the implementation it stands in for.
 - Shared fixtures: the `conftest.py` of the directory whose tests use them.
-- Order and warnings: random order on (reproduce a run with `--randomly-seed=N`, from the run's first lines); warnings are errors; none filtered.
-- Timeout: 300 s per test.
+- Order and warnings: random order on both sides (reproduce a server run with `--randomly-seed=N`, a client run with `--sequence.seed=N`; the seed is in the run's first lines); on the server, warnings are errors and none is filtered; on the client, a lint warning and a `svelte-check` warning fail their gate.
+- Timeout: 300 s per test, on both sides.
 - Quarantine: not adopted; no scheduled run exists yet.
 - Property tests: not adopted yet.
-- Coverage: 90 % of statements and 80 % of branches (`scripts/check_coverage.py`), 90 % of lines changed against `origin/main` (diff-cover). `make coverage` holds all three; `make test` alone holds none.
-- CI: `.github/workflows/ci.yml` runs `make lint`, `make types` and `make coverage` on every pull request and on `main`, with `UV_LOCKED=1`: run `uv lock` after changing dependencies in `pyproject.toml`. The job `CI Success` passes only when every gate did. To add a gate, add a job that calls a `make` target and add its id to `needs` of `ci-success`.
+- Coverage, on each side: 90 % of statements, 80 % of branches, 90 % of lines changed against `origin/main` (diff-cover). `make coverage` holds all of them; `make test` alone holds none. The server's total floors are in `scripts/check_coverage.py`, the client's in `client/vite.config.ts`; the client's count everything under `client/src/` except Paraglide's output.
+- CI: `.github/workflows/ci.yml` runs one job per gate and side (`make lint-server`, `make lint-client`, and so on) on every pull request and on `main`, with `UV_LOCKED=1` and `npm ci`: run `uv lock` after changing dependencies in `pyproject.toml`. The job `CI Success` passes only when every gate did. To add a gate, add a job that calls a `make` target and add its id to `needs` of `ci-success`.
 - Test-practice plugin assets: version 1.0.0 in `tests/support/`, copied unchanged and excluded from Ruff.
-- Known exceptions: none.
+- Known exceptions: the client's branch floor also counts branches the Svelte compiler emits (#51).
 
 Load the `writing-tests` skill before writing or changing a test.

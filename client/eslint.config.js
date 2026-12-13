@@ -1,0 +1,84 @@
+// SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+// SPDX-License-Identifier: MIT
+
+import prettier from 'eslint-config-prettier';
+import path from 'node:path';
+import js from '@eslint/js';
+import svelte from 'eslint-plugin-svelte';
+import { defineConfig, includeIgnoreFile } from 'eslint/config';
+import globals from 'globals';
+import ts from 'typescript-eslint';
+
+const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
+
+const fromCatalogue =
+	'Text for the user must come from the message catalogue: use {m.some_message()}.';
+
+// The attributes whose value a person reads or hears.
+const readAttribute =
+	'SvelteAttribute[key.name=/^(alt|title|placeholder|label|aria-(label|description|placeholder|roledescription|valuetext))$/]';
+
+// A string with a letter in it, where an expression in the markup chooses or
+// builds a text: {open ? 'Close' : 'Open'}, {name ?? 'Nobody'}, {'Total ' + n},
+// {`Total ${n}`}.
+const builtText =
+	':matches(ConditionalExpression, LogicalExpression, BinaryExpression[operator="+"], TemplateLiteral)' +
+	' > :matches(Literal[value=/\\p{L}/u], TemplateElement[value.raw=/\\p{L}/u])';
+
+export default defineConfig(
+	includeIgnoreFile(gitignorePath),
+	js.configs.recommended,
+	ts.configs.strictTypeChecked,
+	ts.configs.stylisticTypeChecked,
+	svelte.configs.recommended,
+	prettier,
+	svelte.configs.prettier,
+	{
+		languageOptions: {
+			parserOptions: { projectService: true },
+			globals: { ...globals.browser, ...globals.node }
+		},
+		rules: {
+			// typescript-eslint strongly recommend that you do not use the no-undef lint rule on TypeScript projects.
+			// see: https://typescript-eslint.io/troubleshooting/faqs/eslint/#i-get-errors-from-the-no-undef-rule-about-global-variables-not-being-defined-even-though-there-are-no-typescript-errors
+			'no-undef': 'off',
+			// The same limits as the server (Ruff: C901, PLR0913, PLR0915). They
+			// count script code only, not the blocks in a component's markup (#48).
+			complexity: ['error', { max: 10 }],
+			'max-params': ['error', { max: 5 }],
+			'max-statements': ['error', { max: 50 }]
+		}
+	},
+	{
+		files: ['**/*.svelte', '**/*.svelte.ts', '**/*.svelte.js'],
+		languageOptions: {
+			parserOptions: {
+				projectService: true,
+				extraFileExtensions: ['.svelte'],
+				parser: ts.parser
+			}
+		}
+	},
+	{
+		// Text in a component's markup, and in the attributes a person reads or
+		// hears, must contain no letters of its own. What this does not see is
+		// in issue #49: a string from <script>, an attribute that is not
+		// listed, a prop of a child component.
+		files: ['**/*.svelte'],
+		rules: {
+			'no-restricted-syntax': [
+				'error',
+				{
+					selector: ':not(SvelteStyleElement, SvelteScriptElement) > SvelteText[value=/\\p{L}/u]',
+					message: fromCatalogue
+				},
+				{ selector: `${readAttribute} > SvelteLiteral[value=/\\p{L}/u]`, message: fromCatalogue },
+				{
+					selector: `:not(SvelteAttribute) > SvelteMustacheTag ${builtText}`,
+					message: fromCatalogue
+				},
+				{ selector: `${readAttribute} > SvelteMustacheTag ${builtText}`, message: fromCatalogue }
+			]
+		}
+	}
+);
