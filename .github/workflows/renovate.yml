@@ -5,10 +5,11 @@
 # Its settings are in renovate.json5, which Renovate reads from the default
 # branch: what it updates, what merges itself and what waits for a person.
 #
-# It runs with RELEASE_TOKEN rather than the workflow's own token: a pull
-# request or push made with the workflow's token starts no workflow, so CI
-# would never run on Renovate's pull requests, and that token cannot change
-# files under .github/workflows/.
+# It runs with RENOVATE_TOKEN, a fine-grained token of the owner's for this
+# repository only, without Administration, rather than the workflow's
+# own token: a pull request or push made with the workflow's token starts no
+# workflow, so CI would never run on Renovate's pull requests, and that token
+# cannot change files under .github/workflows/.
 name: Renovate
 
 on:
@@ -38,7 +39,7 @@ jobs:
         # tag. Renovate keeps this pin current like every other action.
         uses: renovatebot/github-action@ebcbb513d07ead4d9c0c2139064301db05e84a3e  # v46.3.15
         with:
-          token: ${{ secrets.RELEASE_TOKEN }}
+          token: ${{ secrets.RENOVATE_TOKEN }}
           # The Renovate release, exact: `make check-renovate` validates
           # renovate.json5 with the same one. Renovate updates this line
           # without an annotation: its github-actions manager reads this

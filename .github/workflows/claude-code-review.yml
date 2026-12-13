@@ -43,8 +43,8 @@ jobs:
     #   a bot's. A routine update merges itself once CI is green; for a review
     #   of one that waits, comment `@claude review`. The skip is keyed on the
     #   branch name alone: with the owner's token, the author is the owner,
-    #   as for any other pull request. Accepted gap: a hand-made branch named
-    #   renovate/... gets no automatic review either.
+    #   as for any other pull request, so a hand-made branch named
+    #   renovate/... gets no automatic review either. A second signal: #112.
     if: >-
       github.event.pull_request.draft == false &&
       github.event.pull_request.head.repo.full_name == github.repository &&

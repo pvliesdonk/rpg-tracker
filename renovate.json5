@@ -44,10 +44,12 @@
   // request is green. GitHub's own auto-merge would merge sooner, on CI
   // Success, the check the branch rules require; the switch is #87.
   platformAutomerge: false,
-  // Every release, from every source (npm, PyPI, action tags and digests,
-  // images), is taken three days after it is published: a compromised
-  // release is usually withdrawn before then, and nobody reads a routine
-  // update before it merges.
+  // Every release that has a publish date, from every source (npm, PyPI,
+  // action tags and digests, images), is taken three days after it is
+  // published: a compromised release is usually withdrawn before then, and
+  // nobody reads a routine update before it merges. A GitHub Action update
+  // with no publish date is taken at once, but waits for a person (rule
+  // below).
   minimumReleaseAge: '3 days',
   automergeStrategy: 'squash',
   // A refresh of every locked version, direct and indirect. It can take a
@@ -72,7 +74,7 @@
       groupSlug: 'all-minor-patch',
     },
     {
-      description: 'Every update of an action, renovatebot/github-action and its renovate-version among them, waits for a person, in a group of its own so as not to hold back the other routine updates: an action runs in .github/workflows, with the secrets, RELEASE_TOKEN among them.',
+      description: 'Every update of an action, renovatebot/github-action and its renovate-version among them, waits for a person, in a group of its own so as not to hold back the other routine updates: an action runs in .github/workflows, with the secrets, RENOVATE_TOKEN among them.',
       matchManagers: ['github-actions'],
       groupName: 'GitHub Actions',
       automerge: false,
