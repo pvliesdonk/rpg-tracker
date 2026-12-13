@@ -133,3 +133,19 @@ def test_every_issue_form_applies_only_listed_labels() -> None:
     assert forms, "no issue forms found"
     assert {name for name, labels in applied.items() if not labels} == set()
     assert {name: labels - listed for name, labels in applied.items() if labels - listed} == {}
+
+
+@pytest.mark.small
+def test_main_reports_an_os_error_that_has_no_strerror(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # An OSError raised with only a message, as some file systems and wrappers
+    # do, has strerror None; the message is what the reader needs.
+    def fail(*_args: object, **_kwargs: object) -> str:
+        message = "the disk went away"
+        raise OSError(message)
+
+    monkeypatch.setattr(Path, "read_text", fail)
+
+    assert main(["labels.toml"]) == 2
+    assert capsys.readouterr().err == "labels.toml: the disk went away\n"

@@ -123,7 +123,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         labels = parse(arguments.path.read_text(encoding="utf-8"))
     except OSError as error:
-        sys.stderr.write(f"{arguments.path}: {error.strerror}\n")
+        # An OSError raised without an errno has no strerror.
+        sys.stderr.write(f"{arguments.path}: {error.strerror or error}\n")
         return 2
     except (UnicodeDecodeError, ValueError) as error:
         sys.stderr.write(f"{arguments.path}: {error}\n")
