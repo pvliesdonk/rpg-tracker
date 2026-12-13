@@ -127,13 +127,13 @@ jobs:
             > "${RUNNER_TEMP}/live.json"
 
       # The script uses the standard library only, but the Python of
-      # .python-version: the runner's own is older. --no-project installs
-      # none of the project's dependencies.
+      # .python-version: the runner's own is older. uv installs that Python
+      # alone; no package is installed or built.
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
       - name: Compare them with the files
         run: |
-          uv run --no-project python -m scripts.check_protection \
-            < "${RUNNER_TEMP}/live.json"
+          uv python install
+          "$(uv python find)" -m scripts.check_protection < "${RUNNER_TEMP}/live.json"
 
   probe:
     name: See a direct push to main refused
