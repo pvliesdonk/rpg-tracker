@@ -31,6 +31,17 @@ The roadmap index is `docs/design/roadmap.md`; milestones are in this repository
 - After changing the client's dependencies, run `npm install` in `client/` and commit `package-lock.json`.
 - Silence a lint or type finding on the one line or file that needs it, with the reason in a comment beside it.
 
+## Review
+
+For Claude's review of a pull request (`.github/workflows/claude-code-review.yml` and `claude.yml`):
+
+- Run no test, build or gate. CI has run them, and a second run gives the same result. Read CI's result for the commit you review: the run of the workflow `CI` on that commit, the latest one that was not cancelled. Runs of other workflows do not count.
+- Report a finding only when it is worth a change in this pull request or an issue of its own, and say which: "fix here", or "fix here or track in an issue". Leave out what is worth neither. "Worth considering in a follow-up" is not a finding.
+- An item that the change, its description or a comment leaves for later is left out unless an issue tracks it and the issue's number stands where the item is listed. Report every one that is not.
+- Open the report with the commit you reviewed and one of two verdicts:
+  - `Ready to merge`: that CI run succeeded, the review posted no finding, and nothing is left out without an issue.
+  - `Actions required`: followed by the actions as a numbered list, each with its place (`file:line`) and what to do. Every finding posted on a line is an action, and so is a CI run that failed, has not finished or does not exist.
+
 ## Testing
 
 - Fast run: `make test` (both sides; `make test-server`, `make test-client`). Full run: `make check` (lint, types, tests, coverage floors, client build).
