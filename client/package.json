@@ -19,7 +19,8 @@
 		"lint": "npm run generate && prettier --check . && eslint --max-warnings=0 .",
 		"check": "npm run generate && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
 		"test": "vitest run",
-		"test:small": "vitest run --tags-filter=small"
+		"test:small": "vitest run --tags-filter=small",
+		"test:coverage": "vitest run --coverage --tags-filter='small or medium'"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
@@ -31,6 +32,7 @@
 		"@sveltejs/vite-plugin-svelte": "^7.3.1",
 		"@testing-library/svelte": "^5.4.2",
 		"@types/node": "^26",
+		"@vitest/coverage-v8": "^5.1.2",
 		"eslint": "^10.15.0",
 		"eslint-config-prettier": "^10.1.8",
 		"eslint-plugin-svelte": "^3.24.1",

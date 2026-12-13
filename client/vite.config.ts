@@ -47,6 +47,20 @@ export default defineConfig({
 		sequence: { shuffle: true },
 		// Bounds a hang, not speed.
 		testTimeout: 300_000,
-		expect: { requireAssertions: true }
+		expect: { requireAssertions: true },
+		coverage: {
+			provider: 'v8',
+			// Everything the project writes counts, also a file no test imports.
+			include: ['src/**/*.{ts,js,svelte}'],
+			// Left out: Paraglide's output and type declarations. Vitest itself
+			// leaves out the test files and this file.
+			exclude: ['src/lib/paraglide/**', '**/*.d.ts'],
+			// File names from the repository root (client/src/...), which is how
+			// the changed-line check at the root looks them up.
+			reporter: ['text', ['cobertura', { projectRoot: '..' }]],
+			reportsDirectory: './coverage',
+			// Two floors, each on its own.
+			thresholds: { statements: 90, branches: 80 }
+		}
 	}
 });

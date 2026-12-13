@@ -54,13 +54,30 @@ test-server: ## Run the server's tests with coverage
 test-client: ## Run the client's tests
 	cd client && npm test
 
-.PHONY: coverage
-coverage: test-server ## Hold the coverage floors: statements, branches and changed lines
+.PHONY: coverage coverage-server coverage-client
+coverage: coverage-server coverage-client ## Hold the coverage floors on both sides
+coverage-server: test-server ## Hold the server's floors: statements, branches and changed lines
 	@# One recipe line, so that a missed total floor does not stop the
 	@# changed-line check from running and naming its own failure.
 	@total=0; changed=0; \
 	uv run python -m scripts.check_coverage coverage.xml --min-lines 90 --min-branches 80 || total=$$?; \
 	uv run diff-cover coverage.xml --compare-branch=origin/main --fail-under=90 || changed=$$?; \
+	[ $$total -eq 0 ] && [ $$changed -eq 0 ]
+coverage-client: ## Hold the client's floors: statements, branches and changed lines
+	@# One recipe line, for the same reason. Vitest holds the two total
+	@# floors itself (thresholds in vite.config.ts). The changed-line check
+	@# passes when it finds none of its files in the report, so a report
+	@# that names no client file is refused here; and Vitest writes no
+	@# report at all when a test fails.
+	@total=0; changed=0; report=client/coverage/cobertura-coverage.xml; \
+	(cd client && npm run test:coverage) || total=$$?; \
+	if [ ! -f $$report ]; then \
+	  echo "coverage-client: no coverage report was written (a test failed), so the changed-line floor was not checked" >&2; changed=1; \
+	elif ! grep -q 'filename="client/src/' $$report; then \
+	  echo "coverage-client: the report names no file as client/src/..., so the changed-line check would see nothing" >&2; changed=1; \
+	else \
+	  uv run diff-cover $$report --compare-branch=origin/main --fail-under=90 || changed=$$?; \
+	fi; \
 	[ $$total -eq 0 ] && [ $$changed -eq 0 ]
 
 .PHONY: build-client
