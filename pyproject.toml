@@ -56,7 +56,7 @@ max-statements = 50
 
 [tool.mypy]
 strict = true
-files = ["src"]
+files = ["src", "tests", "conftest.py"]
 
 [dependency-groups]
 dev = [
@@ -69,3 +69,35 @@ dev = [
     "pytest-timeout>=2.4.0",
     "ruff>=0.17.7",
 ]
+
+[tool.pytest]
+testpaths = ["tests"]
+# The root is on the path so that tests can import tests.support and scripts.
+pythonpath = ["."]
+# strict: strict_config, strict_markers, strict_parametrization_ids, strict_xfail.
+strict = true
+addopts = ["-ra"]
+# Every warning fails the run. Fix the cause; filter one only by name, with the reason.
+filterwarnings = ["error"]
+# pytest-timeout: bounds hangs, not speed. A string: the plugin registers it as one.
+timeout = "300"
+markers = [
+    "small: one process and one thread; no sleep, subprocess, network socket or disk except an in-memory stand-in",
+    "medium: one machine; may start subprocesses and threads, use localhost servers and real files",
+    "large: anything beyond one machine, such as a database in a container or a browser",
+]
+# size_guard.py: fail collection for a test without a size mark.
+require_size = true
+
+[tool.coverage.run]
+branch = true
+source = ["src/rpg_tracker"]
+# Relative paths keep coverage.xml usable by tools that run elsewhere.
+relative_files = true
+
+[tool.coverage.report]
+# A floor on lines and branches combined. scripts/check_coverage.py holds the
+# separate statement and branch floors.
+fail_under = 90
+show_missing = true
+exclude_also = ["if TYPE_CHECKING:"]

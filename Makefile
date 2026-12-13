@@ -28,5 +28,9 @@ format: ## Apply lint fixes and formatting
 types: ## Check types
 	uv run mypy
 
+.PHONY: test
+test: ## Run the tests with coverage
+	uv run pytest --cov --cov-report=term-missing --cov-report=xml
+
 .PHONY: check
-check: lint types ## Run every gate
+check: lint types test ## Run every gate

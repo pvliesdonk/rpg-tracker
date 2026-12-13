@@ -156,7 +156,7 @@ Each of `src/rpg_tracker/domain`, `src/rpg_tracker/api`, `scripts`, `tests` and 
       [
           ("Mira", "mira"),  # case
           ("Éowyn", "eowyn"),  # precomposed accent
-          ("Éowyn", "eowyn"),  # combining accent
+          ("E\u0301owyn", "eowyn"),  # combining accent
           ("Straße", "strasse"),  # full case folding, not lower()
           ("ﬁre", "fire"),  # compatibility ligature
           ("Жар-птица", "жар-птица"),  # a script with case and no accents
@@ -168,7 +168,7 @@ Each of `src/rpg_tracker/domain`, `src/rpg_tracker/api`, `scripts`, `tests` and 
       assert fold(text) == expected
 
 
-  @pytest.mark.parametrize("text", ["Éowyn", "Straße", "ﬁre", "İstanbul", "́"])
+  @pytest.mark.parametrize("text", ["Éowyn", "Straße", "ﬁre", "İstanbul", "\u0301"])
   def test_fold_is_idempotent(text: str) -> None:
       assert fold(fold(text)) == fold(text)
   ```
