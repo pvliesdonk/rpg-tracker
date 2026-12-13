@@ -1,0 +1,62 @@
+# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+# SPDX-License-Identifier: MIT
+
+name: Bug report
+description: >
+  Something does not work as expected. Do not claim a cause you did not
+  verify.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: One sentence, expected against actual.
+      placeholder: "Expected X, got Y."
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: Observed
+      description: >
+        What you saw. Paste the real error text, response or test output,
+        not a summary of it, and say where it happened: on which device and
+        browser, or in which command.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+      description: What should have happened.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: >
+        Only steps you ran, and the commit or version you ran them on.
+    validations:
+      required: true
+  - type: textarea
+    id: suspected-cause
+    attributes:
+      label: Suspected cause
+      description: >
+        Do **not** claim a cause you did not verify. If you have not checked,
+        mark the line `[unverified]` and add the sentence "I have not verified
+        the cause." If you did check, write `[verified: how]`.
+    validations:
+      required: false
+  - type: textarea
+    id: open-questions
+    attributes:
+      label: Open questions / scope
+      description: >
+        Unknowns the person who fixes it should verify, each marked
+        `[unverified]`, and what this issue is not about.
+    validations:
+      required: false

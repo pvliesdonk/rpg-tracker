@@ -1,0 +1,61 @@
+# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+# SPDX-License-Identifier: MIT
+
+# The repository's labels. GitHub keeps labels as settings, not files, so this
+# file is the record and `python -m scripts.labels` prints the commands that
+# make GitHub match it. The owner approves a change here before it is applied.
+#
+# An issue form whose label is missing on GitHub files its issue without the
+# label and says nothing; tests/scripts/test_labels.py checks that every
+# form's label is listed here.
+
+# Kinds of issue: each issue form applies one.
+
+[[label]]
+name = "bug"
+color = "d73a4a"
+description = "Something isn't working"
+
+[[label]]
+name = "feature"
+color = "a2eeef"
+description = "A capability in a milestone; done when the software works"
+
+[[label]]
+name = "research"
+color = "0e8a16"
+description = "A question to answer within a stated appetite; produces evidence, not software"
+
+[[label]]
+name = "decay"
+color = "fbca04"
+description = "Structural debt worth refactoring later"
+
+[[label]]
+name = "question"
+color = "d876e3"
+description = "Further information is requested"
+
+# The roadmap: a milestone is an epic, refined into features by one issue.
+
+[[label]]
+name = "refinement"
+color = "5319e7"
+description = "Planning work: turn a milestone into feature issues that cover its acceptance outcome"
+
+[[label]]
+name = "ready"
+color = "1d76db"
+description = "Refined and unblocked: work may start from this issue"
+
+# Across kinds.
+
+[[label]]
+name = "accessibility"
+color = "f143ab"
+description = "Barrier affecting people with disabilities"
+
+[[label]]
+name = "good first issue"
+color = "7057ff"
+description = "Good for newcomers"

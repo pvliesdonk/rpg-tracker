@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+# SPDX-License-Identifier: MIT
+
+name: Decay / structural debt
+description: >
+  Structural decay worth refactoring later: not a bug, not a feature. Only
+  decay that will compound, not everything that is imperfect.
+title: "[Decay]: "
+labels: ["decay"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What
+      description: The structural problem in one sentence.
+    validations:
+      required: true
+  - type: textarea
+    id: where
+    attributes:
+      label: Where
+      description: The file or symbol, and the measure or observation that flagged it.
+    validations:
+      required: true
+  - type: textarea
+    id: why-it-compounds
+    attributes:
+      label: Why it compounds
+      description: What gets harder or riskier if it is left.
+    validations:
+      required: true
+  - type: textarea
+    id: suggested-direction
+    attributes:
+      label: Suggested direction
+      description: A starting point, not a prescribed refactoring.
+    validations:
+      required: false
