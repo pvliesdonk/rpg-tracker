@@ -139,7 +139,7 @@ TypeScript.
   `40 + (40 - 40)` in `client/src/routes/+page.svelte` left that file out
   of the pull-request analysis (2 files, ts and yaml; the API does not find
   it) and raised no issue, while the same rule (typescript:S1764) had
-  flagged `amount - amount` in a `.ts` file. [observed: run 49140078383 of CI on pull request #83, commit 2d54558, read through the SonarQube tools]
+  flagged `amount - amount` in a `.ts` file. [observed: run 49140078383 of CI on pull request #83, read through the SonarQube tools]
 
 ### Running from GitHub Actions
 
