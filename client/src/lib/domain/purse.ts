@@ -10,7 +10,7 @@
  * The total per denomination code of all `changes`.
  *
  * @throws RangeError for an amount that is not a whole number, and for a
- * total too large to be exact.
+ * total outside the range in which whole numbers are exact.
  */
 export function purseTotals(
 	changes: readonly Readonly<Record<string, number>>[]
@@ -26,7 +26,9 @@ export function purseTotals(
 			}
 			const total = (totals.get(denomination) ?? 0) + amount;
 			if (!Number.isSafeInteger(total)) {
-				throw new RangeError(`the total of ${denomination} is too large to be exact`);
+				throw new RangeError(
+					`the total of ${denomination} is outside the range of exact whole numbers`
+				);
 			}
 			totals.set(denomination, total);
 		}

@@ -34,9 +34,12 @@ describe('purseTotals', { tags: ['small'] }, () => {
 		}
 	);
 
-	it('refuses a total that is no longer exact', () => {
-		expect(() => purseTotals([{ gp: Number.MAX_SAFE_INTEGER }, { gp: 1 }])).toThrow(
-			new RangeError('the total of gp is too large to be exact')
+	it.each([
+		['above', Number.MAX_SAFE_INTEGER, 1],
+		['below', Number.MIN_SAFE_INTEGER, -1]
+	])('refuses a total %s the range of exact whole numbers', (_side, first, second) => {
+		expect(() => purseTotals([{ gp: first }, { gp: second }])).toThrow(
+			new RangeError('the total of gp is outside the range of exact whole numbers')
 		);
 	});
 

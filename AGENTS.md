@@ -22,7 +22,7 @@ The roadmap index is `docs/design/roadmap.md`; milestones are in this repository
 - Code under `client/src/lib/domain/` imports other domain modules only: no Svelte, no SvelteKit, no browser-only API.
 - Take every text a user reads from `client/messages/en.json` (`m.some_message()`), never from a literal in a component.
 - Run the Svelte plugin's `svelte-autofixer` on every `.svelte` file you write or change, until it reports nothing.
-- Import the client's own modules as `#lib/...` with the file extension (`#lib/domain/purse.ts`).
+- Import a module under `client/src/lib/` as `#lib/...` with the file extension (`#lib/domain/purse.ts`), never as `$lib/...`; a file in the same directory may be imported relatively.
 - After changing the client's dependencies, run `npm install` in `client/` and commit `package-lock.json`.
 - Silence a lint or type finding on the one line or file that needs it, with the reason in a comment beside it.
 
@@ -31,13 +31,13 @@ The roadmap index is `docs/design/roadmap.md`; milestones are in this repository
 - Fast run: `make test` (both sides; `make test-server`, `make test-client`). Full run: `make check` (lint, types, tests, coverage floors, client build).
 - Sizes: `small`, `medium`, `large`. Every test carries exactly one.
   - Server: pytest marks (strict markers, `require_size` on). `tests/support/size_guard.py` fails a `small` test that sleeps or starts a subprocess, thread or network socket.
-  - Client: Vitest tags, `{ tags: ['small'] }` on a test or a `describe`. An unknown tag fails the file. Not yet enforced on the client, arriving with the second part of #17: a test without a size, the small-test rules, and a warning logged by a test.
+  - Client: Vitest tags, `{ tags: ['small'] }` on a test or a `describe`. An unknown tag fails the file. Not yet checked on the client, arriving with the second part of #17: that every test has a size (a test without one still runs in every gate), the small-test rules, and a warning logged by a test.
 - Large tests: none yet; automatic marking is not adopted.
 - API tests: take the `client` fixture from `tests/api/conftest.py` and mark the test `anyio`. Starlette's `TestClient` starts a thread, so a `small` test that uses it fails.
-- Component tests: start the file with `// @vitest-environment jsdom`, render through `@testing-library/svelte`, and tag the tests `medium`.
+- Component tests: put `// @vitest-environment jsdom` right after the header lines, render through `@testing-library/svelte`, and tag the tests `medium`.
 - Fakes: `tests/fakes/` (server, empty so far) and `client/tests/fakes/` (created with the first fake); a fake added there passes the contract suite of the implementation it stands in for.
 - Shared fixtures: the `conftest.py` of the directory whose tests use them.
-- Order and warnings: random order on both sides (reproduce a server run with `--randomly-seed=N`, a client run with `--sequence.seed=N`; the seed is in the run's first lines); on the server, warnings are errors and none is filtered.
+- Order and warnings: random order on both sides (reproduce a server run with `--randomly-seed=N`, a client run with `--sequence.seed=N`; the seed is in the run's first lines); on the server, warnings are errors and none is filtered; on the client, a lint warning and a `svelte-check` warning fail their gate.
 - Timeout: 300 s per test, on both sides.
 - Quarantine: not adopted; no scheduled run exists yet.
 - Property tests: not adopted yet.
