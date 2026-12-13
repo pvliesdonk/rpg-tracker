@@ -82,6 +82,12 @@ def test_a_page_that_holds_the_contract_has_no_finding() -> None:
 
 
 @pytest.mark.small
+def test_parse_reads_a_page_with_windows_line_endings() -> None:
+    ref = parse_reference(Path("p.md"), "---\r\ntitle: T\r\n---\r\nbody\r\n")
+    assert (ref.meta, ref.body) == ({"title": "T"}, "body\n")
+
+
+@pytest.mark.small
 def test_parse_splits_frontmatter_from_body() -> None:
     ref = parse_reference(Path("p.md"), "---\ntitle: T\n---\nbody\n")
     assert (ref.meta, ref.body) == ({"title": "T"}, "body\n")
@@ -120,6 +126,15 @@ def test_a_page_without_generated_misses_only_that_key() -> None:
 @pytest.mark.small
 def test_a_type_other_than_reference_is_refused() -> None:
     assert problems_of(type="Concept") == ["`type` must be 'Reference', got 'Concept'"]
+
+
+@pytest.mark.small
+def test_an_empty_stale_after_is_reported_once_as_missing() -> None:
+    assert problems_of(stale_after=None) == ["missing frontmatter key `stale_after`"]
+    page = Reference(path=Path("p.md"), meta={**meta(), "stale_after": None}, body="[source: spec]")
+    assert findings(page, repo_root=NOWHERE, root=NOWHERE) == [
+        "p.md: missing frontmatter key `stale_after`"
+    ]
 
 
 @pytest.mark.small
@@ -226,6 +241,14 @@ def test_a_review_by_a_process_makes_a_page_machine_confirmed() -> None:
 
 
 @pytest.mark.small
+@pytest.mark.parametrize("status", [["stable"], {"stable": True}])
+def test_a_status_that_is_no_string_is_refused(status: object) -> None:
+    assert problems_of(status=status) == [
+        f"`status` must be one of ['deprecated', 'draft', 'stable'], got {status!r}"
+    ]
+
+
+@pytest.mark.small
 def test_an_unknown_status_is_refused() -> None:
     assert problems_of(status="final") == [
         "`status` must be one of ['deprecated', 'draft', 'stable'], got 'final'"
@@ -285,6 +308,14 @@ def test_a_page_with_no_sourced_or_observed_claim_is_memory() -> None:
     assert problems_of(body="- A claim. [unverified]\n<!-- [source: spec] -->\n") == [
         "no `[source: id]` or `[observed: how]` claim at all: this is memory, not a reference"
     ]
+
+
+@pytest.mark.small
+def test_a_bracket_in_a_pin_is_written_escaped() -> None:
+    ref = Reference(
+        path=Path("p.md"), meta={}, body=r"[pins: client/a.test.ts::adds [%s\]] [source: x]"
+    )
+    assert ref.markers == (("pins", "client/a.test.ts::adds [%s]"), ("source", "x"))
 
 
 @pytest.mark.small
@@ -371,6 +402,15 @@ describe('purse', { tags: ['small'] }, () => {
 const note = 'not a title';
 expect(note).toBe('only asserted');
 test.skip.each([[1, 2], [3, 4]])('adds %i and %i', () => {});
+test("outside", () => {});
+describe("wallet", () => {
+	// a comment with ( a parenthesis
+	const s = ") (";
+	it('it\\'s [%s] here', () => {});
+	it(`back\\\\slash`, () => {});
+});
+describe('unclosed', () => {
+	it('inside', () => {});
 """
 
 
@@ -397,6 +437,10 @@ def repo(tmp_path: Path) -> Path:
         "client/src/purse.test.ts::purse > adds, then keeps",
         "client/src/purse.test.ts::purse > refuses %s",
         "client/src/purse.test.ts::adds %i and %i",
+        "client/src/purse.test.ts::outside",
+        "client/src/purse.test.ts::wallet > it's [%s] here",
+        "client/src/purse.test.ts::wallet > back\\slash",
+        "client/src/purse.test.ts::unclosed > inside",
     ],
 )
 def test_a_pin_to_an_existing_test_holds(repo: Path, pin: str) -> None:
@@ -415,7 +459,17 @@ def test_a_pin_to_an_existing_test_holds(repo: Path, pin: str) -> None:
         ("tests/../scripts/test_out.py::test_top", "resolves outside tests/"),
         ("client/src/purse.test.ts::purse > not a title", "names 'not a title', which is not the"),
         ("client/src/purse.test.ts::only asserted", "names 'only asserted', which is not the"),
-        ("client/src/purse.test.ts::wallet > adds, then keeps", "names 'wallet', which is not"),
+        (
+            "client/src/purse.test.ts::wallet > adds, then keeps",
+            (
+                "names 'adds, then keeps', which is not the title of a describe block or test "
+                "inside 'wallet'"
+            ),
+        ),
+        ("client/src/purse.test.ts::wallet > outside", "names 'outside', which is not the"),
+        ("client/src/purse.test.ts::purse > wallet", "names 'wallet', which is not the"),
+        ("client/src/purse.test.ts::wallet > purse", "names 'purse', which is not the"),
+        ("client/src/purse.test.ts::wallet2 > outside", "names 'wallet2', which is not the"),
         ("client/src/gone.test.ts::purse", "names client/src/gone.test.ts, which does not exist"),
         ("client/../out.test.ts::purse", "resolves outside client/"),
     ],
@@ -503,6 +557,13 @@ def test_the_bundle_root_declares_its_okf_version(
         (tmp_path / "index.md").write_text(index)
     [found] = bundle_findings(tmp_path)
     assert problem in found
+
+
+@pytest.mark.medium
+def test_an_index_with_windows_line_endings_declares_its_version(tmp_path: Path) -> None:
+    write_bundle(tmp_path, ("page.md", page_text()))
+    (tmp_path / "index.md").write_bytes(b'---\r\nokf_version: "0.3"\r\n---\r\n')
+    assert bundle_findings(tmp_path) == []
 
 
 @pytest.mark.medium

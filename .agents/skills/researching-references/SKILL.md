@@ -78,7 +78,7 @@ carrying a marker that says how you know:
 | `[observed: how]` | Not documented, or the documentation was vague, so you reproduced it: name the fixture, script, or command. |
 | `[unverified]` | From memory or a secondary source, not confirmed. Allowed, but it is a debt the next reader must see. Say what would verify it. |
 | `[pins: tests/x.py::test_y]` | A pytest test in this repository asserts the project honours the claim: `tests/x.py::test_y`, or `tests/x.py::TestClass::test_y`. Comma-separate several. |
-| `[pins: client/x.test.ts::outer > test]` | The same for a Vitest test: the file under `client/`, then the titles of its `describe` blocks and of the test as written in the source (for `.each`, the title before formatting), joined by ` > `. The checker finds each title as the first argument of a `describe`, `suite`, `it` or `test` call in that file. |
+| `[pins: client/x.test.ts::outer > test]` | The same for a Vitest test: the file under `client/`, then the titles of its `describe` blocks and of the test as written in the source (for `.each`, the title before formatting), joined by ` > `. The checker finds each title as the first argument of a `describe`, `suite`, `it` or `test` call, each inside the call of the title before it. Write a `]` in a title as `\]`. |
 
 A claim the code depends on gets a pin. If no test exists, write one in the
 same change or leave an explicit `[unverified]` with the reason.

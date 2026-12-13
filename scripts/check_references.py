@@ -70,7 +70,11 @@ STATUSES = frozenset({"draft", "stable", "deprecated"})
 MARKER_KINDS = ("source", "observed", "unverified", "pins")
 
 _FRONTMATTER_RE = re.compile(r"\A---\n(?P<yaml>.*?)\n---\n(?P<body>.*)\Z", re.DOTALL)
-_MARKER_RE = re.compile(r"\[(?P<kind>source|observed|unverified|pins)(?::(?P<arg>[^\]]*))?\]")
+# A `]` inside a marker's argument (a Vitest title such as `adds [%s]`) is
+# written `\]`; any other backslash is kept as written.
+_MARKER_RE = re.compile(
+    r"\[(?P<kind>source|observed|unverified|pins)(?::(?P<arg>(?:[^\]\\]|\\.)*))?\]"
+)
 # A pytest pin names a test: a file under tests/, optional Test* classes, and
 # a test_* function. Anything else (a helper, production code) would let the
 # check certify a claim that no test covers.
@@ -86,6 +90,12 @@ _VITEST_NAME_SEPARATOR = " > "
 # such as `.skip` or `.each`, and the arguments of `.each(...)` before the
 # call that takes the title. `.each`'s arguments may nest one level of
 # brackets inside the parentheses, as in `it.each([[1, 2], [3, 4]])`.
+# What `_call_end` steps over: comments, string and template literals (with
+# their escapes), and the parentheses it counts.
+_JS_TOKEN_RE = re.compile(
+    r"//[^\n]*|/\*.*?\*/|'(?:[^'\\\n]|\\.)*'|\"(?:[^\"\\\n]|\\.)*\"|`(?:[^`\\]|\\.)*`|[()]",
+    re.DOTALL,
+)
 _TEST_CALL_RE = re.compile(
     r"\b(?:describe|suite|it|test)(?:\.\w+)*(?:\((?:[^()]|\([^()]*\))*\))?\s*", re.DOTALL
 )
@@ -135,7 +145,8 @@ class Reference:
         """
         visible = _HTML_COMMENT_RE.sub("", self.body)
         return tuple(
-            (m.group("kind"), (m.group("arg") or "").strip()) for m in _MARKER_RE.finditer(visible)
+            (m.group("kind"), (m.group("arg") or "").replace("\\]", "]").strip())
+            for m in _MARKER_RE.finditer(visible)
         )
 
     def count(self, kind: str) -> int:
@@ -182,7 +193,7 @@ def parse_reference(path: Path, text: str) -> Reference:
         ValueError: when the file has no frontmatter block, the block is not
             valid YAML, or it is not a YAML mapping.
     """
-    m = _FRONTMATTER_RE.match(text)
+    m = _FRONTMATTER_RE.match(text.replace("\r\n", "\n"))
     if not m:
         message = "no YAML frontmatter block (--- ... ---) at the top"
         raise ValueError(message)
@@ -283,7 +294,8 @@ def _check_keys(ref: Reference) -> list[str]:
     problems = [f"missing frontmatter key `{k}`" for k in REQUIRED_KEYS if ref.meta.get(k) is None]
     if ref.meta.get("type") is not None and ref.meta["type"] != REFERENCE_TYPE:
         problems.append(f"`type` must be {REFERENCE_TYPE!r}, got {ref.meta['type']!r}")
-    if "stale_after" in ref.meta and _as_instant(ref.meta["stale_after"]) is None:
+    stale_after = ref.meta.get("stale_after")
+    if stale_after is not None and _as_instant(stale_after) is None:
         problems.append(
             "`stale_after` must be an ISO 8601 datetime with an explicit offset "
             "(YYYY-MM-DDTHH:MM:SS+HH:MM) or a calendar date (YYYY-MM-DD), "
@@ -335,7 +347,7 @@ def _check_trust(ref: Reference) -> list[str]:
 
 def _check_status(ref: Reference, root: Path) -> list[str]:
     status = ref.meta.get("status")
-    if status is not None and status not in STATUSES:
+    if status is not None and (not isinstance(status, str) or status not in STATUSES):
         return [f"`status` must be one of {sorted(STATUSES)}, got {status!r}"]
     target = ref.meta.get("superseded_by")
     if target is None:
@@ -450,29 +462,62 @@ def _check_vitest_pin(pin: str, file: str, name: str, repo_root: Path) -> str:
     if path is None:
         return problem
     source = path.read_text(encoding="utf-8")
-    missing = [
-        title.strip()
-        for title in name.split(_VITEST_NAME_SEPARATOR)
-        if not _titled(source, title.strip())
-    ]
-    if missing:
+    titles = [title.strip() for title in name.split(_VITEST_NAME_SEPARATOR)]
+    missing = _first_missing(source, titles)
+    if missing is not None:
+        where = f" inside {titles[missing - 1]!r}" if missing else ""
         return (
-            f"`[pins: {pin}]` names {missing[0]!r}, which is not the title of a describe "
-            f"block or test in {file}"
+            f"`[pins: {pin}]` names {titles[missing]!r}, which is not the title of a describe "
+            f"block or test{where} in {file}"
         )
     return ""
 
 
-def _titled(source: str, title: str) -> bool:
-    """Tell whether ``title`` opens a describe, suite, it or test call in ``source``.
+def _first_missing(source: str, titles: list[str]) -> int | None:
+    """Return the index of the first title not nested in the one before it, or ``None``.
 
-    A test's or describe block's title is the string literal that opens its
-    call: ``it('title', ...)``, ``it.skip('title', ...)``, or
-    ``it.each(cases)('title', ...)``. Nesting is not checked.
+    Each title after the first is looked for only inside the call the title
+    before it opens, so ``outer > inner`` holds only when ``inner`` is a test
+    or block inside the ``outer`` block.
     """
-    quoted = "|".join(f"{q}{re.escape(title)}{q}" for q in ("'", '"', "`"))
-    call = _TEST_CALL_RE.pattern
-    return bool(title) and re.search(rf"{call}\(\s*(?:{quoted})", source) is not None
+    start, end = 0, len(source)
+    for index, title in enumerate(titles):
+        match = _title_call(title).search(source, start, end)
+        if match is None:
+            return index
+        start, end = match.end(), _call_end(source, match.start("open"))
+    return None
+
+
+def _title_call(title: str) -> re.Pattern[str]:
+    """Match a describe, suite, it or test call that opens with ``title``.
+
+    The title is the string literal that opens its call: ``it('title', ...)``,
+    ``it.skip('title', ...)``, or ``it.each(cases)('title', ...)``. Inside the
+    literal, its own quote and a backslash may be escaped with a backslash.
+    """
+    literals = []
+    for quote in ("'", '"', "`"):
+        body = "".join(rf"\\{re.escape(c)}" if c in (quote, "\\") else re.escape(c) for c in title)
+        literals.append(f"{quote}{body}{quote}")
+    return re.compile(rf"{_TEST_CALL_RE.pattern}(?P<open>\()\s*(?:{'|'.join(literals)})")
+
+
+def _call_end(source: str, open_paren: int) -> int:
+    """Return the index of the parenthesis that closes the one at ``open_paren``.
+
+    String literals and comments are skipped, so a parenthesis inside them
+    does not count; an unclosed call runs to the end of the source.
+    """
+    depth = 0
+    for token in _JS_TOKEN_RE.finditer(source, open_paren):
+        if token.group() == "(":
+            depth += 1
+        elif token.group() == ")":
+            depth -= 1
+            if depth == 0:
+                return token.start()
+    return len(source)
 
 
 def _defined(source: str, parts: list[str]) -> bool:
@@ -504,7 +549,7 @@ def findings(ref: Reference, *, repo_root: Path, root: Path) -> list[str]:
 
 def _declared_okf_version(index: Path) -> object | None:
     """Read the root ``index.md``'s ``okf_version``; ``None`` when unreadable."""
-    m = _FRONTMATTER_RE.match(index.read_text(encoding="utf-8"))
+    m = _FRONTMATTER_RE.match(index.read_text(encoding="utf-8").replace("\r\n", "\n"))
     if not m:
         return None
     try:
