@@ -12,6 +12,8 @@ The roadmap index is `docs/design/roadmap.md`; milestones are in this repository
 - `docs/superpowers/specs/2026-12-12-party-notebook-design.md`: the product spec. Provisional: trust its intent, re-examine its detail.
 - `prototype/index.html`: the visual reference for the product spec.
 - `docs/design/reference/`: how things outside this repository behave, checked by `make references`. Load the `researching-references` skill before relying on such a behaviour or writing a page there.
+- `docs/design/architecture.md` and `docs/design/threat-model.md`: the system as built, and what threatens it. When code and `docs/design/` disagree, fix one of them in the same pull request; a change that adds a trust boundary or stores something new extends the threat model.
+- `docs/decisions/`: decision records; `README.md` there lists them.
 
 ## Conventions
 
