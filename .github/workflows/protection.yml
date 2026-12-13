@@ -14,9 +14,9 @@
 #
 # Triggers: a push to main that touches the files, this workflow or the check
 # script applies, checks and probes; workflow_dispatch does the same on
-# demand; the schedule only checks. Every job reads the files on main: a
-# manual run started on another branch does nothing, so unreviewed rules are
-# never applied with the admin token.
+# demand; the schedule only checks. Every job runs only on main, so a manual
+# run started on another branch does nothing. That guard is in this file, so
+# a branch that changes the file can still reach RELEASE_TOKEN (#94).
 #
 # Auth: the settings and the rulesets need `administration: write`, which
 # GITHUB_TOKEN cannot be given, so apply and check use RELEASE_TOKEN, a
