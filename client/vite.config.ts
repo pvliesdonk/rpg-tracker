@@ -29,7 +29,10 @@ export default defineConfig({
 			project: './project.inlang',
 			outdir: './src/lib/paraglide',
 			strategy: ['baseLocale'],
-			emitTsDeclarations: true
+			emitTsDeclarations: true,
+			// The same shape as `npm run generate` writes, so that lint and the
+			// type check read what the tests run.
+			outputStructure: 'message-modules'
 		})
 	],
 	test: {

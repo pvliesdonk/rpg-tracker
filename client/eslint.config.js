@@ -14,6 +14,17 @@ const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 const fromCatalogue =
 	'Text for the user must come from the message catalogue: use {m.some_message()}.';
 
+// The attributes whose value a person reads or hears.
+const readAttribute =
+	'SvelteAttribute[key.name=/^(alt|title|placeholder|label|aria-(label|description|placeholder|roledescription|valuetext))$/]';
+
+// A string with a letter in it, where an expression in the markup chooses or
+// builds a text: {open ? 'Close' : 'Open'}, {name ?? 'Nobody'}, {'Total ' + n},
+// {`Total ${n}`}.
+const builtText =
+	':matches(ConditionalExpression, LogicalExpression, BinaryExpression[operator="+"], TemplateLiteral)' +
+	' > :matches(Literal[value=/\\p{L}/u], TemplateElement[value.raw=/\\p{L}/u])';
+
 export default defineConfig(
 	includeIgnoreFile(gitignorePath),
 	js.configs.recommended,
@@ -49,8 +60,7 @@ export default defineConfig(
 	},
 	{
 		// Text in a component's markup, and in the attributes a person reads or
-		// hears, must contain no letters of its own. It does not see a string
-		// that is built in <script>, or an attribute that is not listed.
+		// hears, must contain no letters of its own.
 		files: ['**/*.svelte'],
 		rules: {
 			'no-restricted-syntax': [
@@ -59,11 +69,12 @@ export default defineConfig(
 					selector: ':not(SvelteStyleElement, SvelteScriptElement) > SvelteText[value=/\\p{L}/u]',
 					message: fromCatalogue
 				},
+				{ selector: `${readAttribute} > SvelteLiteral[value=/\\p{L}/u]`, message: fromCatalogue },
 				{
-					selector:
-						'SvelteAttribute[key.name=/^(alt|title|placeholder|label|aria-(label|description|placeholder|roledescription|valuetext))$/] > SvelteLiteral[value=/\\p{L}/u]',
+					selector: `:not(SvelteAttribute) > SvelteMustacheTag ${builtText}`,
 					message: fromCatalogue
-				}
+				},
+				{ selector: `${readAttribute} > SvelteMustacheTag ${builtText}`, message: fromCatalogue }
 			]
 		}
 	}
