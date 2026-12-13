@@ -87,19 +87,60 @@ or a refinement has decided it is.
 
 ## Pull requests
 
-1. Branch from the latest `origin/main`. A pull request that builds on another
+1. Size the change before coding (below).
+2. Branch from the latest `origin/main`. A pull request that builds on another
    open one is a stack: follow `AGENTS.md` (`gh stack`).
-2. Before the first push and every later one, run `make check` and the
+3. Before the first push and every later one, run `make check` and the
    `self-reviewing` skill, which records the review the pre-push hook asks
    for.
-3. Open the pull request as a draft and fill every section of
+4. Open the pull request as a draft and fill every section of
    `.github/PULL_REQUEST_TEMPLATE.md`, deleting its comments. The title and
    the description become the squash commit on `main`, so they read as one.
-4. File an issue for every item the change leaves out before opening it, and
+5. File an issue for every item the change leaves out before opening it, and
    put the number beside the item under "Left out".
-5. For each gate or check the change adds, make a throwaway change that trips
+6. For each gate or check the change adds, make a throwaway change that trips
    it, and record the output under "Seen failing".
-6. When the checks are green, tell the owner as `AGENTS.md` describes.
+7. When the checks are green, tell the owner as `AGENTS.md` describes.
+
+### Size the change before coding
+
+Estimate the pull request from the plan, before the first edit; a line
+count arrives only after the author's focus has been spent, and a diff
+split after the fact keeps the defects that grew in it. The limits are
+`AGENTS.md`'s; this step is how to apply them.
+
+- **One behaviour.** Write the pull request's title now, as a Conventional
+  Commit subject. If it needs `and`, or a refactoring rides with a behaviour
+  change, that is two pull requests; a local rename inside the change may
+  stay. A new endpoint and its registration are one behaviour.
+- **At most five source files.** Count the files whose logic the plan
+  changes: code, scripts, workflows, config, and instruction files such as
+  `AGENTS.md` and a `SKILL.md`. Leave out tests, docs pages, reference
+  pages, generated files, lockfiles, and a file that only gains a pointer
+  to the change (a skills-list line, a cross-reference). One mechanical
+  edit repeated at every site (a rename, a signature update at each
+  caller) counts as one file. A sixth file for one behaviour means the
+  behaviour is bigger than one pull request.
+- **Past either limit**, split the work into a stack of pull requests, one
+  behaviour each, that each pass both tests (the `stacking-prs` skill). When
+  a part needs its own issue, file it in the milestone (step 4 of "Issues").
+- **One pull request at a time.** Run the `self-reviewing` skill on the
+  current pull request and push it before starting the next; a stacked one
+  is added on top of the pushed one with `gh stack add`.
+- **The line count is the backstop.** Count the changed lines in the files
+  the five-file test counts, so tests, docs pages, reference pages,
+  generated files, lockfiles and pointer-only edits stay out.
+  Past 400, check the diff against the one-behaviour test and say in the
+  pull request's description why it still passes; a single new module with
+  its tests often does. Past 1,000, stop: re-plan the work into pull
+  requests that pass the tests above and implement each on a fresh branch
+  in a fresh session. Carving the existing diff into pieces keeps the
+  problems that grew in it.
+- **A review round does not grow the pull request.** A finding that needs
+  new machinery becomes an issue (`AGENTS.md`).
+
+The sources of these numbers go into a pull-request size reference page,
+which does not exist yet: #70 tracks it.
 
 ## Labels
 

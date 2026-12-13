@@ -49,15 +49,24 @@ the push sees, never "since my last push".
    git diff --stat "$BASE..$HEAD_SHA"
    ```
 
+   The stat is also the size backstop (`AGENTS.md`, the size of a pull
+   request). Count the changed lines in the files the five-file test counts,
+   so tests, docs pages, reference pages, generated files, lockfiles and
+   pointer-only edits stay out. Past 400, read the pull request's
+   description: when it says why the change is still one behaviour, that is
+   no finding; when it does not, report an `important/verified` finding on
+   the range itself, fixed by writing that reason into the description. Past
+   1,000, report a `blocker/verified` finding instead. Its fix is the
+   re-plan `AGENTS.md` names, not a review of the whole. A size finding puts
+   the range, `<BASE-short>..<HEAD-short>`, where the report's form has
+   `path/file.py:42`.
+
    If either value is empty, or the stat does not look like the change you
    mean to review, stop and say so. A review of the wrong range that reports
    nothing is worse than no review.
 3. Read the pull request's title and description, or the text you will open it
    with, and the commit messages in the range. They are part of what is under
    review.
-
-Sizing a change is not part of this review yet: the limits and the step that
-applies them arrive with #70.
 
 ## Ground rules
 
