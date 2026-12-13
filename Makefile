@@ -105,5 +105,28 @@ references: ## Check the reference pages and their bundle in docs/design/referen
 pr-title: ## Check that PR_TITLE is a Conventional Commit subject (CI runs it on pull requests)
 	uv run python -m scripts.check_pr_title "$$PR_TITLE"
 
+.PHONY: audit audit-server audit-client
+audit: audit-server audit-client ## Look up the locked dependencies of both sides in vulnerability databases
+audit-server: ## Audit uv.lock (uv's audit command, a preview feature in this uv)
+	uv audit --locked --preview-features audit-command
+audit-client: ## Audit client/package-lock.json
+	cd client && npm audit
+
+# The commits a secret scan reads: by default, those on this branch and not on
+# main. CI passes the range of the pull request or push.
+SECRETS_RANGE ?= origin/main..HEAD
+# gitleaks v8.30.1, pinned by digest.
+GITLEAKS_IMAGE := ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+
+.PHONY: secrets
+secrets: ## Scan the commits in SECRETS_RANGE for secrets (needs Docker)
+	@# The repository is mounted at its own path, read-only, and so is its
+	@# common git directory, so that a git worktree resolves too. The
+	@# container runs as another user, so git is told to trust the mount.
+	@common="$$(realpath "$$(git rev-parse --git-common-dir)")"; \
+	docker run --rm -v "$(CURDIR):$(CURDIR):ro" -v "$$common:$$common:ro" \
+	  -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
+	  $(GITLEAKS_IMAGE) git "$(CURDIR)" --redact --no-banner --verbose --log-opts="$(SECRETS_RANGE)"
+
 .PHONY: check
 check: lint types boundary coverage build-client references ## Run every gate
