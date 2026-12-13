@@ -3,11 +3,23 @@
 """The application factory."""
 
 from fastapi import FastAPI
+from fastapi.routing import APIRoute
 
 from rpg_tracker import __version__
 from rpg_tracker.api.schemas import VersionInfo
 
 _NAME = "rpg-tracker"
+
+
+def _operation_id(route: APIRoute) -> str:
+    """Name an operation after its route function.
+
+    The generated client takes its names from the operation ids, so they are
+    chosen rather than FastAPI's default, which runs the function's name, the
+    path and the method together. FastAPI warns when two routes share an id,
+    and the tests turn that warning into a failure.
+    """
+    return route.name
 
 
 def create_app() -> FastAPI:
@@ -32,6 +44,7 @@ def create_app() -> FastAPI:
         # redirected: a redirect under /api is how an expired login will
         # look to the client.
         redirect_slashes=False,
+        generate_unique_id_function=_operation_id,
     )
 
     @app.get("/api/version")

@@ -1,5 +1,8 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
 	"app_title": "Party notebook",
-	"purse_total": "{amount} {denomination}"
+	"purse_total": "{amount} {denomination}",
+	"server_asking": "Asking the server which version it runs…",
+	"server_version": "Server: {name} {version}",
+	"server_unavailable": "The server did not answer."
 }

@@ -17,7 +17,7 @@
 		"erasableSyntaxOnly": true,
 		"allowUnreachableCode": false,
 		"allowUnusedLabels": false,
-		"types": ["$app/types", "node"]
+		"types": ["$app/types", "node", "vite/client"]
 	},
 	"include": ["src", "tests", "vite.config.ts", "eslint.config.js", "prettier.config.js"]
 }

@@ -36,6 +36,9 @@ const builtText =
 
 export default defineConfig(
 	includeIgnoreFile(gitignorePath),
+	// Generated from the server's API description (make api-client), and
+	// committed, so .gitignore does not leave it out.
+	{ ignores: ['src/lib/api/generated/'] },
 	js.configs.recommended,
 	ts.configs.strictTypeChecked,
 	ts.configs.stylisticTypeChecked,
@@ -66,6 +69,37 @@ export default defineConfig(
 				extraFileExtensions: ['.svelte'],
 				parser: ts.parser
 			}
+		}
+	},
+	{
+		// The client's own code reaches the server only through the generated
+		// API client, in src/lib/api/client.ts. What this does not see: the
+		// fetch a load function is given, called directly (#71).
+		// It comes before the domain blocks below: for a file two blocks both
+		// match, the later block's no-restricted-imports replaces the earlier
+		// one's options, so the domain rule must be the later one.
+		files: ['src/**/*.{ts,js,svelte}'],
+		ignores: ['src/lib/api/client.ts'],
+		rules: {
+			'no-restricted-globals': [
+				'error',
+				...['fetch', 'XMLHttpRequest'].map((name) => ({
+					name,
+					message: 'Call the server through the generated client: #lib/api/client.ts.'
+				}))
+			],
+			'no-restricted-imports': [
+				'error',
+				{
+					paths: [{ name: 'openapi-fetch', message: 'Use #lib/api/client.ts.' }],
+					patterns: [
+						{
+							group: ['**/generated/**', './generated/**'],
+							message: 'Use the types that #lib/api/client.ts exports.'
+						}
+					]
+				}
+			]
 		}
 	},
 	{
