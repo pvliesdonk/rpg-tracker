@@ -4,14 +4,13 @@
 // The domain module, type-checked against the language alone: no browser
 // (lib "dom") and no Node (types "node"), so that a domain file that names
 // window, document, localStorage, process or HTMLElement does not compile.
-// `make boundary-client` runs it; its tests are left out, as they import
-// the test framework.
+// Its tests too: they import vitest, whose types need neither. `make
+// boundary-client` runs it.
 {
 	"extends": "./tsconfig.json",
 	"compilerOptions": {
 		"lib": ["esnext"],
 		"types": []
 	},
-	"include": ["src/lib/domain"],
-	"exclude": ["src/lib/domain/**/*.test.ts"]
+	"include": ["src/lib/domain"]
 }

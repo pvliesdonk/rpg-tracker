@@ -6,7 +6,12 @@ A module under ``rpg_tracker.domain`` may import the standard library and
 other domain modules, and nothing else: not FastAPI, Pydantic or Starlette,
 not a database library, not another part of the application. The rule is an
 allow list, so a dependency added later is refused without a change here.
-Only the standard library's own database modules are refused by name.
+Of the standard library, refused by name are its storage modules (sqlite3,
+dbm, shelve) and the modules that import by name (importlib, runpy,
+builtins); a bare call of the builtins __import__, exec, eval and compile is
+refused too. Those are the routes to a module named in a string that this
+check sees; one that reaches them some other way, as through
+globals()["__builtins__"], it does not.
 
 Usage: ``python -m scripts.check_boundary src/rpg_tracker/domain``
 """
@@ -26,8 +31,13 @@ DOMAIN = "rpg_tracker.domain"
 # them: a database import all the same.
 _STORAGE = frozenset({"_dbm", "_gdbm", "_sqlite3", "dbm", "shelve", "sqlite3"})
 
-# Calls that import a module named by a string, or run a string as code.
-_DYNAMIC = frozenset({"__import__", "compile", "eval", "exec", "import_module"})
+# Standard library modules whose purpose is to import a module named by a
+# string or to reach the builtins below by another route.
+_BY_NAME = frozenset({"builtins", "importlib", "runpy"})
+
+# The builtins that import a module named by a string or run a string as code.
+# Only a bare call is refused: re.compile() is another function.
+_DYNAMIC = frozenset({"__import__", "compile", "eval", "exec"})
 
 _RULE = "the domain imports no framework: only the standard library and other domain modules"
 
@@ -145,16 +155,12 @@ def _allowed(name: str) -> bool:
     if name == DOMAIN or name.startswith(f"{DOMAIN}."):
         return True
     top = name.partition(".")[0]
-    return top in sys.stdlib_module_names and top not in _STORAGE
+    return top in sys.stdlib_module_names and top not in _STORAGE | _BY_NAME
 
 
 def _called_name(func: ast.expr) -> str | None:
-    """The name a call is made through: f() and module.f() both give f."""
-    if isinstance(func, ast.Name):
-        return func.id
-    if isinstance(func, ast.Attribute):
-        return func.attr
-    return None
+    """The name of a bare call, f(); None for module.f() and other calls."""
+    return func.id if isinstance(func, ast.Name) else None
 
 
 if __name__ == "__main__":

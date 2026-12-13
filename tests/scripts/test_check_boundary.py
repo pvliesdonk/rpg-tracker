@@ -30,6 +30,9 @@ MODULE = "rpg_tracker.domain.rules"
         # Calls that import nothing.
         "len([])",
         "(lambda: 0)()",
+        # A method that shares a builtin's name is another function.
+        "re.compile('x')",
+        "pattern.exec(text)",
     ],
 )
 def test_standard_library_and_domain_imports_pass(source: str) -> None:
@@ -50,6 +53,11 @@ def test_standard_library_and_domain_imports_pass(source: str) -> None:
         ("from dbm import open", "dbm"),
         ("import shelve", "shelve"),
         ("import _sqlite3", "_sqlite3"),
+        # Modules that import a module named by a string.
+        ("import importlib", "importlib"),
+        ("from importlib import import_module", "importlib"),
+        ("import runpy", "runpy"),
+        ("import builtins", "builtins"),
         # Another part of the application, such as the web layer.
         ("from rpg_tracker.api import schemas", "rpg_tracker.api"),
         ("from rpg_tracker import api", "rpg_tracker.api"),
@@ -92,9 +100,9 @@ def test_import_inside_a_function_or_type_checking_block_is_refused() -> None:
     "source",
     [
         '__import__("fastapi")',
-        'importlib.import_module("fastapi")',
-        'import_module("x")',
         'exec("import fastapi")',
+        'eval("1")',
+        'compile("import fastapi", "", "exec")',
     ],
 )
 def test_import_by_name_or_from_a_string_is_refused(source: str) -> None:
