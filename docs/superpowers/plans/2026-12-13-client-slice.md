@@ -383,7 +383,7 @@ Inputs the spec implies and a person would meet; each has a test or a gate in th
   }
   ```
 
-  Script: `"test:coverage": "vitest run --coverage --tags-filter='small or medium'"`.
+  Script: `"test:coverage": "vitest run --coverage --tags-filter='!large'"`. (Changed after the review of pull request A: `'small or medium'` left a test without a size out of the only test run in `make check`.)
 
 - [ ] **Step 2: Makefile**
 

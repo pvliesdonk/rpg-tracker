@@ -20,7 +20,7 @@
 		"check": "npm run generate && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
 		"test": "vitest run",
 		"test:small": "vitest run --tags-filter=small",
-		"test:coverage": "vitest run --coverage --tags-filter='small or medium'"
+		"test:coverage": "vitest run --coverage --tags-filter='!large'"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
