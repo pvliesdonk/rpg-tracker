@@ -41,8 +41,8 @@
   gitAuthor: 'Renovate Bot <bot@renovateapp.com>',
   commitBody: 'Signed-off-by: {{{gitAuthor}}}',
   // Renovate merges by itself, on a later run, once every check on the pull
-  // request is green. GitHub's own auto-merge waits only for the checks the
-  // branch rules require, and main requires none yet (#29).
+  // request is green. GitHub's own auto-merge would merge sooner, on CI
+  // Success, the check the branch rules require; the switch is #87.
   platformAutomerge: false,
   // Every release, from every source (npm, PyPI, action tags and digests,
   // images), is taken three days after it is published: a compromised
