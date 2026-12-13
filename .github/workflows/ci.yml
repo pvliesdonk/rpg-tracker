@@ -17,7 +17,7 @@ on:
     # whole new run, which replaces the one in progress.
     types: [opened, edited, synchronize, reopened]
   push:
-    branches: [main]
+    branches: [main, ci/pr-title-check]
 
 # A pull request's runs share one group, so a new push cancels the run for
 # the commit it replaced. A run on main is grouped by commit, so it is never
