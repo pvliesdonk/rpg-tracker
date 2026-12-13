@@ -4,7 +4,8 @@
 # Runs the gates of `make check` on every pull request and on main, one job
 # per gate and side (server, client), and reports them through one job:
 # CI Success. Branch rules require only that job, so adding a gate never
-# means editing the rules.
+# means editing the rules. One more gate, pr-title, checks a pull request's
+# title: it runs only on pull requests and is not part of `make check`.
 #
 # To add a gate: add a job that calls a `make` target, and add its id to
 # `needs` of ci-success.
@@ -12,6 +13,15 @@ name: CI
 
 on:
   pull_request:
+    # `edited` as well as the defaults, so that retitling a pull request
+    # checks the new title. Any edit (title, description or base) starts a
+    # whole new run, which replaces the one in progress. That cost is
+    # accepted: an edit that left the title alone could skip the gates
+    # (`github.event.changes.title`), but CI Success would then report
+    # skipped, which GitHub counts as passed, so editing the description of
+    # a red pull request would turn it green. A whole run keeps every CI
+    # Success the result of every gate on the head commit.
+    types: [opened, edited, synchronize, reopened]
   push:
     branches: [main]
 
@@ -221,6 +231,37 @@ jobs:
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
+  pr-title:
+    name: Pull-request title
+    # A pull request is squash-merged and its title becomes the commit
+    # subject on main. A push to main has no title to check, so the job is
+    # skipped there; ci-success allows that by name.
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      # The title is read from the API, not from the event: a re-run replays
+      # the event as it was, title included. It reaches the check through
+      # the environment, never through `${{ }}` in the script, so that no
+      # title can inject a command. The assignment stands on its own line so
+      # that a failing `gh` fails the step.
+      - name: Check the current title
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          PR_TITLE="$(gh api "repos/${REPO}/pulls/${PR_NUMBER}" --jq .title)"
+          export PR_TITLE
+          make pr-title
+
   ci-success:
     name: CI Success
     # The one check the branch rules require. It runs whatever happened
@@ -228,6 +269,7 @@ jobs:
     # required check as passed, so this job must never be skipped itself.
     # A gate that may legitimately be skipped (one that runs only on pull
     # requests, say) has to be allowed for by name here when it is added.
+    # Allowed now: pr-title, skipped outside pull requests.
     needs:
       - lint-server
       - types-server
@@ -238,6 +280,7 @@ jobs:
       - build-client
       - references
       - sonar
+      - pr-title
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -245,13 +288,22 @@ jobs:
     steps:
       - name: Verify every gate passed
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          NEEDS: ${{ toJSON(needs) }}
+          EVENT: ${{ github.event_name }}
+        # Each gate must have succeeded, except that pr-title may be skipped
+        # on an event that is not a pull request.
         run: |
-          echo "Gate results: $RESULTS"
-          for result in $RESULTS; do
-            if [ "$result" != "success" ]; then
-              echo "::error::A gate did not pass (result: $result)"
-              exit 1
-            fi
-          done
+          failed=0
+          seen=0
+          while read -r gate result; do
+            seen=$((seen + 1))
+            echo "$gate: $result"
+            if [ "$result" = "success" ]; then continue; fi
+            if [ "$gate" = "pr-title" ] && [ "$result" = "skipped" ] && [ "$EVENT" != "pull_request" ]; then continue; fi
+            echo "::error::Gate $gate did not pass (result: $result)"
+            failed=1
+          done < <(jq -r 'to_entries[] | "\(.key) \(.value.result)"' <<< "$NEEDS")
+          # No line read means jq failed: that is not a pass.
+          if [ "$seen" -eq 0 ]; then echo "::error::No gate results were read"; exit 1; fi
+          if [ "$failed" -ne 0 ]; then exit 1; fi
           echo "Every gate passed."
