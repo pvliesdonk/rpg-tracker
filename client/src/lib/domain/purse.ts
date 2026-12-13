@@ -35,5 +35,3 @@ export function purseTotals(
 	}
 	return Object.fromEntries(totals);
 }
-
-const unusedOnPurpose = 1;
