@@ -31,7 +31,6 @@ def problems(body: str, repo_root: Path = Path("/nonexistent")) -> list[str]:
         "Text [source: spec].",
         "Text [source:spec ].",
         "Seen [observed: ran `git log` on git 2.47].",
-        "Seen [observed: `uv run pytest`].",  # a code span inside the argument
         "Guessed [unverified].",
         "Guessed [unverified: from the changelog].",
         "See the [source](https://example.org) and [pins](#pins).",  # links, not markers
@@ -84,6 +83,20 @@ def test_a_marker_naming_no_declared_source_is_found_when_sources_is_unusable() 
     ],
 )
 def test_markers_in_code_and_comments_are_not_read(body: str) -> None:
+    assert problems(body) == []
+
+
+@pytest.mark.small
+@pytest.mark.parametrize(
+    "body",
+    [
+        "[observed: `uv run pytest`]",  # a code span inside the argument
+        "[source: *x*]",  # emphasis
+        "[pins: tests/test_a.py::test_a,\ntests/test_b.py::test_b]",  # a line break
+    ],
+)
+def test_a_marker_split_by_markup_is_not_read(body: str) -> None:
+    # A limit, not a goal: #104 would read these.
     assert problems(body) == []
 
 

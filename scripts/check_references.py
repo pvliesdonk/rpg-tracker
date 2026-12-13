@@ -51,10 +51,11 @@ In each page's body, it checks the markers:
   under ``tests/``, read from ``--repo-root``. Several pins are separated by
   commas. Whether the test is skipped is not checked.
 
-The body is parsed as CommonMark, and markers are looked for only in its
-plain text: code spans, code blocks, fenced blocks and HTML are not read, nor
-is a link's destination or a link definition. A marker must sit in one run of
-text, so one that emphasis, a link, code or a line break splits is not read.
+The body is parsed as CommonMark, and markers are looked for only in the
+runs of plain text it yields: code spans, indented and fenced code blocks,
+HTML blocks, inline HTML tags and comments, and link definitions are not read.
+A marker must sit in one run of text, so one that emphasis, a link, a code
+span or a line break splits is not read and gets no finding (#104).
 
 A page whose ``stale_after`` day (in UTC) has come is marked ``RE-RESEARCH``
 in its summary line, and fails the run only with ``--strict``. Without
