@@ -113,8 +113,9 @@ audit-client: ## Audit client/package-lock.json
 	cd client && npm audit
 
 # The commits a secret scan reads: by default, those on this branch and not on
-# main. CI passes the range of the pull request or push.
-SECRETS_RANGE ?= origin/main..HEAD
+# main (origin/main when it has been fetched, the local main otherwise). CI
+# passes the range of the pull request or push.
+SECRETS_RANGE ?= $(shell git rev-parse --verify -q origin/main >/dev/null && echo origin/main || echo main)..HEAD
 # gitleaks v8.30.1, pinned by digest.
 GITLEAKS_IMAGE := ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
 

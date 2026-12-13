@@ -326,7 +326,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       # A pull request: its commits that the base does not have. A push: the
-      # commits it added, or all history when there is no earlier commit.
+      # commits it added; or all history when there is no earlier commit, or
+      # when a force push left the earlier commit out of the clone.
       - name: Scan the new commits
         env:
           EVENT: ${{ github.event_name }}
@@ -336,7 +337,7 @@ jobs:
         run: |
           if [ "$EVENT" = "pull_request" ]; then
             range="${PR_BASE}..${PR_HEAD}"
-          elif [ -z "${BEFORE//0/}" ]; then
+          elif [ -z "${BEFORE//0/}" ] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
             range="$GITHUB_SHA"
           else
             range="${BEFORE}..${GITHUB_SHA}"
