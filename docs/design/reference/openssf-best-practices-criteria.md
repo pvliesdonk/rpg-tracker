@@ -70,8 +70,8 @@ and where; the foundation design's section 8 decides which it aims for.
   to be achievable by small and single-organization projects; gold is more
   stringent still and includes criteria small or single-organization
   projects cannot achieve. [source: discussion]
-- Every criterion has a short name, shown in square brackets after its
-  text; the claims below lead with it. [source: discussion]
+- Every criterion has a short name, shown superscripted in square brackets
+  after its text; the claims below lead with it. [source: discussion]
 - MUST is an absolute requirement and MUST NOT an absolute prohibition.
   SHOULD is normally required, but may be set aside for valid reasons whose
   implications are understood and weighed. SUGGESTED must be considered, and
@@ -102,21 +102,22 @@ and where; the foundation design's section 8 decides which it aims for.
   `dynamic_analysis_enable_assertions`; at silver and gold, `bus_factor`,
   `crypto_used_network`, `crypto_tls12` and `hardening`. [source: passing]
   [source: silver] [source: gold]
-- The cryptographic criteria do not apply to software with no need to use
-  cryptography directly; the answer there is N/A. [source: discussion]
+- The cryptographic criteria do not always apply, because some software has
+  no need to use cryptography directly; the answer there is N/A.
+  [source: discussion]
 - One criterion is implied at passing: every project MUST have a public
   website with a stable URL. [source: discussion]
 - The criteria require no specific technology, product or service (not git,
-  not GitHub), forbid no programming language, never require proprietary
+  not GitHub), except a project web page and TLS; they forbid no programming
+  language, never require proprietary
   software, and do not require active development, though they do require
   responsiveness to vulnerability reports. [source: discussion]
 - A badge is self-certified: the project explains in the badge application
-  how it meets each criterion. Where the application can check an answer
-  automatically and be confident in the result, it overrides a false one.
-  [source: discussion]
-- The criteria change over time; new criteria are first added as "future"
-  criteria so that projects keep their badge while they add the answer.
-  [source: discussion]
+  how it meets each criterion. Where it can be confident in the result,
+  automation overrides a false claim. [source: discussion]
+- The criteria are expected to change over time; the site plans to add new
+  criteria first as "future" criteria, so that projects can add the answer
+  and keep their badge. [source: discussion]
 - The all-levels page also lists OSPS Baseline levels 1 to 3, a separate set
   of criteria with names such as `osps_ac_01_01`; they are not part of the
   passing, silver and gold levels. [source: all-levels]

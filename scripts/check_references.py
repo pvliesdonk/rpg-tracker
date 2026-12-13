@@ -77,11 +77,18 @@ _MARKER_RE = re.compile(r"\[(?P<kind>source|observed|unverified|pins)(?::(?P<arg
 _PYTEST_PIN_RE = re.compile(
     r"^(?P<file>tests/[^:\s]+\.py)::(?P<name>(?:Test[A-Za-z0-9_]*::)*test[A-Za-z0-9_]*)$"
 )
-# A Vitest pin names a test file under client/ and the test's full name as
-# Vitest prints it: the titles of the enclosing describe blocks and the test,
-# joined by " > ".
+# A Vitest pin names a test file under client/ and the titles of the
+# enclosing describe blocks and the test as written in the source (for
+# `.each`, the title before formatting), joined by " > ".
 _VITEST_PIN_RE = re.compile(r"^(?P<file>client/[^:\s]+\.test\.(?:ts|js))::(?P<name>.+)$")
 _VITEST_NAME_SEPARATOR = " > "
+# The callee of a Vitest title: describe, suite, it or test, with modifiers
+# such as `.skip` or `.each`, and the arguments of `.each(...)` before the
+# call that takes the title. `.each`'s arguments may nest one level of
+# brackets inside the parentheses, as in `it.each([[1, 2], [3, 4]])`.
+_TEST_CALL_RE = re.compile(
+    r"\b(?:describe|suite|it|test)(?:\.\w+)*(?:\((?:[^()]|\([^()]*\))*\))?\s*", re.DOTALL
+)
 # Several pins in one marker are separated by commas; a comma inside a Vitest
 # title does not start a new pin, because a new pin starts with its directory.
 _PIN_SEPARATOR_RE = re.compile(r",\s*(?=(?:tests|client)/)")
@@ -457,14 +464,15 @@ def _check_vitest_pin(pin: str, file: str, name: str, repo_root: Path) -> str:
 
 
 def _titled(source: str, title: str) -> bool:
-    """Tell whether ``title`` is written as the first argument of a call in ``source``.
+    """Tell whether ``title`` opens a describe, suite, it or test call in ``source``.
 
     A test's or describe block's title is the string literal that opens its
-    call: ``it('title', ...)``, or ``it.each(cases)('title', ...)``. Nesting
-    is not checked; a title the file does not open a call with is refused.
+    call: ``it('title', ...)``, ``it.skip('title', ...)``, or
+    ``it.each(cases)('title', ...)``. Nesting is not checked.
     """
     quoted = "|".join(f"{q}{re.escape(title)}{q}" for q in ("'", '"', "`"))
-    return bool(title) and re.search(rf"\(\s*(?:{quoted})", source) is not None
+    call = _TEST_CALL_RE.pattern
+    return bool(title) and re.search(rf"{call}\(\s*(?:{quoted})", source) is not None
 
 
 def _defined(source: str, parts: list[str]) -> bool:

@@ -2,7 +2,7 @@
 name: researching-references
 description: >-
   Use when a change depends on how something outside this repository actually
-  behaves — a markdown dialect, a file format, git, a protocol, a vendor API —
+  behaves — a standard, a file format, a tool, a protocol, a vendor API —
   and docs/design/reference/ has no current reference for it, or the one it
   has is past its review date. Researches from primary sources and writes a
   dated, versioned, source-marked reference so the next agent reads instead
@@ -12,14 +12,14 @@ description: >-
 # Researching references
 
 A reference is a page under `docs/design/reference/` that records how
-something **outside this repository** behaves: the rules of a markdown
-dialect, what a git remote refuses and how it says so, the quirks of a file
-format or a vendor API. It exists because the alternative is worse in a
+something **outside this repository** behaves: the criteria of a standard,
+what a tool refuses and how it says so, the quirks of a file format or a
+vendor API. It exists because the alternative is worse in a
 specific way: an agent that meets such a question mid-task answers it from
 parametric memory, which is consistently incomplete, outdated, or wrong in
 the details that matter, and the design doc only ever records the facets that
-already broke. Six issues about one rule set, each rediscovering one facet,
-is the failure this skill exists to stop.
+already broke. A string of issues about one rule set, each rediscovering one
+facet, is the failure this skill exists to stop.
 
 A reference is not a design document. The designs under
 `docs/superpowers/specs/` and the roadmap in `docs/design/` say what *this
@@ -78,7 +78,7 @@ carrying a marker that says how you know:
 | `[observed: how]` | Not documented, or the documentation was vague, so you reproduced it: name the fixture, script, or command. |
 | `[unverified]` | From memory or a secondary source, not confirmed. Allowed, but it is a debt the next reader must see. Say what would verify it. |
 | `[pins: tests/x.py::test_y]` | A pytest test in this repository asserts the project honours the claim: `tests/x.py::test_y`, or `tests/x.py::TestClass::test_y`. Comma-separate several. |
-| `[pins: client/x.test.ts::outer > test]` | The same for a Vitest test: the file under `client/`, then the test's full name as Vitest prints it, the titles of its `describe` blocks and of the test joined by ` > `. The checker finds each title as the first argument of a call in that file. |
+| `[pins: client/x.test.ts::outer > test]` | The same for a Vitest test: the file under `client/`, then the titles of its `describe` blocks and of the test as written in the source (for `.each`, the title before formatting), joined by ` > `. The checker finds each title as the first argument of a `describe`, `suite`, `it` or `test` call in that file. |
 
 A claim the code depends on gets a pin. If no test exists, write one in the
 same change or leave an explicit `[unverified]` with the reason.

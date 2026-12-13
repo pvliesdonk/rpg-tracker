@@ -369,6 +369,8 @@ describe('purse', { tags: ['small'] }, () => {
 \t);
 });
 const note = 'not a title';
+expect(note).toBe('only asserted');
+test.skip.each([[1, 2], [3, 4]])('adds %i and %i', () => {});
 """
 
 
@@ -394,6 +396,7 @@ def repo(tmp_path: Path) -> Path:
         "tests/test_x.py::TestGroup::test_inside",
         "client/src/purse.test.ts::purse > adds, then keeps",
         "client/src/purse.test.ts::purse > refuses %s",
+        "client/src/purse.test.ts::adds %i and %i",
     ],
 )
 def test_a_pin_to_an_existing_test_holds(repo: Path, pin: str) -> None:
@@ -411,6 +414,7 @@ def test_a_pin_to_an_existing_test_holds(repo: Path, pin: str) -> None:
         ("tests/test_gone.py::test_top", "names tests/test_gone.py, which does not exist"),
         ("tests/../scripts/test_out.py::test_top", "resolves outside tests/"),
         ("client/src/purse.test.ts::purse > not a title", "names 'not a title', which is not the"),
+        ("client/src/purse.test.ts::only asserted", "names 'only asserted', which is not the"),
         ("client/src/purse.test.ts::wallet > adds, then keeps", "names 'wallet', which is not"),
         ("client/src/gone.test.ts::purse", "names client/src/gone.test.ts, which does not exist"),
         ("client/../out.test.ts::purse", "resolves outside client/"),
