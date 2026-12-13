@@ -31,7 +31,7 @@ out, and which module(s) in this repository depend on it. -->
 
 <!-- One claim per behaviour. Each carries a marker: [source: id],
 [observed: how], or [unverified], plus [pins: tests/x.py::test_y] or
-[pins: client/x.test.ts::outer > test] where a test in this repository
+[pins: client/src/x.test.ts::outer > test] where a test in this repository
 asserts the project honours it. Group by facet. -->
 
 ### <Facet>

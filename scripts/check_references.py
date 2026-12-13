@@ -16,12 +16,17 @@ enforces the part of that contract that can be checked mechanically:
   ``status``, when present, is one of OKF's ``draft``, ``stable`` and
   ``deprecated``; ``verified`` is a list of ``{by, at}`` entries, or one such
   mapping, which OKF says to read as a one-element list; a ``superseded_by``
-  names a file under the reference root;
+  names another page directly in the reference root. Pages live directly in
+  the root: a page in a subdirectory is not checked, and is no successor;
 * ``sources`` is a non-empty list, each entry with an ``id``, a ``resource``
   and an ``accessed`` calendar date;
 * every ``[source: id]`` marker in the body names a declared source, and every
-  ``[pins: ...]`` marker names a test that exists: a pytest test
-  (``tests/x.py::test_y``) or a Vitest test (``client/x.test.ts::title``);
+  ``[pins: ...]`` marker names a test that exists and runs: a pytest test
+  (``tests/test_x.py::test_y``) or a Vitest test
+  (``client/src/x.test.ts::describe title > test title``). Markers in HTML
+  comments and in code are skipped. The Vitest check reads the file with
+  patterns, not a parser; the ``researching-references`` skill lists what
+  it misreads (#91);
 * the bundle root carries an ``index.md`` declaring ``okf_version``, and a
   ``log.md``, if present, uses ``## YYYY-MM-DD`` headings.
 
@@ -69,23 +74,32 @@ REQUIRED_KEYS: tuple[str, ...] = (
 STATUSES = frozenset({"draft", "stable", "deprecated"})
 MARKER_KINDS = ("source", "observed", "unverified", "pins")
 
-# The closing `---` may end the file, and the block may be empty.
-_FRONTMATTER_RE = re.compile(r"\A---\n(?:(?P<yaml>.*?)\n)?---(?:\n(?P<body>.*))?\Z", re.DOTALL)
+# The closing `---` may end the file, the block may be empty, and either
+# delimiter may carry trailing spaces.
+_FRONTMATTER_RE = re.compile(
+    r"\A---[ \t]*\n(?:(?P<yaml>.*?)\n)?---[ \t]*(?:\n(?P<body>.*))?\Z", re.DOTALL
+)
 # A `]` inside a marker's argument (a Vitest title such as `adds [%s]`) is
-# written `\]`; any other backslash is kept as written.
+# written `\]`; any other backslash is kept as written. A Markdown link whose
+# text is a marker kind (`[source](https://...)`, `[source][1]`) is no marker.
 _MARKER_RE = re.compile(
-    r"\[(?P<kind>source|observed|unverified|pins)(?::(?P<arg>(?:[^\]\\]|\\.)*))?\]"
+    r"\[(?P<kind>source|observed|unverified|pins)(?::(?P<arg>(?:[^\]\\]|\\.)*))?\](?![\[(])"
 )
-# A pytest pin names a test: a file under tests/, optional Test* classes, and
-# a test_* function. Anything else (a helper, production code) would let the
-# check certify a claim that no test covers.
+# Code is no claim: fenced blocks and inline code spans are skipped with HTML
+# comments when markers are read.
+_CODE_RE = re.compile(r"^(?P<fence>```|~~~).*?^(?P=fence)|`[^`\n]*`", re.DOTALL | re.MULTILINE)
+# A pytest pin names a test: a file under tests/ that pytest collects
+# (test_*.py or *_test.py), optional Test* classes, and a test_* function.
+# Anything else (a helper, production code) would let the check certify a
+# claim that no test covers.
 _PYTEST_PIN_RE = re.compile(
-    r"^(?P<file>tests/[^:\s]+\.py)::(?P<name>(?:Test[A-Za-z0-9_]*::)*test[A-Za-z0-9_]*)$"
+    r"^(?P<file>tests/(?:[^:\s]+/)?(?:test_[^:\s/]*|[^:\s/]*_test)\.py)::(?P<name>(?:Test[A-Za-z0-9_]*::)*test[A-Za-z0-9_]*)$"
 )
-# A Vitest pin names a test file under client/ and the titles of the
-# enclosing describe blocks and the test as written in the source (for
+# A Vitest pin names a test file that Vitest runs (client/vite.config.ts
+# includes src/**/*.test.ts and tests/**/*.test.ts), then the titles of every
+# enclosing describe block and of the test, as written in the source (for
 # `.each`, the title before formatting), joined by " > ".
-_VITEST_PIN_RE = re.compile(r"^(?P<file>client/[^:\s]+\.test\.(?:ts|js))::(?P<name>.+)$")
+_VITEST_PIN_RE = re.compile(r"^(?P<file>client/(?:src|tests)/[^:\s]+\.test\.ts)::(?P<name>.+)$")
 _VITEST_NAME_SEPARATOR = " > "
 # The callee of a Vitest title: describe, suite, it or test, with modifiers
 # such as `.skip` or `.each`, and the arguments of `.each(...)` before the
@@ -105,12 +119,23 @@ _JS_COMMENT_RE = re.compile(
     r"|//[^\n]*|/\*.*?\*/",
     re.DOTALL,
 )
+# The callee must not follow a `.` or a word character, so `re.test(...)` and
+# `schema.describe(...)` are not test calls. TypeScript type arguments
+# (`it.each<Row>(rows)`) may come before the arguments.
 _TEST_CALL_RE = re.compile(
-    r"\b(?:describe|suite|it|test)(?P<modifiers>(?:\.\w+)*)(?:\((?:[^()]|\([^()]*\))*\))?\s*",
+    r"(?<![\w$.])(?P<callee>describe|suite|it|test)(?P<modifiers>(?:\.\w+)*)"
+    r"(?:<[^()]*?>)?(?P<arguments>\((?:[^()]|\([^()]*\))*\))?\s*",
     re.DOTALL,
 )
-# Modifiers that keep a Vitest test or block from running.
-_SKIPPING_MODIFIERS = frozenset({"skip", "skipIf", "todo"})
+# Any titled describe, suite, it or test call; ``_first_problem`` uses them to
+# tell whether a title sits directly in its parent.
+_TITLED_CALL_RE = re.compile(rf"{_TEST_CALL_RE.pattern}(?P<open>\()\s*['\"`]", re.DOTALL)
+# Modifiers that keep a Vitest test or block from running, or turn its
+# meaning around (`.fails` passes only when the test fails). `.skipIf(true)`
+# and `.runIf(false)` count too; under any other condition the checker
+# cannot tell where the test runs, and accepts it.
+_SKIPPING_MODIFIERS = frozenset({"skip", "todo", "fails"})
+_CONSTANT_CONDITION_RE = re.compile(r"\(\s*(?P<value>true|false)\s*\)")
 # Several pins in one marker are separated by commas; a comma inside a Vitest
 # title does not start a new pin, because a new pin starts with its directory.
 _PIN_SEPARATOR_RE = re.compile(r",\s*(?=(?:tests|client)/)")
@@ -153,11 +178,13 @@ class Reference:
 
         HTML comments are skipped first: the page template carries
         marker-shaped examples inside ``<!-- ... -->`` guidance, and those are
-        instructions to the writer, not claims.
+        instructions to the writer, not claims. Code blocks and code spans are
+        skipped too. A run of whitespace in an argument, such as a line break
+        in a long pin, reads as one space.
         """
-        visible = _HTML_COMMENT_RE.sub("", self.body)
+        visible = _CODE_RE.sub("", _HTML_COMMENT_RE.sub("", self.body))
         return tuple(
-            (m.group("kind"), (m.group("arg") or "").replace("\\]", "]").strip())
+            (m.group("kind"), " ".join((m.group("arg") or "").replace("\\]", "]").split()))
             for m in _MARKER_RE.finditer(visible)
         )
 
@@ -205,7 +232,7 @@ def parse_reference(path: Path, text: str) -> Reference:
         ValueError: when the file has no frontmatter block, the block is not
             valid YAML, or it is not a YAML mapping.
     """
-    m = _FRONTMATTER_RE.match(text.replace("\r\n", "\n"))
+    m = _FRONTMATTER_RE.match(text.removeprefix("\ufeff").replace("\r\n", "\n"))
     if not m:
         message = "no YAML frontmatter block (--- ... ---) at the top"
         raise ValueError(message)
@@ -371,13 +398,22 @@ def _check_status(ref: Reference, root: Path) -> list[str]:
                 )
             ]
         return []
-    return _check_successor(str(target), status, root)
+    return _check_successor(str(target), status, root, ref.path)
 
 
-def _check_successor(target: str, status: object, root: Path) -> list[str]:
+def _check_successor(target: str, status: object, root: Path, page: Path) -> list[str]:
     resolved = (root / target).resolve()
+    if resolved.name in SKIPPED_NAMES or resolved == page.resolve():
+        return [f"`superseded_by` names {target!r}, which is not another reference page"]
     if not resolved.is_relative_to(root.resolve()):
         return [f"`superseded_by` names {target!r}, which is outside {root}"]
+    if resolved.parent != root.resolve():
+        return [
+            (
+                f"`superseded_by` names {target!r}, which is in a subdirectory; "
+                f"reference pages live directly in {root}"
+            )
+        ]
     if not resolved.is_file():
         return [f"`superseded_by` names {target!r}, which does not exist under {root}"]
     if status != "deprecated":
@@ -468,7 +504,7 @@ def _check_pytest_pin(pin: str, file: str, qualname: str, repo_root: Path) -> st
         case "missing":
             return f"`[pins: {pin}]` names {qualname!r}, which is not defined in {file}"
         case "skipped":
-            return f"`[pins: {pin}]` names {qualname!r}, which is marked to be skipped in {file}"
+            return f"`[pins: {pin}]` names {qualname!r}, which is marked skip or xfail in {file}"
     return ""
 
 
@@ -483,7 +519,10 @@ def _check_vitest_pin(pin: str, file: str, name: str, repo_root: Path) -> str:
         return ""
     index, skipped = problem_at
     if skipped:
-        return f"`[pins: {pin}]` names {titles[index]!r}, which is skipped in {file}"
+        return (
+            f"`[pins: {pin}]` names {titles[index]!r}, which never runs or is marked to "
+            f"fail in {file}"
+        )
     where = f" inside {titles[index - 1]!r}" if index else ""
     return (
         f"`[pins: {pin}]` names {titles[index]!r}, which is not the title of a describe "
@@ -492,23 +531,89 @@ def _check_vitest_pin(pin: str, file: str, name: str, repo_root: Path) -> str:
 
 
 def _first_problem(source: str, titles: list[str]) -> tuple[int, bool] | None:
-    """Find the first title that is missing or skipped; ``None`` when every one holds.
+    """Find where the titles fail to name a test that runs; ``None`` when they do.
 
-    Each title after the first is looked for only inside the call the title
-    before it opens, so ``outer > inner`` holds only when ``inner`` is a test
-    or block inside the ``outer`` block. The result is the title's index and
-    whether it was found but skipped (``.skip``, ``.skipIf``, ``.todo``).
+    The titles name every enclosing describe block and then the test: the
+    first is looked for outside every titled call, and each later one directly
+    inside the call of the one before it, so ``outer > inner`` holds only when
+    ``inner`` sits in ``outer`` with no titled block between them. The last
+    title must open an ``it`` or ``test`` call. A call inside a comment or a
+    string literal does not count. Every call with a title is tried, so the
+    pin holds when any one path of calls that run leads to the test. The
+    result is the index of the deepest title no path got past, and whether
+    every call found there was skipped (see ``_skipped``).
     """
-    source = _JS_COMMENT_RE.sub(lambda m: m.group("string") or " " * len(m.group()), source)
-    start, end = 0, len(source)
-    for index, title in enumerate(titles):
-        match = _title_call(title).search(source, start, end)
-        if match is None:
-            return index, False
-        if _SKIPPING_MODIFIERS & set(match.group("modifiers").split(".")):
-            return index, True
-        start, end = match.end(), _call_end(source, match.start("open"))
-    return None
+    text = _JS_COMMENT_RE.sub(lambda m: m.group("string") or " " * len(m.group()), source)
+    strings = [m.span() for m in _JS_COMMENT_RE.finditer(text) if m.group("string")]
+    calls = [
+        (m.start(), _call_end(text, m.start("open")))
+        for m in _TITLED_CALL_RE.finditer(text)
+        if not _inside(m.start(), strings)
+    ]
+    return _search(_Scan(text, titles, strings, calls), 0, 0, len(text))
+
+
+@dataclass(frozen=True)
+class _Scan:
+    """What ``_search`` reads: the source, comments blanked, and its strings and calls."""
+
+    text: str
+    titles: list[str]
+    strings: list[tuple[int, int]]
+    calls: list[tuple[int, int]]
+
+    def direct(self, hit: re.Match[str], start: int) -> bool:
+        """Tell whether no titled call that opens after ``start`` encloses ``hit``."""
+        at = hit.start()
+        return not _inside(at, self.strings) and not any(
+            start <= begin < at < end for begin, end in self.calls
+        )
+
+
+def _inside(at: int, spans: list[tuple[int, int]]) -> bool:
+    return any(begin <= at < end for begin, end in spans)
+
+
+def _search(scan: _Scan, index: int, start: int, end: int) -> tuple[int, bool] | None:
+    """Look for ``titles[index:]`` nested between ``start`` and ``end``; see ``_first_problem``."""
+    last = index == len(scan.titles) - 1
+    hits = [
+        hit
+        for hit in _title_call(scan.titles[index]).finditer(scan.text, start, end)
+        if scan.direct(hit, start) and (not last or hit.group("callee") in {"it", "test"})
+    ]
+    if not hits:
+        return index, False
+    running = [hit for hit in hits if not _skipped(hit)]
+    if not running:
+        return index, True
+    if last:
+        return None
+    deepest = (index, False)
+    for hit in running:
+        inner = _search(scan, index + 1, hit.end(), _call_end(scan.text, hit.start("open")))
+        if inner is None:
+            return None
+        deepest = max(deepest, inner, key=lambda problem: problem[0])
+    return deepest
+
+
+def _skipped(hit: re.Match[str]) -> bool:
+    """Tell whether the call ``hit`` matched never runs, or passes only when it fails.
+
+    That is ``.skip``, ``.todo``, ``.fails``, ``.skipIf(true)`` and
+    ``.runIf(false)``.
+    """
+    modifiers = set(hit.group("modifiers").split("."))
+    if _SKIPPING_MODIFIERS & modifiers:
+        return True
+    condition = _CONSTANT_CONDITION_RE.fullmatch(hit.group("arguments") or "")
+    if condition is None:
+        return False
+    value = condition.group("value")
+    return ("skipIf" in modifiers and value == "true") or (
+        "runIf" in modifiers and value == "false"
+    )
 
 
 def _title_call(title: str) -> re.Pattern[str]:
@@ -546,7 +651,7 @@ def _defined(source: str, parts: list[str]) -> str:
     """Find ``Class::...::function`` in ``source`` with that nesting.
 
     Returns "missing" when it is not there, "skipped" when it, a class around
-    it or the module is marked ``skip`` or ``skipif``, and "" otherwise.
+    it or the module carries a mark ``_skips`` counts, and "" otherwise.
     """
     try:
         module = ast.parse(source)
@@ -575,21 +680,31 @@ def _defined(source: str, parts: list[str]) -> str:
 
 
 def _skips(marks: list[ast.expr]) -> bool:
-    """Tell whether one of ``marks`` is ``pytest.mark.skip`` or ``skipif``, called or not.
+    """Tell whether one of ``marks`` keeps a test from running, or turns its meaning around.
 
-    ``mark.skip``, after ``from pytest import mark``, counts too.
+    That is ``pytest.mark.skip``, ``pytest.mark.xfail`` (under strict xfail, as
+    here, the test passes only when it fails), and ``pytest.mark.skipif`` with
+    the literal condition ``True``, as an argument or as ``condition=``.
+    ``mark.skip``, after ``from pytest import mark``, counts too. A ``skipif``
+    with any other condition is accepted: the checker cannot tell where it
+    holds.
     """
     for mark in marks:
         target = mark.func if isinstance(mark, ast.Call) else mark
-        if (
+        if not (
             isinstance(target, ast.Attribute)
-            and target.attr in {"skip", "skipif"}
             and (
                 (isinstance(target.value, ast.Attribute) and target.value.attr == "mark")
                 or (isinstance(target.value, ast.Name) and target.value.id == "mark")
             )
         ):
+            continue
+        if target.attr in {"skip", "xfail"}:
             return True
+        if target.attr == "skipif" and isinstance(mark, ast.Call):
+            conditions = [*mark.args[:1], *(k.value for k in mark.keywords if k.arg == "condition")]
+            if any(isinstance(c, ast.Constant) and c.value is True for c in conditions):
+                return True
     return False
 
 
@@ -622,7 +737,8 @@ def findings(ref: Reference, *, repo_root: Path, root: Path) -> list[str]:
 
 def _declared_okf_version(index: Path) -> object | None:
     """Read the root ``index.md``'s ``okf_version``; ``None`` when unreadable."""
-    m = _FRONTMATTER_RE.match(index.read_text(encoding="utf-8").replace("\r\n", "\n"))
+    text = index.read_text(encoding="utf-8").removeprefix("\ufeff")
+    m = _FRONTMATTER_RE.match(text.replace("\r\n", "\n"))
     if not m:
         return None
     try:

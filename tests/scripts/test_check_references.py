@@ -88,6 +88,12 @@ def test_parse_reads_a_page_with_windows_line_endings() -> None:
 
 
 @pytest.mark.small
+def test_parse_reads_a_byte_order_mark_and_trailing_spaces() -> None:
+    ref = parse_reference(Path("p.md"), "\ufeff--- \ntitle: T\n---\t\nbody\n")
+    assert (ref.meta, ref.body) == ({"title": "T"}, "body\n")
+
+
+@pytest.mark.small
 def test_parse_reads_frontmatter_that_ends_the_file() -> None:
     ref = parse_reference(Path("p.md"), "---\ntitle: T\n---")
     assert (ref.meta, ref.body) == ({"title": "T"}, "")
@@ -327,6 +333,27 @@ def test_a_bracket_in_a_pin_is_written_escaped() -> None:
 
 
 @pytest.mark.small
+def test_a_link_whose_text_is_a_marker_kind_is_no_marker() -> None:
+    body = "see [source](https://example.org), [observed][1] and [unverified]"
+    ref = Reference(path=Path("p.md"), meta={}, body=body)
+    assert ref.markers == (("unverified", ""),)
+
+
+@pytest.mark.small
+def test_markers_in_code_are_examples_not_claims() -> None:
+    body = "`[source: fake]`\n```\n[pins: tests/nope.py::test_x]\n```\n[observed: ran it]\n"
+    ref = Reference(path=Path("p.md"), meta={}, body=body)
+    assert ref.markers == (("observed", "ran it"),)
+
+
+@pytest.mark.small
+def test_a_pin_may_wrap_across_lines() -> None:
+    body = "[pins: client/src/a.test.ts::outer >\n  a long title]"
+    ref = Reference(path=Path("p.md"), meta={}, body=body)
+    assert ref.markers == (("pins", "client/src/a.test.ts::outer > a long title"),)
+
+
+@pytest.mark.small
 def test_markers_in_html_comments_are_guidance_not_claims() -> None:
     ref = Reference(path=Path("p.md"), meta={}, body="<!-- [source: x] -->\n[observed: ran it]")
     assert ref.markers == (("observed", "ran it"),)
@@ -410,6 +437,26 @@ class TestGroup:
 def test_skipped_if():
     pass
 
+@pytest.mark.skipif(sys.platform == "win32", reason="not on Windows")
+def test_skipped_on_windows():
+    pass
+
+@pytest.mark.skipif
+def test_skipif_without_condition():
+    pass
+
+@decorate
+def test_decorated():
+    pass
+
+@pytest.mark.xfail(reason="not yet")
+def test_xfail():
+    pass
+
+@pytest.mark.skipif(condition=True, reason="never")
+def test_skipif_keyword():
+    pass
+
 @pytest.mark.skip(reason="later")
 class TestSkipped:
     def test_inside(self):
@@ -456,6 +503,19 @@ it.skip('skipped', () => {});
 it('a // b', () => {});
 it.todo('to do');
 test.skipIf(true)('skipped if', () => {});
+test.skipIf(process.platform === 'win32')('not on windows', () => {});
+describe('first', () => {
+	it.skip('twice', () => {});
+});
+describe('second', () => {
+	it('twice', () => {});
+});
+describe('third', () => {
+	it.skip('only skipped', () => {});
+});
+describe.skip('third', () => {
+	it('only skipped', () => {});
+});
 describe.skip('skipped block', () => {
 	it('runs not', () => {});
 });
@@ -465,6 +525,19 @@ describe("wallet", () => {
 	const s = ") (";
 	it('it\\'s [%s] here', () => {});
 	it(`back\\\\slash`, () => {});
+});
+describe('tricky', () => {
+	expect(/x/.test('ghost')).toBe(false);
+	schema.describe('sneaky');
+	const fixture = "it('in a string', () => {})";
+	describe('empty block', () => {});
+	it.runIf(false)('never', () => {});
+	it.runIf(true)('always', () => {});
+	it.fails('inverted', () => {});
+	it.each<{ a: number }>([{ a: 1 }])('typed $a', () => {});
+	describe('middle', () => {
+		it('deep', () => {});
+	});
 });
 describe('unclosed', () => {
 	it('inside', () => {});
@@ -478,6 +551,8 @@ def repo(tmp_path: Path) -> Path:
     (tmp_path / "tests" / "test_broken.py").write_text("def test_(:\n")
     for name, source in PYTEST_SKIPPED_MODULES.items():
         (tmp_path / "tests" / name).write_text(source)
+    (tmp_path / "tests" / "sub").mkdir()
+    (tmp_path / "tests" / "sub" / "x_test.py").write_text(PYTEST_SOURCE)
     (tmp_path / "scripts").mkdir()
     (tmp_path / "scripts" / "test_out.py").write_text(PYTEST_SOURCE)
     (tmp_path / "client" / "src").mkdir(parents=True)
@@ -500,9 +575,18 @@ def repo(tmp_path: Path) -> Path:
         "client/src/purse.test.ts::wallet > it's [%s] here",
         "client/src/purse.test.ts::wallet > back\\slash",
         "client/src/purse.test.ts::unclosed > inside",
+        "client/src/purse.test.ts::tricky > always",
+        "client/src/purse.test.ts::tricky > typed $a",
+        "client/src/purse.test.ts::tricky > middle > deep",
+        "tests/sub/x_test.py::test_top",
         "tests/test_x.py::TestGroup::test_marked",
         "tests/test_marked.py::test_top",
         "tests/test_annotated_only.py::test_top",
+        "tests/test_x.py::test_skipped_on_windows",
+        "tests/test_x.py::test_skipif_without_condition",
+        "tests/test_x.py::test_decorated",
+        "client/src/purse.test.ts::not on windows",
+        "client/src/purse.test.ts::second > twice",
         "client/src/purse.test.ts::a // b",
     ],
 )
@@ -533,22 +617,56 @@ def test_a_pin_to_an_existing_test_holds(repo: Path, pin: str) -> None:
         ("client/src/purse.test.ts::purse > wallet", "names 'wallet', which is not the"),
         ("client/src/purse.test.ts::wallet > purse", "names 'purse', which is not the"),
         ("client/src/purse.test.ts::wallet2 > outside", "names 'wallet2', which is not the"),
-        ("client/src/purse.test.ts::skipped", "names 'skipped', which is skipped in"),
-        ("client/src/purse.test.ts::to do", "names 'to do', which is skipped in"),
-        ("client/src/purse.test.ts::skipped if", "names 'skipped if', which is skipped in"),
-        ("client/src/purse.test.ts::skipped block > runs not", "names 'skipped block', which is"),
-        ("tests/test_x.py::TestGroup::test_skipped", "which is marked to be skipped in"),
-        ("tests/test_x.py::test_skipped_if", "which is marked to be skipped in"),
-        ("tests/test_x.py::TestSkipped::test_inside", "which is marked to be skipped in"),
-        ("tests/test_skip_one.py::test_top", "which is marked to be skipped in"),
-        ("tests/test_skip_annotated.py::test_top", "which is marked to be skipped in"),
-        ("tests/test_x.py::TestMarkedInside::test_inside", "which is marked to be skipped in"),
-        ("tests/test_x.py::test_bare_mark", "which is marked to be skipped in"),
+        (
+            "client/src/purse.test.ts::skipped",
+            "names 'skipped', which never runs or is marked to fail",
+        ),
+        (
+            "client/src/purse.test.ts::first > twice",
+            "names 'twice', which never runs or is marked to fail",
+        ),
+        (
+            "client/src/purse.test.ts::third > only skipped",
+            "names 'only skipped', which never runs",
+        ),
+        ("client/src/purse.test.ts::tricky > ghost", "names 'ghost', which is not the"),
+        ("client/src/purse.test.ts::tricky > sneaky", "names 'sneaky', which is not the"),
+        ("client/src/purse.test.ts::tricky > in a string", "names 'in a string', which is not"),
+        ("client/src/purse.test.ts::tricky > empty block", "names 'empty block', which is not"),
+        ("client/src/purse.test.ts::purse", "names 'purse', which is not the"),
+        ("client/src/purse.test.ts::tricky > never", "names 'never', which never runs"),
+        ("client/src/purse.test.ts::tricky > inverted", "names 'inverted', which never runs"),
+        ("client/src/purse.test.ts::tricky > deep", "names 'deep', which is not the title"),
+        ("client/src/purse.test.ts::deep", "names 'deep', which is not the title"),
+        ("client/src/purse.test.ts::runs not", "names 'runs not', which is not the title"),
+        ("client/src/purse.test.ts::twice", "names 'twice', which is not the title"),
+        ("tests/conftest.py::test_helper", "is neither a pytest test"),
+        ("tests/helpers.py::test_q", "is neither a pytest test"),
+        ("client/src/a.test.js::x", "is neither a pytest test"),
+        ("client/scripts/x.test.ts::x", "is neither a pytest test"),
+        ("tests/test_x.py::test_xfail", "which is marked skip or xfail in"),
+        ("tests/test_x.py::test_skipif_keyword", "which is marked skip or xfail in"),
+        ("client/src/purse.test.ts::to do", "names 'to do', which never runs or is marked to fail"),
+        (
+            "client/src/purse.test.ts::skipped if",
+            "names 'skipped if', which never runs or is marked to fail",
+        ),
+        (
+            "client/src/purse.test.ts::skipped block > runs not",
+            "names 'skipped block', which never runs",
+        ),
+        ("tests/test_x.py::TestGroup::test_skipped", "which is marked skip or xfail in"),
+        ("tests/test_x.py::test_skipped_if", "which is marked skip or xfail in"),
+        ("tests/test_x.py::TestSkipped::test_inside", "which is marked skip or xfail in"),
+        ("tests/test_skip_one.py::test_top", "which is marked skip or xfail in"),
+        ("tests/test_skip_annotated.py::test_top", "which is marked skip or xfail in"),
+        ("tests/test_x.py::TestMarkedInside::test_inside", "which is marked skip or xfail in"),
+        ("tests/test_x.py::test_bare_mark", "which is marked skip or xfail in"),
         ("client/src/purse.test.ts::commented out", "names 'commented out', which is not the"),
         ("client/src/purse.test.ts::block commented", "names 'block commented', which is"),
-        ("tests/test_skip_list.py::test_top", "which is marked to be skipped in"),
+        ("tests/test_skip_list.py::test_top", "which is marked skip or xfail in"),
         ("client/src/gone.test.ts::purse", "names client/src/gone.test.ts, which does not exist"),
-        ("client/../out.test.ts::purse", "resolves outside client/"),
+        ("client/../out.test.ts::purse", "is neither a pytest test"),
     ],
 )
 def test_a_pin_to_a_missing_test_is_refused(repo: Path, pin: str, problem: str) -> None:
@@ -583,6 +701,9 @@ def test_several_pins_in_one_marker_are_each_checked(repo: Path) -> None:
             "../outside.md",
             ["`superseded_by` names '../outside.md', which is outside"],
         ),
+        ("deprecated", "index.md", ["names 'index.md', which is not another reference page"]),
+        ("deprecated", "p.md", ["names 'p.md', which is not another reference page"]),
+        ("deprecated", "sub/new.md", ["`superseded_by` names 'sub/new.md', which is in a subd"]),
         ("deprecated", "gone.md", ["`superseded_by` names 'gone.md', which does not exist under"]),
         ("stable", "new.md", ["`superseded_by` is only meaningful with `status: deprecated`"]),
     ],
@@ -593,9 +714,13 @@ def test_a_successor_is_a_page_under_the_root(
     root = tmp_path / "reference"
     root.mkdir()
     (root / "new.md").write_text("")
+    (root / "index.md").write_text("")
+    (root / "p.md").write_text("")
+    (root / "sub").mkdir()
+    (root / "sub" / "new.md").write_text("")
     (tmp_path / "outside.md").write_text("")
     ref = Reference(
-        path=Path("p.md"), meta=meta(status=status, superseded_by=target), body="[source: spec]"
+        path=root / "p.md", meta=meta(status=status, superseded_by=target), body="[source: spec]"
     )
     found = findings(ref, repo_root=tmp_path, root=root)
     assert len(found) == len(problems)
