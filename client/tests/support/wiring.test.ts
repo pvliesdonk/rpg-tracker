@@ -54,6 +54,14 @@ describe('the test support code, in a run of Vitest', { tags: ['medium'] }, () =
 		expect(run.status).toBe(0);
 	});
 
+	it('takes the small-test guard away after a test whose own afterEach hook fails', async () => {
+		const run = await runFixture('after-each-fails');
+
+		expect(run.output).toContain('Error: the afterEach hook of the fixture fails');
+		expect(run.output).toMatch(/Tests {2}1 failed \| 1 passed \(2\)/);
+		expect(run.status).toBe(1);
+	});
+
 	it.each([
 		[
 			'a test without a size',
