@@ -36,6 +36,7 @@ def problems(body: str, repo_root: Path = Path("/nonexistent")) -> list[str]:
         "Guessed [unverified: from the changelog].",
         "See the [source](https://example.org) and [pins](#pins).",  # links, not markers
         "See the [source][1].\n\n[source]: https://example.org",  # a reference link
+        "Text\n   [pins]: #pins",  # an indented link definition
     ],
 )
 def test_a_well_formed_marker_has_no_finding(body: str) -> None:
@@ -51,6 +52,10 @@ def test_a_well_formed_marker_has_no_finding(body: str) -> None:
         ("[source: ]", "`[source]` names no source id"),
         ("[observed]", "`[observed]` needs its evidence: what was run, or which fixture"),
         ("[pins]", "`[pins]` names no test"),
+        (
+            "Holds [observed]: yes",
+            "`[observed]` needs its evidence: what was run, or which fixture",
+        ),
     ],
 )
 def test_a_malformed_marker_is_a_finding(body: str, finding: str) -> None:
@@ -90,6 +95,8 @@ def test_markers_in_code_and_comments_are_not_read(body: str) -> None:
         "```\ncode\n```\n[source: x]",
         "`opened\n\n[source: x] `",  # a span ends at a blank line
         "Inline ```code``` [source: x]",  # three backticks inside a line open no fence
+        "[source: spec][source: x]",  # two markers side by side
+        "Default timeout [source: x]: 30 s.",  # a colon after a marker in prose
         "<!--\n```\n-->\n[source: x]",  # a fence opens only outside a comment
         "<!-- a ` b -->\n[source: x] and `c`",  # a span opens only outside a comment
         "Use \\` then [source: x] and `c`",  # an escaped backtick opens no span

@@ -51,15 +51,16 @@ In each page's body, it checks the markers:
   under ``tests/``, read from ``--repo-root``. Several pins are separated by
   commas. Whether the test is skipped is not checked.
 
-A marker followed by ``(``, ``[`` or ``:`` is a link or a link definition,
-not a marker. A marker that starts inside a fenced code block, a code span or
-an HTML comment is not read; the body is scanned from the top, and whichever
-of the three opens first runs to its end. A fenced block opens on a line that
-starts, after any indent, with three or more backticks or tildes, and closes
-at a line of at least as many of the same. A fenced block or comment that is
-not closed runs to the end of the page. A code span runs from a run of
-backticks not preceded by a backslash to the next run of the same length in
-its paragraph.
+A marker followed by ``(``, or by a label in brackets that is no marker, is a
+link; a marker with no argument that starts a line (indented at most three
+spaces) and is followed by ``:`` is a link definition. Neither is read. A
+marker that starts inside a fenced code block, a code span or an HTML comment
+is not read; the body is scanned from the top, and whichever of the three
+opens first runs to its end. A fenced block opens on a line that starts, after
+any indent, with three or more backticks or tildes, and closes at a line of at
+least as many of the same. A fenced block or comment that is not closed runs
+to the end of the page. A code span runs from a run of backticks not preceded
+by a backslash to the next run of the same length in its paragraph.
 
 A page whose ``stale_after`` day (in UTC) has come is marked ``RE-RESEARCH``
 in its summary line, and fails the run only with ``--strict``. Without
@@ -105,8 +106,12 @@ STATUSES = ("draft", "stable", "deprecated")
 # The closing `---` may end the file, and the block between may be empty.
 _FRONTMATTER_RE = re.compile(r"\A---\n(?:(?P<yaml>.*?)\n)?---(?:\n(?P<body>.*))?\Z", re.DOTALL)
 _MARKER_RE = re.compile(
-    r"\[(?P<kind>source|observed|unverified|pins)(?::(?P<arg>[^\]]*))?\](?![(\[:])"
+    r"\[(?P<kind>source|observed|unverified|pins)(?::(?P<arg>[^\]]*))?\]"
+    # Not a link: followed by `(`, or by a label in brackets that is no marker.
+    r"(?!\()(?!\[(?!(?:source|observed|unverified|pins)[:\]]))"
 )
+# A link definition: a bare marker that starts a line, indented at most 3 spaces.
+_LINK_DEFINITION_RE = re.compile(r"(?:\A|(?<=\n)) {0,3}$")
 # Where markers are not read: a fenced block, an HTML comment, or a code span
 # (any text but a blank line between two runs of backticks of the same length).
 _CODE_RE = re.compile(
@@ -427,6 +432,11 @@ def markers(body: str) -> list[tuple[str, str]]:
         (m["kind"], (m["arg"] or "").strip())
         for m in _MARKER_RE.finditer(body)
         if not any(start <= m.start() < end for start, end in hidden)
+        and not (
+            m["arg"] is None
+            and body.startswith(":", m.end())
+            and _LINK_DEFINITION_RE.search(body, 0, m.start())
+        )
     ]
 
 
