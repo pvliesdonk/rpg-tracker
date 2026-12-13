@@ -36,16 +36,18 @@ export default defineConfig({
 		})
 	],
 	test: {
-		include: ['src/**/*.test.ts'],
+		include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
 		environment: 'node',
 		// Every test carries one size, as a tag. A tag that is not listed here
-		// fails the file (strictTags).
+		// fails the file (strictTags); tests/support/size-runner.ts fails a test
+		// with no size, or with two.
 		tags: [
 			{ name: 'small', description: 'One process, one thread: no sleep, subprocess, socket.' },
 			{ name: 'medium', description: 'One machine: threads, subprocesses, localhost, files.' },
 			{ name: 'large', description: 'A browser, or anything beyond one machine.' }
 		],
 		strictTags: true,
+		runner: './tests/support/size-runner.ts',
 		// Random order of files and of tests; the seed is printed with each run.
 		sequence: { shuffle: true },
 		// Bounds a hang, not speed.
@@ -53,11 +55,13 @@ export default defineConfig({
 		expect: { requireAssertions: true },
 		coverage: {
 			provider: 'v8',
-			// Everything the project writes counts, also a file no test imports.
-			include: ['src/**/*.{ts,js,svelte}'],
-			// Left out: Paraglide's output and type declarations. Vitest itself
-			// leaves out the test files and this file.
-			exclude: ['src/lib/paraglide/**', '**/*.d.ts'],
+			// Everything the project writes counts, also a file no test imports,
+			// and also the test support code.
+			include: ['src/**/*.{ts,js,svelte}', 'tests/support/**/*.ts'],
+			// Left out: Paraglide's output, type declarations, and the fixtures
+			// that only a run started by wiring.test.ts executes. Vitest itself
+			// leaves out the test files, the setup files and this file.
+			exclude: ['src/lib/paraglide/**', '**/*.d.ts', 'tests/support/fixtures/**'],
 			// File names from the repository root (client/src/...), which is how
 			// the changed-line check at the root looks them up.
 			reporter: ['text', ['cobertura', { projectRoot: '..' }]],
