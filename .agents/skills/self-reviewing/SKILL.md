@@ -83,10 +83,10 @@ the push sees, never "since my last push".
   and on the client; the client build; the boundary checks (`make boundary`);
   the references check (`make references`); the dependency audits
   (`make audit`) and the secret scan (`make secrets`); the Renovate settings
-  check (`make check-renovate`); and the SonarQube analysis, whose quality
-  gate and issues you read through the SonarQube tools. Report nothing a job
-  of `ci.yml` fails on, and run none of them again. When a job is added to
-  `ci.yml`, it joins this list.
+  check (`make check-renovate`); the API contract check (`make contract`); and
+  the SonarQube analysis, whose quality gate and issues you read through the
+  SonarQube tools. Report nothing a job of `ci.yml` fails on, and run none of
+  them again. When a job is added to `ci.yml`, it joins this list.
 - **Introduced by the diff only.** A problem on lines the diff did not touch
   is not a finding. Decay worth tracking gets an issue (the
   `authoring-issues-prs` skill), not a finding.
