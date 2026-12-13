@@ -210,9 +210,15 @@ TypeScript.
 
 ### Runs without the token
 
-- A step that tests whether `SONAR_TOKEN` is empty and skips the checkout,
-  download and scan steps when it is, writing `::notice::`, leaves the job
-  successful with a notice on the run. [observed: run 49139006208 of CI on pull request #83, a throwaway commit that read the absent secret SONAR_TOKEN_THROWAWAY_ABSENT: the notice "SONAR_TOKEN is not available to this run (a pull request from a fork?), so the SonarQube analysis was skipped", the scan steps skipped, the job and CI Success passed]
+- GitHub sets `github.event.pull_request.head.repo.fork` on a pull request
+  run; the `sonar` job reads it to tell a fork's pull request from any other
+  run. [unverified: not run from a real fork; the throwaway below forced the value (#90)]
+- With the token missing on a pull request from this repository, a step that
+  ends with an error annotation and exit 1 fails the job and CI Success.
+  [observed: run 49155548246 of CI on pull request #83, a throwaway commit that read the absent secret SONAR_TOKEN_THROWAWAY_ABSENT: the error "SONAR_TOKEN is missing. Only a pull request from a fork may run without it; add the secret to the repository."]
+- With the token missing and the run taken for a fork's, the step skips the
+  checkout, download and scan steps and writes a notice, and the job passes.
+  [observed: run 49155701203 of CI on pull request #83, a throwaway commit that also forced the fork test to true: the notice "SONAR_TOKEN is not available to a pull request from a fork, so the SonarQube analysis was skipped", the job and CI Success passed]
 
 ## Where this project departs from the subject
 

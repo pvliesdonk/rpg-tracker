@@ -10,7 +10,10 @@
   with a passing gate, a gate failed on purpose, and a run without the
   token. The refute pass re-read each sourced claim in the pages' Markdown;
   two claims were narrowed to what the pages say, and two that no page or
-  run settles are marked unverified. Next review: 2027-06-13.
+  run settles are marked unverified. After review, the job fails on a
+  missing token unless the pull request comes from a fork; both paths were
+  observed, the fork one with the fork test forced (#90). Next review:
+  2027-06-13.
 - New: [OpenSSF Best Practices badge criteria](openssf-best-practices-criteria.md),
   for #31, carried over from the research for PR #73: the passing, silver
   and gold criteria pages, the all-levels page and the criteria discussion
