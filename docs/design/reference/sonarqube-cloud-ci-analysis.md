@@ -94,7 +94,7 @@ TypeScript.
   (`client/src/lib/domain/purse.ts`), written by Vitest's `lcovonly`
   reporter with `projectRoot: '..'`, is read when the scan runs at the
   root: the file shows 10 of 10 coverable lines covered in the
-  pull-request analysis. [observed: run 49138677448 of CI on pull request #83, job SonarQube, log line `Analysing [.../client/coverage/lcov.info]`; the SonarQube tools' file coverage for `client/src/lib/domain/purse.ts`]
+  pull-request analysis. [observed: run 49138677448 of CI on pull request #83, job SonarQube, whose log names client/coverage/lcov.info after Analysing; the SonarQube tools' file coverage for client/src/lib/domain/purse.ts]
 - For Python, SonarQube Cloud reads coverage in the Cobertura XML format,
   as Coverage.py's `coverage xml` writes it; the parameter is
   `sonar.python.coverage.reportPaths`, which takes wildcards and a
@@ -105,7 +105,7 @@ TypeScript.
   [source: py-coverage]
 - Coverage.py's XML report with `relative_files = true`, written by one job
   and handed to the scan job as an artifact, is read: `src/rpg_tracker/domain/text.py`
-  shows 9 of 9 lines and 2 of 2 conditions covered. [observed: run 49138677448, log line `Parsing report '.../coverage.xml'`; the SonarQube tools' file coverage for that file]
+  shows 9 of 9 lines and 2 of 2 conditions covered. [observed: run 49138677448, job SonarQube, whose log names coverage.xml after Parsing report; the SonarQube tools' file coverage for that file]
 - The parameter table describes `sonar.python.coverage.reportPaths` as
   taking Cobertura XML reports and `sonar.javascript.lcov.reportPaths` as
   taking LCOV reports; it names no other format for either. [source: coverage-params]
@@ -174,7 +174,7 @@ TypeScript.
 - The quality gate status and a summary also appear on the pull request in
   GitHub ("pull request decoration"). [source: pr-analysis] On GitHub this
   arrives as a separate check named "SonarCloud Code Analysis", reported by
-  SonarQube Cloud, beside the workflow's own job. [observed: `gh pr checks 83`]
+  SonarQube Cloud, beside the workflow's own job. [observed: gh pr checks 83, 2026-12-13]
 - Before analysing pull requests from CI, the pull request's branch must be
   checked out, the target branch fetched, the `.git` metadata present, and
   the local code equal to the remote. [source: pr-analysis]
@@ -189,13 +189,13 @@ TypeScript.
 - With `sonar.qualitygate.wait=true` and a failed gate, the scanner logs
   `ERROR QUALITY GATE STATUS: FAILED` and `EXECUTION FAILURE`, and the
   action fails the step: "The process '.../sonar-scanner' failed with exit
-  code 3". [observed: run 49138677448 of CI on pull request #83, after a throwaway commit added `amount - amount` to `client/src/lib/domain/purse.ts` (rule typescript:S1764, a bug); new reliability rating 3 against a threshold of 1]
+  code 3". [observed: run 49138677448 of CI on pull request #83, after a throwaway commit added amount - amount to client/src/lib/domain/purse.ts (rule typescript:S1764, a bug); new reliability rating 3 against a threshold of 1]
 - On a passed gate the scanner logs `QUALITY GATE STATUS: PASSED` and
   `EXECUTION SUCCESS`. [observed: run 49138297417, job SonarQube]
 - The built-in "Sonar way" gate's conditions are: new reliability,
   security and maintainability ratings A; all new security hotspots
   reviewed; coverage of new code at least 80.0 %; duplication of new code at
-  most 3.0 %. [source: quality-gates] [observed: the SonarQube tools' quality gate list, 2026-12-13, the same six conditions on metrics `new_*`]
+  most 3.0 %. [source: quality-gates] [observed: the SonarQube tools' quality gate list, 2026-12-13, the same six conditions on the new-code metrics]
 - The fudge factor ignores the coverage and duplication conditions until a
   change has at least 20 new lines; it is on by default for an organisation
   and a project administrator can override it. [source: quality-gates]
@@ -203,7 +203,7 @@ TypeScript.
   from the second), nor when the project has no new code definition.
   [source: quality-gates] `main` showed the status `NONE` with one
   analysis, made by automatic analysis before CI analysis began.
-  [observed: the SonarQube tools on project `pvliesdonk_rpg-tracker`, 2026-12-13]
+  [observed: the SonarQube tools on project pvliesdonk_rpg-tracker, 2026-12-13]
 - How the scanner treats a gate that is not computed under
   `sonar.qualitygate.wait` is not documented. [unverified] The first run on
   `main` after this change, its second analysis, settles it (#90).
@@ -212,7 +212,7 @@ TypeScript.
 
 - A step that tests whether `SONAR_TOKEN` is empty and skips the checkout,
   download and scan steps when it is, writing `::notice::`, leaves the job
-  successful with a notice on the run. [observed: run 49139006208 of CI on pull request #83, a throwaway commit that read the absent secret `SONAR_TOKEN_THROWAWAY_ABSENT`: the notice "SONAR_TOKEN is not available to this run (a pull request from a fork?), so the SonarQube analysis was skipped", the scan steps skipped, the job and CI Success passed]
+  successful with a notice on the run. [observed: run 49139006208 of CI on pull request #83, a throwaway commit that read the absent secret SONAR_TOKEN_THROWAWAY_ABSENT: the notice "SONAR_TOKEN is not available to this run (a pull request from a fork?), so the SonarQube analysis was skipped", the scan steps skipped, the job and CI Success passed]
 
 ## Where this project departs from the subject
 
