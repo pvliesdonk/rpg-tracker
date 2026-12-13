@@ -12,8 +12,8 @@ description: >-
 
 The owner's Claude review (`REVIEW.md`) reads every pull request here. This
 skill runs the same review before the push, so that the hosted one finds
-nothing new. It produces a findings report, not a verdict: the `self-review`
-command of the pre-push hook only requires that a review of the pushed commit
+nothing new. It produces a findings report, not a verdict: the pre-push
+hook (`lefthook.yml`) only requires that a review of the pushed commit
 is recorded, and CI stays the only merge gate. What it asks is that every
 finding is fixed or justified in writing before the push.
 

@@ -4,7 +4,7 @@
 
 The ``self-reviewing`` skill ends by recording its findings report for
 ``HEAD``, the commit it reviewed (``--record``, report on stdin). The
-``self-review`` command of the pre-push hook (``--hook``, in ``lefthook.yml``)
+pre-push hook (``lefthook.yml`` runs ``--hook`` from ``.lefthook/pre-push/``)
 then refuses a push when the tip commit of a branch it sends has no record.
 
 A record holds the report, and the report's heading names the commit it
