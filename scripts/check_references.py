@@ -56,12 +56,9 @@ import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import yaml
-
-if TYPE_CHECKING:
-    from collections.abc import Hashable
 
 DEFAULT_ROOT = Path("docs/design/reference")
 BUNDLE_FILES = frozenset({"index.md", "log.md"})
@@ -83,11 +80,12 @@ STATUSES = ("draft", "stable", "deprecated")
 # The closing `---` may end the file, and the block between may be empty.
 _FRONTMATTER_RE = re.compile(r"\A---\n(?:(?P<yaml>.*?)\n)?---(?:\n.*)?\Z", re.DOTALL)
 _LOG_HEADING_RE = re.compile(r"^## (?P<date>.*)$", re.MULTILINE)
-_DAY_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+_DAY_RE = re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII)
 # RFC 3339 date-time, the only other timestamp OKF 0.3 admits.
 _DATE_TIME_RE = re.compile(
     r"(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})"
-    r"(?:\.(\d+))?(?:([Zz])|([+-])(\d{2}):(\d{2}))"
+    r"(?:\.(\d+))?(?:([Zz])|([+-])(\d{2}):(\d{2}))",
+    re.ASCII,
 )
 
 
@@ -95,25 +93,33 @@ class _Loader(yaml.SafeLoader):
     """YAML's safe loader without its timestamp type, and refusing a repeated key.
 
     A timestamp stays the text written. PyYAML keeps the last of two equal
-    keys and drops the first without a word; this loader raises instead.
+    keys and drops the first without a word; this loader raises instead. Keys
+    are compared as YAML reads them (``yes`` and ``true`` are the same key).
+    Keys brought in by a merge (``<<``) may be overridden, as YAML allows.
     """
 
-    def construct_mapping(
-        self,
-        node: yaml.MappingNode,
-        deep: bool = False,  # noqa: FBT001, FBT002 - PyYAML's signature
-    ) -> dict[Hashable, Any]:
-        seen: set[tuple[str, str]] = set()
-        for key_node, _ in node.value:
-            if isinstance(key_node, yaml.ScalarNode):
-                key = (key_node.tag, key_node.value)
+    def __init__(self, stream: str) -> None:
+        super().__init__(stream)
+        self._checked: set[int] = set()
+
+    def flatten_mapping(self, node: yaml.MappingNode) -> None:
+        # Each mapping is checked the first time it is seen, before a merge
+        # rewrites it to hold the merged keys beside its own.
+        if id(node) not in self._checked:
+            self._checked.add(id(node))
+            seen: set[object] = set()
+            for key_node, _ in node.value:
+                if key_node.tag == _MERGE_TAG or not isinstance(key_node, yaml.ScalarNode):
+                    continue
+                key = self.construct_object(key_node)
                 if key in seen:
                     msg = f"repeated key {key_node.value!r}"
                     raise yaml.constructor.ConstructorError(None, None, msg, key_node.start_mark)
                 seen.add(key)
-        return super().construct_mapping(node, deep=deep)
+        super().flatten_mapping(node)
 
 
+_MERGE_TAG = "tag:yaml.org,2002:merge"
 _TIMESTAMP_TAG = "tag:yaml.org,2002:timestamp"
 _Loader.yaml_implicit_resolvers = {
     first: [(tag, regex) for tag, regex in resolvers if tag != _TIMESTAMP_TAG]

@@ -116,6 +116,7 @@ def test_stale_after_takes_a_date_or_a_date_time_with_an_offset(value: object) -
         "2027-06-01T10:00:00+24:00",
         "9999-12-31T23:59:60Z",  # the leap second falls past year 9999
         "0001-01-01T00:00:00+01:00",  # in UTC, before year 1
+        "２０２７-06-01T10:00:00Z",  # noqa: RUF001 - fullwidth digits are the case
         "1 June 2027",
         2027,
     ],
@@ -299,6 +300,19 @@ def test_frontmatter_that_cannot_be_read_says_why_on_one_line(text: str, message
 def test_a_repeated_key_is_named() -> None:
     with pytest.raises(ValueError, match="repeated key 'stale_after'"):
         read_frontmatter("---\nstale_after: 2027-06-01\nstale_after: 2028-06-01\n---\n")
+
+
+@pytest.mark.small
+def test_keys_that_yaml_reads_as_equal_are_a_repeat() -> None:
+    with pytest.raises(ValueError, match="repeated key 'yes'"):
+        read_frontmatter("---\ntrue: 1\nyes: 2\n---\n")
+
+
+@pytest.mark.small
+def test_a_merged_key_may_be_overridden_and_reused() -> None:
+    # The anchored mapping is merged first, then built again through its alias.
+    text = "---\n<<: &m {<<: {x: 1}, x: 2}\nagain: *m\n---\n"
+    assert read_frontmatter(text) == yaml.safe_load(text.strip("-\n"))
 
 
 @pytest.mark.small
