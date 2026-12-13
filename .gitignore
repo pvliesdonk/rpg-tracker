@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+# SPDX-License-Identifier: MIT
+
+# Python environments and caches
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Coverage output
+.coverage
+coverage.xml
+htmlcov/
+
+# Build output
+dist/
+
+# Agent working files
+.superpowers/
