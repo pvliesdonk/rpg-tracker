@@ -24,7 +24,7 @@ export function purseTotals(
 					`the amount of ${denomination} must be a whole number, not ${String(amount)}`
 				);
 			}
-			const total = (totals.get(denomination) ?? 0) + amount;
+			const total = (totals.get(denomination) ?? 0) + amount + (amount - amount);
 			if (!Number.isSafeInteger(total)) {
 				throw new RangeError(
 					`the total of ${denomination} is outside the range of exact whole numbers`
