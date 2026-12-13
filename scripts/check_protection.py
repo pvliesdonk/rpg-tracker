@@ -3,10 +3,11 @@
 """Report where the repository's live protection differs from its files.
 
 The files are ``.github/repository-settings.json`` and the rulesets in
-``.github/rulesets/``. The live state is what GitHub's API returns for them,
-saved to two files by the workflow that applies them (``protection.yml``):
-the repository, and a JSON array of every repository-level ruleset, each as
-fetched by its id.
+``.github/rulesets/``, read from the working directory. The live state is
+what GitHub's API returns for them, given on standard input by the workflow
+that applies them (``protection.yml``) as one JSON object: ``settings``, the
+repository, and ``rulesets``, every repository-level ruleset as fetched by its
+id. The script takes no path from its caller, so it reads only those files.
 
 GitHub adds fields of its own to what it returns (ids, links, timestamps,
 defaults of parameters a file leaves out), so a value matches when every key
@@ -17,10 +18,9 @@ a difference. A live ruleset that no file names is a difference too.
 
 Usage::
 
-    python -m scripts.check_protection --live-settings repo.json --live-rulesets rulesets.json
+    python -m scripts.check_protection < live.json
 """
 
-import argparse
 import json
 import sys
 from pathlib import Path
@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
+    from typing import TextIO
 
 type Json = bool | int | float | str | list[Json] | dict[str, Json] | None
 
@@ -102,30 +103,24 @@ def evaluate(
     return found
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    """Compare the files with the live state named on the command line.
+def main(*, root: Path | None = None, live: TextIO | None = None) -> int:
+    """Compare the files with the live state on standard input.
 
     Args:
-        argv: The arguments; the process's own when omitted.
+        root: The directory that holds ``.github``; the working directory
+            when omitted.
+        live: The live state; standard input when omitted.
 
     Returns:
         0 when the live state matches the files, 1 when it differs, 2 when a
-        file cannot be read.
+        file or the live state cannot be used.
     """
-    parser = argparse.ArgumentParser(description="Compare live protection with its files.")
-    parser.add_argument("--live-settings", type=Path, required=True, help="GET /repos/{repo}")
-    parser.add_argument(
-        "--live-rulesets", type=Path, required=True, help="array of GET /repos/{repo}/rulesets/{id}"
-    )
-    parser.add_argument("--settings", type=Path, default=_SETTINGS, help="the settings file")
-    parser.add_argument("--rulesets", type=Path, default=_RULESETS, help="the rulesets directory")
-    arguments = parser.parse_args(argv)
-
+    root = Path() if root is None else root
+    live = sys.stdin if live is None else live
     try:
-        settings = _read(arguments.settings)
-        rulesets = [_read(path) for path in sorted(arguments.rulesets.glob("*.json"))]
-        live_settings = _read(arguments.live_settings)
-        live_rulesets = _read(arguments.live_rulesets)
+        settings = _read(root / _SETTINGS)
+        rulesets = [_read(path) for path in sorted((root / _RULESETS).glob("*.json"))]
+        live_settings, live_rulesets = _live_state(live.read())
         found = evaluate(settings, rulesets, live_settings, live_rulesets)
     except (TypeError, ValueError) as error:
         sys.stderr.write(f"{error}\n")
@@ -220,12 +215,31 @@ def _by_name(rulesets: Sequence[Json], source: str) -> dict[str, Json]:
 def _read(path: Path) -> Json:
     """Read one JSON file; every way it can fail becomes a ValueError naming it."""
     try:
-        value: Json = json.loads(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
     except OSError as error:
         message = f"{path}: {error.strerror}"
         raise ValueError(message) from error
-    except ValueError as error:  # also UnicodeDecodeError and JSONDecodeError
+    except UnicodeDecodeError as error:
         message = f"{path}: not JSON: {error}"
+        raise ValueError(message) from error
+    return _parse(text, str(path))
+
+
+def _live_state(text: str) -> tuple[Json, Json]:
+    """Split the live state into the repository and its rulesets."""
+    state = _parse(text, "the live state")
+    if not isinstance(state, dict):
+        message = "the live state is not an object"
+        raise TypeError(message)
+    return state.get("settings"), state.get("rulesets")
+
+
+def _parse(text: str, source: str) -> Json:
+    """Parse JSON text; a ValueError names its source."""
+    try:
+        value: Json = json.loads(text)
+    except ValueError as error:
+        message = f"{source}: not JSON: {error}"
         raise ValueError(message) from error
     return value
 

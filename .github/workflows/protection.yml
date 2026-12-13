@@ -119,6 +119,12 @@ jobs:
           for id in $ids; do
             gh api "repos/${REPO}/rulesets/${id}"
           done | jq -s . > "${RUNNER_TEMP}/live-rulesets.json"
+          # One object, as the script reads it on standard input.
+          jq -n \
+            --slurpfile settings "${RUNNER_TEMP}/live-settings.json" \
+            --slurpfile rulesets "${RUNNER_TEMP}/live-rulesets.json" \
+            '{settings: $settings[0], rulesets: $rulesets[0]}' \
+            > "${RUNNER_TEMP}/live.json"
 
       # The script uses the standard library only, but the Python of
       # .python-version: the runner's own is older. --no-project installs
@@ -127,8 +133,7 @@ jobs:
       - name: Compare them with the files
         run: |
           uv run --no-project python -m scripts.check_protection \
-            --live-settings "${RUNNER_TEMP}/live-settings.json" \
-            --live-rulesets "${RUNNER_TEMP}/live-rulesets.json"
+            < "${RUNNER_TEMP}/live.json"
 
   probe:
     name: See a direct push to main refused

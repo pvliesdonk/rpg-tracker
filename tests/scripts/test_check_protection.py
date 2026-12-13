@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Tests of the script that compares live repository protection with its files."""
 
+import io
 import json
 from pathlib import Path
 
@@ -138,30 +139,24 @@ def test_rulesets_that_cannot_be_matched_by_name_are_refused(
         evaluate({}, rulesets, {}, live)
 
 
-def _write(directory: Path, live_settings: Json, live_rulesets: Json) -> list[str]:
-    """Write files and live state as the workflow does; return the script's arguments."""
-    (directory / "rulesets").mkdir()
-    (directory / "settings.json").write_text(json.dumps(SETTINGS), encoding="utf-8")
-    (directory / "rulesets" / "protect-main.json").write_text(json.dumps(RULESET), encoding="utf-8")
-    (directory / "live-settings.json").write_text(json.dumps(live_settings), encoding="utf-8")
-    (directory / "live-rulesets.json").write_text(json.dumps(live_rulesets), encoding="utf-8")
-    return [
-        "--settings",
-        str(directory / "settings.json"),
-        "--rulesets",
-        str(directory / "rulesets"),
-        "--live-settings",
-        str(directory / "live-settings.json"),
-        "--live-rulesets",
-        str(directory / "live-rulesets.json"),
-    ]
+def _files(root: Path) -> Path:
+    """Write the settings and ruleset files under root, as the repository holds them."""
+    (root / ".github/rulesets").mkdir(parents=True)
+    (root / ".github/repository-settings.json").write_text(json.dumps(SETTINGS), encoding="utf-8")
+    (root / ".github/rulesets/protect-main.json").write_text(json.dumps(RULESET), encoding="utf-8")
+    return root
+
+
+def _live(settings: Json, rulesets: Json) -> io.StringIO:
+    """The live state as the workflow gives it on standard input."""
+    return io.StringIO(json.dumps({"settings": settings, "rulesets": rulesets}))
 
 
 @pytest.mark.medium
 def test_main_reads_the_files_and_passes_when_they_match(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert main(_write(tmp_path, LIVE_SETTINGS, [LIVE_RULESET])) == 0
+    assert main(root=_files(tmp_path), live=_live(LIVE_SETTINGS, [LIVE_RULESET])) == 0
     assert capsys.readouterr().out == "The live settings and 1 ruleset(s) match the files.\n"
 
 
@@ -169,7 +164,7 @@ def test_main_reads_the_files_and_passes_when_they_match(
 def test_main_fails_and_names_each_difference(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert main(_write(tmp_path, {"allow_squash_merge": True}, [])) == 1
+    assert main(root=_files(tmp_path), live=_live({"allow_squash_merge": True}, [])) == 1
     assert capsys.readouterr().err == (
         "settings.allow_merge_commit: missing, expected false\nruleset protect-main: not applied\n"
     )
@@ -182,20 +177,35 @@ def test_main_fails_and_names_each_difference(
         (None, "No such file or directory"),
         (b"{", "not JSON"),
         (b"\xff", "not JSON"),
-        (b'{"name": "x"}', "the live rulesets are not a list"),
     ],
 )
 def test_main_reports_a_file_it_cannot_use(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], content: bytes | None, error: str
 ) -> None:
-    arguments = _write(tmp_path, LIVE_SETTINGS, [])
-    live_rulesets = tmp_path / "live-rulesets.json"
+    root = _files(tmp_path)
+    ruleset = root / ".github/rulesets/protect-main.json"
     if content is None:
-        live_rulesets.unlink()
+        (root / ".github/repository-settings.json").unlink()
     else:
-        live_rulesets.write_bytes(content)
+        ruleset.write_bytes(content)
 
-    assert main(arguments) == 2
+    assert main(root=root, live=_live(LIVE_SETTINGS, [])) == 2
+    assert error in capsys.readouterr().err
+
+
+@pytest.mark.medium
+@pytest.mark.parametrize(
+    ("live", "error"),
+    [
+        ("{", "the live state: not JSON"),
+        ("[]", "the live state is not an object"),
+        ('{"settings": {}, "rulesets": {"name": "x"}}', "the live rulesets are not a list"),
+    ],
+)
+def test_main_reports_a_live_state_it_cannot_use(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], live: str, error: str
+) -> None:
+    assert main(root=_files(tmp_path), live=io.StringIO(live)) == 2
     assert error in capsys.readouterr().err
 
 
