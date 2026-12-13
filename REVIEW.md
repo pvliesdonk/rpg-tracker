@@ -18,7 +18,6 @@ No gate checks these rules of `AGENTS.md` yet, so only a review catches a break.
 
 - An item that the change, its description or a comment leaves for later, without the number of an issue that tracks it written where the item is listed.
 - A source file without the two licence header lines.
-- Code under `src/rpg_tracker/domain/` or `client/src/lib/domain/` that imports from outside the domain.
 - A text a user reads that does not come from `client/messages/en.json`.
 - A test that does something its checks cannot see: the blind spots are listed in the Testing section of `AGENTS.md`.
 

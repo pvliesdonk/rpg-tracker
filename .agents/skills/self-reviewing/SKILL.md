@@ -80,7 +80,8 @@ the push sees, never "since my last push".
 - **Do not repeat CI.** `make check` runs before the push, and CI runs the
   jobs of `.github/workflows/ci.yml` on the pull request: today lint and
   formatting, type checks, and tests with the coverage floors, on the server
-  and on the client; the client build; the references check
+  and on the client; the client build; the boundary checks
+  (`make boundary`); the references check
   (`make references`); and the SonarQube analysis, whose quality gate and
   issues you read through the SonarQube tools. Report nothing a job of `ci.yml`
   fails on, and run none of them again. When a job is added to `ci.yml`, it
@@ -120,7 +121,6 @@ it says now:
   without the number of the issue that tracks it, written where the item is
   listed;
 - a source file without the two licence header lines;
-- domain code that imports from outside the domain;
 - a text a user reads that does not come from `client/messages/en.json`;
 - a test that does something its checks cannot see (the blind spots in
   `AGENTS.md`'s Testing section).

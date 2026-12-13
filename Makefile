@@ -51,7 +51,7 @@ types-client: ## Check the client's types
 	cd client && npm run check
 
 .PHONY: boundary boundary-server boundary-client
-boundary: boundary-server boundary-client ## Check on both sides that domain code imports no framework
+boundary: boundary-server boundary-client ## Run both boundary checks (lint-client checks the client's imports)
 boundary-server: ## Check that the server's domain imports only the standard library and itself
 	uv run python -m scripts.check_boundary src/rpg_tracker/domain
 boundary-client: ## Check that the client's domain uses no browser or Node API (lint-client checks its imports)
