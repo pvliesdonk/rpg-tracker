@@ -11,8 +11,9 @@
   $schema: 'https://docs.renovatebot.com/renovate-schema.json',
   extends: [
     'config:recommended',
-    // One pull request for all routine updates, so a merge rebases one
-    // branch rather than one per dependency.
+    // One pull request for all routine updates (minor and patch; digest by a
+    // rule below), so a merge rebases one branch rather than one per
+    // dependency.
     'group:allNonMajor',
     // Every action is referred to by commit, with its version in a comment;
     // Renovate keeps both current and pins any action added by tag.
@@ -59,6 +60,12 @@
       automerge: true,
     },
     {
+      description: 'Digest updates join the pull request of group:allNonMajor, which matches only minor and patch.',
+      matchUpdateTypes: ['digest', 'pinDigest'],
+      groupName: 'all non-major dependencies',
+      groupSlug: 'all-minor-patch',
+    },
+    {
       description: 'A release is taken three days after it is published: a compromised release is usually withdrawn before then, and nobody reads a routine update before it merges.',
       matchDatasources: ['npm', 'pypi'],
       minimumReleaseAge: '3 days',
@@ -83,6 +90,9 @@
       description: 'uv_build must stay inside [tool.uv] required-version in pyproject.toml, which Renovate does not update: move that range by hand in the same pull request.',
       matchManagers: ['pep621'],
       matchDepTypes: ['build-system.requires'],
+      // Its own group: in a shared one, its automerge: false would hold back
+      // every other routine update.
+      groupName: 'uv_build',
       rangeStrategy: 'replace',
       automerge: false,
     },
