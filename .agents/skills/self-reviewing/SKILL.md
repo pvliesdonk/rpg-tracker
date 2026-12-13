@@ -57,8 +57,7 @@ the push sees, never "since my last push".
    no finding; when it does not, report an `important/verified` finding on
    the range itself, fixed by writing that reason into the description. Past
    1,000, report a `blocker/verified` finding instead. Its fix is the
-   re-plan `AGENTS.md` names, not a review of the whole; the one
-   justification is a mechanical edit repeated across files.
+   re-plan `AGENTS.md` names, not a review of the whole.
 
    If either value is empty, or the stat does not look like the change you
    mean to review, stop and say so. A review of the wrong range that reports
