@@ -303,6 +303,14 @@ def test_a_repeated_key_is_named() -> None:
 
 
 @pytest.mark.small
+@pytest.mark.parametrize("keys", [("1", "1.0"), ("0", "false")])
+def test_keys_of_different_types_are_no_repeat(keys: tuple[str, str]) -> None:
+    # Python's dict still holds `1` and `1.0` as one key; the point is no finding.
+    first, second = keys
+    read_frontmatter(f"---\n{first}: a\n{second}: b\n---\n")
+
+
+@pytest.mark.small
 def test_keys_that_yaml_reads_as_equal_are_a_repeat() -> None:
     with pytest.raises(ValueError, match="repeated key 'yes'"):
         read_frontmatter("---\ntrue: 1\nyes: 2\n---\n")
@@ -437,6 +445,28 @@ def test_a_log_that_is_not_utf8_is_a_finding(bundle: Path) -> None:
     log = bundle / "log.md"
     log.write_bytes(b"# Log\n\n## 2026-12-13\n\xff\n")
     assert bundle_findings(bundle) == [f"{log}: not UTF-8 text"]
+
+
+@pytest.mark.medium
+def test_a_file_that_cannot_be_read_is_a_finding(
+    bundle: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # No seam: the checker reads files through pathlib, so its read is made to fail.
+    (bundle / "page.md").write_text(page_text(meta()), encoding="utf-8")
+    read = Path.read_text
+
+    def refuse(path: Path, *args: Any, **kwargs: Any) -> str:  # noqa: ANN401 - pathlib's signature
+        if path.parent == bundle:
+            raise PermissionError(13, "Permission denied", str(path))
+        return read(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", refuse)
+    assert main(["--root", str(bundle), "--quiet"]) == 1
+    assert capsys.readouterr().err.splitlines() == [
+        f"{bundle / 'index.md'}: cannot be read: Permission denied",
+        f"{bundle / 'log.md'}: cannot be read: Permission denied",
+        f"{bundle / 'page.md'}: cannot be read: Permission denied",
+    ]
 
 
 @pytest.mark.medium

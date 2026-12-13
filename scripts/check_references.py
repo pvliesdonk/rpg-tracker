@@ -45,6 +45,8 @@ in its summary line, and fails the run only with ``--strict``. Without
 ``--quiet``, each page whose frontmatter can be read prints one summary line
 on stdout: status, trust tier, dates.
 
+A file that cannot be read, or is not UTF-8 text, is a finding too.
+
 Exit status 1 with one line per finding on stderr; 0 when there is none.
 """
 
@@ -94,7 +96,9 @@ class _Loader(yaml.SafeLoader):
 
     A timestamp stays the text written. PyYAML keeps the last of two equal
     keys and drops the first without a word; this loader raises instead. Keys
-    are compared as YAML reads them (``yes`` and ``true`` are the same key).
+    are compared as YAML reads them, value and type: ``yes`` and ``true`` are
+    the same key, ``1`` and ``1.0`` are not (a Python dict still holds them as
+    one).
     Keys brought in by a merge (``<<``) may be overridden, as YAML allows.
     """
 
@@ -107,11 +111,13 @@ class _Loader(yaml.SafeLoader):
         # rewrites it to hold the merged keys beside its own.
         if id(node) not in self._checked:
             self._checked.add(id(node))
-            seen: set[object] = set()
+            # By type as well: `1` and `1.0`, or `0` and `false`, are equal in
+            # Python but different keys in YAML.
+            seen: set[tuple[type, object]] = set()
             for key_node, _ in node.value:
                 if key_node.tag == _MERGE_TAG or not isinstance(key_node, yaml.ScalarNode):
                     continue
-                key = self.construct_object(key_node)
+                key = (type(value := self.construct_object(key_node)), value)
                 if key in seen:
                     msg = f"repeated key {key_node.value!r}"
                     raise yaml.constructor.ConstructorError(None, None, msg, key_node.start_mark)
@@ -135,6 +141,23 @@ _Loader.yaml_constructors = {
 def _normalise(text: str) -> str:
     """``text`` without a byte-order mark, with Windows line endings made line feeds."""
     return text.removeprefix("\ufeff").replace("\r\n", "\n")
+
+
+def read_text(path: Path) -> str:
+    """The text of ``path``.
+
+    Raises:
+        ValueError: when the file cannot be read or is not UTF-8 text, with
+            the reason on one line.
+    """
+    try:
+        return path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        msg = "not UTF-8 text"
+        raise ValueError(msg) from None
+    except OSError as exc:
+        msg = f"cannot be read: {exc.strerror or exc}"
+        raise ValueError(msg) from exc
 
 
 def read_frontmatter(text: str) -> dict[str, Any]:
@@ -370,7 +393,7 @@ def bundle_findings(root: Path) -> list[str]:
         problems.append(f"{index}: missing; it declares the bundle's `okf_version`")
     else:
         try:
-            declared = read_frontmatter(index.read_text(encoding="utf-8")).get("okf_version")
+            declared = read_frontmatter(read_text(index)).get("okf_version")
         except ValueError as exc:
             problems.append(f"{index}: {exc}")
         else:
@@ -379,9 +402,9 @@ def bundle_findings(root: Path) -> list[str]:
     log = root / "log.md"
     if log.is_file():
         try:
-            text = _normalise(log.read_text(encoding="utf-8"))
-        except UnicodeDecodeError:
-            return [*problems, f"{log}: not UTF-8 text"]
+            text = _normalise(read_text(log))
+        except ValueError as exc:
+            return [*problems, f"{log}: {exc}"]
         for match in _LOG_HEADING_RE.finditer(text):
             heading = match.group("date").strip()
             if as_day(heading) is None:
@@ -400,9 +423,10 @@ def load(path: Path) -> Reference:
     """Read one page.
 
     Raises:
-        ValueError: when its frontmatter cannot be read as a mapping.
+        ValueError: when the file cannot be read, or its frontmatter cannot
+            be read as a mapping.
     """
-    return Reference(path=path, meta=read_frontmatter(path.read_text(encoding="utf-8")))
+    return Reference(path=path, meta=read_frontmatter(read_text(path)))
 
 
 def expiry(ref: Reference, today: dt.date) -> str | None:
