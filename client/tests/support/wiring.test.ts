@@ -71,6 +71,16 @@ describe('the test support code, in a run of Vitest', { tags: ['medium'] }, () =
 			'a test with a tag the configuration does not define',
 			'unknown-tag',
 			'The tag "huge" is not defined in the configuration'
+		],
+		[
+			'a small test that waits on a real timer',
+			'small-timer',
+			'SmallTestViolation: small test waited on a real timer (setTimeout); mark the test medium, or use a test double'
+		],
+		[
+			'a small test whose code catches the error of the guard',
+			'small-caught',
+			"Error: the code under test caught the guard's error, but a small test waited on a real timer (setTimeout); mark the test medium, or use a test double"
 		]
 	])('fails %s', async (_name, fixture, message) => {
 		const run = await runFixture(fixture);
