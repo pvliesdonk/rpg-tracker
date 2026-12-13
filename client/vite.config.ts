@@ -4,6 +4,7 @@
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
+import { svelteTesting } from '@testing-library/svelte/vite';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
@@ -18,6 +19,10 @@ export default defineConfig({
 			// with this page, which starts the client-side router.
 			adapter: adapter({ fallback: '200.html' })
 		}),
+
+		// For component tests: resolves Svelte's browser build and clears the
+		// document between tests.
+		svelteTesting(),
 
 		// Only English ships, so the locale is never read from the address or a cookie.
 		paraglideVitePlugin({
