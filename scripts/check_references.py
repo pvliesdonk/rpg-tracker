@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""Check the frontmatter of the reference pages and the bundle that holds them.
+"""Check the reference pages, their frontmatter and markers, and the bundle that holds them.
 
 A reference page records how something outside the repository behaves. The
 pages live directly in ``docs/design/reference/``, an Open Knowledge Format
@@ -39,7 +39,23 @@ For each page, it checks that the frontmatter:
 * has ``sources`` as a non-empty list of mappings, each with a unique ``id``,
   a ``resource`` and an ``accessed`` calendar date.
 
-The page bodies are not read.
+In each page's body, it checks the markers:
+
+* ``[source: id]`` names the ``id`` of an entry in ``sources``;
+* ``[observed: how]`` says how the behaviour was seen; a bare ``[observed]``
+  is a finding;
+* ``[unverified]`` and ``[unverified: why]`` are markers too, with nothing to
+  check;
+* ``[pins: tests/<path>/test_<file>.py::test_<name>]`` names a pytest test:
+  a function ``test_*`` defined at the top level of a ``test_*.py`` file
+  under ``tests/``, read from ``--repo-root``. Several pins are separated by
+  commas. Whether the test is skipped is not checked.
+
+The body is parsed as CommonMark, and markers are looked for only in the
+runs of plain text it yields: code spans, indented and fenced code blocks,
+HTML blocks, inline HTML tags and comments, and link definitions are not read.
+A marker must sit in one run of text, so one that emphasis, a link, a code
+span or a line break splits is not read and gets no finding (#104).
 
 A page whose ``stale_after`` day (in UTC) has come is marked ``RE-RESEARCH``
 in its summary line, and fails the run only with ``--strict``. Without
@@ -54,6 +70,7 @@ Exit status 1 with one line per finding on stderr; 0 when there is none.
 from __future__ import annotations
 
 import argparse
+import ast
 import datetime as dt
 import os
 import re
@@ -63,6 +80,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from markdown_it import MarkdownIt
 
 DEFAULT_ROOT = Path("docs/design/reference")
 BUNDLE_FILES = frozenset({"index.md", "log.md"})
@@ -82,7 +100,10 @@ TEXT_KEYS = ("title", "description", "subject_version", "valid_for")
 STATUSES = ("draft", "stable", "deprecated")
 
 # The closing `---` may end the file, and the block between may be empty.
-_FRONTMATTER_RE = re.compile(r"\A---\n(?:(?P<yaml>.*?)\n)?---(?:\n.*)?\Z", re.DOTALL)
+_FRONTMATTER_RE = re.compile(r"\A---\n(?:(?P<yaml>.*?)\n)?---(?:\n(?P<body>.*))?\Z", re.DOTALL)
+_MARKER_RE = re.compile(r"\[(?P<kind>source|observed|unverified|pins)(?::(?P<arg>[^\]]*))?\]")
+_MARKDOWN = MarkdownIt("commonmark")
+_PIN_RE = re.compile(r"(?P<file>tests/(?:[^/\s:]+/)*test_[^/\s:]*\.py)::(?P<name>test_\w*)")
 _LOG_HEADING_RE = re.compile(r"^## (?P<date>.*)$", re.MULTILINE)
 _DAY_RE = re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII)
 # RFC 3339 date-time, the only other timestamp OKF 0.3 admits.
@@ -170,8 +191,8 @@ def read_text(path: Path) -> str:
         raise ValueError(msg) from exc
 
 
-def read_frontmatter(text: str) -> dict[str, Any]:
-    """The frontmatter of ``text`` as a mapping.
+def read_page(text: str) -> tuple[dict[str, Any], str]:
+    """The frontmatter of ``text`` as a mapping, and the body after it.
 
     A byte-order mark is dropped and Windows line endings are read as line feeds.
 
@@ -192,7 +213,12 @@ def read_frontmatter(text: str) -> dict[str, Any]:
     if not isinstance(meta, dict):
         msg = "frontmatter must be a mapping"
         raise ValueError(msg)  # noqa: TRY004 - one error type for every unreadable page
-    return meta
+    return meta, match.group("body") or ""
+
+
+def read_frontmatter(text: str) -> dict[str, Any]:
+    """The frontmatter of ``text`` as a mapping; see ``read_page``."""
+    return read_page(text)[0]
 
 
 def as_day(value: object) -> dt.date | None:
@@ -251,10 +277,11 @@ def _verified(meta: dict[str, Any]) -> list[Any] | None:
 
 @dataclass(frozen=True)
 class Reference:
-    """One reference page: its path and its frontmatter."""
+    """One reference page: its path, its frontmatter and its body."""
 
     path: Path
     meta: dict[str, Any]
+    body: str = ""
 
     @property
     def status(self) -> str:
@@ -380,16 +407,87 @@ def _check_sources(meta: dict[str, Any]) -> list[str]:
     return problems
 
 
-def findings(ref: Reference, pages: frozenset[str]) -> list[str]:
-    """What is wrong with one page's frontmatter, each line prefixed with its path.
+def markers(body: str) -> list[tuple[str, str]]:
+    """``(kind, argument)`` of each marker in the plain text of ``body``, read as CommonMark."""
+    texts = [
+        child.content
+        for token in _MARKDOWN.parse(body)
+        if token.type == "inline"
+        for child in token.children or []
+        if child.type == "text"
+    ]
+    return [
+        (m["kind"], (m["arg"] or "").strip()) for text in texts for m in _MARKER_RE.finditer(text)
+    ]
+
+
+def defines(source: str, name: str) -> bool:
+    """Whether Python ``source`` defines a function ``name`` at its top level."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError, ValueError:
+        return False
+    return any(
+        isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name == name
+        for node in tree.body
+    )
+
+
+def _check_pin(pin: str, repo_root: Path) -> str | None:
+    match = _PIN_RE.fullmatch(pin)
+    if match is None:
+        return f"`[pins: {pin}]` must name a test as tests/<path>/test_<file>.py::test_<name>"
+    path = repo_root / match["file"]
+    if not path.resolve().is_relative_to((repo_root / "tests").resolve()):
+        return f"`[pins: {pin}]` names a file outside tests/"
+    if not path.exists():
+        return f"`[pins: {pin}]` names {match['file']}, which does not exist"
+    try:
+        source = read_text(path).removeprefix("\ufeff")
+    except ValueError as exc:
+        return f"`[pins: {pin}]` names {match['file']}: {exc}"
+    if not defines(source, match["name"]):
+        return (
+            f"`[pins: {pin}]` names no function `{match['name']}` "
+            f"defined at the top level of {match['file']}"
+        )
+    return None
+
+
+def _check_markers(ref: Reference, repo_root: Path) -> list[str]:
+    sources = ref.meta.get("sources")
+    ids = {
+        entry["id"]
+        for entry in (sources if isinstance(sources, list) else [])
+        if isinstance(entry, dict) and isinstance(entry.get("id"), str)
+    }
+    problems = []
+    for kind, arg in markers(ref.body):
+        if kind == "source" and not arg:
+            problems.append("`[source]` names no source id")
+        elif kind == "source" and arg not in ids:
+            problems.append(f"`[source: {arg}]` names no source declared in `sources`")
+        elif kind == "observed" and not arg:
+            problems.append("`[observed]` needs its evidence: what was run, or which fixture")
+        elif kind == "pins":
+            pins = [pin.strip() for pin in arg.split(",") if pin.strip()]
+            if not pins:
+                problems.append("`[pins]` names no test")
+            problems += [p for pin in pins if (p := _check_pin(pin, repo_root))]
+    return problems
+
+
+def findings(ref: Reference, pages: frozenset[str], repo_root: Path = Path()) -> list[str]:
+    """What is wrong with one page, each line prefixed with its path.
 
     ``pages`` holds the file names of the bundle's pages, which
-    ``superseded_by`` may name.
+    ``superseded_by`` may name. A pin's path is read from ``repo_root``.
     """
     problems = _check_keys(ref.meta)
     problems += _check_trust(ref.meta)
     problems += _check_status(ref, pages)
     problems += _check_sources(ref.meta)
+    problems += _check_markers(ref, repo_root)
     return [f"{ref.path}: {problem}" for problem in problems]
 
 
@@ -456,7 +554,8 @@ def load(path: Path) -> Reference:
     if not path.name.endswith(".md"):
         msg = "reference pages use the lowercase `.md` suffix"
         raise ValueError(msg)
-    return Reference(path=path, meta=read_frontmatter(read_text(path)))
+    meta, body = read_page(read_text(path))
+    return Reference(path=path, meta=meta, body=body)
 
 
 def expiry(ref: Reference, today: dt.date) -> str | None:
@@ -494,6 +593,12 @@ def main(argv: list[str] | None = None, today: dt.date | None = None) -> int:
         "--root", type=Path, default=DEFAULT_ROOT, help=f"the bundle (default: {DEFAULT_ROOT})"
     )
     parser.add_argument(
+        "--repo-root",
+        type=Path,
+        default=Path(),
+        help="where the paths of `[pins: ...]` start (default: the current directory)",
+    )
+    parser.add_argument(
         "--strict", action="store_true", help="also fail on a page whose stale_after has come"
     )
     parser.add_argument("--quiet", action="store_true", help="print findings only, no summary")
@@ -513,7 +618,7 @@ def main(argv: list[str] | None = None, today: dt.date | None = None) -> int:
         except ValueError as exc:
             problems.append(f"{path}: {exc}")
             continue
-        problems += findings(ref, pages)
+        problems += findings(ref, pages, args.repo_root)
         reason = expiry(ref, today)
         if args.strict and reason:
             problems.append(f"{path}: {reason}")
