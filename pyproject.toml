@@ -56,7 +56,7 @@ max-statements = 50
 
 [tool.mypy]
 strict = true
-files = ["src", "tests", "conftest.py"]
+files = ["src", "scripts", "tests", "conftest.py"]
 
 [dependency-groups]
 dev = [
@@ -91,7 +91,7 @@ require_size = true
 
 [tool.coverage.run]
 branch = true
-source = ["src/rpg_tracker"]
+source = ["src/rpg_tracker", "scripts"]
 # Relative paths keep coverage.xml usable by tools that run elsewhere.
 relative_files = true
 
@@ -100,4 +100,9 @@ relative_files = true
 # separate statement and branch floors.
 fail_under = 90
 show_missing = true
-exclude_also = ["if TYPE_CHECKING:"]
+exclude_also = [
+    "if TYPE_CHECKING:",
+    # The two lines that hand a script's main() to the interpreter run only
+    # when the script is started as a program, which no in-process test does.
+    'if __name__ == "__main__":',
+]

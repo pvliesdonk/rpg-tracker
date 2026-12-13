@@ -32,5 +32,10 @@ types: ## Check types
 test: ## Run the tests with coverage
 	uv run pytest --cov --cov-report=term-missing --cov-report=xml
 
+.PHONY: coverage
+coverage: test ## Hold the coverage floors: statements, branches and changed lines
+	uv run python -m scripts.check_coverage coverage.xml --min-lines 90 --min-branches 80
+	uv run diff-cover coverage.xml --compare-branch=origin/main --fail-under=90
+
 .PHONY: check
-check: lint types test ## Run every gate
+check: lint types coverage ## Run every gate
