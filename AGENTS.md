@@ -34,7 +34,7 @@ The roadmap index is `docs/design/roadmap.md`; milestones are in this repository
 - Quarantine: not adopted; no scheduled run exists yet.
 - Property tests: not adopted yet.
 - Coverage: 90 % of statements and 80 % of branches (`scripts/check_coverage.py`), 90 % of lines changed against `origin/main` (diff-cover). `make coverage` holds all three; `make test` alone holds none.
-- CI: expected to run `make check` on pull requests; not yet wired (#23).
+- CI: `.github/workflows/ci.yml` runs `make lint`, `make types` and `make coverage` on every pull request and on `main`, with `UV_LOCKED=1`: run `uv lock` after changing dependencies in `pyproject.toml`. The job `CI Success` passes only when every gate did. To add a gate, add a job that calls a `make` target and add its id to `needs` of `ci-success`.
 - Test-practice plugin assets: version 1.0.0 in `tests/support/`, copied unchanged and excluded from Ruff.
 - Known exceptions: none.
 
