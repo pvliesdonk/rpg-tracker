@@ -29,9 +29,10 @@ ALLOWED_TYPES: tuple[str, ...] = (
 )
 
 # type, an optional (scope), an optional ! for a breaking change, a colon,
-# a space, and a subject that does not start with a space.
+# a space, and a subject that does not start with a space. Matched with
+# fullmatch: `$` would also accept a title that ends in a newline.
 _SUBJECT = re.compile(
-    r"^(?P<type>[A-Za-z]+)(?:\([^()\s][^()]*\))?!?: (?P<subject>\S.*)$",
+    r"(?P<type>[A-Za-z]+)(?:\([^()\s][^()]*\))?!?: (?P<subject>\S.*)",
 )
 
 _TYPES = ", ".join(ALLOWED_TYPES)
@@ -44,7 +45,7 @@ _HOW_TO_FIX = (
 
 def check_title(title: str) -> str | None:
     """Return what is wrong with a pull-request title, or None when it conforms."""
-    match = _SUBJECT.match(title)
+    match = _SUBJECT.fullmatch(title)
     if match is None:
         return f"The title {title!r} is not a Conventional Commit subject.\n{_HOW_TO_FIX}"
     commit_type = match.group("type")

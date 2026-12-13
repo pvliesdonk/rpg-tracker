@@ -4,7 +4,8 @@
 # Runs the gates of `make check` on every pull request and on main, one job
 # per gate and side (server, client), and reports them through one job:
 # CI Success. Branch rules require only that job, so adding a gate never
-# means editing the rules.
+# means editing the rules. One more gate, pr-title, checks a pull request's
+# title: it runs only on pull requests and is not part of `make check`.
 #
 # To add a gate: add a job that calls a `make` target, and add its id to
 # `needs` of ci-success.
@@ -14,7 +15,12 @@ on:
   pull_request:
     # `edited` as well as the defaults, so that retitling a pull request
     # checks the new title. Any edit (title, description or base) starts a
-    # whole new run, which replaces the one in progress.
+    # whole new run, which replaces the one in progress. That cost is
+    # accepted: an edit that left the title alone could skip the gates
+    # (`github.event.changes.title`), but CI Success would then report
+    # skipped, which GitHub counts as passed, so editing the description of
+    # a red pull request would turn it green. A whole run keeps every CI
+    # Success the result of every gate on the head commit.
     types: [opened, edited, synchronize, reopened]
   push:
     branches: [main]

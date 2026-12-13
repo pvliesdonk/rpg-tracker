@@ -35,9 +35,18 @@ def test_conventional_subject_passes(title: str) -> None:
         "feat: ",
         "feat(): add the purse",
         " feat: add the purse",
+        "feat: add the purse\n",
         "",
     ],
-    ids=["no-type", "no-space", "no-subject", "empty-scope", "leading-space", "empty"],
+    ids=[
+        "no-type",
+        "no-space",
+        "no-subject",
+        "empty-scope",
+        "leading-space",
+        "trailing-newline",
+        "empty",
+    ],
 )
 def test_title_of_another_shape_is_refused(title: str) -> None:
     problem = check_title(title)
