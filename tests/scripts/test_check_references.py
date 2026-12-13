@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import os
 from pathlib import Path
 from typing import Any
 
@@ -324,6 +325,23 @@ def test_a_merged_key_may_be_overridden_and_reused() -> None:
 
 
 @pytest.mark.small
+def test_a_bare_equals_sign_is_a_key() -> None:
+    assert read_frontmatter("---\n=: 1\n---\n") == {"=": 1}
+
+
+@pytest.mark.small
+def test_frontmatter_nested_too_deep_is_one_finding() -> None:
+    with pytest.raises(ValueError, match=r"^frontmatter is not valid YAML"):
+        read_frontmatter("---\nx: " + "[" * 2000 + "\n---\n")
+
+
+@pytest.mark.small
+def test_the_summary_is_one_line_whatever_the_values() -> None:
+    ref = Reference(path=Path("page.md"), meta=meta(stale_after="2027-06-01\nX: y"))
+    assert "\n" not in summary_line(ref, dt.date(2027, 1, 1))
+
+
+@pytest.mark.small
 def test_timestamps_are_read_as_written() -> None:
     text = "---\nday: 2027-06-01\nleap: 2026-12-31T23:59:60Z\nloose: 2027-06-01 10:00:00 +2\n---\n"
     assert read_frontmatter(text) == {
@@ -385,7 +403,7 @@ def test_a_deprecated_page_is_never_stale() -> None:
 def test_the_summary_line_marks_a_stale_page() -> None:
     ref = Reference(path=Path("page.md"), meta=meta(stale_after="2027-06-01"))
     assert summary_line(ref, dt.date(2027, 6, 1)) == (
-        "page.md: status=stable trust=unverified generated=2026-12-01 stale_after=2027-06-01"
+        "page.md: status=stable trust=unverified generated='2026-12-01' stale_after='2027-06-01'"
         "  <- RE-RESEARCH: stale since 2027-06-01 (`stale_after`)"
     )
 
@@ -476,13 +494,60 @@ def test_a_bundle_without_a_log_passes(bundle: Path) -> None:
 
 
 @pytest.mark.medium
-def test_pages_are_the_files_directly_in_the_root(bundle: Path) -> None:
+def test_pages_are_the_md_entries_directly_in_the_root(bundle: Path) -> None:
     (bundle / "page.md").write_text(page_text(meta()), encoding="utf-8")
+    (bundle / "notes.txt").write_text("not a page", encoding="utf-8")
     (bundle / "sub").mkdir()
     (bundle / "sub" / "nested.md").write_text("not read", encoding="utf-8")
-    (bundle / "folder.md").mkdir()
     assert discover(bundle) == [bundle / "page.md"]
-    assert main(["--root", str(bundle), "--quiet"]) == 0
+
+
+@pytest.mark.medium
+def test_an_md_entry_that_is_no_file_is_a_finding(
+    bundle: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (bundle / "folder.md").mkdir()
+    (bundle / "gone.md").symlink_to(bundle / "missing")
+    assert main(["--root", str(bundle), "--quiet"]) == 1
+    assert capsys.readouterr().err.splitlines() == [
+        f"{bundle / 'folder.md'}: cannot be read: Is a directory",
+        f"{bundle / 'gone.md'}: cannot be read: No such file or directory",
+    ]
+
+
+@pytest.mark.medium
+def test_a_bundle_file_that_is_no_file_is_a_finding(bundle: Path) -> None:
+    (bundle / "index.md").unlink()
+    (bundle / "index.md").symlink_to(bundle / "missing")
+    (bundle / "log.md").unlink()
+    (bundle / "log.md").mkdir()
+    assert bundle_findings(bundle) == [
+        f"{bundle / 'index.md'}: cannot be read: No such file or directory",
+        f"{bundle / 'log.md'}: cannot be read: Is a directory",
+    ]
+
+
+@pytest.mark.medium
+def test_a_bundle_that_cannot_be_listed_is_a_finding(
+    bundle: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # No seam: the checker lists the bundle through pathlib, so the listing is made to fail.
+    def refuse(path: Path) -> list[Path]:
+        raise PermissionError(13, "Permission denied", str(path))
+
+    monkeypatch.setattr(Path, "iterdir", refuse)
+    assert main(["--root", str(bundle), "--quiet"]) == 1
+    assert capsys.readouterr().err == f"{bundle}: cannot be listed: Permission denied\n"
+
+
+@pytest.mark.medium
+def test_a_file_name_that_is_not_utf8_is_printed_escaped(
+    bundle: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    name = os.fsdecode(b"\xff.md")
+    (bundle / name).write_text(page_text(meta()), encoding="utf-8")
+    assert main(["--root", str(bundle)], today=dt.date(2027, 1, 1)) == 0
+    assert capsys.readouterr().out.startswith(f"{bundle}/\\udcff.md: status=stable")
 
 
 @pytest.mark.medium

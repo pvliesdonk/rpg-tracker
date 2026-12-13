@@ -11,8 +11,8 @@ For the bundle, this script checks that:
 
 * the directory exists;
 * ``index.md`` exists and its frontmatter declares ``okf_version: "0.3"``;
-* every ``## `` heading in ``log.md``, if that file exists, is a date
-  (``## YYYY-MM-DD``).
+* every line of ``log.md`` that starts with ``## ``, if that file exists, is
+  a date heading (``## YYYY-MM-DD``).
 
 For each page, it checks that the frontmatter:
 
@@ -54,6 +54,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import os
 import re
 import sys
 from dataclasses import dataclass
@@ -117,7 +118,10 @@ class _Loader(yaml.SafeLoader):
             for key_node, _ in node.value:
                 if key_node.tag == _MERGE_TAG or not isinstance(key_node, yaml.ScalarNode):
                     continue
-                key = (type(value := self.construct_object(key_node)), value)
+                if key_node.tag == _VALUE_TAG:  # a bare `=`, which YAML reads as text
+                    key: tuple[type, object] = (str, key_node.value)
+                else:
+                    key = (type(value := self.construct_object(key_node)), value)
                 if key in seen:
                     msg = f"repeated key {key_node.value!r}"
                     raise yaml.constructor.ConstructorError(None, None, msg, key_node.start_mark)
@@ -126,6 +130,7 @@ class _Loader(yaml.SafeLoader):
 
 
 _MERGE_TAG = "tag:yaml.org,2002:merge"
+_VALUE_TAG = "tag:yaml.org,2002:value"
 _TIMESTAMP_TAG = "tag:yaml.org,2002:timestamp"
 _Loader.yaml_implicit_resolvers = {
     first: [(tag, regex) for tag, regex in resolvers if tag != _TIMESTAMP_TAG]
@@ -175,7 +180,7 @@ def read_frontmatter(text: str) -> dict[str, Any]:
         raise ValueError(msg)
     try:
         meta = yaml.load(match.group("yaml") or "", Loader=_Loader)  # noqa: S506 - a safe loader
-    except (yaml.YAMLError, ValueError) as exc:
+    except (yaml.YAMLError, ValueError, RecursionError) as exc:
         # On one line: PyYAML's messages span several.
         msg = f"frontmatter is not valid YAML: {' '.join(str(exc).split())}"
         raise ValueError(msg) from exc
@@ -389,7 +394,7 @@ def bundle_findings(root: Path) -> list[str]:
         return [f"{root}: no such directory"]
     problems = []
     index = root / "index.md"
-    if not index.is_file():
+    if not os.path.lexists(index):
         problems.append(f"{index}: missing; it declares the bundle's `okf_version`")
     else:
         try:
@@ -400,7 +405,7 @@ def bundle_findings(root: Path) -> list[str]:
             if declared != OKF_VERSION:
                 problems.append(f'{index}: must declare `okf_version: "{OKF_VERSION}"`')
     log = root / "log.md"
-    if log.is_file():
+    if os.path.lexists(log):
         try:
             text = _normalise(read_text(log))
         except ValueError as exc:
@@ -413,10 +418,22 @@ def bundle_findings(root: Path) -> list[str]:
 
 
 def discover(root: Path) -> list[Path]:
-    """The pages: every ``*.md`` file directly in ``root`` but ``index.md`` and ``log.md``."""
+    """The pages: every ``*.md`` entry directly in ``root`` but ``index.md`` and ``log.md``.
+
+    An entry that is no file (a directory, a broken link) is a page that
+    cannot be read, and so a finding.
+
+    Raises:
+        ValueError: when ``root`` cannot be listed.
+    """
     if not root.is_dir():
         return []
-    return sorted(p for p in root.glob("*.md") if p.is_file() and p.name not in BUNDLE_FILES)
+    try:
+        entries = list(root.iterdir())
+    except OSError as exc:
+        msg = f"cannot be listed: {exc.strerror or exc}"
+        raise ValueError(msg) from exc
+    return sorted(p for p in entries if p.name.endswith(".md") and p.name not in BUNDLE_FILES)
 
 
 def load(path: Path) -> Reference:
@@ -448,7 +465,7 @@ def summary_line(ref: Reference, today: dt.date) -> str:
     at = generated.get("at") if isinstance(generated, dict) else None
     line = (
         f"{ref.path}: status={ref.status} trust={ref.trust_tier} "
-        f"generated={at} stale_after={ref.meta.get('stale_after')}"
+        f"generated={at!r} stale_after={ref.meta.get('stale_after')!r}"
     )
     reason = expiry(ref, today)
     return f"{line}  <- RE-RESEARCH: {reason}" if reason else line
@@ -471,7 +488,11 @@ def main(argv: list[str] | None = None, today: dt.date | None = None) -> int:
     today = today or dt.datetime.now(dt.UTC).date()
 
     problems = bundle_findings(args.root)
-    paths = discover(args.root)
+    try:
+        paths = discover(args.root)
+    except ValueError as exc:
+        problems.append(f"{args.root}: {exc}")
+        paths = []
     pages = frozenset(path.name for path in paths)
     for path in paths:
         try:
@@ -484,7 +505,9 @@ def main(argv: list[str] | None = None, today: dt.date | None = None) -> int:
         if args.strict and reason:
             problems.append(f"{path}: {reason}")
         if not args.quiet:
-            print(summary_line(ref, today))  # noqa: T201 - the report is the output
+            # A file name that is not UTF-8 holds surrogates that stdout cannot encode.
+            line = summary_line(ref, today).encode(errors="backslashreplace").decode()
+            print(line)  # noqa: T201 - the report is the output
     for problem in problems:
         print(problem, file=sys.stderr)  # noqa: T201 - the report is the output
     return 1 if problems else 0
