@@ -128,7 +128,8 @@ split after the fact keeps the defects that grew in it. The limits are
   current pull request and push it before starting the next; a stacked one
   is added on top of the pushed one with `gh stack add`.
 - **The line count is the backstop.** Count the changed lines in the files
-  the file test counts, so tests, docs and reference pages stay out of it.
+  the five-file test counts, so tests, docs pages, reference pages,
+  generated files, lockfiles and pointer-only edits stay out.
   Past 400, check the diff against the one-behaviour test and say in the
   pull request's description why it still passes; a single new module with
   its tests often does. Past 1,000, stop: re-plan the work into pull
@@ -138,8 +139,8 @@ split after the fact keeps the defects that grew in it. The limits are
 - **A review round does not grow the pull request.** A finding that needs
   new machinery becomes an issue (`AGENTS.md`).
 
-The numbers and their sources: the pull-request size reference page, which
-comes with #70.
+The sources of these numbers go into a pull-request size reference page,
+which does not exist yet: #70 tracks it.
 
 ## Labels
 
