@@ -6,7 +6,7 @@ SPDX-License-Identifier: MIT
 	import { purseTotals } from '#lib/domain/purse.ts';
 	import { m } from '#lib/paraglide/messages.js';
 
-	// A fixed example that stands in until the page has data.
+	// A fixed example that stands in until the page has data (#18).
 	const totals = purseTotals([
 		{ gp: 12, sp: 5 },
 		{ gp: -3, cp: 40 }

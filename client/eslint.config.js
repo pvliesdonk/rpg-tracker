@@ -42,7 +42,8 @@ export default defineConfig(
 			// typescript-eslint strongly recommend that you do not use the no-undef lint rule on TypeScript projects.
 			// see: https://typescript-eslint.io/troubleshooting/faqs/eslint/#i-get-errors-from-the-no-undef-rule-about-global-variables-not-being-defined-even-though-there-are-no-typescript-errors
 			'no-undef': 'off',
-			// The same limits as the server (Ruff: C901, PLR0913, PLR0915).
+			// The same limits as the server (Ruff: C901, PLR0913, PLR0915). They
+			// count script code only, not the blocks in a component's markup (#48).
 			complexity: ['error', { max: 10 }],
 			'max-params': ['error', { max: 5 }],
 			'max-statements': ['error', { max: 50 }]
@@ -60,7 +61,9 @@ export default defineConfig(
 	},
 	{
 		// Text in a component's markup, and in the attributes a person reads or
-		// hears, must contain no letters of its own.
+		// hears, must contain no letters of its own. What this does not see is
+		// in issue #49: a string from <script>, an attribute that is not
+		// listed, a prop of a child component.
 		files: ['**/*.svelte'],
 		rules: {
 			'no-restricted-syntax': [

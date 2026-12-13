@@ -44,6 +44,6 @@ The roadmap index is `docs/design/roadmap.md`; milestones are in this repository
 - Coverage, on each side: 90 % of statements, 80 % of branches, 90 % of lines changed against `origin/main` (diff-cover). `make coverage` holds all of them; `make test` alone holds none. The server's total floors are in `scripts/check_coverage.py`, the client's in `client/vite.config.ts`; the client's count everything under `client/src/` except Paraglide's output.
 - CI: `.github/workflows/ci.yml` runs one job per gate and side (`make lint-server`, `make lint-client`, and so on) on every pull request and on `main`, with `UV_LOCKED=1` and `npm ci`: run `uv lock` after changing dependencies in `pyproject.toml`. The job `CI Success` passes only when every gate did. To add a gate, add a job that calls a `make` target and add its id to `needs` of `ci-success`.
 - Test-practice plugin assets: version 1.0.0 in `tests/support/`, copied unchanged and excluded from Ruff.
-- Known exceptions: none.
+- Known exceptions: the client's branch floor also counts branches the Svelte compiler emits (#51).
 
 Load the `writing-tests` skill before writing or changing a test.
