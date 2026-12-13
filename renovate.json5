@@ -44,12 +44,13 @@
   // request is green. GitHub's own auto-merge would merge sooner, on CI
   // Success, the check the branch rules require; the switch is #87.
   platformAutomerge: false,
-  // Every release that has a publish date, from every source (npm, PyPI,
-  // action tags and digests, images), is taken three days after it is
-  // published: a compromised release is usually withdrawn before then, and
-  // nobody reads a routine update before it merges. A GitHub Action update
-  // with no publish date is taken at once, but waits for a person (rule
-  // below).
+  // The release Renovate picks for the dependency it updates, from every
+  // source (npm, PyPI, action tags and digests, images), is taken three days
+  // after it is published: a compromised release is usually withdrawn before
+  // then, and nobody reads a routine update before it merges. Not covered:
+  // an indirect dependency the package manager resolves, and a pin (#115).
+  // A GitHub Action update with no publish date is taken at once, but waits
+  // for a person (rule below).
   minimumReleaseAge: '3 days',
   automergeStrategy: 'squash',
   // A refresh of every locked version, direct and indirect. It can take a
@@ -60,6 +61,9 @@
     // so a window of a few hours can be missed.
     schedule: ['* * * * 1'],
     automerge: false,
+    // Its updates have no publish date, and with one required Renovate
+    // would never open it (#115).
+    minimumReleaseAge: null,
   },
   packageRules: [
     {
