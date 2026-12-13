@@ -60,11 +60,14 @@ Format](https://github.com/pvliesdonk/claude-plugins/tree/main/plugins/open-know
 (OKF 0.3) bundle.
 
 - **Checked:** the directory exists; `index.md` exists and its frontmatter
-  declares `okf_version: "0.3"`; every `## ` heading in `log.md` is a date,
-  `## YYYY-MM-DD`.
-- **Checked:** a page is a `*.md` file directly in `docs/design/reference/`,
+  declares `okf_version: "0.3"`; every line of `log.md` that starts with `## `
+  is a date heading, `## YYYY-MM-DD`.
+- **Checked:** a page is a `*.md` entry directly in `docs/design/reference/`,
   other than `index.md` and `log.md`. Files in subdirectories are not read,
   so never put a page in one.
+- **Checked:** a directory that cannot be listed, a page, `index.md` or
+  `log.md` that cannot be read or is not UTF-8 text, and a `*.md` entry that
+  is no regular file (a directory, a FIFO, a broken link) are findings.
 - Practice: `index.md` lists every page, and `log.md` records each research
   pass under its date, newest first.
 
@@ -113,17 +116,26 @@ possible. Each carries a marker that says how you know:
 | `[source: id]` | `id` is the `id` of an entry in the page's `sources`. | Read in that source on its `accessed` date. Quote or paraphrase closely, and give the section. |
 | `[observed: how]` | `how` is not empty; a bare `[observed]` is a finding. | The documentation was silent or vague, so you reproduced the behaviour: name the fixture, script or command, and the version you saw it on. |
 | `[unverified]`, `[unverified: why]` | Recognised; nothing to check. | From memory or a secondary source, not confirmed. Allowed, but a debt the next reader must see: say what would verify it. |
-| `[pins: tests/<path>/test_<file>.py::test_<name>]` | Names a function `test_*` defined at the top level of a `test_*.py` file under `tests/`, and that function exists. Separate several pins with commas. Anything else is a finding: a test method in a class (`TestX::test_y`), a file not named `test_*.py`, a file outside `tests/`, and a client (Vitest) test, whose pins come with #98. | A test in this repository asserts that the project honours the claim. |
+| `[pins: tests/<path>/test_<file>.py::test_<name>]` | Names a function `test_*` defined at the top level of a `test_*.py` file under `tests/`, and that function exists. Separate several pins with commas. Anything else is a finding: a test method in a class (`TestX::test_y`), a file not named `test_*.py`, a file outside `tests/`, a file that does not exist or cannot be read, and a client (Vitest) test, whose pins come with #98. | A test in this repository asserts that the project honours the claim. |
 
-**Checked**, about where markers are read: a marker inside a fenced code
-block, a code span or an HTML comment is not read. Neither is a marker
-followed by `(` or by a bracketed label that is no marker (a link), nor a
-marker without an argument that starts a line and is followed by `:` (a link
-definition). Whichever of a fence, a comment or a code span opens first runs
-to its end; a fence or a comment that is not closed runs to the end of the
-page and hides every marker after it. A code span stays within its
-paragraph. So write examples of markers in code spans, as this skill does,
-and close every fence and comment.
+**Checked**, about where markers are read: the body is parsed as CommonMark,
+and markers are looked for only in its runs of plain text. So these are not
+read, and get no finding:
+
+- a marker in a code span, an indented or fenced code block, an HTML block,
+  or an inline HTML tag or comment (text between two inline tags is read);
+- a link definition (`[label]: url`), a link's destination and an image's
+  alt text; a marker written as a link (`[source: x](url)`, or followed by a
+  label that a link definition defines) is a link, not a marker. Link text
+  is read: in `[see [source: x]](url)` the marker counts;
+- a marker that emphasis, a link, a code span or a line break splits, such as
+  ``[observed: `make references` run]``, because it no longer sits in one run
+  of text (#104). Text in angle brackets, such as `<id>`, reads as an HTML
+  tag and splits a marker too. Keep each marker on one line, and write no
+  markup inside it.
+
+Write examples of markers in code spans, as this skill does, so that they are
+not read.
 
 **Not checked:**
 

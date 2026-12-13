@@ -36,13 +36,15 @@ out, and which code in this repository depends on it. -->
 <!-- One claim per behaviour. Each carries a marker: [source: id],
 [observed: how], or [unverified: why], plus [pins: tests/<path>/test_<file>.py::test_<name>]
 where a pytest test in this repository asserts the project honours it.
-Group the claims by facet. -->
+Keep each marker on one line, with no markup (code, emphasis, links)
+inside it, or it is not read; that includes <placeholders> in angle
+brackets, which read as HTML. Group the claims by facet. -->
 
 ### <Facet>
 
-- <Claim.> [source: <short-id>] [pins: tests/<path>/test_<file>.py::test_<name>]
-- <Claim.> [observed: <the fixture, script or command you ran, and the version>]
-- <Claim.> [unverified: <what would verify it>]
+- <Claim.> [source: short-id] [pins: tests/path/test_file.py::test_name]
+- <Claim.> [observed: the fixture, script or command you ran, and the version]
+- <Claim.> [unverified: what would verify it]
 
 ## Where this project departs from the subject
 
