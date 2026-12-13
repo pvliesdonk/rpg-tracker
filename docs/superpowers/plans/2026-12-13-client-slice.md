@@ -38,7 +38,12 @@ The design's table says "adopt" for each; this is how each is rebuilt in Vitest,
 | Coverage floors | 90 % statements and 80 % branches through Vitest thresholds; 90 % of changed lines through diff-cover | A |
 | Property tests, quarantine, mutation testing | not yet | n/a |
 
-Deviations from the design: none. Between A and B the two B rows are not enforced; `AGENTS.md` says so in A and loses the sentence in B.
+Deviations from the design, for the owner to accept or refuse:
+
+- **Three files stay outside the coverage floor**, where the design counts everything the project writes in `client/`: the two setup files (`small-guard.setup.ts`, `no-warnings.setup.ts`) and `vite.config.ts`. Vitest leaves setup files and its own config out of coverage and offers no override. The setup files are kept to a few lines of wiring, their logic lives in modules that do count, and `wiring.test.ts` fails when the wiring is gone.
+- **The fakes directory is recorded, not created.** The design says "adopt, empty"; git keeps no empty directory, and the server's `tests/fakes/` exists only because a Python package needs `__init__.py`.
+
+Between A and B the two B rows are not enforced; `AGENTS.md` says so in A and loses the sentence in B.
 
 ## Global constraints
 
@@ -74,7 +79,12 @@ Facts established by two throwaway spikes on 13 December 2026 (Node 26.13.0, npm
 - Under a coding agent Vitest picks the `minimal` reporter; pass `--reporter=default` when the output is read by a test.
 - `mergeConfig` concatenates `test.include`. A second Vitest config that must run other files spreads the base options instead.
 - With the client present, `make lint`, `make types` and `make coverage` at the root see nothing under `client/`, except that mypy would read a `.py` file in `client/build/` or `client/coverage/`.
+- A test run with a failing test writes no coverage report (`coverage.reportOnFailure` is `false`); a run that only misses a threshold does write it.
+- The build with `fallback: '200.html'` and no prerendered page writes `200.html`, `_app/` and `robots.txt`, with or without `ssr = false`. Without `fallback` the build itself fails with `Encountered dynamic routes`.
+- `"imports": { "#lib/*": "./src/lib/*" }` alone is enough; `'src/**/*.{ts,js,svelte}'` in coverage `include` does not bring Paraglide's output in while the `exclude` names it; `<svelte:head><title>` sets `document.title` under jsdom; a fixture with an undeclared tag passes lint and svelte-check.
 - `actions/setup-node` v7.2.0 is commit `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce`; its `node-version-file` is resolved from the repository root.
+
+Not run in either spike, so a mismatch here is the plan's, not the executor's: `expect.requireAssertions` failing an empty test (Task 2, Step 6), and the split of the warnings check into `WarningWatch` and a setup file (Task 8); the spike had it as one setup file that worked.
 
 ## Review focus
 
@@ -198,7 +208,8 @@ Inputs the spec implies and a person would meet; each has a test or a gate in th
   | `make lint-client` | a misindented `.svelte` file | Prettier names the file |
   | `make types-client` | `const n: number = 'a'` in a `.ts` and in a `.svelte` file | svelte-check exits 1, both named |
   | `make types-client` | an unused CSS selector in a component | exits 1 through `--fail-on-warnings` |
-  | `make build-client` | `fallback` removed from the adapter | `test -f` fails |
+  | `make build-client` | `fallback` removed from the adapter | the build fails: `Encountered dynamic routes` |
+  | `make build-client` | `fallback: 'index.html'` | the build passes and `test -f client/build/200.html` fails |
   | `make install-client` | a dependency added to `package.json` without `npm install` | `npm ci` refuses the lockfile |
 
 - [ ] **Step 7: Commit**
@@ -250,7 +261,7 @@ Inputs the spec implies and a person would meet; each has a test or a gate in th
   expect(purseTotals([])).toEqual({});
   expect(purseTotals([{ gp: 12 }, { gp: 30 }])).toEqual({ gp: 42 });
   expect(purseTotals([{ gp: 12, sp: 5 }, { cp: 40 }])).toEqual({ gp: 12, sp: 5, cp: 40 });
-  expect(purseTotals([{ gp: 2 }, { gp: -5 }])).toEqual({ gp: -3 });
+  expect(purseTotals([{ gp: 12 }, { gp: -5 }])).toEqual({ gp: 7 });
   expect(purseTotals([{ gp: 5 }, { gp: -5 }])).toEqual({ gp: 0 });
   // each of 1.5, NaN, Infinity, 2 ** 53:
   expect(() => purseTotals([{ gp: 1 }, { gp: amount }])).toThrow(RangeError);
@@ -267,6 +278,8 @@ Inputs the spec implies and a person would meet; each has a test or a gate in th
   Run: `make test-client`. Expected: FAIL, `purse.ts` cannot be resolved.
 
 - [ ] **Step 4: Implement `purseTotals` in `client/src/lib/domain/purse.ts`**
+
+  The product spec refuses a change that would make a total negative (provisional, a designer's call there). That rule belongs to the purse's own milestone: this function only adds up, and no test here says what a total below zero means.
 
   Sum per key in a `Map`, return `Object.fromEntries`. An amount or a running total that is not a safe integer throws; the `RangeError` message names the denomination and the offending value.
 
@@ -379,10 +392,15 @@ Inputs the spec implies and a person would meet; each has a test or a gate in th
   ```make
   coverage-client: ## Hold the client's coverage floors: statements, branches and changed lines
   	@total=0; changed=0; \
+  	report=client/coverage/cobertura-coverage.xml; \
   	(cd client && npm run test:coverage) || total=$$?; \
-  	grep -q 'filename="client/src/' client/coverage/cobertura-coverage.xml \
-  	  || { echo "coverage-client: the report names no file as client/src/..., so the changed-line check would see nothing" >&2; changed=1; }; \
-  	uv run diff-cover client/coverage/cobertura-coverage.xml --compare-branch=origin/main --fail-under=90 || changed=$$?; \
+  	if [ ! -f $$report ]; then \
+  	  echo "coverage-client: no coverage report was written (a test failed), so the changed-line floor was not checked" >&2; changed=1; \
+  	elif ! grep -q 'filename="client/src/' $$report; then \
+  	  echo "coverage-client: the report names no file as client/src/..., so the changed-line check would see nothing" >&2; changed=1; \
+  	else \
+  	  uv run diff-cover $$report --compare-branch=origin/main --fail-under=90 || changed=$$?; \
+  	fi; \
   	[ $$total -eq 0 ] && [ $$changed -eq 0 ]
   ```
 
@@ -403,6 +421,7 @@ Inputs the spec implies and a person would meet; each has a test or a gate in th
   | a file no test imports | a new `src/lib/unused.ts` | listed at 0 % in the text report |
   | changed lines | a long untested function added to `purse.ts` | diff-cover: `Failure. Coverage is below 90%.`, naming `client/src/lib/domain/purse.ts` |
   | report paths | `projectRoot` removed from the reporter | "the report names no file as client/src/..." |
+  | a failing test | an expected total changed | the test named, then "no coverage report was written (a test failed)"; no message about report paths |
 
   Note for the pull-request body: until `client/` is on `main`, every client line counts as changed, so a small untested addition is diluted; the changed-line floor bites from the next pull request on.
 
@@ -629,7 +648,7 @@ Inputs the spec implies and a person would meet; each has a test or a gate in th
 
 - [ ] **Step 1: Write the failing unit tests** (`no-warnings.test.ts`, tagged `small`)
 
-  Each uses a hand-made console (`{ warn: vi.fn(), error: vi.fn() }`) and a `node:events` `EventEmitter` as the source, so nothing reaches the real console.
+  Each uses a hand-made console (two plain functions that push their arguments onto an array; not `vi.fn()`, so that "is a mock" can be told apart) and a `node:events` `EventEmitter` as the source, so nothing reaches the real console.
 
   | Between `start()` and `stop()` | `stop()` returns | Also |
   |---|---|---|
@@ -637,7 +656,7 @@ Inputs the spec implies and a person would meet; each has a test or a gate in th
   | `target.warn('low on %s', 'coins')` | `['console.warn: low on coins']` | the original `warn` was called with the same arguments |
   | `target.error(new Error('boom'))` | one line starting `console.error: Error: boom` | |
   | `source.emit('warning', Object.assign(new Error('old call'), { name: 'DeprecationWarning' }))` | `['process warning: DeprecationWarning: old call']` | |
-  | `vi.spyOn(target, 'warn').mockImplementation(() => undefined)`, then `target.warn('expected')` | `[]` | after `stop()`, `target.warn` is the original again and is not a mock |
+  | `vi.spyOn(target, 'warn').mockImplementation(() => undefined)`, then `target.warn('expected')` | `[]` | after `stop()`, `target.warn` is the original function again and `vi.isMockFunction(target.warn)` is `false` |
 
   After `stop()`: `target.warn` and `target.error` are the originals, and `source.listenerCount('warning')` is 0.
 
