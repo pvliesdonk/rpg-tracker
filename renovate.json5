@@ -6,7 +6,8 @@
 //
 // Routine updates (minor, patch, digest) merge themselves once every check on
 // the pull request is green; major updates, the lockfile refresh, a new
-// Python, the build backend and typescript-eslint wait for a person.
+// Python, the build backend, typescript-eslint and every GitHub Action wait
+// for a person.
 {
   $schema: 'https://docs.renovatebot.com/renovate-schema.json',
   extends: [
@@ -43,6 +44,11 @@
   // request is green. GitHub's own auto-merge waits only for the checks the
   // branch rules require, and main requires none yet (#29).
   platformAutomerge: false,
+  // Every release, from every source (npm, PyPI, action tags and digests,
+  // images), is taken three days after it is published: a compromised
+  // release is usually withdrawn before then, and nobody reads a routine
+  // update before it merges.
+  minimumReleaseAge: '3 days',
   automergeStrategy: 'squash',
   // A refresh of every locked version, direct and indirect. It can take a
   // new major version of an indirect dependency, so it waits for a person.
@@ -66,9 +72,14 @@
       groupSlug: 'all-minor-patch',
     },
     {
-      description: 'A release is taken three days after it is published: a compromised release is usually withdrawn before then, and nobody reads a routine update before it merges.',
-      matchDatasources: ['npm', 'pypi'],
-      minimumReleaseAge: '3 days',
+      description: 'Every update of an action, renovatebot/github-action and its renovate-version among them, waits for a person, in a group of its own so as not to hold back the other routine updates: an action runs in .github/workflows, with the secrets, RELEASE_TOKEN among them.',
+      matchManagers: ['github-actions'],
+      groupName: 'GitHub Actions',
+      automerge: false,
+      // The registry gives the Renovate image no release date, and without
+      // one minimumReleaseAge would hold its update for ever. A person reads
+      // these updates anyway.
+      minimumReleaseAgeBehaviour: 'timestamp-optional',
     },
     {
       description: "typescript-eslint's strictTypeChecked preset can add findings in a minor release, so every update of it waits for a person, in a group of its own so as not to hold back the other routine updates.",
