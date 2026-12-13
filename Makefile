@@ -91,5 +91,9 @@ references: ## Check the reference pages and their bundle in docs/design/referen
 	@# A page whose stale_after has come is marked RE-RESEARCH; it fails only with --strict.
 	uv run python -m scripts.check_references
 
+.PHONY: pr-title
+pr-title: ## Check that PR_TITLE is a Conventional Commit subject (CI runs it on pull requests)
+	uv run python -m scripts.check_pr_title "$$PR_TITLE"
+
 .PHONY: check
 check: lint types coverage build-client references ## Run every gate
