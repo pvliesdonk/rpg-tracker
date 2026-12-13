@@ -156,9 +156,18 @@ def main(argv: list[str] | None = None, stdin: TextIO = sys.stdin) -> int:
     args = parser.parse_args(argv)
     if stdin.isatty():
         parser.error("reads its input on stdin; pipe it in")
-    if args.record:
-        return record(stdin.read())
-    return check(stdin.read())
+    try:
+        if args.record:
+            return record(stdin.read())
+        return check(stdin.read())
+    except subprocess.CalledProcessError as error:
+        # Outside a repository, say: one line, not a traceback.
+        command = " ".join(error.cmd[:2])
+        reason = (error.stderr or "").strip().splitlines()
+        sys.stderr.write(
+            f"self-review: {command} failed: {reason[0] if reason else error.returncode}\n"
+        )
+        return 1
 
 
 if __name__ == "__main__":

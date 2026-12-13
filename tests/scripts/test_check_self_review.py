@@ -181,3 +181,28 @@ def test_one_unreviewed_branch_refuses_the_whole_push(repo: str) -> None:
 def test_malformed_hook_input_refuses_the_push(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["--hook"], stdin=io.StringIO("garbage\n")) == 1
     assert "not a pre-push line" in capsys.readouterr().err
+
+
+@pytest.fixture
+def outside_a_repository(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A working directory that is in no git repository."""
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+    monkeypatch.chdir(tmp_path)
+
+
+@pytest.mark.medium
+@pytest.mark.usefixtures("outside_a_repository")
+@pytest.mark.parametrize(
+    ("argv", "given"),
+    [
+        pytest.param(["--hook"], line(HEAD), id="hook"),
+        pytest.param(["--record"], f"## Self-review abcdef0..{HEAD[:7]}\n", id="record"),
+    ],
+)
+def test_a_failing_git_command_is_reported_in_one_line(
+    argv: list[str], given: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(argv, stdin=io.StringIO(given)) == 1
+    err = capsys.readouterr().err
+    assert err.startswith("self-review: git rev-parse")
+    assert err.count("\n") == 1
