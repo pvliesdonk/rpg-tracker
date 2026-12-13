@@ -71,7 +71,9 @@ applies them arrive with #70.
 - **Do not repeat CI.** `make check` runs before the push, and CI runs the
   jobs of `.github/workflows/ci.yml` on the pull request: today lint and
   formatting, type checks, and tests with the coverage floors, on the server
-  and on the client, and the client build. Report nothing a job of `ci.yml`
+  and on the client; the client build; the references check
+  (`make references`); and the SonarQube analysis, whose quality gate and
+  issues you read through the SonarQube tools. Report nothing a job of `ci.yml`
   fails on, and run none of them again. When a job is added to `ci.yml`, it
   joins this list.
 - **Introduced by the diff only.** A problem on lines the diff did not touch
