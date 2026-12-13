@@ -1,0 +1,419 @@
+# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+# SPDX-License-Identifier: MIT
+"""Check the frontmatter of the reference pages and the bundle that holds them.
+
+A reference page records how something outside the repository behaves. The
+pages live directly in ``docs/design/reference/``, an Open Knowledge Format
+(OKF 0.3) bundle; files in its subdirectories are not read. ``index.md`` and
+``log.md`` there are the bundle's own files, not pages.
+
+For the bundle, this script checks that:
+
+* the directory exists;
+* ``index.md`` exists and its frontmatter declares ``okf_version: "0.3"``;
+* every ``## `` heading in ``log.md``, if that file exists, is a date
+  (``## YYYY-MM-DD``).
+
+For each page, it checks that the frontmatter:
+
+* is a YAML mapping between two ``---`` lines at the top of the file;
+* has a value for every key in ``REQUIRED_KEYS``; a key with no value counts
+  as missing;
+* has ``type: Reference``, and non-blank text in ``title``, ``description``,
+  ``subject_version`` and ``valid_for``;
+* has ``generated`` as ``{by, at}``, and ``verified``, when present, as a list
+  of ``{by, at}`` or one such mapping. A ``by`` is an OKF actor: text with a
+  ``:`` (``<scheme>:<id>``) or a ``/`` (``<producer>/<version>``). An ``at``
+  is a timestamp;
+* has a timestamp in ``stale_after``. A timestamp is a calendar date
+  (``YYYY-MM-DD``, the start of that day in UTC) or an RFC 3339 date-time
+  with an offset; a date-time without one is refused;
+* has ``status``, when present, as one of ``draft``, ``stable`` or
+  ``deprecated``; ``deprecated`` needs ``superseded_by``, and
+  ``superseded_by`` needs ``deprecated``. ``superseded_by`` names another page
+  of the bundle by its file name;
+* has ``sources`` as a non-empty list of mappings, each with a unique ``id``,
+  a ``resource`` and an ``accessed`` calendar date.
+
+The page bodies are not read.
+
+A page whose ``stale_after`` day (in UTC) has come is marked ``RE-RESEARCH``
+in its summary line, and fails the run only with ``--strict``. Without
+``--quiet``, each page prints one summary line: status, trust tier, dates.
+
+Exit status 1 with one line per finding on stderr; 0 when there is none.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import re
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+DEFAULT_ROOT = Path("docs/design/reference")
+BUNDLE_FILES = frozenset({"index.md", "log.md"})
+OKF_VERSION = "0.3"
+REFERENCE_TYPE = "Reference"
+REQUIRED_KEYS = (
+    "type",
+    "title",
+    "description",
+    "subject_version",
+    "valid_for",
+    "generated",
+    "stale_after",
+    "sources",
+)
+TEXT_KEYS = ("title", "description", "subject_version", "valid_for")
+STATUSES = ("draft", "stable", "deprecated")
+
+# The closing `---` may end the file, and the block between may be empty.
+_FRONTMATTER_RE = re.compile(r"\A---\n(?:(?P<yaml>.*?)\n)?---(?:\n.*)?\Z", re.DOTALL)
+_LOG_HEADING_RE = re.compile(r"^## (?P<date>.*)$", re.MULTILINE)
+_DAY_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+# RFC 3339 date-time, the only other timestamp OKF 0.3 admits.
+_DATE_TIME_RE = re.compile(
+    r"(\d{4})-(\d{2})-(\d{2})[Tt](\d{2}):(\d{2}):(\d{2})"
+    r"(?:\.(\d+))?(?:([Zz])|([+-])(\d{2}):(\d{2}))"
+)
+
+
+def _normalise(text: str) -> str:
+    """``text`` without a byte-order mark, with Windows line endings made line feeds."""
+    return text.removeprefix("\ufeff").replace("\r\n", "\n")
+
+
+def read_frontmatter(text: str) -> dict[str, Any]:
+    """The frontmatter of ``text`` as a mapping.
+
+    A byte-order mark is dropped and Windows line endings are read as line feeds.
+
+    Raises:
+        ValueError: when there is no frontmatter block, it is not valid YAML,
+            or it is not a mapping.
+    """
+    match = _FRONTMATTER_RE.match(_normalise(text))
+    if match is None:
+        msg = "no frontmatter block (--- ... ---) at the top"
+        raise ValueError(msg)
+    try:
+        meta = yaml.safe_load(match.group("yaml") or "")
+    except yaml.YAMLError as exc:
+        msg = f"frontmatter is not valid YAML: {exc}"
+        raise ValueError(msg) from exc
+    if not isinstance(meta, dict):
+        msg = "frontmatter must be a mapping"
+        raise ValueError(msg)  # noqa: TRY004 - one error type for every unreadable page
+    return meta
+
+
+def as_day(value: object) -> dt.date | None:
+    """A calendar date written ``YYYY-MM-DD`` (or read as one by YAML), else ``None``."""
+    if isinstance(value, dt.datetime):
+        return None
+    if isinstance(value, dt.date):
+        return value
+    if isinstance(value, str) and _DAY_RE.fullmatch(value):
+        try:
+            return dt.date.fromisoformat(value)
+        except ValueError:
+            return None
+    return None
+
+
+def _date_time(text: str) -> dt.datetime | None:
+    """An RFC 3339 date-time as an aware instant; a leap second names the next second."""
+    match = _DATE_TIME_RE.fullmatch(text)
+    if match is None:
+        return None
+    year, month, day, hour, minute, second = (int(g) for g in match.groups()[:6])
+    fraction, zulu, sign, off_hour, off_minute = match.groups()[6:]
+    if second > 60 or int(off_hour or 0) > 23 or int(off_minute or 0) > 59:  # noqa: PLR2004 - RFC 3339 field limits
+        return None
+    micro = int((fraction or "0")[:6].ljust(6, "0"))
+    offset = dt.timedelta(hours=int(off_hour or 0), minutes=int(off_minute or 0))
+    zone = dt.UTC if zulu else dt.timezone(offset if sign == "+" else -offset)
+    try:
+        base = dt.datetime(year, month, day, hour, minute, min(second, 59), micro, zone)
+    except ValueError:
+        return None
+    return base + dt.timedelta(seconds=1) if second == 60 else base  # noqa: PLR2004 - leap second
+
+
+def as_instant(value: object) -> dt.datetime | None:
+    """An OKF timestamp as an aware instant, else ``None``. A date is midnight UTC."""
+    if isinstance(value, dt.datetime):
+        return value if value.tzinfo is not None else None
+    day = as_day(value)
+    if day is not None:
+        return dt.datetime.combine(day, dt.time.min, tzinfo=dt.UTC)
+    return _date_time(value) if isinstance(value, str) else None
+
+
+def _is_actor(value: object) -> bool:
+    return isinstance(value, str) and (":" in value or "/" in value)
+
+
+def _verified(meta: dict[str, Any]) -> list[Any] | None:
+    """``verified`` as a list (one mapping is a list of one); ``None`` when it is neither."""
+    value = meta.get("verified")
+    if isinstance(value, dict):
+        return [value]
+    return value if isinstance(value, list) else None
+
+
+@dataclass(frozen=True)
+class Reference:
+    """One reference page: its path and its frontmatter."""
+
+    path: Path
+    meta: dict[str, Any]
+
+    @property
+    def status(self) -> str:
+        """The page's status; absent (or not text) reads as ``stable``."""
+        status = self.meta.get("status")
+        return status if isinstance(status, str) else "stable"
+
+    @property
+    def trust_tier(self) -> str:
+        """OKF 0.3 trust tier: ``human-reviewed``, ``machine-confirmed`` or ``unverified``.
+
+        Only a ``verified`` entry with an actor and an ``at`` no earlier than
+        ``generated.at`` counts.
+        """
+        generated = self.meta.get("generated")
+        since = as_instant(generated.get("at")) if isinstance(generated, dict) else None
+        current = [
+            entry["by"]
+            for entry in _verified(self.meta) or []
+            if isinstance(entry, dict)
+            and _is_actor(entry.get("by"))
+            and since is not None
+            and (at := as_instant(entry.get("at"))) is not None
+            and at >= since
+        ]
+        if any(by.startswith("human:") for by in current):
+            return "human-reviewed"
+        return "machine-confirmed" if current else "unverified"
+
+
+def _check_keys(meta: dict[str, Any]) -> list[str]:
+    problems = [
+        f"missing frontmatter key `{key}`" for key in REQUIRED_KEYS if meta.get(key) is None
+    ]
+    if meta.get("type") not in (None, REFERENCE_TYPE):
+        problems.append(f"`type` must be {REFERENCE_TYPE!r}, got {meta['type']!r}")
+    problems += [
+        f"`{key}` must be text that is not blank"
+        for key in TEXT_KEYS
+        if meta.get(key) is not None and not (isinstance(meta[key], str) and meta[key].strip())
+    ]
+    if meta.get("stale_after") is not None and as_instant(meta["stale_after"]) is None:
+        problems.append(
+            "`stale_after` must be a date (YYYY-MM-DD) or a date-time with an offset, "
+            f"got {meta['stale_after']!r}"
+        )
+    return problems
+
+
+def _check_actor_entry(label: str, entry: object) -> list[str]:
+    if not isinstance(entry, dict):
+        return [f"`{label}` must be a mapping with `by` and `at`"]
+    problems = []
+    if not _is_actor(entry.get("by")):
+        problems.append(
+            f"`{label}.by` must be an OKF actor (<scheme>:<id> or <producer>/<version>), "
+            f"got {entry.get('by')!r}"
+        )
+    if as_instant(entry.get("at")) is None:
+        problems.append(
+            f"`{label}.at` must be a date (YYYY-MM-DD) or a date-time with an offset, "
+            f"got {entry.get('at')!r}"
+        )
+    return problems
+
+
+def _check_trust(meta: dict[str, Any]) -> list[str]:
+    problems = []
+    if meta.get("generated") is not None:
+        problems += _check_actor_entry("generated", meta["generated"])
+    if meta.get("verified") is None:
+        return problems
+    entries = _verified(meta)
+    if entries is None:
+        return [*problems, "`verified` must be a list of `{by, at}` mappings, or one such mapping"]
+    for i, entry in enumerate(entries):
+        problems += _check_actor_entry(f"verified[{i}]", entry)
+    return problems
+
+
+def _check_status(ref: Reference, pages: frozenset[str]) -> list[str]:
+    status = ref.meta.get("status")
+    if status is not None and status not in STATUSES:
+        return [f"`status` must be one of {', '.join(STATUSES)}, got {status!r}"]
+    target = ref.meta.get("superseded_by")
+    if target is None:
+        if status == "deprecated":
+            return ["`status: deprecated` needs `superseded_by`, the page that replaces it"]
+        return []
+    if not isinstance(target, str) or target == ref.path.name or target not in pages:
+        return [
+            f"`superseded_by` must be the file name of another page in the bundle, got {target!r}"
+        ]
+    if status != "deprecated":
+        return ["`superseded_by` needs `status: deprecated`"]
+    return []
+
+
+def _check_sources(meta: dict[str, Any]) -> list[str]:
+    sources = meta.get("sources")
+    if sources is None:
+        return []  # reported as a missing key
+    if not isinstance(sources, list) or not sources:
+        return ["`sources` must be a non-empty list"]
+    problems = []
+    ids: set[str] = set()
+    for i, entry in enumerate(sources):
+        if not isinstance(entry, dict):
+            problems.append(f"sources[{i}] must be a mapping with `id`, `resource` and `accessed`")
+            continue
+        sid = entry.get("id")
+        if not (isinstance(sid, str) and sid.strip()):
+            problems.append(f"sources[{i}] has no `id`")
+        elif sid in ids:
+            problems.append(f"sources[{i}] repeats the id {sid!r}")
+        else:
+            ids.add(sid)
+        resource = entry.get("resource")
+        if not (isinstance(resource, str) and resource.strip()):
+            problems.append(f"sources[{i}] has no `resource`")
+        if as_day(entry.get("accessed")) is None:
+            problems.append(f"sources[{i}] needs `accessed` as a date (YYYY-MM-DD)")
+    return problems
+
+
+def findings(ref: Reference, pages: frozenset[str]) -> list[str]:
+    """What is wrong with one page's frontmatter, each line prefixed with its path.
+
+    ``pages`` holds the file names of the bundle's pages, which
+    ``superseded_by`` may name.
+    """
+    problems = _check_keys(ref.meta)
+    problems += _check_trust(ref.meta)
+    problems += _check_status(ref, pages)
+    problems += _check_sources(ref.meta)
+    return [f"{ref.path}: {problem}" for problem in problems]
+
+
+def bundle_findings(root: Path) -> list[str]:
+    """What is wrong with the bundle itself: its directory, ``index.md`` and ``log.md``."""
+    if not root.is_dir():
+        return [f"{root}: no such directory"]
+    problems = []
+    index = root / "index.md"
+    if not index.is_file():
+        problems.append(f"{index}: missing; it declares the bundle's `okf_version`")
+    else:
+        try:
+            declared = read_frontmatter(index.read_text(encoding="utf-8")).get("okf_version")
+        except ValueError as exc:
+            problems.append(f"{index}: {exc}")
+        else:
+            if declared != OKF_VERSION:
+                problems.append(f'{index}: must declare `okf_version: "{OKF_VERSION}"`')
+    log = root / "log.md"
+    if log.is_file():
+        text = _normalise(log.read_text(encoding="utf-8"))
+        for match in _LOG_HEADING_RE.finditer(text):
+            heading = match.group("date").strip()
+            if as_day(heading) is None:
+                problems.append(f"{log}: heading `## {heading}` is not `## YYYY-MM-DD`")
+    return problems
+
+
+def discover(root: Path) -> list[Path]:
+    """The pages: every ``*.md`` directly in ``root`` but ``index.md`` and ``log.md``."""
+    if not root.is_dir():
+        return []
+    return sorted(p for p in root.glob("*.md") if p.name not in BUNDLE_FILES)
+
+
+def load(path: Path) -> Reference:
+    """Read one page.
+
+    Raises:
+        ValueError: when its frontmatter cannot be read as a mapping.
+    """
+    return Reference(path=path, meta=read_frontmatter(path.read_text(encoding="utf-8")))
+
+
+def expiry(ref: Reference, today: dt.date) -> str | None:
+    """Why the page is due for re-research, or ``None``.
+
+    A page is stale from the UTC day its ``stale_after`` falls in. A
+    deprecated page is never stale.
+    """
+    stale_after = as_instant(ref.meta.get("stale_after"))
+    if ref.status == "deprecated" or stale_after is None:
+        return None
+    stale_day = stale_after.astimezone(dt.UTC).date()
+    return f"stale since {stale_day.isoformat()} (`stale_after`)" if today >= stale_day else None
+
+
+def summary_line(ref: Reference, today: dt.date) -> str:
+    """One line for the page: status, trust tier, dates, and why it is stale."""
+    generated = ref.meta.get("generated")
+    at = generated.get("at") if isinstance(generated, dict) else None
+    line = (
+        f"{ref.path}: status={ref.status} trust={ref.trust_tier} "
+        f"generated={at} stale_after={ref.meta.get('stale_after')}"
+    )
+    reason = expiry(ref, today)
+    return f"{line}  <- RE-RESEARCH: {reason}" if reason else line
+
+
+def main(argv: list[str] | None = None, today: dt.date | None = None) -> int:
+    """Check the bundle and its pages; see the module docstring.
+
+    ``today`` defaults to the current UTC date.
+    """
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
+    parser.add_argument(
+        "--root", type=Path, default=DEFAULT_ROOT, help=f"the bundle (default: {DEFAULT_ROOT})"
+    )
+    parser.add_argument(
+        "--strict", action="store_true", help="also fail on a page whose stale_after has come"
+    )
+    parser.add_argument("--quiet", action="store_true", help="print findings only, no summary")
+    args = parser.parse_args(argv)
+    today = today or dt.datetime.now(dt.UTC).date()
+
+    problems = bundle_findings(args.root)
+    paths = discover(args.root)
+    pages = frozenset(path.name for path in paths)
+    for path in paths:
+        try:
+            ref = load(path)
+        except ValueError as exc:
+            problems.append(f"{path}: {exc}")
+            continue
+        problems += findings(ref, pages)
+        reason = expiry(ref, today)
+        if args.strict and reason:
+            problems.append(f"{path}: {reason}")
+        if not args.quiet:
+            print(summary_line(ref, today))  # noqa: T201 - the report is the output
+    for problem in problems:
+        print(problem, file=sys.stderr)  # noqa: T201 - the report is the output
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

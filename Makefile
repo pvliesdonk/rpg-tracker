@@ -86,5 +86,10 @@ build-client: ## Build the client and check that it is a single-page build
 	@# The page that answers every path the build does not know.
 	test -f client/build/200.html
 
+.PHONY: references
+references: ## Check the reference pages and their bundle in docs/design/reference/
+	@# A page whose stale_after has come is marked RE-RESEARCH; it fails only with --strict.
+	uv run python -m scripts.check_references
+
 .PHONY: check
-check: lint types coverage build-client ## Run every gate
+check: lint types coverage build-client references ## Run every gate
