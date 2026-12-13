@@ -1,0 +1,71 @@
+# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+# SPDX-License-Identifier: MIT
+
+[project]
+name = "rpg-tracker"
+version = "0.0.0"
+description = "A self-hosted, shared notebook for a tabletop roleplaying group"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Peter van Liesdonk" }]
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi>=0.168.0",
+    "uvicorn>=0.56.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+# The test-practice plugin asset is copied unchanged and keeps its own style.
+extend-exclude = ["tests/support"]
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    "COM812", # conflicts with the formatter, which owns trailing commas
+    "D203",   # contradicts D211 (no blank line before a class docstring)
+    "D213",   # contradicts D212 (summary on the first docstring line)
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.flake8-copyright]
+notice-rgx = "SPDX-FileCopyrightText: \\d{4} "
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-args = 5
+max-branches = 12
+max-returns = 6
+max-statements = 50
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = [
+    "S101",    # assert is how pytest asserts
+    "PLR2004", # expected values are literals
+    "D103",    # a test's name is its documentation
+]
+
+[tool.mypy]
+strict = true
+files = ["src"]
+
+[dependency-groups]
+dev = [
+    "diff-cover>=12.0.0",
+    "httpx2>=2.18.1",
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "pytest-randomly>=5.1.0",
+    "pytest-timeout>=2.4.0",
+    "ruff>=0.17.7",
+]
