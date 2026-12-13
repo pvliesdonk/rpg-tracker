@@ -14,7 +14,9 @@
 #
 # Triggers: a push to main that touches the files, this workflow or the check
 # script applies, checks and probes; workflow_dispatch does the same on
-# demand; the schedule only checks.
+# demand; the schedule only checks. Every job reads the files on main: a
+# manual run started on another branch does nothing, so unreviewed rules are
+# never applied with the admin token.
 #
 # Auth: the settings and the rulesets need `administration: write`, which
 # GITHUB_TOKEN cannot be given, so apply and check use RELEASE_TOKEN, a
@@ -45,7 +47,7 @@ permissions:
 jobs:
   apply:
     name: Apply settings and rulesets
-    if: ${{ github.event_name != 'schedule' }}
+    if: ${{ github.event_name != 'schedule' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -93,7 +95,9 @@ jobs:
     name: Check live protection against the files
     needs: apply
     # Also on the schedule, where apply is skipped; never after a failed apply.
-    if: ${{ !cancelled() && (needs.apply.result == 'success' || needs.apply.result == 'skipped') }}
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main' &&
+      (needs.apply.result == 'success' || needs.apply.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -116,18 +120,20 @@ jobs:
             gh api "repos/${REPO}/rulesets/${id}"
           done | jq -s . > "${RUNNER_TEMP}/live-rulesets.json"
 
-      # The script uses the standard library only, so the runner's Python
-      # serves and nothing is installed.
+      # The script uses the standard library only, but the Python of
+      # .python-version: the runner's own is older. --no-project installs
+      # none of the project's dependencies.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
       - name: Compare them with the files
         run: |
-          python3 -m scripts.check_protection \
+          uv run --no-project python -m scripts.check_protection \
             --live-settings "${RUNNER_TEMP}/live-settings.json" \
             --live-rulesets "${RUNNER_TEMP}/live-rulesets.json"
 
   probe:
     name: See a direct push to main refused
     needs: check
-    if: ${{ github.event_name != 'schedule' }}
+    if: ${{ github.event_name != 'schedule' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # The one job that may write, and only to try a push the rules must
