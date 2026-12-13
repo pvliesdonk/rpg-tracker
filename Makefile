@@ -17,14 +17,17 @@
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 18
 
-.PHONY: install install-server install-client
-install: install-server install-client ## Install the locked dependencies of both sides
+.PHONY: install install-server install-client install-hooks
+install: install-server install-client install-hooks ## Install both sides' locked dependencies and the git hooks
 install-server: ## Install the server's locked dependencies
 	uv sync --locked
 install-client: ## Install the client's locked dependencies
 	cd client && npm ci
 	@# For an editor: the gates below generate these files themselves.
 	cd client && npm run generate
+install-hooks: install-server ## Install the git hooks of lefthook.yml (CI does not)
+	@# Writes to the hooks directory every worktree of this clone shares.
+	uv run lefthook install
 
 .PHONY: lint lint-server lint-client
 lint: lint-server lint-client ## Lint and check formatting on both sides
