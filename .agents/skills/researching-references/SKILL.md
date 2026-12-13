@@ -113,10 +113,10 @@ possible. Each carries a marker that says how you know:
 
 | Marker | Checked | Practice |
 | --- | --- | --- |
-| `[source: id]` | `id` is the `id` of an entry in the page's `sources`. | Read in that source on its `accessed` date. Quote or paraphrase closely, and give the section. |
+| `[source: id]` | `id` is the `id` of an entry in the page's `sources`; a bare `[source]` is a finding. | Read in that source on its `accessed` date. Quote or paraphrase closely, and give the section. |
 | `[observed: how]` | `how` is not empty; a bare `[observed]` is a finding. | The documentation was silent or vague, so you reproduced the behaviour: name the fixture, script or command, and the version you saw it on. |
 | `[unverified]`, `[unverified: why]` | Recognised; nothing to check. | From memory or a secondary source, not confirmed. Allowed, but a debt the next reader must see: say what would verify it. |
-| `[pins: tests/<path>/test_<file>.py::test_<name>]` | Names a function `test_*` defined at the top level of a `test_*.py` file under `tests/`, and that function exists. Separate several pins with commas. Anything else is a finding: a test method in a class (`TestX::test_y`), a file not named `test_*.py`, a file outside `tests/`, a file that does not exist or cannot be read, and a client (Vitest) test, whose pins come with #98. | A test in this repository asserts that the project honours the claim. |
+| `[pins: tests/<path>/test_<file>.py::test_<name>]` | Names a function `test_*` defined at the top level of a `test_*.py` file under `tests/`, and that function exists. Separate several pins with commas. A bare `[pins]` is a finding, and so is anything else is a finding: a test method in a class (`TestX::test_y`), a file not named `test_*.py`, a file outside `tests/`, a file that does not exist or cannot be read, and a client (Vitest) test, whose pins come with #98. | A test in this repository asserts that the project honours the claim. |
 
 **Checked**, about where markers are read: the body is parsed as CommonMark,
 and markers are looked for only in its runs of plain text. So these are not
@@ -130,8 +130,9 @@ read, and get no finding:
   is read: in `[see [source: x]](url)` the marker counts;
 - a marker that emphasis, a link, a code span or a line break splits, such as
   ``[observed: `make references` run]``, because it no longer sits in one run
-  of text (#104). Text in angle brackets, such as `<id>`, reads as an HTML
-  tag and splits a marker too. Keep each marker on one line, and write no
+  of text (#104). A `<word>` that is a valid tag name, such as `<id>`, reads
+  as an inline HTML tag and splits a marker too; an autolink's URL
+  (`<https://...>`) is read as text. Keep each marker on one line, and write no
   markup inside it.
 
 Write examples of markers in code spans, as this skill does, so that they are
@@ -142,6 +143,9 @@ not read.
 - That every claim carries a marker, or that a page has any claim at all.
   Practice: every claim does.
 - Whether a pinned test is skipped. Practice: pin only a test that runs.
+- Placeholders left in text: any non-blank `title`, `description`,
+  `subject_version`, `valid_for` or source `id`, `title` and `resource`
+  passes, and so does the body. Practice: fill in every `<...>`.
 
 Practice: a claim the code depends on gets a pin. If no test exists, write
 one in the same change, or mark the claim `[unverified: why]`.
@@ -199,9 +203,9 @@ report them.
 
 ## Maintaining references
 
-- **Checked:** `make references` prints one summary line per page (status,
-  trust tier, `generated.at`, `stale_after`) and exits non-zero on any
-  finding, one line each. A page is stale from the UTC day its `stale_after`
+- **Checked:** `make references` prints one summary line per page whose
+  frontmatter can be read (status, trust tier, `generated.at`,
+  `stale_after`) and exits non-zero on any finding, one line each. A page is stale from the UTC day its `stale_after`
   falls in, unless it is `deprecated`. A stale page is marked `RE-RESEARCH`
   in its summary line and does not fail the run, so a page expiring never
   turns the build red on a day nobody changed anything;
