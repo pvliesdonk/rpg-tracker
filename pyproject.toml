@@ -12,6 +12,7 @@ authors = [{ name = "Peter van Liesdonk" }]
 requires-python = ">=3.14"
 dependencies = [
     "fastapi>=0.168.0",
+    "pydantic>=2.14.4",
     "uvicorn>=0.56.0",
 ]
 
@@ -62,10 +63,13 @@ max-statements = 50
 
 [tool.mypy]
 strict = true
-files = ["src", "scripts", "tests", "conftest.py"]
+# The whole repository, so a new Python file anywhere is checked without
+# being listed here. mypy skips directories whose name starts with a dot.
+files = ["."]
 
 [dependency-groups]
 dev = [
+    "anyio>=4.16.0",
     "diff-cover>=12.0.0",
     "httpx2>=2.18.1",
     "mypy>=2.4.1",
@@ -74,6 +78,7 @@ dev = [
     "pytest-randomly>=5.1.0",
     "pytest-timeout>=2.4.0",
     "ruff>=0.17.7",
+    "starlette>=1.10.0",
 ]
 
 [tool.pytest]
