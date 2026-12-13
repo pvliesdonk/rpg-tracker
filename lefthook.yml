@@ -12,6 +12,11 @@
 # pre-push: a recorded self-review of the tip of every branch the push sends
 # (scripts/check_self_review.py, the self-reviewing skill).
 #
+# When the hook cannot find lefthook (no `lefthook` on PATH, the environment
+# `make install-hooks` ran in deleted, and `uv run lefthook` failing), it
+# prints "Can't find lefthook in PATH" and lets the commit or push through.
+# That is deliberate: a branch from before this file then still pushes.
+#
 # Skip one check for one git command by its name or tag, for example
 # `LEFTHOOK_EXCLUDE=self-review git push`; the self-reviewing skill says when
 # that is right.

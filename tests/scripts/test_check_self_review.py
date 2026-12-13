@@ -32,6 +32,11 @@ def test_report_whose_heading_names_head_is_accepted() -> None:
 
 
 @pytest.mark.small
+def test_report_saved_with_windows_line_endings_is_accepted() -> None:
+    assert heading_problem(f"## Self-review abcdef0..{HEAD[:7]}\r\n", HEAD) is None
+
+
+@pytest.mark.small
 def test_report_without_the_heading_is_refused() -> None:
     problem = heading_problem("Looks good to me.\n", HEAD)
     assert problem is not None
@@ -71,8 +76,9 @@ def test_deleting_a_branch_needs_no_review() -> None:
 
 
 @pytest.mark.small
-def test_pushing_a_tag_needs_no_review() -> None:
-    assert pushed_commits(line(HEAD, "refs/tags/v1.0.0")) == []
+@pytest.mark.parametrize("remote_ref", ["refs/tags/v1.0.0", "refs/notes/commits"])
+def test_pushing_a_ref_that_is_not_a_branch_needs_no_review(remote_ref: str) -> None:
+    assert pushed_commits(line(HEAD, remote_ref)) == []
 
 
 @pytest.mark.small

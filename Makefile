@@ -25,7 +25,7 @@ install-client: ## Install the client's locked dependencies
 	cd client && npm ci
 	@# For an editor: the gates below generate these files themselves.
 	cd client && npm run generate
-install-hooks: install-server ## Install the git hooks of lefthook.yml (CI does not)
+install-hooks: install-server ## Install the git hooks of lefthook.yml (not run in CI)
 	@# Writes to the hooks directory every worktree of this clone shares.
 	uv run lefthook install
 

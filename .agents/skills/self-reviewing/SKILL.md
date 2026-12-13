@@ -237,8 +237,9 @@ the report as a comment on the pull request.
 ## Pushing without a record
 
 `make install` installs the hook. It checks the tip of every branch a push
-sends (a `gh stack push` sends several), and lets deleted branches and tags
-through. Skip it only by name, for one push:
+sends (a `gh stack push` sends several), and lets deleted branches and refs
+that are not branches (tags, notes) through. When it cannot find lefthook at
+all, it says so and lets the push through (`lefthook.yml`). Skip it only by name, for one push:
 
 ```bash
 LEFTHOOK_EXCLUDE=self-review git push

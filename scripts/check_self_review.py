@@ -15,7 +15,8 @@ every worktree of the clone.
 
 The hook reads the lines git gives a pre-push hook on stdin, one per ref, and
 checks every one: a ``gh stack push`` that sends several branches at once has
-each of them checked. A deleted ref and a tag pass.
+each of them checked. A deleted branch, and a ref that is not a branch (a
+tag, a note), pass.
 
 Usage::
 
@@ -33,7 +34,7 @@ from typing import TextIO
 SKIP_HINT = "LEFTHOOK_EXCLUDE=self-review git push"
 # A heading such as "## Self-review 1a2b3c4..5d6e7f8": the range reviewed.
 _HEADING = re.compile(
-    r"^## Self-review (?P<base>[0-9a-f]{7,64})\.\.(?P<head>[0-9a-f]{7,64})[ \t]*$",
+    r"^## Self-review (?P<base>[0-9a-f]{7,64})\.\.(?P<head>[0-9a-f]{7,64})[ \t\r]*$",
     re.MULTILINE,
 )
 _SHA = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
@@ -62,7 +63,8 @@ def pushed_commits(pre_push_input: str) -> list[tuple[str, str]]:
 
     ``pre_push_input`` is what git writes to a pre-push hook's stdin: one
     line per ref, ``<local ref> <local sha> <remote ref> <remote sha>``.
-    A deleted ref (local sha all zeros) and a tag need none.
+    A deleted ref (local sha all zeros) and a ref that is not a branch need
+    none.
 
     Raises:
         ValueError: a line is not in that form.
@@ -75,7 +77,7 @@ def pushed_commits(pre_push_input: str) -> list[tuple[str, str]]:
             message = f"not a pre-push line: {line!r}"
             raise ValueError(message)
         _, local_sha, remote_ref, _ = fields
-        if _ZERO.fullmatch(local_sha) or remote_ref.startswith("refs/tags/"):
+        if _ZERO.fullmatch(local_sha) or not remote_ref.startswith("refs/heads/"):
             continue
         commits.append((remote_ref, local_sha))
     return commits
