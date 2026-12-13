@@ -443,7 +443,7 @@ def _check_pin(pin: str, repo_root: Path) -> str | None:
     if not path.exists():
         return f"`[pins: {pin}]` names {match['file']}, which does not exist"
     try:
-        source = read_text(path)
+        source = read_text(path).removeprefix("\ufeff")
     except ValueError as exc:
         return f"`[pins: {pin}]` names {match['file']}: {exc}"
     if not defines(source, match["name"]):

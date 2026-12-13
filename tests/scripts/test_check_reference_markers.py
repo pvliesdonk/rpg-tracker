@@ -188,6 +188,12 @@ def test_a_pin_to_an_undefined_test_is_a_finding(repo: Path) -> None:
 
 
 @pytest.mark.medium
+def test_a_pinned_file_with_a_byte_order_mark_is_read(repo: Path) -> None:
+    (repo / "tests" / "test_a.py").write_text("\ufeffdef test_a():\n    pass\n", encoding="utf-8")
+    assert problems(f"[pins: {PIN}]", repo) == []
+
+
+@pytest.mark.medium
 def test_a_pinned_file_that_cannot_be_read_is_a_finding(repo: Path) -> None:
     (repo / "tests" / "test_a.py").write_bytes(b"def test_a(): pass\n\xff\n")
     assert problems(f"[pins: {PIN}]", repo) == [
