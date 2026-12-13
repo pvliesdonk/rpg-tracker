@@ -31,9 +31,11 @@ def problems(body: str, repo_root: Path = Path("/nonexistent")) -> list[str]:
         "Text [source: spec].",
         "Text [source:spec ].",
         "Seen [observed: ran `git log` on git 2.47].",
+        "Seen [observed: `uv run pytest`].",  # a code span inside the argument
         "Guessed [unverified].",
         "Guessed [unverified: from the changelog].",
         "See the [source](https://example.org) and [pins](#pins).",  # links, not markers
+        "See the [source][1].\n\n[source]: https://example.org",  # a reference link
     ],
 )
 def test_a_well_formed_marker_has_no_finding(body: str) -> None:
@@ -69,10 +71,11 @@ def test_a_marker_naming_no_declared_source_is_found_when_sources_is_unusable() 
         "``a ` [source: x]``",  # a span of two backticks holds a single one
         "`one line\n[source: x]`",  # a span continues on the next line of its paragraph
         "```\n[source: x]\n```",
-        "~~~~md\n[source: x]\n~~~\n~~~~",  # closed only by a fence as long
+        "~~~~md\na\n~~~\n[source: x]\n~~~~",  # closed only by a fence as long
         "- item\n\n  ```\n  [source: x]\n  ```",  # a fence indented under a list item
         "```\n[source: x]\n",  # an unclosed fence runs to the end
         "<!-- [source: x] -->",
+        "<!-- [source: x]",  # an unclosed comment runs to the end
     ],
 )
 def test_markers_in_code_and_comments_are_not_read(body: str) -> None:
@@ -87,6 +90,10 @@ def test_markers_in_code_and_comments_are_not_read(body: str) -> None:
         "```\ncode\n```\n[source: x]",
         "`opened\n\n[source: x] `",  # a span ends at a blank line
         "Inline ```code``` [source: x]",  # three backticks inside a line open no fence
+        "<!--\n```\n-->\n[source: x]",  # a fence opens only outside a comment
+        "<!-- a ` b -->\n[source: x] and `c`",  # a span opens only outside a comment
+        "Use \\` then [source: x] and `c`",  # an escaped backtick opens no span
+        "`<!--` [source: x] `-->`",  # a comment opens only outside a code span
     ],
 )
 def test_a_marker_beside_code_is_read(body: str) -> None:

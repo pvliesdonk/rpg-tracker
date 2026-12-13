@@ -39,8 +39,7 @@ For each page, it checks that the frontmatter:
 * has ``sources`` as a non-empty list of mappings, each with a unique ``id``,
   a ``resource`` and an ``accessed`` calendar date.
 
-In each page's body, outside fenced code blocks, code spans and HTML
-comments, it checks the markers:
+In each page's body, it checks the markers:
 
 * ``[source: id]`` names the ``id`` of an entry in ``sources``;
 * ``[observed: how]`` says how the behaviour was seen; a bare ``[observed]``
@@ -52,11 +51,15 @@ comments, it checks the markers:
   under ``tests/``, read from ``--repo-root``. Several pins are separated by
   commas. Whether the test is skipped is not checked.
 
-A marker followed by ``(`` is a link, not a marker. A fenced block opens on a
-line that starts, after any indent, with three or more backticks or tildes,
-and closes at a line of at least as many of the same, or at the end of the
-page. A code span runs from a run of backticks to the next run of the same
-length in its paragraph.
+A marker followed by ``(``, ``[`` or ``:`` is a link or a link definition,
+not a marker. A marker that starts inside a fenced code block, a code span or
+an HTML comment is not read; the body is scanned from the top, and whichever
+of the three opens first runs to its end. A fenced block opens on a line that
+starts, after any indent, with three or more backticks or tildes, and closes
+at a line of at least as many of the same. A fenced block or comment that is
+not closed runs to the end of the page. A code span runs from a run of
+backticks not preceded by a backslash to the next run of the same length in
+its paragraph.
 
 A page whose ``stale_after`` day (in UTC) has come is marked ``RE-RESEARCH``
 in its summary line, and fails the run only with ``--strict``. Without
@@ -101,17 +104,18 @@ STATUSES = ("draft", "stable", "deprecated")
 
 # The closing `---` may end the file, and the block between may be empty.
 _FRONTMATTER_RE = re.compile(r"\A---\n(?:(?P<yaml>.*?)\n)?---(?:\n(?P<body>.*))?\Z", re.DOTALL)
-_MARKER_RE = re.compile(r"\[(?P<kind>source|observed|unverified|pins)(?::(?P<arg>[^\]]*))?\](?!\()")
-_FENCE_RE = re.compile(
+_MARKER_RE = re.compile(
+    r"\[(?P<kind>source|observed|unverified|pins)(?::(?P<arg>[^\]]*))?\](?![(\[:])"
+)
+# Where markers are not read: a fenced block, an HTML comment, or a code span
+# (any text but a blank line between two runs of backticks of the same length).
+_CODE_RE = re.compile(
     r"^[ \t]*(?P<fence>(?P<char>[`~])(?P=char){2,}).*?"
-    r"(?:^[ \t]*(?P=fence)(?P=char)*[ \t]*$|\Z)",
+    r"(?:^[ \t]*(?P=fence)(?P=char)*[ \t]*$|\Z)"
+    r"|<!--.*?(?:-->|\Z)"
+    r"|(?<![`\\])(?P<ticks>`+)(?!`)(?:[^\n]|\n(?![ \t]*\n))+?(?<!`)(?P=ticks)(?!`)",
     re.DOTALL | re.MULTILINE,
 )
-# Any text but a blank line between two runs of backticks of the same length.
-_CODE_SPAN_RE = re.compile(
-    r"(?<!`)(?P<ticks>`+)(?!`)(?:[^\n]|\n(?![ \t]*\n))+?(?<!`)(?P=ticks)(?!`)"
-)
-_HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 _PIN_RE = re.compile(r"(?P<file>tests/(?:[^/\s:]+/)*test_[^/\s:]*\.py)::(?P<name>test_\w*)")
 _LOG_HEADING_RE = re.compile(r"^## (?P<date>.*)$", re.MULTILINE)
 _DAY_RE = re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII)
@@ -418,8 +422,12 @@ def _check_sources(meta: dict[str, Any]) -> list[str]:
 
 def markers(body: str) -> list[tuple[str, str]]:
     """``(kind, argument)`` of each marker in ``body``, outside code and HTML comments."""
-    visible = _HTML_COMMENT_RE.sub("", _CODE_SPAN_RE.sub("", _FENCE_RE.sub("", body)))
-    return [(m["kind"], (m["arg"] or "").strip()) for m in _MARKER_RE.finditer(visible)]
+    hidden = [match.span() for match in _CODE_RE.finditer(body)]
+    return [
+        (m["kind"], (m["arg"] or "").strip())
+        for m in _MARKER_RE.finditer(body)
+        if not any(start <= m.start() < end for start, end in hidden)
+    ]
 
 
 def defines(source: str | bytes, name: str) -> bool:
