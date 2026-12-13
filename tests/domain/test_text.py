@@ -27,6 +27,9 @@ def test_fold_ignores_case_and_accents(text: str, expected: str) -> None:
 
 
 @pytest.mark.small
-@pytest.mark.parametrize("text", ["Éowyn", "Straße", "ﬁre", "℡", "İstanbul", "\u0301"])
+@pytest.mark.parametrize(
+    "text",
+    ["Éowyn", "Straße", "ﬁre", "℡", "İstanbul", "\u0301", "Жар-птица", "12 arrows", ""],
+)
 def test_fold_is_idempotent(text: str) -> None:
     assert fold(fold(text)) == fold(text)

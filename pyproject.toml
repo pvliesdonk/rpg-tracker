@@ -36,7 +36,9 @@ ignore = [
 convention = "google"
 
 [tool.ruff.lint.flake8-copyright]
-notice-rgx = "SPDX-FileCopyrightText: \\d{4} "
+# Both header lines, in this order; any holder, so co-maintainers can sign
+# their own files.
+notice-rgx = "SPDX-FileCopyrightText: \\d{4} .+\\n# SPDX-License-Identifier: MIT"
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10
@@ -53,6 +55,10 @@ max-statements = 50
     "PLR2004", # expected values are literals
     "D103",    # a test's name is its documentation
 ]
+# FastAPI and Pydantic read annotations while the program runs, so a type
+# named only in an annotation must still be imported for real. Following
+# these rules there passes lint and types and breaks the application.
+"src/rpg_tracker/api/**/*.py" = ["TC001", "TC002", "TC003"]
 
 [tool.mypy]
 strict = true
@@ -91,7 +97,9 @@ require_size = true
 
 [tool.coverage.run]
 branch = true
-source = ["src/rpg_tracker", "scripts"]
+# Named as packages, not directories: the report then gives every file its
+# path from the repository root, so two files called __init__.py stay apart.
+source_pkgs = ["rpg_tracker", "scripts"]
 # Relative paths keep coverage.xml usable by tools that run elsewhere.
 relative_files = true
 
@@ -99,6 +107,8 @@ relative_files = true
 # A floor on lines and branches combined. scripts/check_coverage.py holds the
 # separate statement and branch floors.
 fail_under = 90
+# Without this the total is rounded to a whole number first, and 89.5 passes.
+precision = 2
 show_missing = true
 exclude_also = [
     "if TYPE_CHECKING:",
