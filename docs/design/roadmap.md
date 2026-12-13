@@ -108,7 +108,7 @@ Unknowns:
 
 - What the proxy does to a long-lived connection, and what an expired login looks like from the client. Resolved by: Running at home. When that milestone is refined, the feature that first deploys the app becomes a blocker of this milestone's refinement issue.
 - How a device catches up after a gap. Resolved by: [#13](https://github.com/pvliesdonk/rpg-tracker/issues/13), which blocks this milestone's refinement, then by refining it.
-- Live updates held in the server's memory mean one server process. Recorded as a decision in the foundation; not knowing more changes nothing now.
+- Live updates held in the server's memory mean one server process. Recorded as a decision in the foundation ([0003](../decisions/0003-single-server-process.md)); not knowing more changes nothing now.
 
 ### Finding it again
 
