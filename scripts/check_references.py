@@ -12,7 +12,8 @@ For the bundle, this script checks that:
 * the directory exists;
 * ``index.md`` exists and its frontmatter declares ``okf_version: "0.3"``;
 * every line of ``log.md`` that starts with ``## ``, if that file exists, is
-  a date heading (``## YYYY-MM-DD``).
+  a date heading (``## YYYY-MM-DD``). Fenced code blocks are not skipped: a
+  ``## `` line inside one counts too.
 
 For each page, it checks that the frontmatter:
 
@@ -422,7 +423,10 @@ def bundle_findings(root: Path) -> list[str]:
 
 
 def discover(root: Path) -> list[Path]:
-    """The pages: every ``*.md`` entry directly in ``root`` but ``index.md`` and ``log.md``.
+    """The pages: every entry directly in ``root`` whose name ends in ``.md``, in any case.
+
+    ``index.md`` and ``log.md`` are left out. ``Page.MD`` is not skipped:
+    :func:`load` refuses it.
 
     An entry that is no regular file (a directory, a FIFO, a broken link) is
     a page that cannot be read, and so a finding.
@@ -437,16 +441,21 @@ def discover(root: Path) -> list[Path]:
     except OSError as exc:
         msg = f"cannot be listed: {exc.strerror or exc}"
         raise ValueError(msg) from exc
-    return sorted(p for p in entries if p.name.endswith(".md") and p.name not in BUNDLE_FILES)
+    return sorted(
+        p for p in entries if p.name.lower().endswith(".md") and p.name not in BUNDLE_FILES
+    )
 
 
 def load(path: Path) -> Reference:
     """Read one page.
 
     Raises:
-        ValueError: when the file cannot be read, or its frontmatter cannot
-            be read as a mapping.
+        ValueError: when its suffix is not the lowercase ``.md``, the file
+            cannot be read, or its frontmatter cannot be read as a mapping.
     """
+    if not path.name.endswith(".md"):
+        msg = "reference pages use the lowercase `.md` suffix"
+        raise ValueError(msg)
     return Reference(path=path, meta=read_frontmatter(read_text(path)))
 
 

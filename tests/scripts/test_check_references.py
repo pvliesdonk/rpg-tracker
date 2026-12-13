@@ -454,7 +454,11 @@ def test_index_declares_the_okf_version(bundle: Path, index: str | None, finding
 @pytest.mark.medium
 def test_log_headings_are_dates(bundle: Path) -> None:
     log = bundle / "log.md"
-    log.write_text("# Log\r\n\r\n## 2026-12-13\r\n\r\n## December\r\n\r\n### Detail\r\n")
+    log.write_text(
+        "# Log\r\n\r\n## 2026-12-13\r\n\r\n## December\r\n\r\n### Detail\r\n",
+        encoding="utf-8",
+        newline="",
+    )
     assert bundle_findings(bundle) == [f"{log}: heading `## December` is not `## YYYY-MM-DD`"]
 
 
@@ -500,6 +504,17 @@ def test_pages_are_the_md_entries_directly_in_the_root(bundle: Path) -> None:
     (bundle / "sub").mkdir()
     (bundle / "sub" / "nested.md").write_text("not read", encoding="utf-8")
     assert discover(bundle) == [bundle / "page.md"]
+
+
+@pytest.mark.medium
+def test_a_page_suffix_in_another_case_is_a_finding(
+    bundle: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (bundle / "Page.MD").write_text(page_text(meta()), encoding="utf-8")
+    assert main(["--root", str(bundle), "--quiet"]) == 1
+    assert capsys.readouterr().err == (
+        f"{bundle / 'Page.MD'}: reference pages use the lowercase `.md` suffix\n"
+    )
 
 
 @pytest.mark.medium
