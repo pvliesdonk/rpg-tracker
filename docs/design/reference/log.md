@@ -2,6 +2,18 @@
 
 ## 2026-12-13
 
+- New: [SonarQube Cloud analysis from CI](sonarqube-cloud-ci-analysis.md),
+  for #24. Read SonarQube Cloud's pages on JavaScript/TypeScript and Python
+  coverage, the coverage parameters, GitHub Actions, the parameters not
+  settable in the UI, quality gates, pull-request analysis and the
+  JavaScript language page; observed the scan in CI on pull request #83,
+  with a passing gate, a gate failed on purpose, and a run without the
+  token. The refute pass re-read each sourced claim in the pages' Markdown;
+  two claims were narrowed to what the pages say, and two that no page or
+  run settles are marked unverified. After review, the job fails on a
+  missing token unless the pull request comes from a fork; both paths were
+  observed, the fork one with the fork test forced (#90). Next review:
+  2027-06-13.
 - New: [OpenSSF Best Practices badge criteria](openssf-best-practices-criteria.md),
   for #31, carried over from the research for PR #73: the passing, silver
   and gold criteria pages, the all-levels page and the criteria discussion

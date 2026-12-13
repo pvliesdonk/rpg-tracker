@@ -237,7 +237,7 @@ One job named `CI Success` depends on all of them and is the only check the bran
 
 - Project key `pvliesdonk_rpg-tracker`; analysis runs from CI, with automatic analysis off.
 - Coverage from both languages reaches the scan; the token lives in a job separate from the one that ran the tests.
-- A failed quality gate fails the job **[check first]**. Where the token is absent (a fork), the scan is skipped with a notice.
+- A failed quality gate fails the job: the scanner waits for the gate (`sonar.qualitygate.wait`) and exits non-zero when it fails, as `docs/design/reference/sonarqube-cloud-ci-analysis.md` records. Where the token is absent (a fork), the scan is skipped with a notice.
 - Agents read the gate and its issues through the SonarQube tools before calling a review round complete.
 
 ### Local

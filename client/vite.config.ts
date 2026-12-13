@@ -66,8 +66,15 @@ export default defineConfig({
 			// leaves out the test files, the setup files and this file.
 			exclude: ['src/lib/paraglide/**', '**/*.d.ts', 'tests/support/fixtures/**'],
 			// File names from the repository root (client/src/...), which is how
-			// the changed-line check at the root looks them up.
-			reporter: ['text', ['cobertura', { projectRoot: '..' }]],
+			// the changed-line check and SonarQube Cloud, both run at the root,
+			// look them up.
+			reporter: [
+				'text',
+				['cobertura', { projectRoot: '..' }],
+				// For SonarQube Cloud, whose JavaScript analyzer reads LCOV, not
+				// Cobertura (docs/design/reference/sonarqube-cloud-ci-analysis.md).
+				['lcovonly', { projectRoot: '..' }]
+			],
 			reportsDirectory: './coverage',
 			// Two floors, each on its own.
 			thresholds: { statements: 90, branches: 80 }
