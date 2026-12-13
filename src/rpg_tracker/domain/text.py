@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: MIT
 """Text rules shared by matching, searching and sorting."""
 
-import os
 import unicodedata
 
 
