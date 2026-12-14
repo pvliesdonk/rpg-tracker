@@ -67,7 +67,7 @@ sees — never "since my last push".
    Past 400, report an `important/verified` finding on the range itself;
    its justification says why the change is still one behaviour. Past
    1,000, report a `blocker/verified` finding instead. Its fix is the
-   re-plan that section names, not a review of the whole; the one
+   re-plan `AGENTS.md` names, not a review of the whole; the one
    justification is a mechanical edit repeated across files.
 
    If either value is empty, or the stat output does not look like the
@@ -244,7 +244,7 @@ record the review of the commit you will push, by piping the report into
 record nothing; the human decides. The pre-push hook refuses a push of any
 other commit, so review and record again after every later commit.
 
-Then push, with the report where the project expects it. The post-push
+Then push, and post the report as a comment on the pull request. The post-push
 reviewers — human or hosted — see a diff that has already answered its
 own first round.
 
