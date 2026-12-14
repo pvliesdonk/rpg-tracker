@@ -1,0 +1,53 @@
+# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+# SPDX-License-Identifier: MIT
+
+# CodeQL's security queries over the server (Python), the client
+# (JavaScript and TypeScript) and the workflows (GitHub Actions). Findings
+# go to the repository's code scanning; the run itself fails only when the
+# analysis breaks.
+name: CodeQL
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # Weekly, so that new queries meet code that has not changed.
+  schedule:
+    - cron: "23 4 * * 1"
+
+# As in ci.yml: a new push to a pull request replaces its run; a run on
+# main is never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # Upload results to code scanning.
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        # None of the three needs a build: CodeQL reads the source.
+        language: [python, javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3  # v4.39.6
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+          config-file: .github/codeql/codeql-config.yml
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3  # v4.39.6
+        with:
+          category: /language:${{ matrix.language }}

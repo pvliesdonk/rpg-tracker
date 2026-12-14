@@ -50,7 +50,7 @@ For Claude's review of a pull request (`.github/workflows/claude-code-review.yml
 
 ## Testing
 
-- Fast run: `make test` (both sides; `make test-server`, `make test-client`). Full run: `make check` (lint, types, tests, coverage floors, client build).
+- Fast run: `make test` (both sides; `make test-server`, `make test-client`). Full run: `make check` (lint, types, tests, coverage floors, client build). CI also runs `make audit` (dependency audits, both sides) and `make secrets` (secret scan of the commits not on `origin/main`, or on the local `main` when `origin/main` has not been fetched; needs Docker), which `make check` leaves out.
 - Sizes: `small`, `medium`, `large`. Every test carries exactly one.
   - Server: pytest marks (strict markers, `require_size` on). `tests/support/size_guard.py` fails a `small` test that sleeps or starts a subprocess, thread or network socket.
   - Client: Vitest tags, `{ tags: ['small'] }` on a test or a `describe`. A test with no size, two sizes or an unknown tag fails the run (#56: as an unhandled error, not as a failed file). `client/tests/support/small-guard.ts` fails a `small` test that waits on a real timer or starts a subprocess, thread or network socket; a local pipe passes, and so does a test double: fake timers, a spy, a stubbed global.

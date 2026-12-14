@@ -1,8 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
 
-# Runs the gates of `make check` on every pull request and on main, one job
-# per gate and side (server, client), and reports them through one job:
+# Runs the gates of `make check`, and the dependency audits and the secret
+# scan, which `make check` leaves out (they need the network and Docker), on
+# every pull request and on main, one job per gate and side (server,
+# client), and reports them through one job:
 # CI Success. Branch rules require only that job, so adding a gate never
 # means editing the rules. One more gate, pr-title, checks a pull request's
 # title: it runs only on pull requests and is not part of `make check`.
@@ -288,6 +290,61 @@ jobs:
           export PR_TITLE
           make pr-title
 
+  audit-server:
+    name: Dependency audit (server)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - run: make audit-server
+
+  audit-client:
+    name: Dependency audit (client)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      # npm audit reads the lockfile; nothing is installed.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version-file: client/.node-version
+      - run: make audit-client
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          # The scan reads the commits of the range, not only the last one.
+          fetch-depth: 0
+          persist-credentials: false
+      # A pull request: its commits that the base does not have. A push: the
+      # commits it added; or all history when there is no earlier commit, or
+      # when a force push left the earlier commit out of the clone.
+      - name: Scan the new commits
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            range="${PR_BASE}..${PR_HEAD}"
+          elif [ -z "${BEFORE//0/}" ] || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            range="$GITHUB_SHA"
+          else
+            range="${BEFORE}..${GITHUB_SHA}"
+          fi
+          echo "Scanning $range"
+          make secrets SECRETS_RANGE="$range"
+
   ci-success:
     name: CI Success
     # The one check the branch rules require. It runs whatever happened
@@ -309,6 +366,9 @@ jobs:
       - references
       - sonar
       - pr-title
+      - audit-server
+      - audit-client
+      - secrets
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
