@@ -217,7 +217,7 @@ Coverage: <"full", or what was skipped and why>
 
 - `path/file.py:42`: blocker/verified. <One sentence: the defect.>
   Evidence: "<verbatim quote>" (<its source and place>).
-  Fix: <the change>. [Resolved in <sha> | Justified: <one sentence>]
+  Fix: <the change>. [Resolved in <sha> | Argued in the description]
 ```
 
 A clean review still states the range, the charters and the coverage, never a
@@ -226,9 +226,12 @@ like every post an agent makes (`CONTRIBUTING.md`, #34).
 
 ## Converge, then record
 
-1. Fix each blocker and important, or justify it: one honest sentence in the
-   pull request's description, to the owner, saying why the code is right as
-   it stands. An item you leave for later gets an issue first (`AGENTS.md`).
+1. Fix each blocker and important, or justify it: name the finding under
+   "What this pull request deliberately does not do" in the pull request's
+   description and argue there why the code is right as it stands, for the
+   second reviewer who reads it. A bare "justified" is no justification, and
+   a finding whose argument does not convince that reviewer stands. An item
+   you leave for later gets an issue first (`AGENTS.md`).
 2. Check each fix with the command that confirmed its finding. Walk a charter
    again in full only when the fixes reshaped the diff.
 3. If a second round of fixes still brings new blockers or importants, stop

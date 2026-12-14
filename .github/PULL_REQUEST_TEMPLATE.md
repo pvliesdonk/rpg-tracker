@@ -19,7 +19,10 @@ one that appears to have found nothing. List every item this change leaves
 out (a review finding, a follow-up, a known gap), each with the number of the
 issue that tracks it, filed in the milestone it belongs to before this pull
 request was opened. An item without an issue number counts as skipped.
-Write "Nothing." when nothing is left out.
+A review finding you leave unfixed because the code is right as it stands
+needs no issue: name it here and argue why, so that a second reviewer can
+weigh the argument. A bare "justified" is no argument, and a finding the
+argument does not settle stands. Write "Nothing." when nothing is left out.
 -->
 
 - The item: #N
@@ -46,8 +49,8 @@ section otherwise.
 
 - [ ] The `self-reviewing` skill ran on the whole diff before this pull
       request was opened and before each later push, and every finding is
-      fixed, tracked in an issue listed above, or justified in this
-      description as the skill describes.
+      fixed, tracked in an issue listed above, or argued above under
+      "What this pull request deliberately does not do".
 
 ## Docs impact
 
