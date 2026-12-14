@@ -25,8 +25,7 @@ found nothing.
      Small bugs and enhancements may leave this section empty.
      If the complete PR body would exceed 65,536 characters, attach the
      spec .md in GitHub's UI and link it here, keeping a decision summary.
-     Attachment is a human step; do not use undocumented upload APIs.
-     Specs and plans under docs/superpowers/ stay local and gitignored. -->
+     Attachment is a human step; do not use undocumented upload APIs. -->
 
 ## Local review
 
@@ -37,7 +36,6 @@ found nothing.
 ## Docs impact
 
 - [ ] `README.md`
-- [ ] `docs/` site pages
 - [ ] `docs/design/`
 - [ ] Inline docstrings
 - [ ] Ported enduring decisions the spec explains but the code and

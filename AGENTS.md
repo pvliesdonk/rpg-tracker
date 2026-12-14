@@ -82,23 +82,22 @@ End every issue, comment, PR description, review summary and inline reply with t
 
 ## Documentation Discipline
 
-Where a page belongs and who owns it is set by `docs/contribute/docs-structure.md`, which the `writing-documentation` skill applies. Before you close an issue or open a PR, update whichever of these the change touches:
+Before you close an issue or open a PR, update whichever of these the change touches:
 
 - `docs/design/`: every new feature, changed behaviour and architectural decision.
 - `docs/design/reference/`: dated, sourced references on how external things behave (the `researching-references` skill). Close a bug rooted in an external behaviour with a reference entry, not only a design-doc note; re-research a reference past its `stale_after` date before relying on it.
-- `README.md` and the `docs/` site pages: new or changed tools, resources, prompts, CLI flags, installation methods and deployment options. A new env var or config field follows the `config-contract` skill: the generated configuration reference lists every field, and the README tables carry only the fields tagged `readme`.
-- `CHANGELOG.md`: knope writes each release's version section below the `<!-- version list -->` flag line. Never hand-edit a version section or the flag line. If the project predates the flag, add the flag line once by hand; `tests/test_release_flow_contract.py` fails with the exact line until it is present.
+- `README.md`: new or changed installation methods and deployment options.
 - Docstrings: every new or changed public function gets an accurate Google-style docstring.
 
 Code without matching docs is incomplete.
 
 ## Documentation Conventions
 
-Vale lints `docs/` and `README.md` in pre-commit and CI; keep them clean. Internal docs are neither linted nor published; put them in one of these three subtrees and add no other exclusion:
+Put internal docs in one of these three subtrees:
 
 - `docs/design/`: design specs and architecture notes, with `docs/design/reference/` for the external-behaviour references.
 - `docs/decisions/`: architecture decision records.
-- `docs/superpowers/`: agent scratch, gitignored; a feature's approved spec ships in its PR body.
+- `docs/superpowers/`: specs and plans written with an agent, committed.
 
 ## Roadmap
 
