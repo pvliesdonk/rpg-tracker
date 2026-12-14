@@ -50,10 +50,13 @@
   // code needs; an update that fits them changes only the lockfile.
   rangeStrategy: 'update-lockfile',
   semanticCommits: 'enabled',
-  // Every commit carries a sign-off (the sign-off check, #26). The body is
-  // built from the author, so the two cannot differ.
-  gitAuthor: 'Renovate Bot <bot@renovateapp.com>',
-  commitBody: 'Signed-off-by: {{{gitAuthor}}}',
+  // Every commit carries a sign-off (the sign-off check, #26), in the name of
+  // the commit's author. The hosted app commits through GitHub's API, and
+  // GitHub records the app's bot account as the author whatever gitAuthor
+  // says (as on the commit of #131), so gitAuthor is left unset and the
+  // sign-off names that account.
+  // If the app's identity changes, the two differ until this line is changed.
+  commitBody: 'Signed-off-by: renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>',
   // The release Renovate picks for the dependency it updates, from every
   // source (npm, PyPI, action tags and digests, images), is taken three days
   // after it is published: a compromised release is usually withdrawn before
