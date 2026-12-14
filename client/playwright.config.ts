@@ -13,7 +13,7 @@ const PAGE_URL = 'http://127.0.0.1:4790';
 export default defineConfig({
 	testDir: './e2e',
 	// The same bound as every other test, and no retry, which would hide a
-	// flaky test (AGENTS.md, Testing).
+	// flaky test (#55).
 	timeout: 300_000,
 	retries: 0,
 	forbidOnly: !!process.env['CI'],
