@@ -36,7 +36,7 @@ Skills live under `.agents/skills/`; Claude Code reads them through the `.claude
 - `roadmapping` (roadmapping plugin) — when charting, refining or revisiting milestones; before planning work that spans PRs.
 - `researching-references` — when a change depends on how something outside the repo behaves (a standard, a file format, a build tool, a vendor service) and `docs/design/reference/` has no current page for it.
 
-Project-owned skills follow the same shape: a directory under `.agents/skills/` plus a relative symlink in `.claude/skills/`.
+Project-owned skills follow the same shape: a directory under `.agents/skills/` plus a relative symlink in `.claude/skills/`. Project-specific issue and PR conventions go inside the `authoring-issues-prs` skill's `DOMAIN-AUTHORING` block.
 
 ## Hard PR Acceptance Gates
 

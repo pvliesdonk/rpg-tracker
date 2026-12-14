@@ -220,15 +220,15 @@ Coverage: <"full" | what was skipped or unavailable, plainly>
 
 A clean review still states the range, charters, and coverage — never a
 bare "LGTM". Posted to GitHub, the report ends with the attribution footer
-the `authoring-issues-prs` skill names ("Every post"), like any other
+from `AGENTS.md`'s "GitHub Review Types" section, like any other
 agent post. If a charter could not run (no network, no `gh`, a missing
 tool), the review is still valid; the coverage line names the gap so the
 reader knows what this review is not.
 
 ## Converge, then stop
 
-1. Fix each blocker and important, or answer it as the author: step 6 of
-   the `authoring-issues-prs` skill says how.
+1. Fix each blocker and important, or answer it as the author: the gates in
+   `AGENTS.md` say how.
 2. Re-verify what you fixed, narrowly: the check that confirmed the
    finding now confirms the fix. Re-walk affected charters in full only if
    the fixes reshaped the diff.
