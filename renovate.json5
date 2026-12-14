@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// Renovate's settings for this repository. .github/workflows/renovate.yml
-// runs Renovate; `make check-renovate` validates this file.
+// Renovate's settings for this repository. Mend's hosted Renovate app runs
+// Renovate and opens its pull requests as renovate[bot]; `make
+// check-renovate` validates this file.
 //
 // Every non-major update (minor, patch, digest, pin, the lockfile refresh)
 // merges itself through GitHub's auto-merge once CI Success passes, GitHub
@@ -31,15 +32,29 @@
     // The image base. No Dockerfile exists yet (#20); the manager finds it
     // when one does.
     'dockerfile',
+    // RENOVATE_VERSION in the Makefile (customManagers below).
+    'custom.regex',
+  ],
+  customManagers: [
+    {
+      customType: 'regex',
+      description: 'The Renovate release whose validator `make check-renovate` runs.',
+      managerFilePatterns: ['/^Makefile$/'],
+      matchStrings: ['RENOVATE_VERSION := (?<currentValue>\\S+)'],
+      depNameTemplate: 'renovate',
+      datasourceTemplate: 'npm',
+    },
   ],
   // The version ranges in pyproject.toml and package.json state what the
   // code needs; an update that fits them changes only the lockfile.
   rangeStrategy: 'update-lockfile',
   semanticCommits: 'enabled',
-  // Every commit carries a sign-off (the sign-off check, #26). The body is
-  // built from the author, so the two cannot differ.
-  gitAuthor: 'Renovate Bot <bot@renovateapp.com>',
-  commitBody: 'Signed-off-by: {{{gitAuthor}}}',
+  // Every commit carries a sign-off (the sign-off check, #26). The app
+  // commits through GitHub's API, and GitHub records every commit's author as
+  // renovate[bot] whatever gitAuthor says, so the sign-off names that author.
+  // It is a fixed string: a change of the app's identity would part the two
+  // unnoticed (#138).
+  commitBody: 'Signed-off-by: renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>',
   // platformAutomerge stays at its default: Renovate turns on GitHub's
   // auto-merge, which merges as soon as CI Success, the check the branch
   // rules require, passes (allow_auto_merge in
@@ -49,8 +64,7 @@
   // after it is published: a compromised release is usually withdrawn before
   // then, and nobody reads a routine update before it merges. Not covered:
   // an indirect dependency the package manager resolves, and a pin (#115).
-  // A GitHub Action update with no publish date is taken at once (rule
-  // below, #128).
+  // An update with no publish date is not taken at all (#139).
   minimumReleaseAge: '3 days',
   automergeStrategy: 'squash',
   // A refresh of every locked version, direct and indirect. It can take a
@@ -79,13 +93,9 @@
       groupSlug: 'all-minor-patch',
     },
     {
-      description: 'Action updates, renovatebot/github-action and its renovate-version among them, come in a group of their own, so that a failing one does not hold back the other routine updates. A non-major one merges itself like any other.',
+      description: 'Action updates come in a group of their own, so that a failing one does not hold back the other routine updates. A non-major one merges itself like any other.',
       matchManagers: ['github-actions'],
       groupName: 'GitHub Actions',
-      // The registry gives the Renovate image no release date, and without
-      // one minimumReleaseAge would hold its update for ever. Such an update
-      // is taken at once and merges unread: #128.
-      minimumReleaseAgeBehaviour: 'timestamp-optional',
     },
     {
       description: "typescript-eslint's strictTypeChecked preset can add findings in a minor release, so its updates come in a group of their own: a failing one does not hold back the other routine updates.",

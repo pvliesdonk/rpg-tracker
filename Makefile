@@ -175,11 +175,11 @@ secrets: ## Scan the commits in SECRETS_RANGE for secrets (needs Docker)
 	  $(GITLEAKS_IMAGE) git "$(CURDIR)" --redact --no-banner --verbose --log-opts="$(SECRETS_RANGE)"
 
 .PHONY: check-renovate
-# The Renovate release the workflow runs, so that the file is checked by the
-# release that reads it. Renovate keeps that line current.
-RENOVATE_VERSION := $(shell sed -n 's/^ *renovate-version: *\([0-9.]*\).*/\1/p' .github/workflows/renovate.yml)
+# The Renovate release whose validator checks the file. Mend's hosted app
+# runs a release of Mend's choosing; a custom manager in renovate.json5 keeps
+# this line at the latest npm release, three days old.
+RENOVATE_VERSION := 45.32.5
 check-renovate: ## Validate Renovate's settings in renovate.json5
-	@test -n "$(RENOVATE_VERSION)" || { echo "check-renovate: no renovate-version in .github/workflows/renovate.yml" >&2; exit 1; }
 	npx --yes --package renovate@$(RENOVATE_VERSION) -- renovate-config-validator --strict
 
 .PHONY: check
