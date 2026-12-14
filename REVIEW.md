@@ -1,29 +1,27 @@
 # Review instructions
 
 <!-- DOMAIN-REVIEW-START -->
-## Changes to a governed subsystem
+## CI result
 
-For a diff that touches a subsystem listed in `docs/design/north-stars.md`,
-read its north star and classify the diff's choices as the
-`working-under-a-north-star` skill does, then report:
+Read CI's result for the commit you review: the run of the workflow `CI` on
+that commit, the latest one that was not cancelled. Runs of other workflows
+do not count.
 
-- a pull request whose "Governing north star" section names no north star or
-  no passage;
-- a choice that a passage of the north star, or a decision recorded on its
-  reopening issue, rules out, or that leaves the road ahead it sets unclear:
-  a blocker, because the change waits for the north star to be reopened,
-  whatever else the review finds;
-- a choice the north star is silent on that the pull request does not state
-  as "The north star is silent on X; I chose Y because Z".
+## Verdict
 
-A choice the north star does not mention is not a finding when the pull
-request states it; check that the stated reason holds instead.
+Open the report with the commit you reviewed and one of two verdicts:
+
+- `Ready to merge`: that CI run succeeded and the review posted no finding.
+- `Actions required`: followed by the actions as a numbered list, each with
+  its place (`file:line`) and what to do. Every finding posted on a line is
+  an action, and so is a CI run that failed, has not finished or does not
+  exist.
 
 ## Tests
 
-For a diff that adds or changes a test, fixture or conftest under `tests/`,
-report each departure from the `writing-tests` skill as a written-rule
-violation, citing the rule's section: a condition tested above the lowest
+For a diff that adds or changes a test, fixture or conftest under `tests/`
+or `client/`, report each departure from the `writing-tests` skill as a
+written-rule violation, citing the rule's section: a condition tested above the lowest
 level that observes it or repeated at a higher level, a test larger than its
 behaviour needs, another unit's private attributes asserted on or a unit's
 own helpers patched, a fake defined inside one test file, a `time.sleep` or a
@@ -33,9 +31,7 @@ bug fix without a regression test.
 
 ## Don't reproduce CI
 
-CI already enforces the full gate: ruff (lint + format), mypy, the pytest
-matrix, secret scan, Vale prose, and — when enabled — the structural gate. It
-also runs a dependency audit that reports without gating. Do **not** report
+CI (`.github/workflows/ci.yml`) already enforces the full gate. Do **not** report
 findings those checks already cover, and do **not** re-run them. When you need a check's result, read it from CI
 (`gh run view`) instead of running it yourself.
 

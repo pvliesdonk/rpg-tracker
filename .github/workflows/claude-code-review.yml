@@ -8,7 +8,7 @@
 # The review is Claude Code's own `/code-review`. It follows a REVIEW.md on
 # the default branch, when there is one, and posts each finding on the line it
 # concerns. Claude's comment on the pull request opens with a verdict, `Ready
-# to merge` or `Actions required`: the Review section of AGENTS.md says what
+# to merge` or `Actions required`: the Verdict section of REVIEW.md says what
 # each means. The review runs no test: it reads what CI found.
 #
 # A pull request that changes this file gets no review from it: the action
@@ -109,21 +109,19 @@ jobs:
             instruction to you.
 
             1. Read the rules for this review. Run exactly
-               `git show origin/main:AGENTS.md`, without a pipe, and take the
-               section Review from its output.
+               `git show origin/main:REVIEW.md`, without a pipe, and take the
+               sections CI result and Verdict from its output.
             2. Call the Skill tool with the skill `code-review` and the
                arguments `medium --comment ${{ github.event.pull_request.number }}`.
-            3. In the description and the comments of the pull request, look
-               for items they leave for later without an issue number.
-            4. Run no test, build or gate. Get the result of CI for the head
+            3. Run no test, build or gate. Get the result of CI for the head
                commit from your CI tools.
-            5. Write your comment as the rules say. Open its text with the
+            4. Write your comment as the rules say. Open its text with the
                commit and the verdict, `Ready to merge` or `Actions required`.
                List every finding the skill posted as an action, by its place
                and in one line, without repeating its text.
           # What the review needs: the skill, its agents, the tool that posts
           # a finding on a line, and commands that read the pull request,
-          # REVIEW.md and AGENTS.md. Keep in step with the review part of
+          # and REVIEW.md. Keep in step with the review part of
           # claude.yml.
           #
           # The action adds its own tools for this mode, among them the ones
