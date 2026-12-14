@@ -9,7 +9,7 @@ description: >-
 ## The files own the state
 
 - `.github/rulesets/*.json` are the branch rulesets. `protect-main` covers the default branch: a pull request is required (zero approvals), the `CI Success` check must pass (not strict: a pull request need not be up to date with `main` to merge), squash is the only merge method, and force pushes and deletion are refused.
-- `.github/repository-settings.json` holds the merge settings, which are repository settings rather than rules: squash merges only, with the pull request's title and description as the commit message.
+- `.github/repository-settings.json` holds the merge settings, which are repository settings rather than rules: squash merges only, with the pull request's title and description as the commit message, and auto-merge allowed, which Renovate uses (`renovate.json5`).
 - `.github/workflows/protection.yml` applies both with `RELEASE_TOKEN` on a push to `main` that touches them and on `workflow_dispatch`: it PATCHes the settings and upserts each ruleset by name, replacing it whole. It then runs `scripts/check_protection.py`, which fails when the live state differs from the files, and pushes an empty commit to `main` with `GITHUB_TOKEN`, which must be refused with `GH013`. Every Monday it runs the check alone. Its jobs run only on `main`: a manual run started on another branch does nothing. The guard is in the workflow file itself, so a branch that changes it can still reach `RELEASE_TOKEN` (#94).
 
 Never change protection in GitHub's settings: the next apply resets it, and the weekly check fails until then. Change the files. A ruleset with a name no file has is left in place by the apply and reported by the check; delete it by hand or give it a file.
