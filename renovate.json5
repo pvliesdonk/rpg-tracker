@@ -55,14 +55,16 @@
   // GitHub records the app's bot account as the author whatever gitAuthor
   // says (as on the commit of #131), so gitAuthor is left unset and the
   // sign-off names that account.
-  // If the app's identity changes, the two differ until this line is changed.
+  // If the app's identity changes, the two differ until this line is
+  // changed, and nothing notices (#138).
   commitBody: 'Signed-off-by: renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>',
   // The release Renovate picks for the dependency it updates, from every
   // source (npm, PyPI, action tags and digests, images), is taken three days
   // after it is published: a compromised release is usually withdrawn before
   // then, and nobody reads a non-major update before it merges. Not covered:
   // an indirect dependency the package manager resolves, a pin and the
-  // lockfile refresh (#115). An update with no publish date is not taken.
+  // lockfile refresh (#115). An update with no publish date is not taken
+  // (#139).
   minimumReleaseAge: '3 days',
   automergeStrategy: 'squash',
   // A refresh of every locked version, direct and indirect. It merges itself
