@@ -15,8 +15,9 @@ name: Renovate
 on:
   schedule:
     # Every 4 hours, 7 minutes past to sidestep GitHub's top-of-hour delay.
-    # Renovate merges a routine update on the first run after its checks
-    # have passed, so this is also how long a green update waits.
+    # A run turns on GitHub's auto-merge for each pull request that merges
+    # itself; GitHub then merges it as soon as CI Success passes, without
+    # waiting for the next run.
     - cron: "7 */4 * * *"
   workflow_dispatch:
 

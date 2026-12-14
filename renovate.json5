@@ -4,10 +4,10 @@
 // Renovate's settings for this repository. .github/workflows/renovate.yml
 // runs Renovate; `make check-renovate` validates this file.
 //
-// Routine updates (minor, patch, digest) merge themselves once every check on
-// the pull request is green; major updates, the lockfile refresh, a new
-// Python, the build backend, typescript-eslint and every GitHub Action wait
-// for a person.
+// Every minor, patch, digest and pin update, and the lockfile refresh, merges
+// itself through GitHub's auto-merge once CI Success, the check the branch
+// rules require, passes. Every other update, a major one or one of the build
+// backend among them, waits for a person.
 {
   $schema: 'https://docs.renovatebot.com/renovate-schema.json',
   extends: [
@@ -40,34 +40,31 @@
   // built from the author, so the two cannot differ.
   gitAuthor: 'Renovate Bot <bot@renovateapp.com>',
   commitBody: 'Signed-off-by: {{{gitAuthor}}}',
-  // Renovate merges by itself, on a later run, once every check on the pull
-  // request is green. GitHub's own auto-merge would merge sooner, on CI
-  // Success, the check the branch rules require; the switch is #87.
-  platformAutomerge: false,
   // The release Renovate picks for the dependency it updates, from every
   // source (npm, PyPI, action tags and digests, images), is taken three days
   // after it is published: a compromised release is usually withdrawn before
-  // then, and nobody reads a routine update before it merges. Not covered:
-  // an indirect dependency the package manager resolves, and a pin (#115).
-  // A GitHub Action update with no publish date is taken at once, but waits
-  // for a person (rule below).
+  // then, and nobody reads a non-major update before it merges. Not covered:
+  // an indirect dependency the package manager resolves, a pin and the
+  // lockfile refresh (#115). A GitHub Action update with no publish date is
+  // taken at once and merges itself unread (rule below, #128).
   minimumReleaseAge: '3 days',
   automergeStrategy: 'squash',
-  // A refresh of every locked version, direct and indirect. It can take a
-  // new major version of an indirect dependency, so it waits for a person.
+  // A refresh of every locked version, direct and indirect. It merges itself
+  // once CI is green, unread, even when it takes a new major version of an
+  // indirect dependency.
   lockFileMaintenance: {
     enabled: true,
     // All of Monday: GitHub starts scheduled workflows late or not at all,
     // so a window of a few hours can be missed.
     schedule: ['* * * * 1'],
-    automerge: false,
+    automerge: true,
     // Its updates have no publish date, and with one required Renovate
     // would never open it (#115).
     minimumReleaseAge: null,
   },
   packageRules: [
     {
-      description: 'Routine updates merge themselves once every check is green.',
+      description: 'Minor, patch, digest and pin updates merge themselves once CI is green. A major update matches no rule that sets automerge, so it waits for a person.',
       matchUpdateTypes: ['minor', 'patch', 'digest', 'pin', 'pinDigest'],
       automerge: true,
     },
@@ -78,20 +75,19 @@
       groupSlug: 'all-minor-patch',
     },
     {
-      description: 'Every update of an action, renovatebot/github-action and its renovate-version among them, waits for a person, in a group of its own so as not to hold back the other routine updates: an action runs in .github/workflows, with the secrets, RENOVATE_TOKEN among them.',
+      description: 'Updates of actions, renovatebot/github-action and its renovate-version among them, come in a pull request of their own, apart from the dependencies of the code: an action runs in .github/workflows, with the secrets, RENOVATE_TOKEN among them. A non-major one merges itself once CI is green, unread: the owner accepted that (docs/design/threat-model.md, T11).',
       matchManagers: ['github-actions'],
       groupName: 'GitHub Actions',
-      automerge: false,
       // The registry gives the Renovate image no release date, and without
-      // one minimumReleaseAge would hold its update for ever. A person reads
-      // these updates anyway.
+      // one minimumReleaseAge would hold its update for ever. With it, an
+      // update without a date is taken at once and merges itself unread
+      // (#128).
       minimumReleaseAgeBehaviour: 'timestamp-optional',
     },
     {
-      description: "typescript-eslint's strictTypeChecked preset can add findings in a minor release, so every update of it waits for a person, in a group of its own so as not to hold back the other routine updates.",
+      description: "typescript-eslint's strictTypeChecked preset can add findings in a minor release, which fail CI; its own group keeps such an update from holding back the other non-major updates.",
       matchPackageNames: ['typescript-eslint', '@typescript-eslint/**'],
       groupName: 'typescript-eslint',
-      automerge: false,
     },
     {
       description: 'Node and its types move together: client/.node-version, which CI installs, and @types/node.',
@@ -99,17 +95,16 @@
       groupName: 'Node',
     },
     {
-      description: 'A new Python release (.python-version, and the image base once #20 adds it) waits for a person, in a group of its own: the dependencies may not support it yet, and a failure would hold back the other routine updates.',
+      description: 'A new Python release (.python-version, and the image base once #20 adds it) comes in a group of its own: the dependencies may not support it yet, and a failure would hold back the other non-major updates.',
       matchPackageNames: ['python'],
       groupName: 'Python',
-      automerge: false,
     },
     {
       description: 'uv_build must stay inside [tool.uv] required-version in pyproject.toml, which Renovate does not update: move that range by hand in the same pull request.',
       matchManagers: ['pep621'],
       matchDepTypes: ['build-system.requires'],
       // Its own group: in a shared one, its automerge: false would hold back
-      // every other routine update.
+      // every other non-major update.
       groupName: 'uv_build',
       rangeStrategy: 'replace',
       automerge: false,
