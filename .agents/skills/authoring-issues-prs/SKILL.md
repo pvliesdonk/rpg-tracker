@@ -103,9 +103,14 @@ or a refinement has decided it is.
 5. File an issue for every item the change leaves out before opening it, and
    put the number beside the item in the template's section on what the
    change deliberately does not do.
-6. For each gate or check the change adds, make a throwaway change that trips
+6. Answer every review finding, from the self-review or on the pull
+   request: fix it; track it in an issue listed as in step 5, filed before
+   the next push once the pull request is open; or, when the code is right
+   as it stands, write in that same section why it is not done. A finding
+   passed over without a reason comes back in the next review.
+7. For each gate or check the change adds, make a throwaway change that trips
    it, and record the output under "Seen failing".
-7. When the checks are green, tell the owner as `AGENTS.md` describes.
+8. When the checks are green, tell the owner as `AGENTS.md` describes.
 
 ### Size the change before coding
 

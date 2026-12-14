@@ -22,7 +22,13 @@ instead when this pull request does not complete the issue.
 Every item this change leaves out (a review finding, a follow-up, a known
 gap), each with the number of the issue that tracks it, filed in the
 milestone it belongs to before this pull request was opened. An item without
-an issue number counts as skipped. Write "Nothing." when nothing is left out.
+an issue number counts as skipped.
+
+A review finding not fixed because the code is right as it stands is listed
+here too, with the reason instead of an issue number. The reviewer agrees,
+or raises it again.
+
+Write "Nothing." when this section has no item.
 -->
 
 - The item: #N
@@ -48,7 +54,8 @@ section otherwise.
 
 - [ ] The `self-reviewing` skill ran on the whole diff before this pull
       request was opened and before each later push, and every finding is
-      fixed or tracked in an issue listed above.
+      fixed, tracked in an issue listed above, or declined there with its
+      reason.
 
 ## Docs impact
 
