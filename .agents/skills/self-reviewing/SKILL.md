@@ -122,6 +122,9 @@ it says now:
 - an item left for later (by the change, its description or a comment)
   without the number of the issue that tracks it, written where the item is
   listed;
+- a finding the description calls justified whose argument, under "What
+  this pull request deliberately does not do", is missing, is a bare
+  "justified", or does not convince you;
 - a source file without the two licence header lines;
 - a text a user reads that does not come from `client/messages/en.json`;
 - a test that does something its checks cannot see (the blind spots in

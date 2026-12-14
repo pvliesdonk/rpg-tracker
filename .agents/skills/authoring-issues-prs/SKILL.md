@@ -95,7 +95,8 @@ or a refinement has decided it is.
    `self-reviewing` skill, which records the review the pre-push hook asks
    for.
 4. Open the pull request as a draft from `.github/PULL_REQUEST_TEMPLATE.md`,
-   deleting its comments. Always fill the summary with its `Closes` line,
+   deleting its comments. Always fill the summary with its `Closes` line
+   (none for a typo fix or an update that `AGENTS.md` exempts from an issue),
    "What this pull request deliberately does not do", "Local review",
    "Docs impact" and "Checked". "Design" may stay empty for a small fix.
    Delete "Seen failing" when the change adds or changes no gate or check.
@@ -103,7 +104,8 @@ or a refinement has decided it is.
    they read as one.
 5. File an issue for every item the change leaves out before opening it, and
    put the number beside the item under "What this pull request deliberately
-   does not do".
+   does not do"; a review finding the code is right to leave is argued there
+   instead, and needs no issue (`AGENTS.md`).
 6. For each gate or check the change adds, make a throwaway change that trips
    it, and record the output under "Seen failing".
 7. When the checks are green, tell the owner as `AGENTS.md` describes.
