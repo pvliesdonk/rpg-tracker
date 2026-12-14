@@ -4,10 +4,10 @@
 // Renovate's settings for this repository. .github/workflows/renovate.yml
 // runs Renovate; `make check-renovate` validates this file.
 //
-// Every minor, patch, digest and pin update, and the lockfile refresh, merges
-// itself through GitHub's auto-merge once CI Success, the check the branch
-// rules require, passes. Every other update, a major one or one of the build
-// backend among them, waits for a person.
+// Every minor, patch, digest and pin update but one of the build backend, and
+// the lockfile refresh, merges itself through GitHub's auto-merge once CI
+// Success, the check the branch rules require, passes. Every other update, a
+// major one or one of the build backend, waits for a person.
 {
   $schema: 'https://docs.renovatebot.com/renovate-schema.json',
   extends: [
