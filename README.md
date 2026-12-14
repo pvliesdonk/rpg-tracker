@@ -19,7 +19,7 @@ You need [uv](https://docs.astral.sh/uv/), `make`, and [Node.js](https://nodejs.
 
 ```sh
 make install   # install the locked dependencies of the server and the client
-make check     # lint, types, the boundary checks, tests, the coverage floors, the API contract, the client build and the reference pages
+make check     # lint, types, the boundary checks, tests, the coverage floors, the API contract, the client build, the reference pages and the Renovate settings
 make serve-api      # in one terminal
 make serve-client   # in another
 ```
