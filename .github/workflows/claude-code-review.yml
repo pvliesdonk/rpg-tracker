@@ -37,11 +37,19 @@ jobs:
     # - a pull request from a fork, whose runs get no secrets, so Claude could
     #   not sign in (#61);
     # - a pull request a bot opened ready: the action refuses a run that a bot
-    #   started.
+    #   started;
+    # - a pull request from Renovate (renovate.json5), which opens its pull
+    #   requests ready with the owner's token, so they are neither a draft nor
+    #   a bot's. A routine update merges itself once CI is green; for a review
+    #   of one that waits, comment `@claude review`. The skip is keyed on the
+    #   branch name alone: with the owner's token, the author is the owner,
+    #   as for any other pull request, so a hand-made branch named
+    #   renovate/... gets no automatic review either. A second signal: #112.
     if: >-
       github.event.pull_request.draft == false &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.sender.type != 'Bot'
+      github.event.sender.type != 'Bot' &&
+      !startsWith(github.event.pull_request.head.ref, 'renovate/')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # These are the rights of the workflow's own token, which only checks out
