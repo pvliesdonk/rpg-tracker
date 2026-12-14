@@ -20,6 +20,7 @@ The roadmap index is `docs/design/roadmap.md`; milestones are in this repository
 - Run `make check` before every push. `make help` lists the single gates.
 - Before every push, run the `self-reviewing` skill on the branch and record its review; the pre-push hook refuses a push without one. `make install` installs the hooks of `lefthook.yml`, which also run the fast gates before each commit.
 - For every item you leave out of a change (a review finding, a follow-up, a known gap), either do it in that change or file an issue for it in the milestone it belongs to before you open the pull request, and write the issue number wherever the item is listed. An item listed as deferred without an issue number counts as skipped.
+- Close a review finding only by fixing it or by filing an issue for it; never mark it "justified" yourself. When you hold that the code is right as it stands, write the argument in the pull request's description, in the section on what it deliberately does not do. That argument closes nothing: the reviewer who reads it accepts it, or the finding stands. (The owner's rule.)
 - Start every source file with the two header lines, in the file's comment syntax: `SPDX-FileCopyrightText: <year> Peter van Liesdonk` and `SPDX-License-Identifier: MIT`.
 - Write commit subjects as Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `build:`, `ci:`, `refactor:`, `chore:`) and sign off every commit with `git commit -s`.
 - Pull requests are squash-merged: write a pull request's title as a Conventional Commit subject and its description so that it reads as the commit message on `main`.
@@ -46,6 +47,7 @@ For Claude's review of a pull request (`.github/workflows/claude-code-review.yml
 - Run no test, build or gate. CI has run them, and a second run gives the same result. Read CI's result for the commit you review: the run of the workflow `CI` on that commit, the latest one that was not cancelled. Runs of other workflows do not count.
 - Report a finding only when it is worth a change in this pull request or an issue of its own, and say which: "fix here", or "fix here or track in an issue". Leave out what is worth neither. "Worth considering in a follow-up" is not a finding.
 - An item that the change, its description or a comment leaves for later is left out unless an issue tracks it and the issue's number stands where the item is listed. Report every one that is not.
+- An argument in the description that a finding is wrong is not an item left for later, and needs no issue. Judge it like any other claim of the description: when it convinces you, do not report the finding; when it does not, report the finding as you would without it.
 - Open the report with the commit you reviewed and one of two verdicts:
   - `Ready to merge`: that CI run succeeded, the review posted no finding, and nothing is left out without an issue.
   - `Actions required`: followed by the actions as a numbered list, each with its place (`file:line`) and what to do. Every finding posted on a line is an action, and so is a CI run that failed, has not finished or does not exist.
