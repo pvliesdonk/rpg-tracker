@@ -19,3 +19,6 @@ vite.config.ts.timestamp-*
 # Local settings
 .env
 .env.*
+
+# Playwright output
+/test-results

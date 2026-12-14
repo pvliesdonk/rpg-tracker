@@ -1,8 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
 
-# Runs the gates of `make check`, and the dependency audits and the secret
-# scan, which `make check` leaves out (they need the network and Docker), on
+# Runs the gates of `make check`, and the dependency audits, the secret scan
+# and the browser tests, which `make check` leaves out (they need the network,
+# Docker and a browser), on
 # every pull request and on main, one job per gate and side (server,
 # client), and reports them through one job:
 # CI Success. Branch rules require only that job, so adding a gate never
@@ -378,6 +379,32 @@ jobs:
       - run: make install-server install-client
       - run: make contract
 
+  test-browser:
+    name: Browser tests (client)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      # Both sides: the tests start the server and the built page.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version-file: client/.node-version
+      - run: make install-server install-client
+      # The browser with the system libraries it needs, which
+      # `make install-browser` leaves to the machine.
+      - run: cd client && npx --no-install playwright install --with-deps --only-shell chromium
+      - run: make test-browser
+      # The trace of a failed test: open it with `npx playwright show-trace`.
+      - if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: playwright-traces
+          path: client/test-results/
+          retention-days: 7
+
   ci-success:
     name: CI Success
     # The one check the branch rules require. It runs whatever happened
@@ -404,6 +431,7 @@ jobs:
       - secrets
       - check-renovate
       - contract
+      - test-browser
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
