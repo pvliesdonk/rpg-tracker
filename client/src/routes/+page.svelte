@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT
 
 	let { data }: PageProps = $props();
 
-	// A fixed example: the page has no purse of its own yet.
+	// A fixed example: the page has no purse of its own yet (#8).
 	const totals = purseTotals([
 		{ gp: 12, sp: 5 },
 		{ gp: -3, cp: 40 }

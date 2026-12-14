@@ -74,7 +74,9 @@ export default defineConfig(
 	{
 		// The client's own code reaches the server only through the generated
 		// API client, in src/lib/api/client.ts. What this does not see: the
-		// fetch a load function is given, called directly (#71).
+		// fetch a load function is given, called directly (#71); fetch and
+		// XMLHttpRequest through globalThis, window or self, navigator.sendBeacon,
+		// WebSocket, EventSource and a dynamic import() (#114).
 		// It comes before the domain blocks below: for a file two blocks both
 		// match, the later block's no-restricted-imports replaces the earlier
 		// one's options, so the domain rule must be the later one.

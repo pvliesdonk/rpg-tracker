@@ -8,7 +8,7 @@
 // a native shell could use it (design section 12).
 
 import createClient from 'openapi-fetch';
-import type { components, paths } from './generated/schema.ts';
+import type { components, paths } from '#lib/api/generated/schema.ts';
 
 export type VersionInfo = components['schemas']['VersionInfo'];
 
