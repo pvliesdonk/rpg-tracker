@@ -3,29 +3,29 @@
 <!-- DOMAIN-REVIEW-START -->
 ## Tests
 
-For a diff that adds or changes a test, fixture or conftest, report each
-departure from the `writing-tests` skill as a written-rule violation,
-citing the rule's section: a condition tested above the lowest level that
-observes it or repeated at a higher level, a test larger than its behaviour
-needs, another unit's private attributes asserted on or a unit's own
-helpers patched, a fake defined inside one test file, a `time.sleep` or a
-wall-clock assertion, a parametrized case that repeats another's branch, or
-a bug fix without a regression test. Report a `small` client test that does
-something its guard cannot see (#53, #54, #55) the same way.
+Report a `small` client test that does something its guard cannot see:
+the guards list those cases in their own comments
+(`client/tests/support/small-guard.ts`, `client/tests/support/no-warnings.ts`;
+#53, #54, #55).
 
 ## Source files
 
-Report a new source file without the two header lines `AGENTS.md` names
-under Conventions; no gate checks them.
+Report a source file without the two header lines `AGENTS.md` names under
+Conventions; no gate checks them.
+
+## Leave out
+
+Files that are generated or copied unchanged: `uv.lock`,
+`client/package-lock.json`, the test-practice plugin's assets in
+`tests/support/` and `prototype/`.
 
 ## Verdict
 
 The workflows `claude-code-review.yml` and `claude.yml` write Claude's
 comment on a pull request by these rules.
 
-- Run no build, no gate and not the test suite: CI has run them, and a
-  second run gives the same result (one targeted command to confirm a
-  finding is allowed, as "Investigate narrowly" says). Read CI's result for the commit you review: the run of the
+- Run no test, build or gate: CI has run them, and a second run gives the
+  same result. Read CI's result for the commit you review: the run of the
   workflow `CI` on that commit, the latest one that was not cancelled. Runs
   of other workflows do not count.
 - Report a finding only when it is worth a change in this pull request or
@@ -59,19 +59,8 @@ dependency audits, the secret scan and SonarQube Cloud's quality gate. Do
 them. When you need a check's result, read it from CI with the CI tools
 your workflow gives you instead of running it yourself.
 
-## Investigate narrowly
-
-You may run a single targeted command to confirm one specific hypothesis (for
-example, one test or `mypy` on one file). This is for verifying a finding — not
-for re-executing the suite.
-
 ## Focus
 
-Report correctness bugs, security issues, and regressions introduced by this
-diff. Behavior claims need a `file:line` citation in the source, not an
+Report correctness bugs, security issues, regressions introduced by this
+diff, and breaks of the rules in this file. Behavior claims need a `file:line` citation in the source, not an
 inference from naming.
-
-## Converge
-
-After the first review of a PR, suppress repeat nits and post Important
-findings only. A one-line fix should not reach round seven on style.
