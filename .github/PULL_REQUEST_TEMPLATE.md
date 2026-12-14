@@ -61,7 +61,7 @@ say why for any that did not need it.
 
 - [ ] `README.md`
 - [ ] `docs/design/`
-- [ ] `AGENTS.md` and the skills under `.agents/skills/`
+- [ ] `AGENTS.md`, `REVIEW.md` and the skills under `.agents/skills/`
 - [ ] Docstrings and comments
 - [ ] Decisions the spec explains but the code, `docs/design/` and
       `docs/decisions/` do not yet show, ported there; or why none needed it
