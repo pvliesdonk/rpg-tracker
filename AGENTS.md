@@ -140,14 +140,3 @@ Load the `writing-tests` skill before writing or changing a test.
 - Domain code (`src/rpg_tracker/domain/`, `client/src/lib/domain/`) depends on no framework, database or platform API: `make boundary` and `make lint-client` fail code that breaks it.
 - How the outside world behaves (standards, build tools, vendor services) is recorded in dated, sourced references under `docs/design/reference/` (an OKF bundle; start at its `index.md`), checked by `make references`; read the relevant page before relying on such a behaviour, and re-research rather than trust a page past its `stale_after`.
 <!-- DOMAIN-END -->
-
-## Review
-
-For Claude's review of a pull request (`.github/workflows/claude-code-review.yml` and `claude.yml`):
-
-- Run no test, build or gate. CI has run them, and a second run gives the same result. Read CI's result for the commit you review: the run of the workflow `CI` on that commit, the latest one that was not cancelled. Runs of other workflows do not count.
-- Report a finding only when it is worth a change in this pull request or an issue of its own, and say which: "fix here", or "fix here or track in an issue". Leave out what is worth neither. "Worth considering in a follow-up" is not a finding.
-- An item that the change, its description or a comment leaves for later is left out unless an issue tracks it and the issue's number stands where the item is listed. Report every one that is not. A finding the description declines with its reason, in its section on what the pull request deliberately does not do, is not left for later: report it again only when the reason does not convince you.
-- Open the report with the commit you reviewed and one of two verdicts:
-  - `Ready to merge`: that CI run succeeded, the review posted no finding, and nothing is left out without an issue. A finding declined with a reason that convinces you is not left out.
-  - `Actions required`: followed by the actions as a numbered list, each with its place (`file:line`) and what to do. Every finding posted on a line is an action, and so is a CI run that failed, has not finished or does not exist.

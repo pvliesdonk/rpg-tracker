@@ -1,30 +1,75 @@
 # Review instructions
 
-Claude Code's `/code-review` reads this file from `main` when it reviews a pull request here. It adds to the rules in `AGENTS.md`; the rules for the review's verdict are in the Review section there.
+<!-- DOMAIN-REVIEW-START -->
+## Tests
 
-## Do not repeat CI
+For a diff that adds or changes a test, fixture or conftest, report each
+departure from the `writing-tests` skill as a written-rule violation,
+citing the rule's section: a condition tested above the lowest level that
+observes it or repeated at a higher level, a test larger than its behaviour
+needs, another unit's private attributes asserted on or a unit's own
+helpers patched, a fake defined inside one test file, a `time.sleep` or a
+wall-clock assertion, a parametrized case that repeats another's branch, or
+a bug fix without a regression test. Report a `small` client test that does
+something its guard cannot see (#53, #54, #55) the same way.
 
-Run no test, build or gate. CI has run them on the commit under review, and a second run gives the same result.
+## Source files
 
-## Leave out
+Report a new source file without the two header lines `AGENTS.md` names
+under Conventions; no gate checks them.
 
-- What a gate of `make check` fails on: formatting, a lint finding, a type error, a test without a size, coverage below a floor. CI reports those on the pull request.
-- Files that are generated or copied: `uv.lock`, `client/package-lock.json`, `tests/support/size_guard.py` and `prototype/`.
-- The wording of documentation and of instructions, unless a sentence is false of the code or contradicts another sentence.
+## Verdict
 
-## Weigh more
+The workflows `claude-code-review.yml` and `claude.yml` write Claude's
+comment on a pull request by these rules.
 
-No gate checks these rules of `AGENTS.md` yet, so only a review catches a break. Grade a break of one as important:
+- Read CI's result for the commit you review: the run of the workflow `CI`
+  on that commit, the latest one that was not cancelled. Runs of other
+  workflows do not count.
+- Report a finding only when it is worth a change in this pull request or
+  an issue of its own, and say which: "fix here", or "fix here or track in
+  an issue". Leave out what is worth neither. "Worth considering in a
+  follow-up" is not a finding.
+- An item that the change, its description or a comment leaves for later is
+  left out unless an issue tracks it and the issue's number stands where the
+  item is listed. Report every one that is not. A finding the description
+  declines with its reason, in its section on what the pull request
+  deliberately does not do, is not left for later: report it again only when
+  the reason does not convince you.
+- Open the report with the commit you reviewed and one of two verdicts:
+  - `Ready to merge`: that CI run succeeded, the review posted no finding,
+    and nothing is left out without an issue. A finding declined with a
+    reason that convinces you is not left out.
+  - `Actions required`: followed by the actions as a numbered list, each
+    with its place (`file:line`) and what to do. Every finding posted on a
+    line is an action, and so is a CI run that failed, has not finished or
+    does not exist.
+<!-- DOMAIN-REVIEW-END -->
 
-- An item that the change, its description or a comment leaves for later, without the number of an issue that tracks it written where the item is listed.
-- A source file without the two licence header lines.
-- A text a user reads that does not come from `client/messages/en.json`.
-- A test that does something its checks cannot see: the blind spots are listed in #53, #54 and #55.
+## Don't reproduce CI
 
-## Check as well
+CI already enforces the full gate: Ruff, ESLint and Prettier (lint and
+format), mypy and `svelte-check`, the pytest and Vitest suites with their
+coverage floors, the boundary checks, the API contract, the client build,
+the browser tests, the reference pages, the Renovate settings, the
+dependency audits, the secret scan and SonarQube Cloud's quality gate. Do
+**not** report findings those checks already cover, and do **not** re-run
+them. When you need a check's result, read it from CI (`gh run view`)
+instead of running it yourself.
 
-- A test that would still pass if the behaviour its name states were broken.
+## Investigate narrowly
 
-## Minor findings
+You may run a single targeted command to confirm one specific hypothesis (for
+example, one test or `mypy` on one file). This is for verifying a finding — not
+for re-executing the suite.
 
-Report a finding graded as a nit only when it is worth a change in this pull request or an issue of its own. Leave out one that is worth neither.
+## Focus
+
+Report correctness bugs, security issues, and regressions introduced by this
+diff. Behavior claims need a `file:line` citation in the source, not an
+inference from naming.
+
+## Converge
+
+After the first review of a PR, suppress repeat nits and post Important
+findings only. A one-line fix should not reach round seven on style.
