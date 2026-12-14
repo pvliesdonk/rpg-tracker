@@ -128,9 +128,9 @@ def check(pre_push_input: str) -> int:
     if missing:
         sys.stderr.write(
             "Run the self-reviewing skill on the branch's whole diff against its "
-            "base. Once every finding is fixed or tracked in an issue (or argued "
-            "in the description and accepted by a fresh reviewer) and committed, "
-            "it records the review of that commit, and the push passes.\n"
+            "base. It records the review of that commit once its findings are "
+            "settled as the skill says; this hook checks only that a record "
+            "exists.\n"
             "Pushing without a record (the skill says when that is right): "
             f"{SKIP_HINT}\n"
         )

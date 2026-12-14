@@ -16,7 +16,7 @@ Run no test, build or gate. CI has run them on the commit under review, and a se
 
 No gate checks these rules of `AGENTS.md` yet, so only a review catches a break. Grade a break of one as important:
 
-- An item that the change, its description or a comment leaves for later, without the number of an issue that tracks it written where the item is listed.
+- An item that the change, its description or a comment leaves for later, without the number of an issue that tracks it written where the item is listed. An argued finding is no such item (`AGENTS.md`, Review).
 - A source file without the two licence header lines.
 - A text a user reads that does not come from `client/messages/en.json`.
 - A test that does something its checks cannot see: the blind spots are listed in the Testing section of `AGENTS.md`.

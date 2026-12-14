@@ -234,19 +234,22 @@ like every post an agent makes (`CONTRIBUTING.md`, #34).
    description, in the section on what the pull request deliberately does
    not do, and give a fresh reviewer the diff, the finding and that
    argument, and none of your conclusions. If the reviewer is not
-   convinced, the finding stands: fix it, track it, or hand it to the owner
-   (step 3). If it is convinced, the argument stays in
-   the description for the next reviewer, who may still reject it. Never tell
+   convinced, the finding stands: fix it or track it, and if you still hold
+   that the code is right, stop and hand it to the owner (step 3). Do not
+   put the same argument to another reviewer. If the reviewer is convinced,
+   the argument stays in the description for the next reviewer, who may
+   still reject it. Never tell
    a reviewer subagent that arguing a finding away is an outcome it may
    choose: it finds and refutes; it does not excuse.
 2. Check each fix with the command that confirmed its finding. Walk a charter
    again in full only when the fixes reshaped the diff.
-3. If a second round of fixes still brings new blockers or importants, stop
-   and hand over to the owner: the findings, what you fixed, what still
-   comes up, and why you think it does. Record nothing then.
+3. Stop and hand over to the owner when a second round of fixes still
+   brings new blockers or importants, or when a reviewer rejected an
+   argument you still hold: the findings, what you fixed, what still stands,
+   and why you think it does. Record nothing then.
 
-When every finding is fixed, tracked or argued as above, and committed, run the report again
-over the final range if the fixes added commits, so that its heading names
+When every finding is fixed, tracked or argued as above, and committed, run
+the report again over the final range if the fixes added commits, so that its heading names
 the commit you will push, and record it:
 
 ```bash
