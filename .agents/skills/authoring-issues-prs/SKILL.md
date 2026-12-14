@@ -95,10 +95,12 @@ or a refinement has decided it is.
    `self-reviewing` skill, which records the review the pre-push hook asks
    for.
 4. Open the pull request as a draft and fill every section of
-   `.github/PULL_REQUEST_TEMPLATE.md`, deleting its comments. The title and
+   `.github/PULL_REQUEST_TEMPLATE.md` that its comments do not let you
+   leave empty or delete, deleting its comments. The title and
    the description become the squash commit on `main`, so they read as one.
 5. File an issue for every item the change leaves out before opening it, and
-   put the number beside the item under "Left out".
+   put the number beside the item under "What this pull request deliberately
+   does not do".
 6. For each gate or check the change adds, make a throwaway change that trips
    it, and record the output under "Seen failing".
 7. When the checks are green, tell the owner as `AGENTS.md` describes.

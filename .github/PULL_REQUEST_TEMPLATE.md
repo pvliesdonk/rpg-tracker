@@ -11,16 +11,28 @@ year needs to know that the diff does not show.
 
 Closes #N
 
-## Left out
+## What this pull request deliberately does not do
 
 <!--
-Every item this change leaves out (a review finding, a follow-up, a known
-gap), each with the number of the issue that tracks it, filed in the
-milestone it belongs to before this pull request was opened. An item without
-an issue number counts as skipped. Write "Nothing." when nothing is left out.
+A change that says what it deliberately did not do is easier to trust than
+one that appears to have found nothing. List every item this change leaves
+out (a review finding, a follow-up, a known gap), each with the number of the
+issue that tracks it, filed in the milestone it belongs to before this pull
+request was opened. An item without an issue number counts as skipped.
+Write "Nothing." when nothing is left out.
 -->
 
 - The item: #N
+
+## Design
+
+<!--
+The spec or design agreed for this change. Specs are committed under
+docs/superpowers/specs/: link the one that governs the change and the
+sections that apply, and put the decisions agreed outside it here, folded in
+<details><summary>Agreed design</summary> ... </details> with blank lines
+around the Markdown inside. A small fix may leave this section empty.
+-->
 
 ## Seen failing
 
@@ -30,12 +42,36 @@ throwaway change that tripped it and the output it failed with. Delete the
 section otherwise.
 -->
 
+## Local review
+
+- [ ] The `self-reviewing` skill ran on the whole diff before this pull
+      request was opened and before each later push, and every finding is
+      fixed, tracked in an issue listed above, or justified in this
+      description as the skill describes.
+
+## Docs impact
+
+<!--
+Tick each document this change brought up to date, in this pull request, and
+say why for any that did not need it.
+-->
+
+- [ ] `README.md`
+- [ ] `docs/design/`
+- [ ] `AGENTS.md` and the skills under `.agents/skills/`
+- [ ] Docstrings and comments
+- [ ] Decisions the spec explains but the code, `docs/design/` and
+      `docs/decisions/` do not yet show, ported there; or why none needed it
+
+**Code without matching docs is incomplete.**
+
 ## Checked
 
 <!--
 Keep the lines that hold and say why for any that does not.
 -->
 
+- An issue covered this change before the pull request was opened (no orphan
+  pull requests; pure typo fixes and Renovate's updates are exempt).
 - `make check` passes on the last commit pushed, and every commit is signed off.
-- `docs/design/` agrees with the change, in this pull request.
 - Every `.svelte` file changed passes the Svelte plugin's `svelte-autofixer`.
