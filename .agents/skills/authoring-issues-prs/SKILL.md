@@ -74,7 +74,8 @@ The roadmap model is the `roadmapping` plugin's, recorded in
   `gh issue edit <blocked> --add-blocked-by <research>`.
 - A bug, a decay observation or an item left out of a change goes into the
   milestone it belongs to (`AGENTS.md` asks this of a left-out item before the
-  pull request opens).
+  pull request opens, or before the next push for a finding raised on an
+  open one).
 
 ```bash
 gh issue create --milestone "<milestone title>" --label feature \

@@ -21,7 +21,8 @@ instead when this pull request does not complete the issue.
 <!--
 Every item this change leaves out (a review finding, a follow-up, a known
 gap), each with the number of the issue that tracks it, filed in the
-milestone it belongs to before this pull request was opened. An item without
+milestone it belongs to before this pull request was opened (for a finding
+raised on it, before the next push). An item without
 an issue number counts as skipped.
 
 A review finding not fixed because the code is right as it stands is listed
