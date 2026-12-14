@@ -89,7 +89,8 @@ or a refinement has decided it is.
 
 1. Size the change before coding (below).
 2. Branch from the latest `origin/main`. A pull request that builds on another
-   open one is a stack: follow `AGENTS.md` (`gh stack`).
+   open one, or edits the same lines as one, is a stack: follow `AGENTS.md`
+   (`gh stack`).
 3. Before the first push and every later one, run `make check` and the
    `self-reviewing` skill, which records the review the pre-push hook asks
    for.
