@@ -200,7 +200,7 @@ The criteria are recorded as a reference page (section 9, [`docs/design/referenc
 | Skill | Comes with | Edits |
 |---|---|---|
 | `researching-references` | `scripts/check_references.py`, its test, the page template, the `docs/design/reference/` bundle with `index.md` and `log.md` | Remove the test's imports of the sibling's package and the two tests that use them; let a claim be pinned to a client test as well as a pytest test |
-| `self-reviewing` | `scripts/check_self_review.py`, the pre-push hook, `REVIEW.md` | Add the TypeScript suppression comments to its exclusions; drop the integration-branch paragraph. The CI checks are not restated: what a review must not repeat is in `REVIEW.md` (owner's decision, #150) |
+| `self-reviewing` | `scripts/check_self_review.py`, the pre-push hook, `REVIEW.md` | Add the TypeScript and Svelte suppression comments (`eslint-disable-next-line`, `@ts-expect-error`, `prettier-ignore`, `svelte-ignore`) to its exclusions; drop the integration-branch paragraph. The CI checks are not restated: what a review must not repeat is in `REVIEW.md` (owner's decision, #150) |
 | `authoring-issues-prs` | Issue forms (bug, feature, research, decay, question), the pull-request template, labels, the pull-request size reference page | Replace MCP examples; point at the plugin's roadmap model (a milestone is an epic) instead of parent issues; drop the north-star section from the template |
 | `repository-protection` | Rulesets as files, a way to apply them | Drop the release-pipeline sentence and the release and integration branch patterns |
 | `stacking-prs` | Depends on the two above | None |

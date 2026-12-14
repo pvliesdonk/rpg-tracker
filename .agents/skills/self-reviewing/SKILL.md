@@ -179,9 +179,9 @@ For each candidate:
   change serving the PR's stated goal; silenced in code with an
   explanatory `# noqa` / `# type: ignore`, or in TypeScript and Svelte
   `// eslint-disable-next-line <rule> -- <reason>`,
-  `// @ts-expect-error <reason>` or `<!-- svelte-ignore <code> -->`; a general quality opinion no
-  written rule codifies; something a senior
-  reviewer would not raise.
+  `// @ts-expect-error <reason>`, `// prettier-ignore` with its reason or
+  `<!-- svelte-ignore <code> -->`; a general quality opinion no written
+  rule codifies; something a senior reviewer would not raise.
 - Where one command can settle it, run that one command and believe the
   result over your reasoning.
 
