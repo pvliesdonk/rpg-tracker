@@ -77,6 +77,11 @@
     {
       description: 'Updates of actions, renovatebot/github-action and its renovate-version among them, come in a pull request of their own, apart from the dependencies of the code: an action runs in .github/workflows, with the secrets, RENOVATE_TOKEN among them. A non-major one merges itself once CI is green, unread: the owner accepted that (docs/design/threat-model.md, T11).',
       matchManagers: ['github-actions'],
+      // A major action update does not join this group's pull request:
+      // separateMajorMinor, true by default, "has priority over package groups
+      // configured by packageRule", so a major update gets a pull request of
+      // its own and holds back none of the non-major ones
+      // (https://docs.renovatebot.com/configuration-options/#separatemajorminor).
       groupName: 'GitHub Actions',
       // The registry gives the Renovate image no release date, and without
       // one minimumReleaseAge would hold its update for ever. With it, an
@@ -95,7 +100,7 @@
       groupName: 'Node',
     },
     {
-      description: 'A new Python release (.python-version, and the image base once #20 adds it) comes in a group of its own: the dependencies may not support it yet, and a failure would hold back the other non-major updates.',
+      description: 'A new Python release (.python-version, and the image base once #20 adds it) comes in a group of its own: the dependencies may not support it yet, and a failure would hold back the other non-major updates. A minor release merges itself once CI is green, unread, like every non-major update, as the owner decided (AGENTS.md; docs/design/threat-model.md, T11).',
       matchPackageNames: ['python'],
       groupName: 'Python',
     },
