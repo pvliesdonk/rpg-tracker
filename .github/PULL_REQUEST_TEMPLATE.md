@@ -73,6 +73,6 @@ Tick each line, and say beside it what changed or that nothing needed to.
 Keep the lines that hold and say why for any that does not.
 -->
 
-- An issue filed before this pull request covers it, or it is a pure typo fix.
+- An issue filed before this pull request covers it (`AGENTS.md`: no orphan pull requests).
 - `make check` passes on the last commit pushed, and every commit is signed off.
 - Every `.svelte` file changed passes the Svelte plugin's `svelte-autofixer`.
