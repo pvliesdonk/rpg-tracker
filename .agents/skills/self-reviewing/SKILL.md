@@ -244,9 +244,8 @@ record the review of the commit you will push, by piping the report into
 record nothing; the human decides. The pre-push hook refuses a push of any
 other commit, so review and record again after every later commit.
 
-Then push, and post the report as a comment on the pull request. The post-push
-reviewers — human or hosted — see a diff that has already answered its
-own first round.
+Then push. The post-push reviewers — human or hosted — see a diff that
+has already answered its own first round.
 
 ## Pushing without a record
 
