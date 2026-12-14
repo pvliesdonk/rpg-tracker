@@ -69,7 +69,7 @@ Not built. The plan ([#18](https://github.com/pvliesdonk/rpg-tracker/issues/18))
 
 ## Build and gates
 
-Both sides are built and checked from the repository root with `make` (`make help` lists the targets; `make check` runs them all). `AGENTS.md` holds the details; in short:
+Both sides are built and checked from the repository root with `make` (`make help` lists the targets; `make check` runs them all). In short:
 
 | | Server | Client |
 |---|---|---|
