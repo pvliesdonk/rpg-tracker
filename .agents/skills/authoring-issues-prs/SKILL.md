@@ -102,7 +102,8 @@ or a refinement has decided it is.
    `main`, so they read as one.
 5. File an issue for every item the change leaves out before opening it, and
    put the number beside the item in the template's section on what the
-   change deliberately does not do.
+   change deliberately does not do. A review finding you argue is wrong goes
+   in that section with its argument and no issue number (`AGENTS.md`).
 6. For each gate or check the change adds, make a throwaway change that trips
    it, and record the output under "Seen failing".
 7. When the checks are green, tell the owner as `AGENTS.md` describes.

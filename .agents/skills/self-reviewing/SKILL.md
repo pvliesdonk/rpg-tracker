@@ -4,8 +4,8 @@ description: >-
   Use before every push to a branch of this repository, before opening a pull
   request, and before every push in a review round; or when asked to review a
   diff or a pull request. Reviews the branch's whole diff with the lens of
-  REVIEW.md, fixes or tracks every finding, and records the review so that
-  the pre-push hook lets the push through.
+  REVIEW.md, fixes, tracks or argues every finding, and records the review
+  so that the pre-push hook lets the push through.
 ---
 
 # Self-review
@@ -15,9 +15,8 @@ skill runs the same review before the push, so that the hosted one finds
 nothing new. It produces a findings report, not a verdict: the pre-push
 hook (`lefthook.yml`) only requires that a review of the pushed commit
 is recorded, and CI stays the only merge gate. What it asks is that every
-finding is fixed or tracked in an issue before the push. A finding the author
-holds to be wrong is argued in the description, and only a reviewer can
-accept that argument (`AGENTS.md`).
+finding is fixed, tracked in an issue, or argued in the description before
+the push, and that only a reviewer can accept such an argument (`AGENTS.md`).
 
 Every criterion below comes from files already open to you: `AGENTS.md`,
 `REVIEW.md`, the diff, the pull request's description, the code's comments and
@@ -233,9 +232,10 @@ like every post an agent makes (`CONTRIBUTING.md`, #34).
    When you hold that a finding is wrong, because the code is right as it
    stands, you cannot accept your own argument: write it into the
    description, in the section on what the pull request deliberately does
-   not do, and give a fresh reviewer the finding and that argument only. If
-   the reviewer is not convinced, the finding stands: fix it, track it, or
-   hand it to the owner (step 3). If it is convinced, the argument stays in
+   not do, and give a fresh reviewer the diff, the finding and that
+   argument, and none of your conclusions. If the reviewer is not
+   convinced, the finding stands: fix it, track it, or hand it to the owner
+   (step 3). If it is convinced, the argument stays in
    the description for the next reviewer, who may still reject it. Never tell
    a reviewer subagent that arguing a finding away is an outcome it may
    choose: it finds and refutes; it does not excuse.
