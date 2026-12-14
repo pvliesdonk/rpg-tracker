@@ -82,14 +82,13 @@ the `self-reviewing` skill before every push ("Hard PR Acceptance Gates"), and f
 ### Tests
 
 - A pull request that adds or changes behaviour adds or changes tests in the
-  automated test suite under `tests/` that fail if that behaviour breaks.
+  automated test suite under `tests/` or `client/` that fail if that
+  behaviour breaks.
 - A bug fix adds a regression test that fails without the fix.
-- A test found flaky gets a bug issue and the mark
-  `@pytest.mark.quarantine(issue=<number>)`. Quarantined tests run only on
-  CI's weekly schedule; fixing or deleting the test closes the issue.
+- A test found flaky gets a bug issue.
 - Run the suite with `make test`.
-- How tests are written: the `writing-tests` skill and
-  `docs/design/design.md` § Testing Strategy.
+- How tests are written: the `writing-tests` skill (the `test-practice`
+  plugin's).
 
 ## Where to send fixes
 
