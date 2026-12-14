@@ -58,10 +58,12 @@ Tick each line, and say beside it what changed or that nothing needed to.
 
 - [ ] `README.md`
 - [ ] `docs/design/`
+- [ ] `docs/decisions/` and the other pages under `docs/`
 - [ ] `AGENTS.md`, `REVIEW.md` and the skills under `.agents/skills/`
 - [ ] Docstrings and comments
-- [ ] Decisions the spec explains that neither the code nor `docs/design/`
-      shows now, ported, or why none needed porting
+- [ ] Decisions the spec explains that neither the code nor `docs/` shows
+      now, ported to `docs/design/` or `docs/decisions/`, or why none needed
+      porting
 
 **Code without matching docs is incomplete.**
 
