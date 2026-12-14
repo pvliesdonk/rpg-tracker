@@ -42,11 +42,6 @@ found nothing.
 - [ ] Ran the `self-reviewing` skill on the cumulative diff before opening
       this PR and before each later push, and fixed or justified every
       finding.
-- [ ] Any commit carrying `!` breaks an operator or library surface that
-      existed at the **last stable release** (see the breaking-change policy
-      in `AGENTS.md`) — MCP-surface changes (tools, resources, prompts) alone
-      do not earn a `!`. The `!` in the title is the only marker: no line of
-      this body opens with `BREAKING CHANGE:`.
 
 ## Docs impact
 

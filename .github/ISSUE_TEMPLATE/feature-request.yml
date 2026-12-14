@@ -28,14 +28,13 @@ body:
       description: >
         Which compatibility surfaces the outcome would touch, as far as you
         can tell. Touching a surface does not by itself break compatibility.
-        Apply `breaking` after filing only if an existing operator or
-        library contract must break under the breaking-change policy.
         Pick "Not sure" rather than guess.
       multiple: true
       options:
-        - Operator surface (config, env vars, CLI, deployment)
-        - Public library API
-        - MCP tool surface (tools, resources, prompts)
+        - HTTP API (routes, request and response shapes)
+        - User interface (screens, texts, flows)
+        - Deployment and configuration (image, environment variables, settings)
+        - Stored data (what is kept, and in what format)
         - None (internal only)
         - Not sure
     validations:

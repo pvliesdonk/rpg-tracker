@@ -76,9 +76,8 @@ human's reply adopts it.
 
 ## Pull requests
 
-Follow `AGENTS.md` for issue linking ("PR Discipline"), the gates and
-the `self-reviewing` skill before every push ("Hard PR Acceptance Gates"), and the
-breaking-change policy, and fill every section of
+Follow `AGENTS.md` for issue linking ("PR Discipline") and the gates and
+the `self-reviewing` skill before every push ("Hard PR Acceptance Gates"), and fill every section of
 `.github/PULL_REQUEST_TEMPLATE.md`. Squash-merge issue and feature PRs;
 merge an integration branch's final PR with a merge commit.
 
@@ -93,10 +92,6 @@ merge an integration branch's final PR with a merge commit.
 - Run the suite with `uv run pytest -n logical -x -q`.
 - How tests are written: the `writing-tests` skill and
   `docs/design/design.md` § Testing Strategy.
-
-## Releases
-
-Merging is not releasing. When and from where to cut: the `releasing` skill.
 
 ## Where to send fixes
 

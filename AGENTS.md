@@ -10,8 +10,6 @@ A self-hosted, shared notebook for a tabletop roleplaying group
 ## Conventions
 
 - Write commit subjects and pull-request titles as conventional commits: one type from `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style`, `test`, an optional scope (`feat(search): ...`), and `!` for a breaking change. The `PR Title` job fails any other title; retitle to clear it, no push needed. Accepted types: `scripts/check_pr_title.py`.
-- Only `feat`, `fix`, and the `!` marker drive releases: `feat` cuts a minor, `fix` a patch, `!` a major. Every other type, `perf` included, cuts nothing and never reaches `CHANGELOG.md`. Ship a change that needs a release of its own as a `fix:` or through Release Prepare's `override_version` input.
-- `Revert "..."` titles pass the title job. Neither revert form reaches `CHANGELOG.md`; narrate a revert on its `docs/releases/` page.
 - Write a Google-style docstring on every public function and a type hint on every signature.
 - Log through `logging.getLogger(__name__)`, never `print()`, with messages shaped `event_name key=%s` (the `logging-standard` skill); `tests/test_logging_standard.py` fails any other first-party call.
 - Put shared test fixtures in `tests/fixtures/`.
@@ -38,17 +36,6 @@ Skills live under `.agents/skills/`; Claude Code reads them through the `.claude
 - `working-under-a-north-star` — before planning, changing or reviewing a subsystem listed in `docs/design/north-stars.md`, and when such a change needs a decision its north star may not settle.
 
 Project-owned skills follow the same shape: a directory under `.agents/skills/` plus a relative symlink in `.claude/skills/`. Project-specific issue and PR conventions go inside the `authoring-issues-prs` skill's `DOMAIN-AUTHORING` block.
-
-## Breaking Changes and the `!` Marker
-
-Mark a commit `!` in its title only when it breaks one of two surfaces for a user of the last stable release. `!` is the only marker: never open a line of a pull-request body with `BREAKING CHANGE:`, because the squash commit carries the body and knope reads that line, and everything after it, into the changelog (`scripts/check_pr_body.py` refuses it). Breaking surfaces:
-
-- Operator surface: an environment variable, config file, CLI flag, deployment layout, or on-disk state format a human must change to upgrade.
-- Public library interface: anything importable from `markdown_vault_mcp` that a downstream Python consumer uses.
-
-A change to the MCP surface (the tools, resources and prompts a client discovers over the protocol: their names, parameters, schemas and payload shapes, and adding or removing any of them) is not breaking on its own, because the client re-discovers the surface on connect. It is breaking when a component keeps its shape but its previous behaviour is no longer reachable; an additive or dual-mode change is not.
-
-Assess against the last stable release, not the previous commit: a change to a surface introduced in the same unreleased range earns no `!`. Before merging a commit carrying `!`, run `git tag --contains` on the commit that introduced the surface; an empty result means the surface never shipped and the `!` is spurious.
 
 ## Hard PR Acceptance Gates
 

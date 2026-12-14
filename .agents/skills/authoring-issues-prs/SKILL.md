@@ -75,11 +75,6 @@ When filing via API/CLI rather than the web form, mirror the chosen form's
 section headings and apply its labels (`bug`, `feature`, `epic`, `decay`,
 `question`, `research`) so the issue is indistinguishable from a form-filed one.
 
-For features and epics, assess the surface-impact answer against the
-last stable release. Apply `breaking` only for a known compatibility
-break to an existing operator or library contract; an additive change
-that merely touches the surface is not breaking. Keep uncertainty visible.
-
 ### 5. Size the change before coding
 
 Estimate the pull request from the plan, before the first edit; a line
