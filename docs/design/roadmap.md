@@ -1,6 +1,6 @@
 # Party notebook roadmap
 
-This is agent-authored synthesis, not a record of decisions. Every item is tagged `stated` (the owner's words, with where they were said), `derived` (the agent's synthesis, open to revision at any refinement) or `evidenced` (read from the repository, with a locator). Read the `roadmapping` plugin skill before charting, refining or revisiting.
+This is agent-authored synthesis, not a record of decisions. Every item is tagged `stated` (the owner's words, with where they were said), `derived` (the agent's synthesis, open to revision at any refinement) or `evidenced` (read from the repository, with a locator). Read the `roadmapping` skill before charting, refining or revisiting.
 
 ## Where things live
 

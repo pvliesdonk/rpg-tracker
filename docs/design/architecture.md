@@ -29,7 +29,7 @@ The slice holds no data, has no database and no login. Nothing a user writes is 
 | `rpg_tracker.api` | The HTTP layer: the application factory (`app.py`) and the shapes of what the API sends and receives (`schemas.py`, Pydantic models) | FastAPI, Pydantic, the domain package |
 | `rpg_tracker.domain` | Domain rules. Today one: `text.fold`, the form of a name used to match and sort it (case-folded, accents removed, compatibility characters expanded) | The standard library and other domain modules |
 
-The import rule for `domain` is written in `AGENTS.md` and in the package's docstring. No checker enforces it yet ([#19](https://github.com/pvliesdonk/rpg-tracker/issues/19)).
+The import rule for `domain` is written in the package's docstring and checked by `make boundary-server` (`scripts/check_boundary.py`).
 
 `rpg_tracker.api.app.create_app()` builds a new FastAPI application each time it is called; nothing is created at import. It is run with `uvicorn rpg_tracker.api.app:create_app --factory`. The application answers three paths, all under `/api`, so that every path outside it is left to the client:
 
@@ -61,7 +61,7 @@ What it holds:
 | `src/lib/domain/` | Domain rules free of Svelte, SvelteKit and browser-only APIs. Today one: `purse.ts`, `purseTotals`, which adds up a list of signed coin changes per denomination and refuses amounts and totals that are not exact whole numbers |
 | `messages/en.json` | Every text a user reads, compiled by Paraglide into `src/lib/paraglide/` (generated, not committed); components call `m.some_message()`. Only English ships, and the locale is never read from the address or a cookie |
 
-Modules under `src/lib/` are imported as `#lib/...` (a Node subpath import in `package.json`), with the file extension. The import rule for `src/lib/domain/` is written in `AGENTS.md`; like the server's, it is not checked by a tool yet (#19).
+Modules under `src/lib/` are imported as `#lib/...` (a Node subpath import in `package.json`), with the file extension. The import rule for `src/lib/domain/` is checked by `make lint-client` (the domain block of `client/eslint.config.js`) and `make boundary-client` (`client/tsconfig.domain.json`).
 
 ## Contract between server and client
 

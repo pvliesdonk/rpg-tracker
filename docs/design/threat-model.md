@@ -67,7 +67,7 @@ Threats that arrive with later milestones and are written down when they are bui
 ## Design rules
 
 - **Input is validated where it crosses a boundary.** Everything the API receives is parsed by a schema before any rule sees it; anything that fails is refused, not repaired. Domain rules on both sides check their own preconditions and raise instead of returning a guess.
-- **Domain code imports no framework** (`AGENTS.md`), so the rules that protect the notebook's data can be tested without the web layer in the way.
+- **Domain code imports no framework** (`make boundary-server`, `make boundary-client`), so the rules that protect the notebook's data can be tested without the web layer in the way.
 - **Everything the server answers lives under `/api`,** and under `/api` the server never redirects: a redirect there is reserved for what an expired login will look like to the client.
 
 ## Not yet done
