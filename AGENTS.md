@@ -12,7 +12,6 @@ A self-hosted, shared notebook for a tabletop roleplaying group
 - Write commit subjects and pull-request titles as conventional commits: one type from `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style`, `test`, an optional scope (`feat(client): ...`), and `!` for a breaking change. The `Pull-request title` job fails any other title; retitle to clear it, no push needed. Accepted types: `scripts/check_pr_title.py`.
 - `Revert "..."` titles pass the title job.
 - Write a Google-style docstring on every public function and a type hint on every signature.
-- Put shared test fixtures in `tests/fixtures/`.
 
 ## Skills
 
