@@ -23,9 +23,11 @@ under Conventions; no gate checks them.
 The workflows `claude-code-review.yml` and `claude.yml` write Claude's
 comment on a pull request by these rules.
 
-- Read CI's result for the commit you review: the run of the workflow `CI`
-  on that commit, the latest one that was not cancelled. Runs of other
-  workflows do not count.
+- Run no build, no gate and not the test suite: CI has run them, and a
+  second run gives the same result (one targeted command to confirm a
+  finding is allowed, as "Investigate narrowly" says). Read CI's result for the commit you review: the run of the
+  workflow `CI` on that commit, the latest one that was not cancelled. Runs
+  of other workflows do not count.
 - Report a finding only when it is worth a change in this pull request or
   an issue of its own, and say which: "fix here", or "fix here or track in
   an issue". Leave out what is worth neither. "Worth considering in a
@@ -54,8 +56,8 @@ coverage floors, the boundary checks, the API contract, the client build,
 the browser tests, the reference pages, the Renovate settings, the
 dependency audits, the secret scan and SonarQube Cloud's quality gate. Do
 **not** report findings those checks already cover, and do **not** re-run
-them. When you need a check's result, read it from CI (`gh run view`)
-instead of running it yourself.
+them. When you need a check's result, read it from CI with the CI tools
+your workflow gives you instead of running it yourself.
 
 ## Investigate narrowly
 
