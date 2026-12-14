@@ -31,7 +31,7 @@ Skills live under `.agents/skills/`; Claude Code reads them through the `.claude
 - `self-reviewing` — before opening a PR, marking one ready, or pushing further commits to a branch with an open PR: self-review the cumulative diff.
 - `stacking-prs` — when work ships as several dependent PRs (a stack): plan it, run `self-reviewing` on each PR before starting the next, and restack after a squash merge.
 - `writing-release-notes` — when drafting a `docs/releases/` page.
-- `roadmapping` — when charting, refining or revisiting epics and release packages; before planning work that spans PRs.
+- `roadmapping` — when charting, refining or revisiting the roadmap index or a milestone; before planning work that spans PRs.
 - `researching-references` — when a change depends on how something outside the repo behaves (a markdown dialect, git, a file format, a vendor API) and `docs/design/reference/` has no current page for it.
 - `working-under-a-north-star` — before planning, changing or reviewing a subsystem listed in `docs/design/north-stars.md`, and when such a change needs a decision its north star may not settle.
 
@@ -113,7 +113,7 @@ Vale lints `docs/` and `README.md` in pre-commit and CI; keep them clean. Intern
 
 ## Roadmap
 
-Read `docs/design/roadmap.md` before planning work, and update its argument when direction changes. GitHub owns status (epics are parent issues with native sub-issues; release packages are ordinal-named milestones); the index owns the argument.
+Read `docs/design/roadmap.md` before planning work, and update its argument when direction changes. GitHub owns status (a milestone is an epic, refined into feature issues; order between issues is GitHub's issue dependencies); the index owns the argument.
 
 ## Where fixes go
 

@@ -1,12 +1,12 @@
 ---
 name: authoring-issues-prs
 description: >-
-  Use when filing a bug, opening or creating a GitHub issue, drafting an
-  epic or ticket, writing up a finding or review observation worth
+  Use when filing a bug, opening or creating a GitHub issue, drafting a
+  ticket, writing up a finding or review observation worth
   tracking, sizing a change before coding, or opening a pull request for
   this repository. Routes the change first (CONTRIBUTING.md's "Where to
   send fixes"), picks the right issue form, sizes the change to one
-  PR, links epic children as native sub-issues, and applies CONTRIBUTING.md
+  PR, places each issue in its milestone, and applies CONTRIBUTING.md
   before anything is posted.
 ---
 
@@ -66,13 +66,13 @@ Forms live in `.github/ISSUE_TEMPLATE/` of the target repo:
 |----------|------|
 | Something not working as expected | `bug-report.yml` |
 | A capability that's missing | `feature-request.yml` |
-| A multi-feature effort telling one user-facing story | `epic.yml` |
+
 | A consequential unknown to answer within an agreed appetite | `research.yml` |
 | Structural decay worth refactoring later | `decay.yml` |
 | A question or support request | `question.yml` |
 
 When filing via API/CLI rather than the web form, mirror the chosen form's
-section headings and apply its labels (`bug`, `feature`, `epic`, `decay`,
+section headings and apply its labels (`bug`, `feature`, `decay`,
 `question`, `research`) so the issue is indistinguishable from a form-filed one.
 
 ### 5. Size the change before coding
@@ -94,8 +94,9 @@ split after the fact keeps the defects that grew in it. The limits are
   edit repeated at every site (a rename, a signature update at each
   caller) counts as one file. A sixth file for one behaviour means the
   behaviour is bigger than one PR.
-- **Past either limit**, file the work as an epic (step 6) whose children
-  each pass both tests, stacked when one depends on another.
+- **Past either limit**, file the work as several feature issues in its
+  milestone (step 6), each passing both tests, stacked when one depends
+  on another.
 - **One PR at a time.** Run the `self-reviewing` skill on the current PR
   and push it before starting the next; a stacked child branches from the pushed one. The
   `stacking-prs` skill runs a stack.
@@ -110,48 +111,21 @@ split after the fact keeps the defects that grew in it. The limits are
 
 The numbers and their sources: `docs/design/reference/pull-request-size.md`.
 
-### 6. For epics: finish what the form cannot do
+### 6. Place the issue in its milestone
 
-Issue forms cannot create sub-issue links or assign milestones. After the
-epic is filed, perform these steps — this is the mechanical half of the
-epic form's "After filing" checklist:
+Issue forms cannot assign milestones or dependencies. A milestone is an
+epic; the `roadmapping` skill charts it with its refinement issue. After
+the issue is filed, assign the milestone it serves and record each issue
+it waits on as a dependency:
 
 ```bash
 repo=OWNER/REPO        # the repo decided in step 2
-epic=EPIC_NUMBER
-
-# 0. Every epic starts with one refinement sub-issue (gh 2.94+):
-gh issue create --repo "$repo" --parent "$epic" --label refinement \
-  --title "Refine: <epic title>" \
-  --body "Refine #$epic; see docs/design/roadmap.md. Done when feature issues plausibly cover the epic's Done when."
-
-# 1. Link each child as a NATIVE sub-issue (the endpoint takes the child's
-#    database id, not its issue number):
-child_id=$(gh api "repos/$repo/issues/CHILD_NUMBER" --jq '.id')
-gh api -X POST "repos/$repo/issues/$epic/sub_issues" -F "sub_issue_id=$child_id"
-
-# 2a. Ships atomically — milestone (preferred): assign the epic AND its
-#     children to the committed package milestone, creating it if needed.
-#     Milestones are per-repo and one-per-issue; for a cross-repo epic the
-#     milestone lives in the repo where the release is cut.
-gh api "repos/$repo/milestones" -f "title=010 content-name"  # if absent
-gh issue edit "$epic" --repo "$repo" --milestone "010 content-name"
-
-# 2b. Ships atomically — label (fallback): when no package is committed
-#     yet, or in the repos of a cross-repo epic that do not cut the release.
-gh issue edit "$epic" --repo "$repo" --add-label ships-atomically
+gh issue edit N --repo "$repo" --milestone "<milestone title>"
+gh issue edit N --repo "$repo" --add-blocked-by M
 ```
 
-Working through the GitHub MCP server instead: `sub_issue_write` (method
-`add`) performs the same link, and `issue_read` returns `has_parent` /
-`has_children` / `sub_issues_summary` to verify it took.
-
-Never track children as a markdown task list in the epic body — the native
-link is what release tooling queries.
-
-An epic spanning packages carries no milestone: children can inherit their
-parent's milestone. Assign packages to the child issues individually.
-The `roadmapping` skill defines package ordering and membership.
+Never track an issue's order or its parts as a markdown task list in an
+issue body: the milestone and the dependencies are where GitHub holds them.
 
 ### 7. Pull requests
 

@@ -40,13 +40,12 @@ path, add one line under Open Questions:
 | An "Additional context" section that introduces new problems | Open a separate issue |
 | Implementation steps (a numbered list of code changes) | Remove entirely |
 
-### Epics, packages and the roadmap
+### Milestones and the roadmap
 
-An **epic** is a story: a parent issue labelled `epic`, with its children
-linked as native sub-issues. A **package** is the payload of one release
-cut: a milestone titled `NNN content-name`, and the current package is the
-lowest open ordinal. Before charting, refining or revisiting either, or
-`docs/design/roadmap.md`, read the `roadmapping` skill.
+A **milestone** is an epic: an idea with an acceptance outcome, refined
+into feature issues by its issue labelled `refinement`. Work starts only
+from an issue labelled `ready`. Before charting, refining or revisiting a
+milestone, or `docs/design/roadmap.md`, read the `roadmapping` skill.
 
 ## Agent-authored posts
 
