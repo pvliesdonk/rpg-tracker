@@ -94,11 +94,15 @@ or a refinement has decided it is.
 3. Before the first push and every later one, run `make check` and the
    `self-reviewing` skill, which records the review the pre-push hook asks
    for.
-4. Open the pull request as a draft and fill every section of
-   `.github/PULL_REQUEST_TEMPLATE.md`, deleting its comments. The title and
-   the description become the squash commit on `main`, so they read as one.
+4. Open the pull request as a draft from
+   `.github/PULL_REQUEST_TEMPLATE.md`, deleting its comments. Fill every
+   section, with two exceptions the template names: "Design" may stay empty
+   for a small fix, and "Seen failing" is deleted when no gate or check
+   changes. The title and the description become the squash commit on
+   `main`, so they read as one.
 5. File an issue for every item the change leaves out before opening it, and
-   put the number beside the item under "Left out".
+   put the number beside the item in the template's section on what the
+   change deliberately does not do.
 6. For each gate or check the change adds, make a throwaway change that trips
    it, and record the output under "Seen failing".
 7. When the checks are green, tell the owner as `AGENTS.md` describes.

@@ -11,7 +11,12 @@ year needs to know that the diff does not show.
 
 Closes #N
 
-## Left out
+<!--
+No orphan pull requests: file the issue first (AGENTS.md). Write `Refs #N`
+instead when this pull request does not complete the issue.
+-->
+
+## What this pull request deliberately does not do
 
 <!--
 Every item this change leaves out (a review finding, a follow-up, a known
@@ -22,6 +27,15 @@ an issue number counts as skipped. Write "Nothing." when nothing is left out.
 
 - The item: #N
 
+## Design
+
+<!--
+The spec or design agreed for this change: link it under
+docs/superpowers/specs/, or fold a short one in
+<details><summary>Agreed design</summary> ... </details>, with blank lines
+around the Markdown inside. A small fix may leave this section empty.
+-->
+
 ## Seen failing
 
 <!--
@@ -30,12 +44,33 @@ throwaway change that tripped it and the output it failed with. Delete the
 section otherwise.
 -->
 
+## Local review
+
+- [ ] The `self-reviewing` skill ran on the whole diff before this pull
+      request was opened and before each later push, and every finding is
+      fixed or tracked in an issue listed above.
+
+## Docs impact
+
+<!--
+Tick each line, and say beside it what changed or that nothing needed to.
+-->
+
+- [ ] `README.md`
+- [ ] `docs/design/`
+- [ ] `AGENTS.md`, `REVIEW.md` and the skills under `.agents/skills/`
+- [ ] Docstrings and comments
+- [ ] Decisions the spec explains that neither the code nor `docs/design/`
+      shows now, ported, or why none needed porting
+
+**Code without matching docs is incomplete.**
+
 ## Checked
 
 <!--
 Keep the lines that hold and say why for any that does not.
 -->
 
+- An issue filed before this pull request covers it, or it is a pure typo fix.
 - `make check` passes on the last commit pushed, and every commit is signed off.
-- `docs/design/` agrees with the change, in this pull request.
 - Every `.svelte` file changed passes the Svelte plugin's `svelte-autofixer`.
