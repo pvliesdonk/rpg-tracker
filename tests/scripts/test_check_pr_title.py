@@ -27,6 +27,22 @@ def test_conventional_subject_passes(title: str) -> None:
 
 
 @pytest.mark.small
+@pytest.mark.parametrize("commit_type", ["perf", "revert", "style"])
+def test_the_types_markdown_vault_mcp_adds_pass(commit_type: str) -> None:
+    assert check_title(f"{commit_type}: tidy the ledger") is None
+
+
+@pytest.mark.small
+@pytest.mark.parametrize(
+    "title",
+    ['Revert "feat: add the purse"', 'Revert "Revert "feat: add the purse""'],
+    ids=["revert", "revert-of-revert"],
+)
+def test_git_revert_title_passes(title: str) -> None:
+    assert check_title(title) is None
+
+
+@pytest.mark.small
 @pytest.mark.parametrize(
     "title",
     [
@@ -37,6 +53,7 @@ def test_conventional_subject_passes(title: str) -> None:
         " feat: add the purse",
         "feat: add the purse\n",
         "",
+        "Revert feat: add the purse",
     ],
     ids=[
         "no-type",
@@ -46,6 +63,7 @@ def test_conventional_subject_passes(title: str) -> None:
         "leading-space",
         "trailing-newline",
         "empty",
+        "revert-unquoted",
     ],
 )
 def test_title_of_another_shape_is_refused(title: str) -> None:
@@ -55,7 +73,7 @@ def test_title_of_another_shape_is_refused(title: str) -> None:
 
 
 @pytest.mark.small
-@pytest.mark.parametrize("commit_type", ["perf", "Feat"], ids=["unlisted", "capitalised"])
+@pytest.mark.parametrize("commit_type", ["wip", "Feat"], ids=["unlisted", "capitalised"])
 def test_type_outside_the_list_is_refused(commit_type: str) -> None:
     problem = check_title(f"{commit_type}: speed up the ledger")
     assert problem is not None
@@ -65,8 +83,9 @@ def test_type_outside_the_list_is_refused(commit_type: str) -> None:
 @pytest.mark.medium
 def test_types_are_the_ones_agents_md_lists() -> None:
     conventions = AGENTS_MD.read_text(encoding="utf-8")
-    line = next(line for line in conventions.splitlines() if "Conventional Commits" in line)
-    assert set(re.findall(r"`(\w+):`", line)) == set(ALLOWED_TYPES)
+    line = next(line for line in conventions.splitlines() if "conventional commits" in line)
+    listed = line.partition("one type from ")[2].partition(", an optional scope")[0]
+    assert set(re.findall(r"`(\w+)`", listed)) == set(ALLOWED_TYPES)
 
 
 @pytest.mark.small
