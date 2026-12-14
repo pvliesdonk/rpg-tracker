@@ -230,7 +230,11 @@ like every post an agent makes (`CONTRIBUTING.md`, #34).
    "What this pull request deliberately does not do" in the pull request's
    description and argue there why the code is right as it stands, for the
    second reviewer who reads it. A bare "justified" is no justification, and
-   a finding whose argument does not convince that reviewer stands. An item
+   a finding whose argument does not convince that reviewer stands. Write
+   that argument into the description, or update it there, before you
+   record the review and push, so that a report's "Argued in the
+   description" points at text that exists; for a pull request not yet
+   opened, write it into the text you will open it with. An item
    you leave for later gets an issue first (`AGENTS.md`).
 2. Check each fix with the command that confirmed its finding. Walk a charter
    again in full only when the fixes reshaped the diff.
