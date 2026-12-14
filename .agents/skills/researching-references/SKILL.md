@@ -54,8 +54,7 @@ declares `okf_version: "0.3"` and lists the pages, and `log.md` records each
 research pass under a `## YYYY-MM-DD` heading, newest first. Any OKF consumer
 (a vault server, the plugin's `validate_okf.py`) therefore reads trust and
 staleness from the same fields the checker enforces. The frontmatter is the
-contract, checked by `scripts/check_references.py` and by
-`tests/test_reference_docs.py`:
+contract, checked by `scripts/check_references.py` (`make references`):
 
 | Key | Meaning |
 | --- | --- |
@@ -124,7 +123,7 @@ Nothing below requires a particular agent or a workflow engine.
    from the module docstring of the code that depends on it and from the
    design-doc section it informs; an agent fixing that code reads the
    module first, not the always-loaded file. Run
-   `uv run python scripts/check_references.py` and fix what it reports;
+   `make references` and fix what it reports;
    where the open-knowledge-format plugin is installed, its
    `validate_okf.py docs/design/reference` is the independent conformance
    check.
@@ -136,14 +135,15 @@ look deliberate, reported.
 
 ## Maintaining references
 
-- `uv run python scripts/check_references.py` lists every reference with its
+- `make references` lists every reference with its
   status, trust tier and marker counts and exits non-zero on a contract
   violation: a missing key, a `[source: id]` with no matching source, a
   `[pins: ...]` that names a test that does not exist, a bundle root without
-  its `okf_version` marker. `--strict` also fails on a passed `stale_after`.
-  `tests/test_reference_docs.py` runs the same check in CI and reports stale
-  pages as warnings, so a reference expiring never turns the build red on a
-  day nobody changed anything.
+  its `okf_version` marker. `uv run python -m scripts.check_references
+  --strict` also fails on a passed `stale_after`. CI's `references` job runs
+  the same check and marks stale pages `RE-RESEARCH` without failing, so a
+  reference expiring never turns the build red on a day nobody changed
+  anything.
 - Keep pages to one consumer each and around 25 KB. When a subject outgrows
   that (git did, at 37 KB in one pass), split by the module that reads it and
   let `index.md` carry the overview; that is what the bundle shape is for.
