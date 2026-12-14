@@ -188,6 +188,8 @@ The criteria are recorded as a reference page (section 9, [`docs/design/referenc
 
 ## 9. Agent instructions, skills and references
 
+**Superseded for the instructions and the ported skills (#155).** This section carries no **[owner]** mark: it was the designer's proposal, and the edits it lists are not permission to depart from the siblings. `AGENTS.md`, `REVIEW.md` and the skills `stacking-prs`, `authoring-issues-prs`, `repository-protection`, `researching-references` and `self-reviewing` are markdown-vault-mcp's text; each departure rests on a fact of this repository or a decision of the owner's, listed in the pull request that made it (#154, #156, #157, #159, #161, #162, #163).
+
 ### Instructions
 
 - `AGENTS.md` holds the instructions; `CLAUDE.md` is a one-line import of it. `AGENTS.md` stays short: conventions, the gates, pointers to documents and skills. It restates nothing a skill or document owns.
