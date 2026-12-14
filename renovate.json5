@@ -1,8 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// Renovate's settings for this repository. .github/workflows/renovate.yml
-// runs Renovate; `make check-renovate` validates this file.
+// Renovate's settings for this repository. Mend's hosted Renovate app,
+// installed on this repository, reads them from the default branch and opens
+// its pull requests as renovate[bot]; `make check-renovate` validates this
+// file.
 //
 // Every minor, patch, digest and pin update but one of the build backend, and
 // the lockfile refresh, merges itself through GitHub's auto-merge once CI
@@ -31,6 +33,18 @@
     // The image base. No Dockerfile exists yet (#20); the manager finds it
     // when one does.
     'dockerfile',
+    // RENOVATE_VERSION in the Makefile (customManagers below).
+    'custom.regex',
+  ],
+  customManagers: [
+    {
+      // The Renovate release `make check-renovate` validates this file with.
+      customType: 'regex',
+      managerFilePatterns: ['/^Makefile$/'],
+      matchStrings: ['RENOVATE_VERSION := (?<currentValue>\\d+\\.\\d+\\.\\d+)'],
+      datasourceTemplate: 'npm',
+      depNameTemplate: 'renovate',
+    },
   ],
   // The version ranges in pyproject.toml and package.json state what the
   // code needs; an update that fits them changes only the lockfile.
@@ -45,8 +59,7 @@
   // after it is published: a compromised release is usually withdrawn before
   // then, and nobody reads a non-major update before it merges. Not covered:
   // an indirect dependency the package manager resolves, a pin and the
-  // lockfile refresh (#115). A GitHub Action update with no publish date is
-  // taken at once and merges itself unread (rule below, #128).
+  // lockfile refresh (#115). An update with no publish date is not taken.
   minimumReleaseAge: '3 days',
   automergeStrategy: 'squash',
   // A refresh of every locked version, direct and indirect. It merges itself
@@ -54,8 +67,8 @@
   // indirect dependency.
   lockFileMaintenance: {
     enabled: true,
-    // All of Monday: GitHub starts scheduled workflows late or not at all,
-    // so a window of a few hours can be missed.
+    // All of Monday: the hosted app runs at intervals Mend chooses, so a
+    // window of a few hours can be missed.
     schedule: ['* * * * 1'],
     automerge: true,
     // Its updates have no publish date, and with one required Renovate
@@ -75,7 +88,7 @@
       groupSlug: 'all-minor-patch',
     },
     {
-      description: 'Updates of actions, renovatebot/github-action and its renovate-version among them, come in a pull request of their own, apart from the dependencies of the code: an action runs in .github/workflows, with the secrets, RENOVATE_TOKEN among them. A non-major one merges itself once CI is green, unread: the owner accepted that (docs/design/threat-model.md, T11).',
+      description: 'Updates of actions come in a pull request of their own, apart from the dependencies of the code: an action runs in .github/workflows, with the repository secrets. A non-major one merges itself once CI is green, unread: the owner accepted that (docs/design/threat-model.md, T11).',
       matchManagers: ['github-actions'],
       // A major action update does not join this group's pull request:
       // separateMajorMinor, true by default, "has priority over package groups
@@ -83,11 +96,6 @@
       // its own and holds back none of the non-major ones
       // (https://docs.renovatebot.com/configuration-options/#separatemajorminor).
       groupName: 'GitHub Actions',
-      // The registry gives the Renovate image no release date, and without
-      // one minimumReleaseAge would hold its update for ever. With it, an
-      // update without a date is taken at once and merges itself unread
-      // (#128).
-      minimumReleaseAgeBehaviour: 'timestamp-optional',
     },
     {
       description: "typescript-eslint's strictTypeChecked preset can add findings in a minor release, which fail CI; its own group keeps such an update from holding back the other non-major updates.",
