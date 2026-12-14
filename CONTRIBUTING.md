@@ -100,12 +100,8 @@ Merging is not releasing. When and from where to cut: the `releasing` skill.
 
 ## Where to send fixes
 
-- **Anything in this repository**, including files that came from
-  `fastmcp-server-template` (`Dockerfile`, workflows, the `server.py`
-  skeleton, `AGENTS.md`, the skills, the documentation pages): open a PR
-  here. This project no longer tracks the template, so nothing arrives
-  from it and no fix needs to go there.
-- **What came from `fastmcp-pvl-core`** (auth, logging, jobs, transfer
-  links, health routes, server info, the instructions builder,
-  `ServerConfig`): it lives in this repository now (#2241), so open a PR
-  here too. Nothing goes to `pvliesdonk/fastmcp-pvl-core` any more.
+- **Anything in this repository**, including files ported from
+  `markdown-vault-mcp` (`AGENTS.md`, `REVIEW.md`, this file, the issue
+  forms, the pull-request template, the skills) and the `roadmapping`
+  skill copied from the roadmapping plugin: open a PR here. No fix needs
+  to go to either source.

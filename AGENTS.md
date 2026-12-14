@@ -1,21 +1,10 @@
-# Markdown Vault MCP
+# rpg-tracker
 
-Generic markdown vault MCP with hybrid search
+A self-hosted, shared notebook for a tabletop roleplaying group
 
 ## Design
 <!-- DOMAIN-START -->
-[`docs/design/design.md`](docs/design/design.md) is the specification of the system as built. Make every implementation change conform to it, or change it in the same pull request; when in doubt it wins, except over a north star.
-
-Before changing a subsystem listed in [`docs/design/north-stars.md`](docs/design/north-stars.md), read its adopted north star in full and name the passages that govern the change; where the north star and `design.md` differ, the north star wins. Use the `working-under-a-north-star` skill to classify each decision the change needs: where the north star is silent, decide it and state the choice in the pull request; where the change would contradict the north star, or the road ahead it sets is unclear, stop and reopen it, never settling that decision in the session or the pull request.
-<!-- DOMAIN-END -->
-
-## Project Structure
-<!-- DOMAIN-START -->
-The complete file-by-file map of `src/markdown_vault_mcp/` lives in
-[`docs/design/module-map.md`](docs/design/module-map.md) — read it when locating
-a module or adding one, rather than guessing from the package layout. It is kept
-out of this always-loaded file because it is reference material consulted on
-demand, not context every session needs.
+[`docs/design/architecture.md`](docs/design/architecture.md) is the specification of the system as built. Make every implementation change conform to it, or change it in the same pull request; when in doubt it wins.
 <!-- DOMAIN-END -->
 
 ## Conventions
@@ -141,17 +130,11 @@ Read `docs/design/roadmap.md` before planning work, and update its argument when
 
 ## Where fixes go
 
-Every fix lands in this repository, including fixes to files that came from `fastmcp-server-template`: this project no longer tracks the template. The same holds for what came from `fastmcp-pvl-core`, which #2241 folded in; `CONTRIBUTING.md`'s "Where to send fixes" has the routing, the issue and PR discipline, and the uncertainty rule.
+Every fix lands in this repository, including fixes to files ported from `markdown-vault-mcp` and to the `roadmapping` skill copied from the roadmapping plugin; `CONTRIBUTING.md`'s "Where to send fixes" has the routing, the issue and PR discipline, and the uncertainty rule.
 
 
 ## Key Design Decisions
 <!-- DOMAIN-START -->
-- Document identity: relative path with `.md` extension
-- Frontmatter: optional by default, `required_frontmatter` config to enforce
-- Hybrid search: Reciprocal Rank Fusion (RRF)
-- Tool semantics: mirror Claude Code Read/Write/Edit patterns
-- Library is sync; MCP layer uses `asyncio.to_thread()`
-- Indexing is hash-based, so an unchanged file is never re-parsed: any change to how a note's stored rows are derived from its bytes (link extraction, chunking, tag/alias/heading derivation) must be covered by an `INDEX_SEMANTICS_VERSION` bump in `fts_index.py`, or deployed vaults keep serving the rows the old code produced (#1124). The bump is **once per release** (#1365): if no stable or rc tag contains the commit that set the current value, the value already covers the next release — extend its history note with the new change instead of bumping again (`git tag --contains <that commit>` empty → no bump). The edge channel is not a release for this purpose. A redundant bump is harmless, not a defect
-- Full decision log in `docs/design/design.md` appendix
-- How the outside world behaves (Obsidian's dialect, CommonMark/GFM, git) is recorded in dated, sourced references under `docs/design/reference/` (an OKF v0.3 bundle; start at its `index.md`); read the relevant page before touching `scanner.py`, `fts_index.py` link resolution, or `git/`, and re-research rather than trust a page past its `stale_after`
+- Full decision log in `docs/decisions/` (its `README.md` lists the records)
+- How the outside world behaves is recorded in dated, sourced references under `docs/design/reference/` (an OKF v0.3 bundle; start at its `index.md`); read the relevant page before touching code that depends on it, and re-research rather than trust a page past its `stale_after`
 <!-- DOMAIN-END -->
