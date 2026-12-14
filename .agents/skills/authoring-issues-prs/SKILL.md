@@ -95,9 +95,7 @@ split after the fact keeps the defects that grew in it. The limits are
   caller) counts as one file. A sixth file for one behaviour means the
   behaviour is bigger than one PR.
 - **Past either limit**, file the work as an epic (step 6) whose children
-  each pass both tests, stacked when one depends on another. When the
-  children must ship together, run the epic on `integration/<epic>`
-  (`docs/contribute/integration-branches.md`) so trunk stays releasable.
+  each pass both tests, stacked when one depends on another.
 - **One PR at a time.** Run the `self-reviewing` skill on the current PR
   and push it before starting the next; a stacked child branches from the pushed one. The
   `stacking-prs` skill runs a stack.
@@ -160,14 +158,6 @@ The `roadmapping` skill defines package ordering and membership.
 Open the PR in the same repo as its issue (step 2), then follow
 `CONTRIBUTING.md`'s "Pull requests" section: pass the gates and run the
 `self-reviewing` skill first, and fill every section of the PR template.
-
-Pick the base branch before creating the PR: when the epic the work
-belongs to runs on an integration branch (its body names
-`integration/<epic>`), pass `--base integration/<epic>` and write
-`Part of #<epic>` or `Refs #N` in the body instead of `Closes #N`, which
-does nothing on a non-default base. The final `integration/<epic>` →
-`main` PR carries every `Closes` line and is merged with a merge commit;
-`docs/contribute/integration-branches.md` has the whole workflow.
 
 ### 8. Identify yourself on every post
 

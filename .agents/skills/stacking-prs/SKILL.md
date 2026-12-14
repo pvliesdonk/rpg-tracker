@@ -6,7 +6,7 @@ description: >-
 
 # Stacking pull requests
 
-A stack is a chain of dependent pull requests, each based on the branch of the one below it, that reach `main` one by one. When the PRs must reach `main` together, run them on an integration branch instead (`docs/contribute/integration-branches.md`).
+A stack is a chain of dependent pull requests, each based on the branch of the one below it, that reach `main` one by one.
 
 ## 1. Plan the stack before the first edit
 

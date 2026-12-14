@@ -78,8 +78,7 @@ human's reply adopts it.
 
 Follow `AGENTS.md` for issue linking ("PR Discipline") and the gates and
 the `self-reviewing` skill before every push ("Hard PR Acceptance Gates"), and fill every section of
-`.github/PULL_REQUEST_TEMPLATE.md`. Squash-merge issue and feature PRs;
-merge an integration branch's final PR with a merge commit.
+`.github/PULL_REQUEST_TEMPLATE.md`. Squash-merge every PR.
 
 ### Tests
 
