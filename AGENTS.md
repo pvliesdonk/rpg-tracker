@@ -137,7 +137,7 @@ Load the `writing-tests` skill before writing or changing a test.
 ## Key Design Decisions
 <!-- DOMAIN-START -->
 - Decision records are in `docs/decisions/`; its `README.md` lists them.
-- Domain code (`src/rpg_tracker/domain/`, `client/src/lib/domain/`) depends on no framework, database or platform API: `make boundary` and `make lint-client` fail an import that breaks it.
+- Domain code (`src/rpg_tracker/domain/`, `client/src/lib/domain/`) depends on no framework, database or platform API: `make boundary` and `make lint-client` fail code that breaks it.
 - How the outside world behaves (standards, build tools, vendor services) is recorded in dated, sourced references under `docs/design/reference/` (an OKF bundle; start at its `index.md`), checked by `make references`; read the relevant page before relying on such a behaviour, and re-research rather than trust a page past its `stale_after`.
 <!-- DOMAIN-END -->
 
