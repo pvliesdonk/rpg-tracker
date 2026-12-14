@@ -19,7 +19,7 @@ The roadmap index is `docs/design/roadmap.md`; milestones are in this repository
 
 - Run `make check` before every push. `make help` lists the single gates.
 - Before every push, run the `self-reviewing` skill on the branch and record its review; the pre-push hook refuses a push without one. `make install` installs the hooks of `lefthook.yml`, which also run the fast gates before each commit.
-- For every item you leave out of a change (a review finding, a follow-up, a known gap), either do it in that change or file an issue for it in the milestone it belongs to before you open the pull request, and write the issue number wherever the item is listed. An item listed as deferred without an issue number counts as skipped.
+- For every item you leave out of a change (a review finding, a follow-up, a known gap), either do it in that change or file an issue for it in the milestone it belongs to before you open the pull request, and write the issue number wherever the item is listed; a review finding the code is right to leave is argued instead, as the next rule says. An item listed as deferred without an issue number counts as skipped.
 - A review finding is closed as justified only by an argument, under "What this pull request deliberately does not do" in the pull request's description, that convinces a second reviewer the code is right as it stands. Such a finding needs no issue; a bare "justified" is no justification, and the finding stands.
 - Start every source file with the two header lines, in the file's comment syntax: `SPDX-FileCopyrightText: <year> Peter van Liesdonk` and `SPDX-License-Identifier: MIT`.
 - Write commit subjects as Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `build:`, `ci:`, `refactor:`, `chore:`) and sign off every commit with `git commit -s`.
@@ -47,7 +47,7 @@ For Claude's review of a pull request (`.github/workflows/claude-code-review.yml
 - Report a finding only when it is worth a change in this pull request or an issue of its own, and say which: "fix here", or "fix here or track in an issue". Leave out what is worth neither. "Worth considering in a follow-up" is not a finding.
 - An item that the change, its description or a comment leaves for later is left out unless an issue tracks it and the issue's number stands where the item is listed. Report every one that is not.
 - Open the report with the commit you reviewed and one of two verdicts:
-  - `Ready to merge`: that CI run succeeded, the review posted no finding, and nothing is left out without an issue.
+  - `Ready to merge`: that CI run succeeded, the review posted no finding, and nothing is left out without an issue or, for a review finding, an argument that convinces you.
   - `Actions required`: followed by the actions as a numbered list, each with its place (`file:line`) and what to do. Every finding posted on a line is an action, and so is a CI run that failed, has not finished or does not exist.
 
 ## Testing
