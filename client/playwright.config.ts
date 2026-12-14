@@ -1,0 +1,43 @@
+// SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+// SPDX-License-Identifier: MIT
+
+// Browser tests: the built client, served by Vite's preview, in front of the
+// real server, in Chromium at a phone's size. `make test-browser` runs them.
+
+import { defineConfig, devices } from '@playwright/test';
+
+// Not the usual 8000 and 4173, so a run never talks to a server left running there.
+const API_URL = 'http://127.0.0.1:8790';
+const PAGE_URL = 'http://127.0.0.1:4790';
+
+export default defineConfig({
+	testDir: './e2e',
+	// The same bound as every other test, and no retry, which would hide a
+	// flaky test (AGENTS.md, Testing).
+	timeout: 300_000,
+	retries: 0,
+	forbidOnly: !!process.env['CI'],
+	reporter: process.env['CI'] ? [['list'], ['github']] : 'list',
+	use: {
+		baseURL: PAGE_URL,
+		trace: 'retain-on-failure'
+	},
+	projects: [{ name: 'phone', use: { ...devices['Pixel 7'] } }],
+	webServer: [
+		{
+			command: 'uv run uvicorn --factory rpg_tracker.api.app:create_app --port 8790',
+			cwd: '..',
+			url: `${API_URL}/api/version`,
+			reuseExistingServer: false,
+			timeout: 60_000
+		},
+		{
+			command:
+				'npm run build && npx --no-install vite preview --host 127.0.0.1 --port 4790 --strictPort',
+			env: { API_PROXY_TARGET: API_URL },
+			url: `${PAGE_URL}/`,
+			reuseExistingServer: false,
+			timeout: 180_000
+		}
+	]
+});

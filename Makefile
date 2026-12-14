@@ -17,7 +17,7 @@
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 18
 
-.PHONY: install install-server install-client install-hooks
+.PHONY: install install-server install-client install-hooks install-browser
 install: install-server install-client install-hooks ## Install both sides' locked dependencies and the git hooks
 install-server: ## Install the server's locked dependencies
 	uv sync --locked
@@ -28,6 +28,8 @@ install-client: ## Install the client's locked dependencies
 install-hooks: install-server ## Install the git hooks of lefthook.yml (not run in CI)
 	@# Writes to the hooks directory every worktree of this clone shares.
 	uv run lefthook install
+install-browser: ## Install the Chromium the browser tests run in (CI installs it with its system libraries)
+	cd client && npx --no-install playwright install --only-shell chromium
 
 .PHONY: serve-api serve-client
 serve-api: ## Run the server on port 8000, where the client's dev server sends /api
@@ -69,6 +71,10 @@ test-server: ## Run the server's tests with coverage
 	uv run pytest --cov --cov-report=term-missing --cov-report=xml
 test-client: ## Run the client's tests
 	cd client && npm test
+
+.PHONY: test-browser
+test-browser: ## Run the browser tests: the built page and the server, in Chromium at phone width
+	cd client && npm run test:browser
 
 .PHONY: coverage coverage-server coverage-client
 coverage: coverage-server coverage-client ## Hold the coverage floors on both sides
