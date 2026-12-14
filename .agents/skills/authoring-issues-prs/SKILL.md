@@ -94,10 +94,13 @@ or a refinement has decided it is.
 3. Before the first push and every later one, run `make check` and the
    `self-reviewing` skill, which records the review the pre-push hook asks
    for.
-4. Open the pull request as a draft and fill every section of
-   `.github/PULL_REQUEST_TEMPLATE.md` that its comments do not let you
-   leave empty or delete, deleting its comments. The title and
-   the description become the squash commit on `main`, so they read as one.
+4. Open the pull request as a draft from `.github/PULL_REQUEST_TEMPLATE.md`,
+   deleting its comments. Always fill the summary with its `Closes` line,
+   "What this pull request deliberately does not do", "Local review",
+   "Docs impact" and "Checked". "Design" may stay empty for a small fix.
+   Delete "Seen failing" when the change adds or changes no gate or check.
+   The title and the description become the squash commit on `main`, so
+   they read as one.
 5. File an issue for every item the change leaves out before opening it, and
    put the number beside the item under "What this pull request deliberately
    does not do".

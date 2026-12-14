@@ -75,6 +75,7 @@ Keep the lines that hold and say why for any that does not.
 -->
 
 - An issue covered this change before the pull request was opened (no orphan
-  pull requests; pure typo fixes and Renovate's updates are exempt).
+  pull requests, `AGENTS.md`; pure typo fixes and Renovate's updates are
+  exempt).
 - `make check` passes on the last commit pushed, and every commit is signed off.
 - Every `.svelte` file changed passes the Svelte plugin's `svelte-autofixer`.
