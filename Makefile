@@ -29,6 +29,12 @@ install-hooks: install-server ## Install the git hooks of lefthook.yml (not run 
 	@# Writes to the hooks directory every worktree of this clone shares.
 	uv run lefthook install
 
+.PHONY: serve-api serve-client
+serve-api: ## Run the server on port 8000, where the client's dev server sends /api
+	uv run uvicorn --factory rpg_tracker.api.app:create_app --port 8000
+serve-client: ## Run the client's dev server, which sends /api to API_PROXY_TARGET (default http://127.0.0.1:8000)
+	cd client && npm run dev
+
 .PHONY: lint lint-server lint-client
 lint: lint-server lint-client ## Lint and check formatting on both sides
 lint-server: ## Lint the server and check its formatting
@@ -90,6 +96,39 @@ coverage-client: ## Hold the client's floors: statements, branches and changed l
 	fi; \
 	[ $$total -eq 0 ] && [ $$changed -eq 0 ]
 
+# The client's API types, generated from the server's API description. The
+# description itself is not committed: it carries the package version, which
+# the types do not, so a version bump changes nothing here. It and the
+# generator's raw output go to a scratch directory that git ignores.
+API_SCHEMA := client/src/lib/api/generated/schema.ts
+API_SCRATCH := client/.svelte-kit/api-contract
+
+# Write the API types generated from the server's description to file $(1),
+# with the two header lines every source file carries.
+define generate-api-schema
+mkdir -p $(API_SCRATCH) && \
+uv run python -m scripts.export_openapi > $(API_SCRATCH)/openapi.json && \
+(cd client && npx --no-install --loglevel=warn openapi-typescript .svelte-kit/api-contract/openapi.json -o .svelte-kit/api-contract/raw.ts >/dev/null) && \
+{ printf '%s\n' '// SPDX-FileCopyrightText: 2026 Peter van Liesdonk' '// SPDX-License-Identifier: MIT' ''; cat $(API_SCRATCH)/raw.ts; } > $(1)
+endef
+
+# The generator is a client dependency: without it, npx would fail with a
+# message that does not say what to do.
+.PHONY: api-generator
+api-generator:
+	@test -x client/node_modules/.bin/openapi-typescript || { \
+	  echo "the API client's generator is not installed; run 'make install-client' first" >&2; exit 1; }
+
+.PHONY: api-client contract
+api-client: api-generator ## Regenerate the client's API types from the server's API description
+	@$(call generate-api-schema,$(API_SCHEMA))
+contract: api-generator ## Fail when the client's API types differ from what the server's API description gives
+	@$(call generate-api-schema,$(API_SCRATCH)/schema.ts) && \
+	if ! diff -u --label '$(API_SCHEMA) (as it is)' --label '$(API_SCHEMA) (as generated)' $(API_SCHEMA) $(API_SCRATCH)/schema.ts; then \
+	  echo "contract: the client's API types do not match the server's API; run 'make api-client' and commit the result" >&2; \
+	  exit 1; \
+	fi
+
 .PHONY: build-client
 build-client: ## Build the client and check that it is a single-page build
 	cd client && npm run build
@@ -138,4 +177,4 @@ check-renovate: ## Validate Renovate's settings in renovate.json5
 	npx --yes --package renovate@$(RENOVATE_VERSION) -- renovate-config-validator --strict
 
 .PHONY: check
-check: lint types boundary coverage build-client references check-renovate ## Run every gate
+check: lint types boundary coverage contract build-client references check-renovate ## Run every gate

@@ -3,3 +3,5 @@
 
 package-lock.json
 /static/
+# Generated from the server's API description (make api-client)
+/src/lib/api/generated/

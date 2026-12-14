@@ -1,5 +1,10 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
 	"app_title": "Party notebook",
-	"purse_total": "{amount} {denomination}"
+	"purse_total": "{amount} {denomination}",
+	"server_asking": "Asking the server which version it runs…",
+	"server_version": "Server: {name} {version}",
+	"server_unreachable": "The server did not answer.",
+	"server_error": "The server answered with error {status}.",
+	"server_unreadable": "The server's answer could not be read."
 }

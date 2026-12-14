@@ -7,7 +7,14 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { svelteTesting } from '@testing-library/svelte/vite';
 import { defineConfig } from 'vitest/config';
 
+// The dev server and the preview pass /api on to the server, which runs as a
+// process of its own (`make serve-api`), so the page can use its own origin
+// as the API's address, as it does when the image serves both.
+const apiProxy = { '/api': process.env['API_PROXY_TARGET'] ?? 'http://127.0.0.1:8000' };
+
 export default defineConfig({
+	server: { proxy: apiProxy },
+	preview: { proxy: apiProxy },
 	plugins: [
 		sveltekit({
 			compilerOptions: {
@@ -61,10 +68,16 @@ export default defineConfig({
 			// Everything the project writes counts, also a file no test imports,
 			// and also the test support code.
 			include: ['src/**/*.{ts,js,svelte}', 'tests/support/**/*.ts'],
-			// Left out: Paraglide's output, type declarations, and the fixtures
-			// that only a run started by wiring.test.ts executes. Vitest itself
-			// leaves out the test files, the setup files and this file.
-			exclude: ['src/lib/paraglide/**', '**/*.d.ts', 'tests/support/fixtures/**'],
+			// Left out: generated code (Paraglide's output and the API types),
+			// type declarations, and the fixtures that only a run started by
+			// wiring.test.ts executes. Vitest itself leaves out the test files,
+			// the setup files and this file.
+			exclude: [
+				'src/lib/paraglide/**',
+				'src/lib/api/generated/**',
+				'**/*.d.ts',
+				'tests/support/fixtures/**'
+			],
 			// File names from the repository root (client/src/...), which is how
 			// the changed-line check and SonarQube Cloud, both run at the root,
 			// look them up.

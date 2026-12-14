@@ -19,12 +19,12 @@ You need [uv](https://docs.astral.sh/uv/), `make`, and [Node.js](https://nodejs.
 
 ```sh
 make install   # install the locked dependencies of the server and the client
-make check     # lint, types, tests, the coverage floors and the client build
-uv run uvicorn rpg_tracker.api.app:create_app --factory
-npm --prefix client run dev
+make check     # lint, types, the boundary checks, tests, the coverage floors, the API contract, the client build and the reference pages
+make serve-api      # in one terminal
+make serve-client   # in another
 ```
 
-The third command serves <http://127.0.0.1:8000/api/version>; the fourth serves the client's page and prints its address. The two do not talk to each other yet ([#18](https://github.com/pvliesdonk/rpg-tracker/issues/18)). `make help` lists the single checks, and [`AGENTS.md`](AGENTS.md) holds the conventions.
+`make serve-api` serves <http://127.0.0.1:8000/api/version>. `make serve-client` serves the client's page and prints its address; it passes `/api` on to the server at `API_PROXY_TARGET` (default `http://127.0.0.1:8000`), and the page shows the server's version. `make help` lists the single checks, and [`AGENTS.md`](AGENTS.md) holds the conventions.
 
 ## Feedback and contributing
 

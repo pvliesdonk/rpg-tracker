@@ -5,12 +5,23 @@
 
 import { render, screen } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
+import type { Answer, VersionInfo } from '#lib/api/client.ts';
 import { m } from '#lib/paraglide/messages.js';
 import Page from './+page.svelte';
 
+function renderWith(version: Promise<Answer<VersionInfo>>) {
+	// The page reads only its own data; the rest of PageProps is SvelteKit's.
+	return render(Page, { props: { data: { version }, params: {} } });
+}
+
+const answered = Promise.resolve<Answer<VersionInfo>>({
+	ok: true,
+	value: { name: 'rpg-tracker', version: '1.2.3' }
+});
+
 describe('the page', { tags: ['medium'] }, () => {
 	it('shows its title from the message catalogue', () => {
-		render(Page);
+		renderWith(answered);
 
 		const heading = screen.getByRole('heading', { level: 1 });
 		expect(heading.textContent).toBe('Party notebook');
@@ -18,9 +29,41 @@ describe('the page', { tags: ['medium'] }, () => {
 	});
 
 	it('lists the purse totals of its example', () => {
-		render(Page);
+		renderWith(answered);
 
 		const lines = screen.getAllByRole('listitem').map((item) => item.textContent);
 		expect(lines).toEqual(['9 gp', '5 sp', '40 cp']);
+	});
+
+	it('says it is asking the server until the server answers', () => {
+		renderWith(new Promise(() => undefined));
+
+		expect(screen.getByRole('status').textContent.trim()).toBe(m.server_asking());
+	});
+
+	it("shows the server's name and version once it answers", async () => {
+		renderWith(answered);
+
+		expect((await screen.findByText('Server: rpg-tracker 1.2.3')).getAttribute('role')).toBe(
+			'status'
+		);
+	});
+
+	it('says so when the server could not be reached', async () => {
+		renderWith(Promise.resolve({ ok: false, reason: 'unreachable' }));
+
+		expect(await screen.findByText('The server did not answer.')).toBeTruthy();
+	});
+
+	it('names the error status the server answered with', async () => {
+		renderWith(Promise.resolve({ ok: false, reason: 'status', status: 503 }));
+
+		expect(await screen.findByText('The server answered with error 503.')).toBeTruthy();
+	});
+
+	it('says so when the answer could not be read', async () => {
+		renderWith(Promise.resolve({ ok: false, reason: 'unreadable' }));
+
+		expect(await screen.findByText(m.server_unreadable())).toBeTruthy();
 	});
 });
