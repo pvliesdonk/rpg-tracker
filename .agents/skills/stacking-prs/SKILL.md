@@ -1,77 +1,46 @@
 ---
 name: stacking-prs
 description: >-
-  Use when work ships as several dependent pull requests that reach main one
-  by one: when asked to build stacked pull requests or a stack, when a change
-  builds on another open pull request, when a change splits into more than
-  one pull request, or when pull requests open at the same time edit the same
-  lines (such as needs: of ci-success in ci.yml), even with independent
-  behaviours. Sets the plan's shape, the self-review between layers, and
-  the restack after a squash merge; the gh-stack skill gives the commands.
+  Use when work ships as several dependent pull requests that reach main one by one: when asked to build stacked PRs or a stack, or when sizing a change splits it into more than one PR. Sets the plan's shape, the self-reviewing skill as the gate between PRs, and the restack after a squash merge, with or without the gh-stack extension.
 ---
 
 # Stacking pull requests
 
-A stack is a chain of dependent pull requests, each based on the branch of the
-one below it, that reach `main` one by one. Pull requests open at the same
-time that edit the same lines go in one stack too, even when their behaviours
-are independent: otherwise each merge leaves the others conflicting.
-`AGENTS.md` says how a stack is made here: with `gh stack`, never by
-branching one pull request off another by hand. The `gh-stack` skill gives
-its commands and the flags that keep them non-interactive; this skill adds
-the order of work around them.
+A stack is a chain of dependent pull requests, each based on the branch of the one below it, that reach `main` one by one. When the PRs must reach `main` together, run them on an integration branch instead (`docs/contribute/integration-branches.md`).
 
 ## 1. Plan the stack before the first edit
 
-- Write the plan with one section per pull request, bottom first. Head each
-  with the title, the branch, and the base: `main` for the bottom one, the
-  branch below for every other.
-- Size each pull request with the `authoring-issues-prs` skill, "Size the
-  change before coding".
-- End every section with this task: run `make check`, run the
-  `self-reviewing` skill against the section's base and record its review,
-  then push.
-- Mark a section done once its branch is pushed. After a compaction, read the
-  plan again and resume at the first section not done.
+- Write the implementation plan with one section per PR, bottom first. Head each section with the PR's title, its branch, and its base: `main` for the bottom PR, the branch below for every other.
+- Size each PR by the `authoring-issues-prs` skill's "Size the change before coding" step.
+- End every PR's section with this task: pass the gates in `AGENTS.md`, run the `self-reviewing` skill against the PR's base, fix or justify every finding, push, and open the PR as a draft with `--base <base>`.
+- Mark a section done in the plan once its PR is pushed. After a compaction, re-read the plan and resume at the first section not done.
 
-## 2. Build one layer at a time
+## 2. Build one PR at a time
 
-- Start the stack with `gh stack init --base main <lower> <upper>`; a branch
-  that already exists, such as another agent's open pull request, is adopted
-  as it is. Add a layer with `gh stack add <branch>`. Never push, rebase or
-  sync a layer you do not own: leave that to its owner.
-- Run the `self-reviewing` skill on each layer against its own base, and
-  record it with that layer checked out. One review over the whole stack is
-  not a review of any layer in it.
-- Push with `gh stack submit --auto` (or `gh stack push` once the pull
-  requests exist). The pre-push hook checks the tip of every branch the push
-  sends, so each layer needs its own record.
-- `gh stack submit --auto` titles each pull request from its commits. Set the
-  title and description afterwards with `gh pr edit`, as `AGENTS.md` asks of
-  every pull request: they become the squash commit on `main`.
-- Write `Stacked on #<pull request below>` in each description. Close each
-  issue from the pull request that completes it, and write `Refs #<issue>` in
-  the ones before it.
+- Create a PR's branch only after the PR below has passed the `self-reviewing` skill and been pushed, and branch it from that pushed branch.
+- Run the `self-reviewing` skill on each PR against its own base. A plan executor's own review step does not replace it, and one review over the whole stack is not a review of any PR in it.
+- Write `Stacked on #<PR below>` in each PR body. Close each issue from the PR that completes it, and write `Refs #<issue>` in the PRs before that one.
+- When a lower PR needs a change, commit it on that PR's branch, restack (step 3), and run `self-reviewing` again on each PR above before you push it: the `self-review` hook keys its record by commit, and a restack rewrites every commit above.
+- Push one branch per `git push`: the `self-review` hook checks only the first branch of a push that sends several, so `gh stack push`, `sync` and `submit` bypass it for the rest.
 
-## 3. Change a lower layer, or restack
+## 3. Restack
 
-A rebase gives every layer above it new commits, and a record is kept per
-commit. So restack without pushing, review, then push:
+With the `gh-stack` extension (`gh extension list` names it), restack with `gh stack rebase` and follow the `gh-stack` skill's non-interactive rules where your agent has it. After a squash merge, confirm with `gh stack view --json` that the merged branch left the stack; if it did not, restack with the git commands below. Without the extension, run `gh extension install github/gh-stack` if the environment allows installing it; otherwise use git, from the top branch of the stack:
 
-1. Make the change on the layer it belongs to (`gh stack checkout <branch>`),
-   commit, and run `gh stack rebase --upstack`. After a lower pull request is
-   squash-merged, run `gh stack rebase` instead: it replays the remaining
-   layers onto `main` without the merged one.
-2. Run the `self-reviewing` skill on each rebased layer, against its base,
-   and record it. When the rebase changed nothing in a layer's diff, its
-   review says so, and its report is short.
-3. Push with `gh stack push`, then run `gh stack sync`, which `AGENTS.md` asks
-   for after a lower pull request merges: with the layers already rebased and
-   recorded, its push passes. `gh stack sync` on its own rebases and pushes
-   in one step, and the hook refuses that push until the new commits have
-   their records.
+- A lower PR's branch gained commits: `git rebase --update-refs <that branch>`.
+- `main` moved: `git fetch origin main && git rebase --update-refs origin/main`.
+- The bottom PR was squash-merged:
+
+  ```bash
+  git fetch origin
+  git rebase --update-refs --onto origin/main origin/<merged-branch>
+  gh pr edit <PR above it> --base main
+  ```
+
+  `--update-refs` moves every branch in between along with the top one. After a squash merge, never rebase onto `main` without `--onto`: git replays the merged commits and conflicts with their squash. If `origin/<merged-branch>` is gone or no longer at the merged tip, pass the merged PR's last commit instead: `gh pr view <merged PR> --json headRefOid --jq .headRefOid`.
+
+Then push each restacked branch with `git push --force-with-lease origin <branch>`, bottom first, each after its `self-reviewing` run.
 
 ## 4. Merge
 
-Only the owner merges. Tell the owner the order: bottom first. After the
-bottom one lands, restack (step 3) before the next one is merged.
+Merge the bottom PR first. After it lands, restack and retarget (step 3) before you merge the next one.

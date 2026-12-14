@@ -1,75 +1,157 @@
-# rpg-tracker
+# Markdown Vault MCP
 
-A self-hosted, shared notebook for a tabletop roleplaying group ("Party notebook"). The server slice exists in `src/rpg_tracker/` and the client slice in `client/`; the container image does not yet.
-
-## Roadmap
-
-The roadmap index is `docs/design/roadmap.md`; milestones are in this repository on GitHub. Read the index before planning work, and update its argument when direction changes. A milestone is an idea, not work: start only from a feature issue that has been refined and marked ready.
+Generic markdown vault MCP with hybrid search
 
 ## Design
+<!-- DOMAIN-START -->
+[`docs/design/design.md`](docs/design/design.md) is the specification of the system as built. Make every implementation change conform to it, or change it in the same pull request; when in doubt it wins, except over a north star.
 
-- `docs/superpowers/specs/2026-12-13-repo-foundation-design.md`: the approved design for the repository's foundation (toolchains, gates, skills, practices).
-- `docs/superpowers/specs/2026-12-12-party-notebook-design.md`: the product spec. Provisional: trust its intent, re-examine its detail.
-- `prototype/index.html`: the visual reference for the product spec.
-- `docs/design/reference/`: how things outside this repository behave, checked by `make references`. Load the `researching-references` skill before relying on such a behaviour or writing a page there.
-- `docs/design/architecture.md` and `docs/design/threat-model.md`: the system as built, and what threatens it. When code and `docs/design/` disagree, fix one of them in the same pull request; a change that adds a trust boundary or stores something new extends the threat model.
-- `docs/decisions/`: decision records; `README.md` there lists them.
+Before changing a subsystem listed in [`docs/design/north-stars.md`](docs/design/north-stars.md), read its adopted north star in full and name the passages that govern the change; where the north star and `design.md` differ, the north star wins. Use the `working-under-a-north-star` skill to classify each decision the change needs: where the north star is silent, decide it and state the choice in the pull request; where the change would contradict the north star, or the road ahead it sets is unclear, stop and reopen it, never settling that decision in the session or the pull request.
+<!-- DOMAIN-END -->
+
+## Project Structure
+<!-- DOMAIN-START -->
+The complete file-by-file map of `src/markdown_vault_mcp/` lives in
+[`docs/design/module-map.md`](docs/design/module-map.md) — read it when locating
+a module or adding one, rather than guessing from the package layout. It is kept
+out of this always-loaded file because it is reference material consulted on
+demand, not context every session needs.
+<!-- DOMAIN-END -->
 
 ## Conventions
 
-- Run `make check` before every push. `make help` lists the single gates.
-- Before every push, run the `self-reviewing` skill on the branch and record its review; the pre-push hook refuses a push without one. `make install` installs the hooks of `lefthook.yml`, which also run the fast gates before each commit.
-- For every item you leave out of a change (a review finding, a follow-up, a known gap), either do it in that change or file an issue for it in the milestone it belongs to before you open the pull request (for a finding raised on an open pull request, before the next push), and write the issue number wherever the item is listed. An item listed as deferred without an issue number counts as skipped. A review finding you do not fix because you hold that the code is right as it stands is not deferred: list it in the pull request's section on what it deliberately does not do, with the reason, and no issue. The reviewer agrees, or raises it again. (The owner's rule.)
-- Start every source file with the two header lines, in the file's comment syntax: `SPDX-FileCopyrightText: <year> Peter van Liesdonk` and `SPDX-License-Identifier: MIT`.
-- Write commit subjects as Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `build:`, `ci:`, `refactor:`, `chore:`) and sign off every commit with `git commit -s`.
-- Pull requests are squash-merged: write a pull request's title as a Conventional Commit subject and its description so that it reads as the commit message on `main`.
-- Open a pull request only for an issue filed before it: no orphan pull requests. A pure typo fix and Renovate's updates are exempt. (The owner's rule.)
-- When a pull request builds on another open one, create both with `gh stack` (`gh stack init --base main <lower> <upper>`, then `gh stack submit --auto`) and run `gh stack sync` after the lower one merges. Never branch one pull request off another by hand: its history breaks when the lower one is squash-merged. Put pull requests that are open at the same time and edit the same lines in one stack too, even when their behaviours are independent (often `needs:` of `ci-success` in `ci.yml` and the Makefile's `check` line); check for such lines when planning several at once. The `stacking-prs` skill gives the order of work around these commands.
-- Size a pull request from its plan before coding: one behaviour, named in the title without `and`, in at most five source files (instruction files such as this one and a `SKILL.md` count; tests, docs pages, reference pages, generated files, lockfiles and files that only gain a pointer do not; one mechanical edit repeated across files counts as one). Larger work becomes a stack of small pull requests (`gh stack`), one behaviour each. The changed lines in the counted files are the backstop: past 400, the pull request's description says why the change is still one behaviour; past 1,000, the work is re-planned and reimplemented, never carved. Procedure: the `authoring-issues-prs` skill, "Size the change before coding"; the reference page with the evidence for these numbers does not exist yet (#70).
-- When fixing review findings, don't grow the pull request: a finding that needs new machinery becomes an issue. (The owner's rule.)
-- Only the owner marks a pull request ready for review, approves it and merges it. The one exception is Renovate (`renovate.json5`, run by `.github/workflows/renovate.yml` with its own token, `RENOVATE_TOKEN`, which has no Administration rights): it merges its own routine updates (minor, patch, digest) once every check is green; a major update, the weekly lockfile refresh, a new Python, `uv_build`, `typescript-eslint` and every GitHub Action (Renovate's own included) wait for the owner. The release Renovate picks for a dependency is taken only once it is three days old, when it has a publish date; a GitHub Action update without one, such as the Renovate image, is taken at once and waits for the owner. Indirect dependencies, pins and the lockfile refresh are not held to that age (#115). Open a pull request as a draft; when its checks are green and your own review of it is done, tell the owner in the first line of your reply: its number, what it waits on, and the order to merge in when there are several.
-- Claude reviews a pull request when the owner marks it ready for review, and again when the owner comments `@claude review` on it; a push starts no review. `REVIEW.md` says what that review leaves out and what it weighs more. Keep the text `@claude` out of an issue, a comment and a review unless you mean to call Claude: a workflow run starts on it, also inside a longer word.
-- Record a rule the owner gives for this project in this file, in the change at hand or in a pull request of its own. An agent's own memory stays on one machine and is lost when work resumes elsewhere.
-- Code under `src/rpg_tracker/domain/` imports the standard library and other domain modules only: no FastAPI, Pydantic or database imports, and none of the standard library's database modules (`sqlite3`, `dbm`, `shelve`) or modules that import or run code by name (`importlib` with all its submodules, `runpy`, `builtins`, `pkgutil`, `zipimport`, `code`, `codeop`, `timeit`); no bare call of `__import__`, `exec`, `eval` or `compile`, so those four names are reserved there, also for a function of the domain's own. `make boundary-server` (`scripts/check_boundary.py`) checks it; its list of by-name routes is best effort and incomplete (#92).
-- Code under `client/src/lib/domain/` imports other domain modules only (`./x.ts`, `#lib/domain/x.ts`; its tests also `vitest`), holds no `.svelte` or `.svelte.ts` file, and uses no browser or Node API: no Svelte, no SvelteKit. `make lint-client` checks the imports and files with the domain block of `client/eslint.config.js`; `make boundary-client` checks the APIs with `client/tsconfig.domain.json`, which compiles the domain and its tests without the DOM and Node types; a global reached by a string key (`Reflect.get(globalThis, 'document')`) passes (#92). These client rules have no test of their own yet (#74).
-- Change the server's API with the `changing-the-api` skill. The client calls the server only through `client/src/lib/api/client.ts`, whose types are generated (`make api-client`) and checked against the server (`make contract`).
-- Take every text a user reads from `client/messages/en.json` (`m.some_message()`), never from a literal in a component.
-- Run the Svelte plugin's `svelte-autofixer` on every `.svelte` file you write or change, until it reports nothing.
-- Import a module under `client/src/lib/` as `#lib/...` with the file extension (`#lib/domain/purse.ts`), never as `$lib/...`; a file in the same directory may be imported relatively.
-- After changing the client's dependencies, run `npm install` in `client/` and commit `package-lock.json`.
-- Silence a lint or type finding on the one line or file that needs it, with the reason in a comment beside it.
+- Write commit subjects and pull-request titles as conventional commits: one type from `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style`, `test`, an optional scope (`feat(search): ...`), and `!` for a breaking change. The `PR Title` job fails any other title; retitle to clear it, no push needed. Accepted types: `scripts/check_pr_title.py`.
+- Only `feat`, `fix`, and the `!` marker drive releases: `feat` cuts a minor, `fix` a patch, `!` a major. Every other type, `perf` included, cuts nothing and never reaches `CHANGELOG.md`. Ship a change that needs a release of its own as a `fix:` or through Release Prepare's `override_version` input.
+- `Revert "..."` titles pass the title job. Neither revert form reaches `CHANGELOG.md`; narrate a revert on its `docs/releases/` page.
+- Write a Google-style docstring on every public function and a type hint on every signature.
+- Log through `logging.getLogger(__name__)`, never `print()`, with messages shaped `event_name key=%s` (the `logging-standard` skill); `tests/test_logging_standard.py` fails any other first-party call.
+- Put shared test fixtures in `tests/fixtures/`.
 
-## Review
+## Skills
 
-For Claude's review of a pull request (`.github/workflows/claude-code-review.yml` and `claude.yml`):
+Skills live under `.agents/skills/`; Claude Code reads them through the `.claude/skills/` symlinks. They load only when invoked, so invoke the one that matches before you start:
 
-- Run no test, build or gate. CI has run them, and a second run gives the same result. Read CI's result for the commit you review: the run of the workflow `CI` on that commit, the latest one that was not cancelled. Runs of other workflows do not count.
-- Report a finding only when it is worth a change in this pull request or an issue of its own, and say which: "fix here", or "fix here or track in an issue". Leave out what is worth neither. "Worth considering in a follow-up" is not a finding.
-- An item that the change, its description or a comment leaves for later is left out unless an issue tracks it and the issue's number stands where the item is listed. Report every one that is not. A finding the description declines with its reason, in its section on what the pull request deliberately does not do, is not left for later: report it again only when the reason does not convince you.
-- Open the report with the commit you reviewed and one of two verdicts:
-  - `Ready to merge`: that CI run succeeded, the review posted no finding, and nothing is left out without an issue. A finding declined with a reason that convinces you is not left out.
-  - `Actions required`: followed by the actions as a numbered list, each with its place (`file:line`) and what to do. Every finding posted on a line is an action, and so is a CI run that failed, has not finished or does not exist.
+- `releasing` — before any release, release-candidate, unstable-channel, plugin-channel, or release-notes work.
+- `config-contract` — before adding a config field, env var, Dockerfile extension point, mcpb install-screen entry, or release-manifest stamp.
+- `logging-standard` — before adding or changing a logging call.
+- `writing-tests` — before writing, changing or deleting a test, fixture or conftest under `tests/`; it applies alongside any test-first workflow.
+- `tool-registration` — before adding, renaming, or documenting an MCP tool, `get_server_info`, icons, or the public import surface.
+- `writing-model-facing-text` — before writing or changing a tool, parameter, resource or prompt description, or a server-instructions snippet.
+- `writing-documentation` — before adding, moving or substantially changing a page in `docs/` or `README.md`: whether the knowledge is domain or general, and where it goes.
+- `designing-tool-outcomes` — before writing or changing a tool that can fail, refuse, find nothing or hit a conflict: what it returns, raises and logs in each case.
+- `repository-protection` — before changing rulesets, required checks, or the bootstrap workflow.
+- `authoring-issues-prs` — when filing an issue, sizing a change before coding, or opening a PR.
+- `self-reviewing` — before opening a PR, marking one ready, or pushing further commits to a branch with an open PR: self-review the cumulative diff.
+- `stacking-prs` — when work ships as several dependent PRs (a stack): plan it, run `self-reviewing` on each PR before starting the next, and restack after a squash merge.
+- `writing-release-notes` — when drafting a `docs/releases/` page.
+- `roadmapping` — when charting, refining or revisiting epics and release packages; before planning work that spans PRs.
+- `researching-references` — when a change depends on how something outside the repo behaves (a markdown dialect, git, a file format, a vendor API) and `docs/design/reference/` has no current page for it.
+- `working-under-a-north-star` — before planning, changing or reviewing a subsystem listed in `docs/design/north-stars.md`, and when such a change needs a decision its north star may not settle.
 
-## Testing
+Project-owned skills follow the same shape: a directory under `.agents/skills/` plus a relative symlink in `.claude/skills/`. Project-specific issue and PR conventions go inside the `authoring-issues-prs` skill's `DOMAIN-AUTHORING` block.
 
-- Fast run: `make test` (both sides; `make test-server`, `make test-client`). Full run: `make check` (lint, types, the boundary checks, tests, coverage floors, the API contract, client build, references, the Renovate settings check). CI also runs `make audit` (dependency audits, both sides) and `make secrets` (secret scan of the commits not on `origin/main`, or on the local `main` when `origin/main` has not been fetched; needs Docker), which `make check` leaves out.
-- Sizes: `small`, `medium`, `large`. Every test carries exactly one.
-  - Server: pytest marks (strict markers, `require_size` on). `tests/support/size_guard.py` fails a `small` test that sleeps or starts a subprocess, thread or network socket.
-  - Client: Vitest tags, `{ tags: ['small'] }` on a test or a `describe`. A test with no size, two sizes or an unknown tag fails the run (#56: as an unhandled error, not as a failed file). `client/tests/support/small-guard.ts` fails a `small` test that waits on a real timer or starts a subprocess, thread or network socket; a local pipe passes, and so does a test double: fake timers, a spy, a stubbed global.
-  - The client's guard does not see (#53): disk access; a reference to `spawnSync`, `Worker` or `setTimeout` taken before the test; module top level and `beforeAll`; work put off until after the test; DNS queries; `setImmediate`; a busy loop; `vi.waitFor` and `expect.poll`; a test that turns off fake timers from a `beforeAll`; tests under `test.concurrent`. Keep a `small` test free of these yourself.
-- Large tests: the browser tests in `client/e2e/` (Playwright), each tagged `@large`. `make test-browser` runs them, and CI runs them on every pull request. Nothing enforces the tag yet (#108); automatic marking is not adopted.
-- API tests: take the `client` fixture from `tests/api/conftest.py` and mark the test `anyio`. Starlette's `TestClient` starts a thread, so a `small` test that uses it fails.
-- Component tests: put `// @vitest-environment jsdom` right after the header lines, render through `@testing-library/svelte`, and tag the tests `medium`.
-- Fakes: `tests/fakes/` (server, empty so far) and `client/tests/fakes/` (created with the first fake); a fake added there passes the contract suite of the implementation it stands in for.
-- Shared fixtures: the `conftest.py` of the directory whose tests use them.
-- Order and warnings: random order on the server and in the client's Vitest tests (reproduce a server run with `--randomly-seed=N`, a Vitest run with `--sequence.seed=N`; the seed is in the run's first lines); on the server, warnings are errors and none is filtered; on the client, a lint warning and a `svelte-check` warning fail their gate (a Svelte compile warning fails `make types-client`, not the tests), and a Vitest test that logs through `console.warn` or `console.error`, or raises a Node process warning, fails. A test that expects a warning replaces the method: `vi.spyOn(console, 'warn').mockImplementation(() => undefined)`. A warning outside a test (module top level, `beforeAll`) or written to `stderr` directly is not seen (#54).
-- Client test support: `client/tests/support/` holds the size check, the small-test guard and the warnings check. For a new check there, add a fixture under `fixtures/` and a case in `wiring.test.ts`, which runs Vitest on each fixture. A setup file that must undo something after each test wraps the test with `aroundEach`: Vitest skips the `afterEach` hooks after a failing one. Do not use `retry` or `test.fails` in a client test: both can hide what these checks find (#55).
-- Timeout: 300 s per test, on both sides.
-- Quarantine: not adopted; no scheduled run exists yet.
-- Property tests: not adopted yet.
-- Coverage, on each side: 90 % of statements, 80 % of branches, 90 % of lines changed against `origin/main` (diff-cover). `make coverage` holds all of them; `make test` alone holds none. The server's total floors are in `scripts/check_coverage.py`, the client's in `client/vite.config.ts`; the client's count everything under `client/src/` except generated code (Paraglide's output and `client/src/lib/api/generated/`), and `size-runner.ts`, `small-guard.ts` and `no-warnings.ts` under `client/tests/support/` (its setup files are watched by `wiring.test.ts` instead).
-- CI: `.github/workflows/ci.yml` runs one job per gate and side (`make lint-server`, `make lint-client`, and so on) on every pull request and on `main`, with `UV_LOCKED=1` and `npm ci`: run `uv lock` after changing dependencies in `pyproject.toml`. The job `pr-title` (`make pr-title`, not part of `make check`) checks a pull request's title and runs only on pull requests. The job `test-browser` (`make test-browser`, not part of `make check`) installs Chromium with its system libraries and runs the browser tests. The job `CI Success` passes only when every gate did, except that it allows `pr-title` to be skipped outside pull requests. To add a gate, add a job that calls a `make` target and add its id to `needs` of `ci-success`. The one gate that calls no `make` target is `sonar`: the scan runs only in CI, because it needs the `SONAR_TOKEN` secret. It runs SonarQube Cloud on both coverage reports (settings in `sonar-project.properties`, behaviour in `docs/design/reference/sonarqube-cloud-ci-analysis.md`) and fails when the quality gate does; read a pull request's gate and issues with the SonarQube tools (`mcp__sonarqube__*`, project `pvliesdonk_rpg-tracker`).
-- Test-practice plugin assets: version 1.0.0 in `tests/support/`, copied unchanged and excluded from Ruff.
-- Known exceptions: the client's branch floor also counts branches the Svelte compiler emits (#51).
+## Breaking Changes and the `!` Marker
 
-Load the `writing-tests` skill before writing or changing a test.
+Mark a commit `!` in its title only when it breaks one of two surfaces for a user of the last stable release. `!` is the only marker: never open a line of a pull-request body with `BREAKING CHANGE:`, because the squash commit carries the body and knope reads that line, and everything after it, into the changelog (`scripts/check_pr_body.py` refuses it). Breaking surfaces:
+
+- Operator surface: an environment variable, config file, CLI flag, deployment layout, or on-disk state format a human must change to upgrade.
+- Public library interface: anything importable from `markdown_vault_mcp` that a downstream Python consumer uses.
+
+A change to the MCP surface (the tools, resources and prompts a client discovers over the protocol: their names, parameters, schemas and payload shapes, and adding or removing any of them) is not breaking on its own, because the client re-discovers the surface on connect. It is breaking when a component keeps its shape but its previous behaviour is no longer reachable; an additive or dual-mode change is not.
+
+Assess against the last stable release, not the previous commit: a change to a surface introduced in the same unreleased range earns no `!`. Before merging a commit carrying `!`, run `git tag --contains` on the commit that introduced the surface; an empty result means the surface never shipped and the `!` is spurious.
+
+## Hard PR Acceptance Gates
+
+Before you open a PR, and before every later push to its branch, pass every gate below locally, then run the `self-reviewing` skill on the cumulative diff and fix or justify each finding it reports:
+
+1. Tests: `uv run pytest -n logical -x -q`, on one pytest-xdist worker per logical CPU. Before running it beside another suite, read the temporary-directory note in `docs/contribute/index.md`.
+2. Lint: `uv run ruff check --fix .`, then `uv run ruff format .`, then `uv run ruff format --check .`, in that order.
+3. Types: `uv run mypy src/ tests/`.
+4. Patch coverage ≥ 80% on the lines the PR adds or changes: `uv run pytest -n logical --cov=src/markdown_vault_mcp --cov-report=term-missing`; the gate is a floor: cover each new or changed behaviour with a test that would fail if the behaviour broke (the `writing-tests` skill). Pass `--cov` the path form; a dotted module target (`--cov=markdown_vault_mcp.config`) aborts the whole session at conftest load.
+5. Docs: `README.md` and `docs/**` reflect every user-facing change in the same commit (Documentation Discipline below).
+6. Manifest version lockstep: `server.json`, `.claude-plugin/plugin/.claude-plugin/plugin.json` and `.claude-plugin/plugin/.mcp.json` carry the same version, the latest stable release. A stable release PR stamps all three; when you touch one by hand, update all three.
+7. Structural quality (diff) passes: new or changed lines add no structural violation (complexity, too-many-*, security); pre-existing code is never blocked. Run `bash scripts/structural_gate.sh` before pushing. It runs `diff-quality --violations=ruff.check --options="--extend-select=C901,PLR0911,PLR0912,PLR0913,PLR0915,S" --fail-under=100` against the nearest of `origin/main`, `origin/release/*` and `origin/integration/*` (override with `STRUCTURAL_GATE_BASE`). For irreducible new code, add `# noqa: C901` (or the rule that fired) with a one-line justification.
+
+A review from another workflow (a plan executor's reviewer, a code-review skill or command) does not replace the `self-reviewing` skill; run the skill as well.
+
+## Pre-commit Hooks
+
+- Install once per clone with `uv run pre-commit install`; run `uv run pre-commit run --all-files` before pushing.
+- The `structural-diff-gate` hook runs `scripts/structural_gate.sh` at push time.
+- The `self-review` hook fails a push whose commit has no review recorded by the `self-reviewing` skill; clear it by running the skill, which records the review as its last step.
+- Fix a failing hook; never bypass it with `--no-verify`, because the same check fails in CI.
+- Add domain hooks (shellcheck, yamllint, project linters) between the `DOMAIN-HOOKS` markers at the end of the config, never outside them; hooks inside that block on top of the shipped defaults are yours to maintain.
+
+## Structural health
+
+- Keep each function single-purpose; a section that needs its own comment is a function of its own.
+- Nest at most three levels; extract or return early beyond that.
+- Pass at most five parameters; past that, pass an object or split the function.
+- Give a new responsibility its own collaborator instead of a longer class.
+- Before substantial work in an unfamiliar area, or before touching a flagged module, run the advisory audit:
+
+  ```bash
+  uv run --with radon python -m radon cc -s -n C src/    # complexity hotspots (grade C+)
+  uv run --with radon python -m radon mi -s src/         # maintainability index
+  uv run --with vulture vulture src/                     # dead-code candidates
+  ```
+
+  `vulture` over-reports on imported, decorated and framework-registered code; confirm each candidate before deleting it.
+- When you notice decay outside the current change's scope (a god class forming, a dead branch, a leaking abstraction, a name that no longer matches behaviour, an audit hotspot), open an issue with the Decay form (`.github/ISSUE_TEMPLATE/decay.yml`: What, Where, Why it compounds, Suggested direction) instead of fixing it inline or passing it over. File only decay that will compound; it does not block the current PR.
+
+## PR Discipline
+
+Every PR closes or references at least one issue: create the issue first when none exists, then put `Closes #N` (or `Refs #N`) in the PR body. One PR may close several issues (`Closes #A, closes #B`). Pure typo fixes and automated dependency bumps (Renovate) need no issue.
+
+Size a PR from its plan before coding: one behaviour, named in the title without `and`, in at most five source files (tests, docs, generated files and files that only gain a pointer uncounted; one mechanical edit repeated across files counts as one). Larger work is split into child issues, one PR each, or run as an epic on an integration branch. The changed lines in the counted files are the backstop: past 400, the PR body says why the change is still one behaviour; past 1,000, it is re-planned and reimplemented, never carved. Procedure: the `authoring-issues-prs` skill, "Size the change before coding"; evidence: `docs/design/reference/pull-request-size.md`.
+
+Request Claude on a pull request or issue with an explicit `@claude` mention.
+Automatic agent review is disabled; deterministic CI remains the merge gate.
+
+## GitHub Review Types
+
+Before you call a review round complete, read and address both kinds of comment: inline review comments on the diff (the "Files changed" tab) and PR-level comments on the Conversation tab, where review summaries, bot analyses and blocking issues are posted.
+
+End every issue, comment, PR description, review summary and inline reply with the `Agent-authored:` footer from `CONTRIBUTING.md`'s "Agent-authored posts" section, naming the agent product you are, and write as a proposer, because the post appears under the account holder's name and they decide in a reply. Before treating a post under the account holder's name as their decision, check it for that marker; it may be an earlier session's output, including yours.
+
+## Documentation Discipline
+
+Where a page belongs and who owns it is set by `docs/contribute/docs-structure.md`, which the `writing-documentation` skill applies. Before you close an issue or open a PR, update whichever of these the change touches:
+
+- `docs/design/`: every new feature, changed behaviour and architectural decision.
+- `docs/design/reference/`: dated, sourced references on how external things behave (the `researching-references` skill). Close a bug rooted in an external behaviour with a reference entry, not only a design-doc note; re-research a reference past its `stale_after` date before relying on it.
+- `README.md` and the `docs/` site pages: new or changed tools, resources, prompts, CLI flags, installation methods and deployment options. A new env var or config field follows the `config-contract` skill: the generated configuration reference lists every field, and the README tables carry only the fields tagged `readme`.
+- `CHANGELOG.md`: knope writes each release's version section below the `<!-- version list -->` flag line. Never hand-edit a version section or the flag line. If the project predates the flag, add the flag line once by hand; `tests/test_release_flow_contract.py` fails with the exact line until it is present.
+- Docstrings: every new or changed public function gets an accurate Google-style docstring.
+
+Code without matching docs is incomplete.
+
+## Documentation Conventions
+
+Vale lints `docs/` and `README.md` in pre-commit and CI; keep them clean. Internal docs are neither linted nor published; put them in one of these three subtrees and add no other exclusion:
+
+- `docs/design/`: design specs and architecture notes, with `docs/design/reference/` for the external-behaviour references.
+- `docs/decisions/`: architecture decision records.
+- `docs/superpowers/`: agent scratch, gitignored; a feature's approved spec ships in its PR body.
+
+## Roadmap
+
+Read `docs/design/roadmap.md` before planning work, and update its argument when direction changes. GitHub owns status (epics are parent issues with native sub-issues; release packages are ordinal-named milestones); the index owns the argument.
+
+## Where fixes go
+
+Every fix lands in this repository, including fixes to files that came from `fastmcp-server-template`: this project no longer tracks the template. The same holds for what came from `fastmcp-pvl-core`, which #2241 folded in; `CONTRIBUTING.md`'s "Where to send fixes" has the routing, the issue and PR discipline, and the uncertainty rule.
+
+
+## Key Design Decisions
+<!-- DOMAIN-START -->
+- Document identity: relative path with `.md` extension
+- Frontmatter: optional by default, `required_frontmatter` config to enforce
+- Hybrid search: Reciprocal Rank Fusion (RRF)
+- Tool semantics: mirror Claude Code Read/Write/Edit patterns
+- Library is sync; MCP layer uses `asyncio.to_thread()`
+- Indexing is hash-based, so an unchanged file is never re-parsed: any change to how a note's stored rows are derived from its bytes (link extraction, chunking, tag/alias/heading derivation) must be covered by an `INDEX_SEMANTICS_VERSION` bump in `fts_index.py`, or deployed vaults keep serving the rows the old code produced (#1124). The bump is **once per release** (#1365): if no stable or rc tag contains the commit that set the current value, the value already covers the next release — extend its history note with the new change instead of bumping again (`git tag --contains <that commit>` empty → no bump). The edge channel is not a release for this purpose. A redundant bump is harmless, not a defect
+- Full decision log in `docs/design/design.md` appendix
+- How the outside world behaves (Obsidian's dialect, CommonMark/GFM, git) is recorded in dated, sourced references under `docs/design/reference/` (an OKF v0.3 bundle; start at its `index.md`); read the relevant page before touching `scanner.py`, `fts_index.py` link resolution, or `git/`, and re-research rather than trust a page past its `stale_after`
+<!-- DOMAIN-END -->

@@ -1,30 +1,57 @@
 # Review instructions
 
-Claude Code's `/code-review` reads this file from `main` when it reviews a pull request here. It adds to the rules in `AGENTS.md`; the rules for the review's verdict are in the Review section there.
+<!-- DOMAIN-REVIEW-START -->
+## Changes to a governed subsystem
 
-## Do not repeat CI
+For a diff that touches a subsystem listed in `docs/design/north-stars.md`,
+read its north star and classify the diff's choices as the
+`working-under-a-north-star` skill does, then report:
 
-Run no test, build or gate. CI has run them on the commit under review, and a second run gives the same result.
+- a pull request whose "Governing north star" section names no north star or
+  no passage;
+- a choice that a passage of the north star, or a decision recorded on its
+  reopening issue, rules out, or that leaves the road ahead it sets unclear:
+  a blocker, because the change waits for the north star to be reopened,
+  whatever else the review finds;
+- a choice the north star is silent on that the pull request does not state
+  as "The north star is silent on X; I chose Y because Z".
 
-## Leave out
+A choice the north star does not mention is not a finding when the pull
+request states it; check that the stated reason holds instead.
 
-- What a gate of `make check` fails on: formatting, a lint finding, a type error, a test without a size, coverage below a floor. CI reports those on the pull request.
-- Files that are generated or copied: `uv.lock`, `client/package-lock.json`, `tests/support/size_guard.py` and `prototype/`.
-- The wording of documentation and of instructions, unless a sentence is false of the code or contradicts another sentence.
+## Tests
 
-## Weigh more
+For a diff that adds or changes a test, fixture or conftest under `tests/`,
+report each departure from the `writing-tests` skill as a written-rule
+violation, citing the rule's section: a condition tested above the lowest
+level that observes it or repeated at a higher level, a test larger than its
+behaviour needs, another unit's private attributes asserted on or a unit's
+own helpers patched, a fake defined inside one test file, a `time.sleep` or a
+wall-clock assertion, a parametrized case that repeats another's branch, or a
+bug fix without a regression test.
+<!-- DOMAIN-REVIEW-END -->
 
-No gate checks these rules of `AGENTS.md` yet, so only a review catches a break. Grade a break of one as important:
+## Don't reproduce CI
 
-- An item that the change, its description or a comment leaves for later, without the number of an issue that tracks it written where the item is listed.
-- A source file without the two licence header lines.
-- A text a user reads that does not come from `client/messages/en.json`.
-- A test that does something its checks cannot see: the blind spots are listed in the Testing section of `AGENTS.md`.
+CI already enforces the full gate: ruff (lint + format), mypy, the pytest
+matrix, secret scan, Vale prose, and — when enabled — the structural gate. It
+also runs a dependency audit that reports without gating. Do **not** report
+findings those checks already cover, and do **not** re-run them. When you need a check's result, read it from CI
+(`gh run view`) instead of running it yourself.
 
-## Check as well
+## Investigate narrowly
 
-- A test that would still pass if the behaviour its name states were broken.
+You may run a single targeted command to confirm one specific hypothesis (for
+example, one test or `mypy` on one file). This is for verifying a finding — not
+for re-executing the suite.
 
-## Minor findings
+## Focus
 
-Report a finding graded as a nit only when it is worth a change in this pull request or an issue of its own. Leave out one that is worth neither.
+Report correctness bugs, security issues, and regressions introduced by this
+diff. Behavior claims need a `file:line` citation in the source, not an
+inference from naming.
+
+## Converge
+
+After the first review of a PR, suppress repeat nits and post Important
+findings only. A one-line fix should not reach round seven on style.
