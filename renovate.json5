@@ -45,6 +45,7 @@
       datasourceTemplate: 'npm',
     },
   ],
+  // RENOVATE_VERSION gets a group of its own (packageRules below).
   // The version ranges in pyproject.toml and package.json state what the
   // code needs; an update that fits them changes only the lockfile.
   rangeStrategy: 'update-lockfile',
@@ -101,6 +102,12 @@
       description: "typescript-eslint's strictTypeChecked preset can add findings in a minor release, so its updates come in a group of their own: a failing one does not hold back the other routine updates.",
       matchPackageNames: ['typescript-eslint', '@typescript-eslint/**'],
       groupName: 'typescript-eslint',
+    },
+    {
+      description: "A new Renovate release whose validator rejects this file fails make check-renovate; in a group of its own, that holds back no other routine update.",
+      matchManagers: ['custom.regex'],
+      matchPackageNames: ['renovate'],
+      groupName: 'Renovate validator',
     },
     {
       description: 'Node and its types move together: client/.node-version, which CI installs, and @types/node.',

@@ -176,8 +176,9 @@ secrets: ## Scan the commits in SECRETS_RANGE for secrets (needs Docker)
 
 .PHONY: check-renovate
 # The Renovate release whose validator checks the file. Mend's hosted app
-# runs a release of Mend's choosing; a custom manager in renovate.json5 keeps
-# this line at the latest npm release, three days old.
+# runs a release of Mend's choosing; a custom manager in renovate.json5 moves
+# this line to each new minor or patch release on npm once it is three days
+# old, and offers a major one to the owner.
 RENOVATE_VERSION := 45.32.5
 check-renovate: ## Validate Renovate's settings in renovate.json5
 	npx --yes --package renovate@$(RENOVATE_VERSION) -- renovate-config-validator --strict
