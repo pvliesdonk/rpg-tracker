@@ -48,7 +48,7 @@ def test_agents_md_within_always_loaded_budget() -> None:
     assert size <= AGENTS_LIMIT, (
         f"AGENTS.md is {size} chars; Claude Code degrades above {AGENTS_LIMIT}. "
         "Trim the DOMAIN blocks (move detail into docs/ or a project skill under "
-        ".agents/skills/) — the template-owned sections are budgeted separately."
+        ".agents/skills/)."
     )
 
 
