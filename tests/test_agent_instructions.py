@@ -5,8 +5,8 @@
 AGENTS.md is the single always-loaded instruction file every coding agent
 reads; CLAUDE.md is a stub importing it; skills live under .agents/skills/
 with .claude/skills/ symlinks for Claude Code.  Claude Code warns above
-40 000 characters of always-loaded instructions, and the template owns
-~20k of AGENTS.md, so the DOMAIN blocks are the lever when this fails.
+40 000 characters of always-loaded instructions; the DOMAIN blocks are
+the lever when this fails.
 
 Every template-owned skill gets a `.claude/skills/<name>` symlink
 into `.agents/skills/<name>`; every other entry under `.claude/skills/` is
