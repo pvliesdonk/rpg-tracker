@@ -3,11 +3,12 @@
 
 // Renovate's settings for this repository. .github/workflows/renovate.yml
 // runs Renovate; `make check-renovate` validates this file.
+// How Renovate behaves with these settings: docs/design/reference/renovate.md.
 //
-// Routine updates (minor, patch, digest) merge themselves once every check on
-// the pull request is green; major updates, the lockfile refresh, a new
-// Python, the build backend, typescript-eslint and every GitHub Action wait
-// for a person.
+// Every non-major update (minor, patch, digest, pin, the lockfile refresh)
+// merges itself through GitHub's auto-merge once CI Success passes, GitHub
+// Actions, Python and typescript-eslint included; major updates and the
+// build backend wait for a person.
 {
   $schema: 'https://docs.renovatebot.com/renovate-schema.json',
   extends: [
@@ -40,34 +41,35 @@
   // built from the author, so the two cannot differ.
   gitAuthor: 'Renovate Bot <bot@renovateapp.com>',
   commitBody: 'Signed-off-by: {{{gitAuthor}}}',
-  // Renovate merges by itself, on a later run, once every check on the pull
-  // request is green. GitHub's own auto-merge would merge sooner, on CI
-  // Success, the check the branch rules require; the switch is #87.
-  platformAutomerge: false,
+  // platformAutomerge stays at its default: Renovate turns on GitHub's
+  // auto-merge, which merges as soon as CI Success, the check the branch
+  // rules require, passes (allow_auto_merge in
+  // .github/repository-settings.json).
   // The release Renovate picks for the dependency it updates, from every
   // source (npm, PyPI, action tags and digests, images), is taken three days
   // after it is published: a compromised release is usually withdrawn before
   // then, and nobody reads a routine update before it merges. Not covered:
   // an indirect dependency the package manager resolves, and a pin (#115).
-  // A GitHub Action update with no publish date is taken at once, but waits
-  // for a person (rule below).
+  // A GitHub Action update with no publish date is taken at once (rule
+  // below, #128).
   minimumReleaseAge: '3 days',
   automergeStrategy: 'squash',
   // A refresh of every locked version, direct and indirect. It can take a
-  // new major version of an indirect dependency, so it waits for a person.
+  // new major version of an indirect dependency; it merges itself all the
+  // same once CI Success passes.
   lockFileMaintenance: {
     enabled: true,
     // All of Monday: GitHub starts scheduled workflows late or not at all,
     // so a window of a few hours can be missed.
     schedule: ['* * * * 1'],
-    automerge: false,
+    automerge: true,
     // Its updates have no publish date, and with one required Renovate
     // would never open it (#115).
     minimumReleaseAge: null,
   },
   packageRules: [
     {
-      description: 'Routine updates merge themselves once every check is green.',
+      description: 'Routine updates merge themselves through GitHub auto-merge once CI Success passes.',
       matchUpdateTypes: ['minor', 'patch', 'digest', 'pin', 'pinDigest'],
       automerge: true,
     },
@@ -78,20 +80,18 @@
       groupSlug: 'all-minor-patch',
     },
     {
-      description: 'Every update of an action, renovatebot/github-action and its renovate-version among them, waits for a person, in a group of its own so as not to hold back the other routine updates: an action runs in .github/workflows, with the secrets, RENOVATE_TOKEN among them.',
+      description: 'Action updates, renovatebot/github-action and its renovate-version among them, come in a group of their own, so that a failing one does not hold back the other routine updates. A non-major one merges itself like any other.',
       matchManagers: ['github-actions'],
       groupName: 'GitHub Actions',
-      automerge: false,
       // The registry gives the Renovate image no release date, and without
-      // one minimumReleaseAge would hold its update for ever. A person reads
-      // these updates anyway.
+      // one minimumReleaseAge would hold its update for ever. Such an update
+      // is taken at once and merges unread: #128.
       minimumReleaseAgeBehaviour: 'timestamp-optional',
     },
     {
-      description: "typescript-eslint's strictTypeChecked preset can add findings in a minor release, so every update of it waits for a person, in a group of its own so as not to hold back the other routine updates.",
+      description: "typescript-eslint's strictTypeChecked preset can add findings in a minor release, so its updates come in a group of their own: a failing one does not hold back the other routine updates.",
       matchPackageNames: ['typescript-eslint', '@typescript-eslint/**'],
       groupName: 'typescript-eslint',
-      automerge: false,
     },
     {
       description: 'Node and its types move together: client/.node-version, which CI installs, and @types/node.',
@@ -99,10 +99,9 @@
       groupName: 'Node',
     },
     {
-      description: 'A new Python release (.python-version, and the image base once #20 adds it) waits for a person, in a group of its own: the dependencies may not support it yet, and a failure would hold back the other routine updates.',
+      description: 'A new Python release (.python-version, which CI installs, and the image base once #20 adds it) comes in a group of its own: the dependencies may not support it yet, and a failure would hold back the other routine updates. A minor one merges itself once CI Success passes.',
       matchPackageNames: ['python'],
       groupName: 'Python',
-      automerge: false,
     },
     {
       description: 'uv_build must stay inside [tool.uv] required-version in pyproject.toml, which Renovate does not update: move that range by hand in the same pull request.',
