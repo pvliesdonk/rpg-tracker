@@ -19,7 +19,7 @@ One ruleset, and the merge settings:
 | File | Targets | Rules |
 |---|---|---|
 | `protect-main.json` | the default branch | pull request required (zero approvals, squash merges only), `CI Success` status check (the branch need not be up to date with `main`), no deletion, no force push |
-| `repository-settings.json` | the repository | squash merges only, with the pull request's title and description as the commit message |
+| `repository-settings.json` | the repository | squash merges only, with the pull request's title and description as the commit message, and auto-merge allowed, which Renovate uses (`renovate.json5`) |
 
 The reasoning:
 

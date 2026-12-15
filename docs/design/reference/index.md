@@ -21,3 +21,7 @@ frontmatter of every page and of this bundle.
   coverage formats for Python and TypeScript, pull-request analysis, and how
   a failed quality gate fails the job. Read it before changing the `sonar`
   job in `.github/workflows/ci.yml` or `sonar-project.properties`.
+- [Renovate's auto-merge, release age, custom managers and commit author](renovate.md):
+  how an update merges itself through GitHub, how long a release is held,
+  how a regex manager finds a version, and who authors the hosted app's
+  commits. Read it before changing `renovate.json5`.

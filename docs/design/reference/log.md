@@ -9,6 +9,15 @@
   each sourced claim in the pages' Markdown and the action's source; the
   claim that the scrub alone requires the sandbox is marked unverified,
   because no page says so. Next review: 2027-06-15.
+- New: [Renovate's auto-merge, release age, custom managers and commit
+  author](renovate.md), for #87 and #146. Read Renovate's configuration
+  options (`platformAutomerge`, `minimumReleaseAge`,
+  `minimumReleaseAgeBehaviour`, `platformCommit`, `gitAuthor`,
+  `enabledManagers`), the automerge and minimum-release-age pages, the regex
+  manager, the npm datasource and the GitHub platform page; observed the
+  author of the hosted app's commit on #131. The refute pass narrowed two
+  claims to what the pages say, and marked one unverified: that
+  `matchManagers` matches `custom.regex`. Next review: 2027-06-15.
 
 ## 2026-12-13
 
