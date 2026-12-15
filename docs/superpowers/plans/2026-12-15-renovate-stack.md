@@ -36,7 +36,7 @@ Branch `build/146-renovate-hosted-app`, base `build/87-renovate-platform-automer
 - The body says #146's `AGENTS.md` outcome lapsed with #169.
 - After merging: the owner deletes `RENOVATE_TOKEN` (#132); #126 is closed, since its file is gone.
 
-Status: done (opened after #172).
+Status: done, #173.
 
 ## PR 3: ci: skip Claude's review of Renovate's pull requests on the author too
 
@@ -46,4 +46,4 @@ Branch `ci/112-review-skip-renovate-author`, base `build/146-renovate-hosted-app
 - Threat model: T11 drops the #112 item.
 - The body says the PR gets no automatic review: it changes the review workflow.
 
-Status: not started.
+Status: done (opened after #173).

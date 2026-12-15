@@ -40,18 +40,21 @@ jobs:
     #   not sign in (#61);
     # - a pull request a bot opened ready: the action refuses a run that a bot
     #   started;
-    # - a pull request from Renovate (renovate.json5), which opens its pull
-    #   requests ready with the owner's token, so they are neither a draft nor
-    #   a bot's. A routine update merges itself once CI is green; for a review
-    #   of one that waits, comment `@claude review`. The skip is keyed on the
-    #   branch name alone: with the owner's token, the author is the owner,
-    #   as for any other pull request, so a hand-made branch named
-    #   renovate/... gets no automatic review either. A second signal: #112.
+    # - a pull request from Renovate (renovate.json5), which Mend's hosted
+    #   Renovate app opens as renovate[bot] on a branch named renovate/...,
+    #   when both say so. A routine update merges itself once CI Success
+    #   passes; for a review of one that waits, comment `@claude review`. A
+    #   pull request opened by a person from a hand-made renovate/... branch
+    #   is reviewed. The app's own events are already skipped as a bot's; this
+    #   clause decides only when a person marks one of its pull requests
+    #   ready. Both signals guard against a mistake, not against someone with
+    #   push access.
     if: >-
       github.event.pull_request.draft == false &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.sender.type != 'Bot' &&
-      !startsWith(github.event.pull_request.head.ref, 'renovate/')
+      !(startsWith(github.event.pull_request.head.ref, 'renovate/') &&
+        github.event.pull_request.user.login == 'renovate[bot]')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     # These are the rights of the workflow's own token, which only checks out
