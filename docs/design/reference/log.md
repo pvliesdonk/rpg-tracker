@@ -2,6 +2,11 @@
 
 ## 2026-12-15
 
+- Observed: [claude-code-action's subprocess isolation and Claude Code's
+  sandbox](claude-code-action.md), for #185: the code-review skill does not
+  follow REVIEW.md while the scrub is set, observed locally; why is marked
+  unverified. The page's opening now says the workflows use neither the
+  scrub nor the sandbox, by decision 0004.
 - Extended: [Renovate's auto-merge, release age, custom managers and commit
   author](renovate.md), for #182. Read `enabled` and `pruneStaleBranches`
   on the configuration options page; added the section Disabled updates.

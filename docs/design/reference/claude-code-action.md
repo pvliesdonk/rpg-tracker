@@ -34,10 +34,10 @@ sources:
 # claude-code-action's subprocess isolation and Claude Code's sandbox
 
 `.github/workflows/claude.yml` and `.github/workflows/claude-code-review.yml`
-set `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` and install the sandbox's dependencies
-themselves; this page records the behaviour that makes the second step
-necessary (#176). What the sandbox restricts once it runs is #171's to
-research.
+set neither `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` nor a sandbox, by decision
+[0004](../../decisions/0004-claude-commands-unisolated.md). They did from #176
+to that decision; this page records the behaviour that led there, for
+whoever reconsiders it.
 
 ## The action
 
@@ -87,5 +87,11 @@ research.
   [unverified: the env-vars and sandbox-setup pages are silent on it; a run
   with the scrub and without the action would settle whether the action's
   settings play a part]
-- Not covered: what the sandbox started this way allows of file writes and
-  network, and whether `gh` and `uv run pytest` work inside it (#171).
+- With the scrub set, `/code-review` reported "REVIEW.md wasn't followed:
+  Claude Code couldn't confirm where this repository keeps its git data";
+  without it, with or without the sandbox, it followed REVIEW.md from the
+  default branch. [observed: `claude -p "/code-review low"` in a scratch
+  clone, Claude Code 2.1.347 on Arch Linux (#185)] Why the scrub has this
+  effect is not known. [unverified: the skill's check is not documented]
+- Not covered: what the sandbox allows of file writes and network; the
+  workflows no longer use it (#171).

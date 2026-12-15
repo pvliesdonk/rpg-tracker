@@ -9,3 +9,4 @@ Each record has the same sections: status, context, the options that were consid
 | [0001](0001-stack.md) | A FastAPI server and a SvelteKit single-page client, in one image | Accepted |
 | [0002](0002-repository-layout.md) | The repository root is the Python project; the client lives in `client/` | Accepted |
 | [0003](0003-single-server-process.md) | The notebook runs as one server process | Accepted |
+| [0004](0004-claude-commands-unisolated.md) | Claude's commands in CI run without the env scrub or the sandbox | Accepted |
