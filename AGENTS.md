@@ -12,7 +12,7 @@ A self-hosted, shared notebook for a tabletop roleplaying group
 - Write commit subjects and pull-request titles as conventional commits: one type from `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style`, `test`, an optional scope (`feat(client): ...`), and `!` for a breaking change. The `Pull-request title` job fails any other title; retitle to clear it, no push needed. Accepted types: `scripts/check_pr_title.py`.
 - `Revert "..."` titles pass the title job.
 - Write a Google-style docstring on every public function and a type hint on every signature.
-- Start every source file with the two header lines, in the file's comment syntax: `SPDX-FileCopyrightText: <year> Peter van Liesdonk` and `SPDX-License-Identifier: MIT` (OpenSSF `copyright_per_file`, `license_per_file`). Ruff's `CPY001` checks Python files only; nothing checks the others yet (#26).
+- Start every source file whose format has comments with the two header lines, in its comment syntax: `SPDX-FileCopyrightText: <year> Peter van Liesdonk` and `SPDX-License-Identifier: MIT` (OpenSSF `copyright_per_file`, `license_per_file`). Files without comments (JSON, lockfiles, `.node-version`) carry none. Ruff's `CPY001` checks Python files only; nothing checks the others yet (#26).
 - Silence a lint or type finding on the one line or file that needs it, with the reason in a comment beside it (OpenSSF `coding_standards_enforced`, `warnings_fixed`).
 
 ## Skills
