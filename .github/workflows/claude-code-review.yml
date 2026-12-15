@@ -45,8 +45,10 @@ jobs:
     #   when both say so. A routine update merges itself once CI Success
     #   passes; for a review of one that waits, comment `@claude review`. A
     #   pull request opened by a person from a hand-made renovate/... branch
-    #   is reviewed. Both signals guard against a mistake, not against
-    #   someone with push access.
+    #   is reviewed. The app's own events are already skipped as a bot's; this
+    #   clause decides only when a person marks one of its pull requests
+    #   ready. Both signals guard against a mistake, not against someone with
+    #   push access.
     if: >-
       github.event.pull_request.draft == false &&
       github.event.pull_request.head.repo.full_name == github.repository &&
