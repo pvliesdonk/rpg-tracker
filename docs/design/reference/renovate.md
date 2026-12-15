@@ -45,7 +45,7 @@ This page records the Renovate behaviours that `renovate.json5` relies on: how a
 
 ## Scope
 
-- Covers: `platformAutomerge`, `minimumReleaseAge` and `minimumReleaseAgeBehaviour`, lock file maintenance and the release age, regex custom managers, `gitAuthor` and platform commits, the hosted app.
+- Covers: `platformAutomerge`, `minimumReleaseAge` and `minimumReleaseAgeBehaviour`, lock file maintenance and the release age, regex custom managers, `gitAuthor` and platform commits, the hosted app, disabling updates with a package rule and pruning stale branches.
 - Does not cover: schedules, grouping, presets other than the ones `renovate.json5` extends, self-hosted runs.
 - Depended on by: `renovate.json5`; `docs/design/threat-model.md`, T8 and T11.
 - Not pinned: no test asserts these claims. `make check-renovate` validates the options in `renovate.json5`, not how Renovate behaves with them.
@@ -77,6 +77,11 @@ This page records the Renovate behaviours that `renovate.json5` relies on: how a
 - When `enabledManagers` is set, it must list `custom.regex` for regex managers to run. [source: regex-manager] [source: config-options] ("enabledManagers")
 - `matchManagers: ['custom.regex']` in a package rule matches the updates a regex manager finds. The pages show `custom.regex` only in `enabledManagers`. [observed: on 2026-12-15 the hosted app's first run raised the `RENOVATE_VERSION` line of the `Makefile`, which only the regex manager in `renovate.json5` finds, as pull request #178 on the branch `renovate/renovate-validator`. That slug comes from `groupName: 'Renovate validator'`, which only the rule with `matchManagers: ['custom.regex']` and `matchPackageNames: ['renovate']` sets, and a rule applies only when all its matchers match]
 - Regex managers use the RE2 engine, ECMAScript flavour. [source: regex-manager]
+
+### Disabled updates
+
+- `enabled: false` in a package rule turns Renovate off for the updates the rule matches; the documentation's examples disable all `eslint` packages, and npm `devDependencies`. [source: config-options] ("enabled")
+- Renovate prunes its own branches that it no longer needs, which includes the branch of an update a rule now disables: if its pull request is open, Renovate appends " - autoclosed" to the title, closes it and deletes the branch. If someone other than Renovate modified the branch, it appends " - abandoned" and comments instead. `pruneStaleBranches`, on by default, controls it. [source: config-options] ("pruneStaleBranches")
 
 ### Commit author and the hosted app
 

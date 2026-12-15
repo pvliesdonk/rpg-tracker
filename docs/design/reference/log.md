@@ -2,6 +2,10 @@
 
 ## 2026-12-15
 
+- Extended: [Renovate's auto-merge, release age, custom managers and commit
+  author](renovate.md), for #182. Read `enabled` and `pruneStaleBranches`
+  on the configuration options page; added the section Disabled updates.
+  The refute pass re-read both entries.
 - Observed: [Renovate's auto-merge, release age, custom managers and commit
   author](renovate.md), after the hosted app's first run on the merged
   stack (#172, #173, #174). The `matchManagers: ['custom.regex']` claim,
