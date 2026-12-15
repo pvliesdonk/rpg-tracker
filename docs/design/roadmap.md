@@ -7,7 +7,7 @@ This is agent-authored synthesis, not a record of decisions. Every item is tagge
 - This index: `docs/design/roadmap.md`. It holds the argument: direction, order, and what is not known.
 - Milestones: GitHub milestones in `pvliesdonk/rpg-tracker`. A milestone is an epic. Each has an acceptance outcome and a refinement issue (label `refinement`); research issues carry the label `research` and an appetite.
 - GitHub holds all state. This file holds none.
-- `AGENTS.md` carries a pointer to this file and nothing of its content.
+- `AGENTS.md` points at this file and says what GitHub and this file each hold; none of the argument is there.
 - Order between executable issues lives in GitHub's issue dependencies. At charting, [#13](https://github.com/pvliesdonk/rpg-tracker/issues/13) blocks the refinement issues of Capture at the table, Nothing is lost and Live between devices.
 
 ## Direction and constraints

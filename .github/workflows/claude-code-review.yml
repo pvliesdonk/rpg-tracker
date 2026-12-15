@@ -9,7 +9,7 @@
 # the default branch, when there is one, and posts each finding on the line it
 # concerns. Claude's comment on the pull request opens with a verdict, `Ready
 # to merge` or `Actions required`: the Verdict section of REVIEW.md says what
-# each means. The review runs no test: it reads what CI found.
+# each means. The review runs no gate: it reads what CI found.
 #
 # A pull request that changes this file gets no review from it: the action
 # runs a workflow only when it is identical to the copy on the default branch,
@@ -113,14 +113,15 @@ jobs:
                sections CI result and Verdict from its output.
             2. Call the Skill tool with the skill `code-review` and the
                arguments `medium --comment ${{ github.event.pull_request.number }}`.
-            3. Run no test, build or gate. Get the result of CI for the head
-               commit from your CI tools.
+            3. Run no build or gate, and no test beyond the one targeted
+               command REVIEW.md's "Investigate narrowly" allows. Get the
+               result of CI for the head commit from your CI tools.
             4. Write your comment as the rules say. Open its text with the
                commit and the verdict, `Ready to merge` or `Actions required`.
                List every finding the skill posted as an action, by its place
                and in one line, without repeating its text.
           # What the review needs: the skill, its agents, the tool that posts
-          # a finding on a line, and commands that read the pull request,
+          # a finding on a line, and commands that read the pull request
           # and REVIEW.md. Keep in step with the review part of
           # claude.yml.
           #
