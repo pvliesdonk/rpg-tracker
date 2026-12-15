@@ -1,5 +1,15 @@
 # Reference research log
 
+## 2026-12-15
+
+- New: [claude-code-action's subprocess isolation and Claude Code's sandbox](claude-code-action.md),
+  for #176. Read the action's `action.yml` and `docs/security.md` at the
+  pinned commit and Claude Code's env-vars and sandbox-setup pages; observed
+  the failure in the review runs on #172 and #173. The refute pass re-read
+  each sourced claim in the pages' Markdown and the action's source; the
+  claim that the scrub alone requires the sandbox is marked unverified,
+  because no page says so. Next review: 2027-06-15.
+
 ## 2026-12-13
 
 - New: [SonarQube Cloud analysis from CI](sonarqube-cloud-ci-analysis.md),
