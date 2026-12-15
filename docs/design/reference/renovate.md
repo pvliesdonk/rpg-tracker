@@ -2,7 +2,7 @@
 type: Reference
 title: Renovate's auto-merge, release age, custom managers and commit author
 description: How Renovate merges an update through the platform, holds a release to a minimum age, finds a version with a regex manager, and which author its commits carry when Mend's hosted app makes them.
-subject_version: "Renovate documentation as of 2026-12-15 (Renovate 45.x); the validator `make check-renovate` runs is 45.32.5"
+subject_version: "Renovate documentation as of 2026-12-15 (Renovate 45.x); the validator `make check-renovate` runs was 45.32.5, and 45.38.0 from the first run of the hosted app"
 valid_for: "Renovate 45.x, and Mend's hosted Renovate app as of December 2026"
 generated:
   by: process:researching-references
@@ -54,7 +54,7 @@ This page records the Renovate behaviours that `renovate.json5` relies on: how a
 
 ### Auto-merge
 
-- `platformAutomerge` defaults to `true`. With `automerge` on, Renovate then uses the platform's native auto-merge, which merges once the branch's required checks have passed. [source: config-options] ("platformAutomerge")
+- `platformAutomerge` defaults to `true`. With `automerge` on, Renovate then uses the platform's native auto-merge, which merges once the branch's required checks have passed. [source: config-options] ("platformAutomerge") [observed: on 2026-12-15 the hosted app's routine pull requests #131, #133, #134, #178, #179 and #180 each carried GitHub's auto-merge with squash and were merged by `renovate[bot]` once `CI Success` passed; `gh api repos/pvliesdonk/rpg-tracker/pulls/<n>`, fields `auto_merge` and `merged_by`]
 - Native auto-merge uses `automergeStrategy` to choose the merge method. [source: config-options] ("platformAutomerge")
 - On GitHub, Renovate enables native auto-merge again whenever it rebases the pull request. [source: config-options] ("platformAutomerge")
 - GitHub may auto-merge a Renovate branch that is behind its base, so `rebaseWhen=auto` no longer guarantees an up-to-date merge. [source: config-options] ("platformAutomerge")
@@ -75,11 +75,12 @@ This page records the Renovate behaviours that `renovate.json5` relies on: how a
 
 - A `customManagers` entry with `customType: 'regex'` finds a dependency in the files `managerFilePatterns` matches, with named groups in `matchStrings` (`currentValue` at least). `depNameTemplate` and `datasourceTemplate` supply what the match does not capture. [source: regex-manager] [source: config-options] ("customManagers")
 - When `enabledManagers` is set, it must list `custom.regex` for regex managers to run. [source: regex-manager] [source: config-options] ("enabledManagers")
-- `matchManagers: ['custom.regex']` in a package rule matches the updates a regex manager finds. [unverified] The pages show `custom.regex` only in `enabledManagers`. Renovate's first run after `renovate.json5` gains such a rule settles it, if the update arrives in that rule's group.
+- `matchManagers: ['custom.regex']` in a package rule matches the updates a regex manager finds. The pages show `custom.regex` only in `enabledManagers`. [observed: on 2026-12-15 the hosted app's first run raised the `RENOVATE_VERSION` line of the `Makefile`, which only the regex manager in `renovate.json5` finds, as pull request #178 on the branch `renovate/renovate-validator`: the slug of the group that the rule with `matchManagers: ['custom.regex']` sets]
 - Regex managers use the RE2 engine, ECMAScript flavour. [source: regex-manager]
 
 ### Commit author and the hosted app
 
 - `platformCommit` defaults to `auto`. When Renovate commits through GitHub's API, GitHub sets the author and Renovate's `gitAuthor` is ignored. It applies only when Renovate runs as a GitHub App. [source: config-options] ("platformCommit", "gitAuthor")
 - The hosted app's commits on this repository carry the author `renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>`, are verified by GitHub, and ended with the sign-off `Signed-off-by: Renovate Bot <bot@renovateapp.com>`, which `renovate.json5` then built from its `gitAuthor`. [observed: `gh api repos/pvliesdonk/rpg-tracker/commits/<head of #131>`, on 2026-12-15]
+- With the `commitBody` in `renovate.json5`, the hosted app's commits end with `Signed-off-by: renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>`, the author GitHub records. [observed: commits 01be520 (#178) and a979247 (#131) on `main`, `gh api repos/pvliesdonk/rpg-tracker/commits/<sha>`]
 - Mend's hosted app authenticates itself, keeps its tokens, and chooses and updates the Renovate version it runs. [source: github-platform] ("Easiest way to run Renovate")
