@@ -39,9 +39,11 @@ _SUBJECT = re.compile(
     r"(?P<type>[A-Za-z]+)(?:\([^()\s][^()]*\))?!?: (?P<subject>\S.*)",
 )
 
-# `Revert "<original title>"`; the greedy `.+` also takes a revert of a
-# revert, `Revert "Revert "feat: x""`.
-_GIT_REVERT = re.compile(r'Revert\s+".+"')
+# `Revert "<original title>"`, with the one space git writes; the greedy `.+`
+# also takes a revert of a revert, `Revert "Revert "feat: x""`. The quoted
+# title is not checked, as in markdown-vault-mcp: a revert names whatever it
+# reverts.
+_GIT_REVERT = re.compile(r'Revert ".+"')
 
 _TYPES = ", ".join(ALLOWED_TYPES)
 _HOW_TO_FIX = (

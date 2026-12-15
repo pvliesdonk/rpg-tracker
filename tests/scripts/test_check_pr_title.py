@@ -54,6 +54,7 @@ def test_git_revert_title_passes(title: str) -> None:
         "feat: add the purse\n",
         "",
         "Revert feat: add the purse",
+        'Revert\n"feat: add the purse"',
     ],
     ids=[
         "no-type",
@@ -64,6 +65,7 @@ def test_git_revert_title_passes(title: str) -> None:
         "trailing-newline",
         "empty",
         "revert-unquoted",
+        "revert-split-by-newline",
     ],
 )
 def test_title_of_another_shape_is_refused(title: str) -> None:
