@@ -81,8 +81,10 @@ def test_other_claude_skills_only_constrained_when_symlinked() -> None:
         if entry.name in TEMPLATE_SKILLS:
             continue
         # Project-owned real directories are allowed and left untouched; only
-        # a symlink is constrained, and only to resolve inside .agents/skills/.
+        # a symlink is constrained, and only to resolve to a skill inside
+        # .agents/skills/.
         if entry.is_symlink():
             assert entry.resolve().parent == agents_skills, (
                 f"{entry} is a symlink but does not resolve inside .agents/skills/"
             )
+            assert (entry / "SKILL.md").is_file(), f"{entry} does not resolve to a SKILL.md"
