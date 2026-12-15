@@ -2,6 +2,10 @@
 
 ## 2026-12-15
 
+- Extended: [Renovate's auto-merge, release age, custom managers and commit
+  author](renovate.md), for #182. Read `enabled` and `pruneStaleBranches`
+  on the configuration options page; added the section Disabled updates.
+  The refute pass re-read both entries.
 - New: [claude-code-action's subprocess isolation and Claude Code's sandbox](claude-code-action.md),
   for #176. Read the action's `action.yml` and `docs/security.md` at the
   pinned commit and Claude Code's env-vars and sandbox-setup pages; observed

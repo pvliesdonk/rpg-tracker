@@ -111,6 +111,12 @@
       groupName: 'Renovate validator',
     },
     {
+      description: "TypeScript 7 waits (#182): it ships no compiler API, which svelte-check, typescript-eslint and openapi-typescript load (#183). Re-enable once TypeScript 7.1 is stable, typescript-eslint supports it outside its experimental mode, and the API generator works with it.",
+      matchPackageNames: ['typescript'],
+      matchUpdateTypes: ['major'],
+      enabled: false,
+    },
+    {
       description: 'Node and its types move together: client/.node-version, which CI installs, and @types/node.',
       matchPackageNames: ['node', '@types/node'],
       groupName: 'Node',
