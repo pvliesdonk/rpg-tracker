@@ -16,5 +16,10 @@ htmlcov/
 # Build output
 dist/
 
+# Library skills: `make install-server` links them into the installed
+# package with `library-skills`, so the path follows the local Python.
+/.agents/skills/fastapi
+/.claude/skills/fastapi
+
 # Agent working files
 .superpowers/

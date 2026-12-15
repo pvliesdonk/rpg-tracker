@@ -28,7 +28,7 @@ Skills live under `.agents/skills/`; Claude Code reads them through the `.claude
 - `roadmapping` — when charting, refining or revisiting the roadmap index or a milestone; before planning work that spans PRs.
 - `researching-references` — when a change depends on how something outside the repo behaves (a markdown dialect, git, a file format, a vendor API) and `docs/design/reference/` has no current page for it.
 
-Project-owned skills follow the same shape: a directory under `.agents/skills/` plus a relative symlink in `.claude/skills/`. A library's own skills (FastAPI's) are links into the installed package, added by `uv run library-skills --claude --yes --no-tool-skill`; `make skills` checks them. Project-specific issue and PR conventions go inside the `authoring-issues-prs` skill's `DOMAIN-AUTHORING` block.
+Project-owned skills follow the same shape: a directory under `.agents/skills/` plus a relative symlink in `.claude/skills/`. FastAPI's own skill is not committed: `make install-server` links it into the installed package with `library-skills`. Project-specific issue and PR conventions go inside the `authoring-issues-prs` skill's `DOMAIN-AUTHORING` block.
 
 ## Hard PR Acceptance Gates
 
@@ -39,7 +39,7 @@ Before you open a PR, and before every later push to its branch, pass every gate
 3. Types: `make types`.
 4. Patch coverage ≥ 90% on the lines the PR adds or changes: `make coverage`, which also holds each side's total floors; the gate is a floor: cover each new or changed behaviour with a test that would fail if the behaviour broke (the `writing-tests` skill).
 5. Docs: `README.md` and `docs/**` reflect every user-facing change in the same commit (Documentation Discipline below).
-6. The rest: `make check` runs every gate above with the boundary, API-contract, client-build, reference, skills and Renovate checks; `make help` lists each target.
+6. The rest: `make check` runs every gate above with the boundary, API-contract, client-build, reference and Renovate checks; `make help` lists each target.
 
 A review from another workflow (a plan executor's reviewer, a code-review skill or command) does not replace the `self-reviewing` skill; run the skill as well.
 
