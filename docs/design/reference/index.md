@@ -8,6 +8,11 @@ Each page here records how something outside this repository behaves, with
 its sources and the date it is due for review. `make references` checks the
 frontmatter of every page and of this bundle.
 
+- [claude-code-action's subprocess isolation and Claude Code's sandbox](claude-code-action.md):
+  when the action installs bubblewrap and socat, what the env scrub does,
+  and how a command fails when the sandbox cannot start. Read it before
+  changing the environment or the setup steps of `claude.yml` or
+  `claude-code-review.yml`.
 - [OpenSSF Best Practices badge criteria](openssf-best-practices-criteria.md):
   every criterion at passing, silver and gold, quoted from the criteria
   pages, and how a level is achieved. Read it before writing or changing
