@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""Agent-instruction surface contract (template-owned).
+"""Agent-instruction surface contract.
 
 AGENTS.md is the single always-loaded instruction file every coding agent
 reads; CLAUDE.md is a stub importing it; skills live under .agents/skills/
@@ -8,12 +8,11 @@ with .claude/skills/ symlinks for Claude Code.  Claude Code warns above
 40 000 characters of always-loaded instructions; the DOMAIN blocks are
 the lever when this fails.
 
-Every template-owned skill gets a `.claude/skills/<name>` symlink
-into `.agents/skills/<name>`; every other entry under `.claude/skills/` is
-project-owned and left alone, except that a symlink there must still resolve
-inside `.agents/skills/` (a stray symlink pointing outside the skills tree
-would silently defeat the guard). `TEMPLATE_SKILLS` below lists the skills
-that must have such a symlink.
+Each skill in `SKILLS` below gets a `.claude/skills/<name>` symlink into
+`.agents/skills/<name>`; every other entry under `.claude/skills/` is left
+alone, except that a symlink there must still resolve to a skill inside
+`.agents/skills/` (a stray symlink pointing outside the skills tree would
+silently defeat the guard).
 """
 
 from __future__ import annotations
@@ -32,7 +31,7 @@ STUB = (
     "`DOMAIN-START` / `DOMAIN-END` markers). This file is only the import; "
     "put content in `AGENTS.md`.\n"
 )
-TEMPLATE_SKILLS: tuple[str, ...] = (
+SKILLS: tuple[str, ...] = (
     "authoring-issues-prs",
     "changing-the-api",
     "repository-protection",
@@ -64,8 +63,8 @@ def _claude_skills_dir() -> Path:
     return claude_skills
 
 
-@pytest.mark.parametrize("name", TEMPLATE_SKILLS)
-def test_template_skill_link_resolves_into_agents_skills(name: str) -> None:
+@pytest.mark.parametrize("name", SKILLS)
+def test_skill_link_resolves_into_agents_skills(name: str) -> None:
     entry = _claude_skills_dir() / name
     agents_skills = (REPO_ROOT / ".agents" / "skills").resolve()
     assert entry.exists(), f"{entry} does not exist"
@@ -78,9 +77,9 @@ def test_other_claude_skills_only_constrained_when_symlinked() -> None:
     claude_skills = _claude_skills_dir()
     agents_skills = (REPO_ROOT / ".agents" / "skills").resolve()
     for entry in claude_skills.iterdir():
-        if entry.name in TEMPLATE_SKILLS:
+        if entry.name in SKILLS:
             continue
-        # Project-owned real directories are allowed and left untouched; only
+        # Real directories are allowed and left untouched; only
         # a symlink is constrained, and only to resolve to a skill inside
         # .agents/skills/.
         if entry.is_symlink():
