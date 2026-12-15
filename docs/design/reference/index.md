@@ -12,6 +12,11 @@ frontmatter of every page and of this bundle.
   when the action installs bubblewrap and socat, what the env scrub does,
   and how a command fails when the sandbox cannot start. The workflows use
   neither, by decision 0004; read it before bringing either back.
+- [Claude Code plugins a repository declares](claude-code-project-plugins.md):
+  `enabledPlugins` and `extraKnownMarketplaces` in `.claude/settings.json`,
+  what a fresh clone and a cloud session do with them, and the binary a
+  code intelligence plugin needs. Read it before changing
+  `.claude/settings.json`.
 - [OpenSSF Best Practices badge criteria](openssf-best-practices-criteria.md):
   every criterion at passing, silver and gold, quoted from the criteria
   pages, and how a level is achieved. Read it before writing or changing

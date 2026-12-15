@@ -2,6 +2,14 @@
 
 ## 2026-12-15
 
+- New: [Claude Code plugins a repository declares](claude-code-project-plugins.md),
+  for #192. Read the settings, settings reference, plugin loading,
+  organization, discover, Anthropic marketplaces, code intelligence,
+  components and cloud environments pages on code.claude.com, and the
+  `pyright-lsp` README. Observed the LSP tool's definition lookup with the
+  plugin at user level. The refute pass re-read the install, trust and
+  cloud claims; a session with only the repository's declaration is left
+  to #36.
 - Observed: [claude-code-action's subprocess isolation and Claude Code's
   sandbox](claude-code-action.md), for #185: the code-review skill does not
   follow REVIEW.md while the scrub is set, observed locally; why is marked
