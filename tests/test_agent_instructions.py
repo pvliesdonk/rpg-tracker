@@ -26,6 +26,7 @@ by Claude Code itself (docs/design/reference/claude-code-project-plugins.md).
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -112,7 +113,10 @@ def test_other_claude_skills_only_constrained_when_symlinked() -> None:
 def test_settings_name_each_plugin_marketplace() -> None:
     settings = json.loads((REPO_ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
     declared = BUILT_IN_MARKETPLACES | set(settings.get("extraKnownMarketplaces", {}))
-    for plugin in settings.get("enabledPlugins", {}):
+    plugins = settings.get("enabledPlugins", {})
+    assert plugins, ".claude/settings.json enables no plugin"
+    for plugin in plugins:
+        assert re.fullmatch(r"[^@]+@[^@]+", plugin), f"{plugin} is not in name@marketplace form"
         _, _, marketplace = plugin.partition("@")
         assert marketplace in declared, (
             f"{plugin} comes from a marketplace .claude/settings.json does not declare; "
