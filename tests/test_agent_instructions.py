@@ -22,6 +22,9 @@ from pathlib import Path
 
 import pytest
 
+# Medium: every test reads the repository's own files, which are the behaviour.
+pytestmark = pytest.mark.medium
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 AGENTS_LIMIT = 40_000
 STUB = (
