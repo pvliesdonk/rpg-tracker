@@ -34,19 +34,12 @@ STUB = (
 )
 TEMPLATE_SKILLS: tuple[str, ...] = (
     "authoring-issues-prs",
-    "config-contract",
-    "designing-tool-outcomes",
-    "logging-standard",
-    "releasing",
+    "changing-the-api",
     "repository-protection",
     "researching-references",
     "roadmapping",
     "self-reviewing",
     "stacking-prs",
-    "tool-registration",
-    "writing-documentation",
-    "writing-model-facing-text",
-    "writing-release-notes",
 )
 
 
