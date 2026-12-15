@@ -1,86 +1,44 @@
-<!--
-This pull request is squash-merged: its title becomes the commit subject on
-main and this description the commit message. So write the title as a
-Conventional Commit subject (`feat: ...`, `fix: ...`, `docs: ...`), write the
-description as a commit message, and delete every comment in this template.
-Open the pull request as a draft; only the owner marks it ready and merges it.
--->
+## Closes / Refs
 
-What changed and why, in a few sentences. Say what a reader of `main` in a
-year needs to know that the diff does not show.
+Closes #N  (or `Refs #N` if not closing)
 
-Closes #N
+> **No orphan PRs.** Create the issue first if none exists. Pure typo fixes
+> and Renovate dependency bumps excepted.
 
-<!--
-No orphan pull requests: file the issue first (AGENTS.md). Write `Refs #N`
-instead when this pull request does not complete the issue.
--->
+## What & why
 
-## What this pull request deliberately does not do
+One or two sentences, in observation terms: what changed, and why.
 
-<!--
-Every item this change leaves out (a review finding, a follow-up, a known
-gap), each with the number of the issue that tracks it, filed in the
-milestone it belongs to before this pull request was opened (for a finding
-raised on it, before the next push). An item without
-an issue number counts as skipped.
+## What this PR deliberately does NOT do
 
-A review finding not fixed because the code is right as it stands is listed
-here too, with the reason instead of an issue number. The reviewer agrees,
-or raises it again.
+List each deferral with its tracking issue number. A change that says what
+it deliberately did not do is easier to trust than one that appears to have
+found nothing.
 
-Write "Nothing." when this section has no item.
--->
-
-- The item: #N
+- (deferral): #N
 
 ## Design
 
-<!--
-The spec or design agreed for this change: link it under
-docs/superpowers/specs/, or fold a short one in
-<details><summary>Agreed design</summary> ... </details>, with blank lines
-around the Markdown inside. A small fix may leave this section empty.
--->
-
-## Seen failing
-
-<!--
-Only when this change adds or changes a gate or a check: for each, the
-throwaway change that tripped it and the output it failed with. Delete the
-section otherwise.
--->
+<!-- For a feature, include the spec agreed in session or offline here.
+     Fold longer text in <details><summary>Approved design</summary> ...
+     </details>, with blank lines around the Markdown body.
+     Small bugs and enhancements may leave this section empty.
+     If the complete PR body would exceed 65,536 characters, attach the
+     spec .md in GitHub's UI and link it here, keeping a decision summary.
+     Attachment is a human step; do not use undocumented upload APIs. -->
 
 ## Local review
 
-- [ ] The `self-reviewing` skill ran on the whole diff before this pull
-      request was opened and before each later push, and every finding is
-      fixed, tracked in an issue listed above, or declined there with its
-      reason.
+- [ ] Ran the `self-reviewing` skill on the cumulative diff before opening
+      this PR and before each later push, and fixed or justified every
+      finding.
 
 ## Docs impact
 
-<!--
-Tick each line, and say beside it what changed or that nothing needed to.
--->
-
 - [ ] `README.md`
 - [ ] `docs/design/`
-- [ ] `docs/decisions/` and the other pages under `docs/`
-- [ ] `AGENTS.md`, `REVIEW.md` and the skills under `.agents/skills/`
-- [ ] Docstrings and comments
-- [ ] Decisions the spec explains that neither the code nor `docs/` shows
-      now, ported to `docs/design/` or `docs/decisions/`, or why none needed
-      porting
+- [ ] Inline docstrings
+- [ ] Ported enduring decisions the spec explains but the code and
+      `docs/design/` do not now show, or explained why none needed porting.
 
-**Code without matching docs is incomplete.**
-
-## Checked
-
-<!--
-Keep the lines that hold and say why for any that does not.
--->
-
-- An issue filed before this pull request covers it (`AGENTS.md`: no orphan pull requests).
-- `make check` passes on the last commit pushed, and every commit is signed off.
-- Every `.svelte` file changed passes the Svelte plugin's `svelte-autofixer`.
+**Rule: code without matching docs is incomplete.**

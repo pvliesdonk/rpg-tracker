@@ -1,0 +1,125 @@
+---
+description: "The branch rules and merge settings that decide what reaches main."
+kind: explanation
+---
+
+# Repository Protection
+
+This repository keeps GitHub repository rulesets that gate what reaches
+`main`. The rules live as JSON files in `.github/rulesets/`, the merge
+settings in `.github/repository-settings.json`, and the `protection.yml`
+workflow applies them, so the effective protection
+state is checked in, reviewed, and re-applied rather than clicked together
+in the UI and forgotten.
+
+## What ships
+
+One ruleset, and the merge settings:
+
+| File | Targets | Rules |
+|---|---|---|
+| `protect-main.json` | the default branch | pull request required (zero approvals, squash merges only), `CI Success` status check (the branch need not be up to date with `main`), no deletion, no force push |
+| `repository-settings.json` | the repository | squash merges only, with the pull request's title and description as the commit message |
+
+The reasoning:
+
+- **`main`** requires a pull request and the aggregate `CI Success` check.
+  Zero required approvals is deliberate: a solo-maintainer account has no
+  second reviewer, and requiring one would deadlock the Renovate
+  patch/minor auto-merge. The pull request requirement still routes every
+  change through CI and the review tooling; the check requirement is what
+  holds an auto-merge until CI is green.
+
+## Who bypasses, and how
+
+Ruleset bypass lists name roles, teams, apps, or deploy keys, not user
+accounts. The shipped entry grants bypass to the **repository admin role**
+(`actor_id` 5, the one actor a checked-in file can name without knowing an
+account), with `bypass_mode: always`.
+
+Everyone below admin, including outside collaborators, write-role
+contributors, and any workflow using the default `GITHUB_TOKEN`, goes
+through a pull request with green CI.
+
+## The files own the state
+
+`protection.yml` applies `repository-settings.json` and upserts each
+ruleset by name: a ruleset whose name matches is replaced wholesale with
+the checked-in state, and a missing one is created. Edits made by hand in
+the GitHub UI are reset on the next run, so change the JSON files instead.
+A push to `main` that touches `.github/repository-settings.json`,
+`.github/rulesets/`, the workflow or `scripts/check_protection.py`
+re-applies automatically; `workflow_dispatch` re-applies on demand. After
+applying, the workflow compares the live state with the files
+(`scripts/check_protection.py`) and checks that a direct push to `main` is
+refused; its weekly run only compares. Rulesets with other names are never
+touched, but the comparison reports them.
+
+The apply step needs `administration: write`, a permission the default
+`GITHUB_TOKEN` cannot be granted, so it runs with `RELEASE_TOKEN`, a
+repository admin's token.
+
+## Requiring a check outside `ci.yml`
+
+`CI Success` is the only context the shipped ruleset requires, and it is an
+aggregate: it passes when every job in `ci.yml` passed, so
+adding a job there needs no ruleset change. A check that lives outside that
+workflow is a different matter. A workflow cannot list another workflow's
+job in its own `needs:`, so a domain workflow the project added itself
+cannot join the aggregate: it runs, it shows red on the pull request, and
+nothing stops the merge.
+
+List its context in the `required_status_checks` array of
+`.github/rulesets/protect-main.json` instead, next to `CI Success`:
+
+```json
+{ "context": "CI Success" },
+{ "context": "SPA source up-to-date" }
+```
+
+Write each name as the check appears on the pull request. That is the job's
+`name:` when it has one and the job id otherwise, not the workflow's name,
+and not the file it lives in.
+
+The edited files reach GitHub the same way as any other ruleset change:
+commit them and merge to `main`, and the `.github/rulesets/` path filter
+starts `protection.yml`; a `workflow_dispatch` run applies them on demand.
+
+> **A required check must report on every pull request.**
+> A required context that never reports blocks the merge forever. The
+> pull request waits for a check that is not coming, and there is no
+> timeout. This is easy to trigger by accident, because the natural way
+> to write a domain workflow is to scope it:
+>
+> - a `paths:` filter means the check reports on the pull requests that
+>   touch those files and no others,
+> - a job-level `if:` that evaluates false skips the job, which reports
+>   nothing,
+> - a workflow that runs only on `push` never reports on a pull request
+>   at all.
+>
+> Let the workflow run on every pull request to a protected branch and
+> decide inside the job whether there is work to do, exiting zero when
+> there is not. Verify on a pull request that touches nothing the check
+> cares about: the context must still appear, and pass.
+
+## Applying by hand
+
+Without the protection workflow (or when importing into another repository):
+
+```bash
+gh api -X POST "repos/OWNER/REPO/rulesets" \
+  --input .github/rulesets/protect-main.json
+```
+
+or import each file in the UI under **Settings → Rules → Rulesets →
+New ruleset → Import a ruleset**. The JSON files use the same schema the
+UI exports.
+
+## Plan limits
+
+GitHub enforces rulesets on public repositories on every plan; private
+repositories need a paid plan. On a Free-plan private repository the
+ruleset API rejects the apply and the `Apply settings and rulesets` job
+fails, and the rulesets take effect once the repository is public or the
+plan allows enforcement.

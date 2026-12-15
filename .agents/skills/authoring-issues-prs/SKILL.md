@@ -1,129 +1,91 @@
 ---
 name: authoring-issues-prs
 description: >-
-  Use when filing a bug, feature, research question, decay observation or
-  question as a GitHub issue in this repository; when writing up a review
-  finding or a follow-up that a change leaves out; when opening a pull
-  request here; or when changing the repository's labels. Picks the issue
-  form, places the issue in the roadmap (a milestone is an epic), fills the
-  pull-request template, and keeps label changes behind the owner's
-  approval.
+  Use when filing a bug, opening or creating a GitHub issue, drafting a
+  ticket, writing up a finding or review observation worth
+  tracking, sizing a change before coding, or opening a pull request for
+  this repository. Routes the change first (CONTRIBUTING.md's "Where to
+  send fixes"), picks the right issue form, sizes the change to one
+  PR, places each issue in its milestone, and applies CONTRIBUTING.md
+  before anything is posted.
 ---
+
+<!-- Project-specific additions go inside the DOMAIN-AUTHORING block at the end. -->
 
 # Authoring issues and pull requests
 
-The rules live elsewhere, and this skill states none of them: `AGENTS.md`
-(conventions, pull requests, deferred items), `CONTRIBUTING.md` (how to write
-an issue, and the footer of every post an agent makes; it arrives with #34), the issue forms in
-`.github/ISSUE_TEMPLATE/`, the pull-request template, and
-`docs/design/roadmap.md` with the `roadmapping` plugin skill (how the roadmap
-is kept). This skill gives the order of operations and the steps a form
-cannot perform. Where it and one of those files disagree, the file wins.
+`CONTRIBUTING.md` holds the issue rules, the agent-post footer and the
+routing; `AGENTS.md` and `.github/PULL_REQUEST_TEMPLATE.md` hold
+the PR rules. This skill adds the order of operations, the sizing
+procedure behind the limits `AGENTS.md` sets, and the API steps issue forms
+cannot perform; it states none of the other rules itself.
 
-## Issues
+## Procedure
 
-### 1. Read the rules now, not from memory
+### 1. Read CONTRIBUTING.md — now, not from memory
 
-Read `CONTRIBUTING.md`'s sections on filing issues and on agent-authored
-posts before drafting a sentence. The `github-issues:writing-issues` skill
-applies the same voice: an issue records an observation, not a work order,
-and marks every claim `[verified: how]` or `[unverified]`.
+Read `CONTRIBUTING.md` (repository root) before drafting a single sentence,
+even if you believe you remember it:
 
-### 2. Search for duplicates
+- "Observation, not work order" and "The uncertainty rule" — issue voice
+  and the `[verified: how]` / `[unverified]` markers.
+- "One issue, one observed problem" and the "Remove before posting" table —
+  run your draft through the table before submitting.
+- "Pull requests" — which `AGENTS.md` sections and template govern a PR,
+  and the merge style.
+- "Where to send fixes" — the routing walked in step 2.
+- "Agent-authored posts" — the footer every post ends with, and how to
+  read earlier posts under the account holder's name (step 8).
 
-```bash
-gh issue list --state all --search "<key terms>"
-```
+Where this skill and `CONTRIBUTING.md` disagree, the file wins.
 
-Match on the observation, not the wording. If it is on file, comment on that
-issue instead. If a closed issue shows it came back, say so in the new one and
-link it. An observation that an open feature's work must account for goes
-into that issue's body, under a "Noted since" heading at the end (add the
-heading if the issue has none), not into a new issue.
+### 2. Route before writing
 
-### 3. Pick the form
+Decide the repo before writing: ask **which file a fix would change**, and
+look that file up in `CONTRIBUTING.md`'s "Where to send fixes". When it is
+unclear, file where you think it belongs and say so in the issue with an
+`[unverified]` marker.
 
-| You have | Form | Label |
-|----------|------|-------|
-| Something not working as expected | `bug-report.yml` | `bug` |
-| A capability that is missing | `feature-request.yml` | `feature` |
-| An unknown that changes what happens next, to answer within an appetite | `research.yml` | `research` |
-| Structural decay that will compound | `decay.yml` | `decay` |
-| A question | `question.yml` | `question` |
+### 3. Search for duplicates
 
-`gh issue create` bypasses the forms. When filing from the command line,
-use the chosen form's section headings in the body and apply its label, so
-that the issue reads as if the form had filed it.
-
-There is no epic form: an epic is a milestone (step 4). A refinement issue
-is created with its milestone, by the `roadmapping` skill.
-
-### 4. Place it in the roadmap
-
-The roadmap model is the `roadmapping` plugin's, recorded in
-`docs/design/roadmap.md`:
-
-- A milestone is an epic: an idea with an acceptance outcome and one
-  refinement issue (label `refinement`). Issues are never grouped under a
-  parent issue; the milestone groups them.
-- A feature belongs to the milestone whose acceptance outcome it serves.
-  File it there and leave it without `ready`: refinement decides when work
-  may start, and only an issue marked `ready` may be built.
-- A research issue carries an appetite, and blocks the issue that needs its
-  answer, usually a milestone's refinement issue:
-  `gh issue edit <blocked> --add-blocked-by <research>`.
-- A bug, a decay observation or an item left out of a change goes into the
-  milestone it belongs to (`AGENTS.md` asks this of a left-out item before the
-  pull request opens, or before the next push for a finding raised on an
-  open one).
+Search the target repo's issues — open **and** closed — before filing:
 
 ```bash
-gh issue create --milestone "<milestone title>" --label feature \
-  --title "<title>" --body-file <body.md>
-gh issue edit <N> --add-blocked-by <M>
+gh issue list --repo OWNER/REPO --state all --search "<key terms>"
 ```
 
-Set no milestone due date, and do not mark an issue `ready` unless the owner
-or a refinement has decided it is.
+Match on the observation, not the wording. If the problem is already on
+file, comment on the existing issue rather than opening a twin; if a closed
+issue shows it regressed, say that in the new issue and link it.
 
-## Pull requests
+### 4. Pick the form
 
-1. Size the change before coding (below).
-2. Branch from the latest `origin/main`. A pull request that builds on another
-   open one, or edits the same lines as one, is a stack: follow `AGENTS.md`
-   (`gh stack`).
-3. Before the first push and every later one, run `make check` and the
-   `self-reviewing` skill, which records the review the pre-push hook asks
-   for.
-4. Open the pull request as a draft from
-   `.github/PULL_REQUEST_TEMPLATE.md`, deleting its comments. Fill every
-   section, with two exceptions the template names: "Design" may stay empty
-   for a small fix, and "Seen failing" is deleted when no gate or check
-   changes. The title and the description become the squash commit on
-   `main`, so they read as one.
-5. File an issue for every item the change leaves out before opening it, and
-   put the number beside the item in the template's section on what the
-   change deliberately does not do.
-6. Answer every review finding, from the self-review or on the pull
-   request: fix it; track it in an issue listed as in step 5, filed before
-   the next push once the pull request is open; or, when the code is right
-   as it stands, write in that same section why it is not done. A finding
-   passed over without a reason comes back in the next review.
-7. For each gate or check the change adds, make a throwaway change that trips
-   it, and record the output under "Seen failing".
-8. When the checks are green, tell the owner as `AGENTS.md` describes.
+Forms live in `.github/ISSUE_TEMPLATE/` of the target repo:
 
-### Size the change before coding
+| You have | Form |
+|----------|------|
+| Something not working as expected | `bug-report.yml` |
+| A capability that's missing | `feature-request.yml` |
+
+| A consequential unknown to answer within an agreed appetite | `research.yml` |
+| Structural decay worth refactoring later | `decay.yml` |
+| A question or support request | `question.yml` |
+
+When filing via API/CLI rather than the web form, mirror the chosen form's
+section headings and apply its labels (`bug`, `feature`, `decay`,
+`question`, `research`) so the issue is indistinguishable from a form-filed one.
+
+### 5. Size the change before coding
 
 Estimate the pull request from the plan, before the first edit; a line
 count arrives only after the author's focus has been spent, and a diff
 split after the fact keeps the defects that grew in it. The limits are
-`AGENTS.md`'s; this step is how to apply them.
+`AGENTS.md`'s ("PR Discipline"); this step is how to apply them.
 
-- **One behaviour.** Write the pull request's title now, as a Conventional
-  Commit subject. If it needs `and`, or a refactoring rides with a behaviour
-  change, that is two pull requests; a local rename inside the change may
-  stay. A new endpoint and its registration are one behaviour.
+- **One behaviour.** Write the PR title now, as a conventional commit. If
+  it needs `and`, or a refactoring rides with a behaviour change, that is
+  two PRs; a local rename inside the change may stay. A new tool and its
+  registration are one behaviour.
 - **At most five source files.** Count the files whose logic the plan
   changes: code, scripts, workflows, config, and instruction files such as
   `AGENTS.md` and a `SKILL.md`. Leave out tests, docs pages, reference
@@ -131,59 +93,59 @@ split after the fact keeps the defects that grew in it. The limits are
   to the change (a skills-list line, a cross-reference). One mechanical
   edit repeated at every site (a rename, a signature update at each
   caller) counts as one file. A sixth file for one behaviour means the
-  behaviour is bigger than one pull request.
-- **Past either limit**, split the work into a stack of pull requests, one
-  behaviour each, that each pass both tests (the `stacking-prs` skill). When
-  a part needs its own issue, file it in the milestone (step 4 of "Issues").
-- **One pull request at a time.** Run the `self-reviewing` skill on the
-  current pull request and push it before starting the next; a stacked one
-  is added on top of the pushed one with `gh stack add`.
+  behaviour is bigger than one PR.
+- **Past either limit**, file the work as several feature issues in its
+  milestone (step 6), each passing both tests, stacked when one depends
+  on another.
+- **One PR at a time.** Run the `self-reviewing` skill on the current PR
+  and push it before starting the next; a stacked child branches from the pushed one. The
+  `stacking-prs` skill runs a stack.
 - **The line count is the backstop.** Count the changed lines in the files
-  the five-file test counts, so tests, docs pages, reference pages,
-  generated files, lockfiles and pointer-only edits stay out.
+  the file test counts, so tests, docs and reference pages stay out of it.
   Past 400, check the diff against the one-behaviour test and say in the
-  pull request's description why it still passes; a single new module with
-  its tests often does. Past 1,000, stop: re-plan the work into pull
-  requests that pass the tests above and implement each on a fresh branch
-  in a fresh session. Carving the existing diff into pieces keeps the
-  problems that grew in it.
-- **A review round does not grow the pull request.** A finding that needs
-  new machinery becomes an issue (`AGENTS.md`).
+  PR body why it still passes; a single new module with its tests often
+  does. Past 1,000, stop: re-plan the issue into children that pass the
+  tests above and implement each on a fresh branch in a fresh session.
+  Carving the existing diff into pieces keeps the problems that grew in
+  it.
 
-The sources of these numbers go into a pull-request size reference page,
-which does not exist yet: #70 tracks it.
+The numbers and their sources: `docs/design/reference/pull-request-size.md`,
+not yet ported (#70).
 
-## Labels
+### 6. Place the issue in its milestone
 
-The labels are kept in `.github/labels.toml`. GitHub does not read that file;
-it is the record, and it changes only by pull request.
+Issue forms cannot assign milestones or dependencies. A milestone is an
+epic; the `roadmapping` skill charts it with its refinement issue. After
+the issue is filed, assign the milestone it serves and record each issue
+it waits on as a dependency:
 
-1. Change the file in a pull request, and list in its description every label
-   that would be created, changed, renamed or deleted on GitHub.
-2. Apply nothing before the owner approves that list. Then print the commands
-   and run them:
+```bash
+repo=OWNER/REPO        # the repo decided in step 2
+gh issue edit N --repo "$repo" --milestone "<milestone title>"
+gh issue edit N --repo "$repo" --add-blocked-by M
+```
 
-   ```bash
-   uv run python -m scripts.labels        # read the commands first
-   uv run python -m scripts.labels | sh   # create or update every label in the file
-   ```
+Never track an issue's order or its parts as a markdown task list in an
+issue body: the milestone and the dependencies are where GitHub holds them.
 
-   The commands create or update; they never rename or delete. A rename
-   (`gh label edit <old> --name <new>`) or a deletion
-   (`gh label delete <name> --yes`) is run by hand, once, as approved.
+### 7. Pull requests
 
-An issue form applies a label only if it exists on GitHub, and files the
-issue without it otherwise. `tests/scripts/test_labels.py` fails when a form
-names a label the file does not list. To sort existing issues into labels,
-use the `github-issues:triaging-issues` skill.
+Open the PR in the same repo as its issue (step 2), then follow
+`CONTRIBUTING.md`'s "Pull requests" section: pass the gates and run the
+`self-reviewing` skill first, and fill every section of the PR template.
 
-## Every post
+### 8. Identify yourself on every post
 
-End every issue and comment you post with the footer from
-`CONTRIBUTING.md`'s section on agent-authored posts, verbatim, and write as a
-proposer. Until that file exists (#34), copy the footer from the end of
-issue #33's body. A pull-request description ends with the attribution line your
-agent's instructions give instead, because it becomes the commit message. A post under the owner's name may be an earlier
-agent's: check it for the footer before treating it as the owner's decision.
-Keep the text `@claude` out of every post unless you mean to call Claude
-(`AGENTS.md`).
+`CONTRIBUTING.md`'s "Agent-authored posts" section is the rule; apply it
+to every post this skill produces, not only bodies: the issue or PR body,
+each comment on an issue or PR, and each review summary or inline reply.
+End the post with the footer that section shows, verbatim in its fixed
+`Agent-authored:` opening, naming the agent product you actually are and
+its URL; never attribute a post to another agent. Write as a proposer, and
+read earlier posts under the account holder's name as possibly your own
+earlier output before treating them as a decision.
+
+<!-- DOMAIN-AUTHORING-START -->
+<!-- Project-specific authoring conventions (extra labels, forms, routing
+     notes) go here. -->
+<!-- DOMAIN-AUTHORING-END -->

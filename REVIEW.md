@@ -1,30 +1,53 @@
 # Review instructions
 
-Claude Code's `/code-review` reads this file from `main` when it reviews a pull request here. It adds to the rules in `AGENTS.md`; the rules for the review's verdict are in the Review section there.
+<!-- DOMAIN-REVIEW-START -->
+## CI result
 
-## Do not repeat CI
+Read CI's result for the commit you review: the run of the workflow `CI` on
+that commit, the latest one that was not cancelled. Runs of other workflows
+do not count.
 
-Run no test, build or gate. CI has run them on the commit under review, and a second run gives the same result.
+## Verdict
 
-## Leave out
+Open the report with the commit you reviewed and one of two verdicts:
 
-- What a gate of `make check` fails on: formatting, a lint finding, a type error, a test without a size, coverage below a floor. CI reports those on the pull request.
-- Files that are generated or copied: `uv.lock`, `client/package-lock.json`, `tests/support/size_guard.py` and `prototype/`.
-- The wording of documentation and of instructions, unless a sentence is false of the code or contradicts another sentence.
+- `Ready to merge`: that CI run succeeded and the review posted no finding.
+- `Actions required`: followed by the actions as a numbered list, each with
+  its place (`file:line`) and what to do. Every finding posted on a line is
+  an action, and so is a CI run that failed, has not finished or does not
+  exist.
 
-## Weigh more
+## Tests
 
-No gate checks these rules of `AGENTS.md` yet, so only a review catches a break. Grade a break of one as important:
+For a diff that adds or changes a test, fixture or conftest under `tests/`
+or `client/`, report each departure from the `writing-tests` skill as a
+written-rule violation, citing the rule's section: a condition tested above the lowest
+level that observes it or repeated at a higher level, a test larger than its
+behaviour needs, another unit's private attributes asserted on or a unit's
+own helpers patched, a fake defined inside one test file, a `time.sleep` or a
+wall-clock assertion, a parametrized case that repeats another's branch, or a
+bug fix without a regression test.
+<!-- DOMAIN-REVIEW-END -->
 
-- An item that the change, its description or a comment leaves for later, without the number of an issue that tracks it written where the item is listed.
-- A source file without the two licence header lines.
-- A text a user reads that does not come from `client/messages/en.json`.
-- A test that does something its checks cannot see: the blind spots are listed in the Testing section of `AGENTS.md`.
+## Don't reproduce CI
 
-## Check as well
+CI (`.github/workflows/ci.yml`) already enforces the full gate. Do **not** report
+findings those checks already cover, and do **not** re-run them. When you need a check's result, read it from CI
+(`gh run view`) instead of running it yourself.
 
-- A test that would still pass if the behaviour its name states were broken.
+## Investigate narrowly
 
-## Minor findings
+You may run a single targeted command to confirm one specific hypothesis (for
+example, one test or `mypy` on one file). This is for verifying a finding — not
+for re-executing the suite.
 
-Report a finding graded as a nit only when it is worth a change in this pull request or an issue of its own. Leave out one that is worth neither.
+## Focus
+
+Report correctness bugs, security issues, and regressions introduced by this
+diff. Behavior claims need a `file:line` citation in the source, not an
+inference from naming.
+
+## Converge
+
+After the first review of a PR, suppress repeat nits and post Important
+findings only. A one-line fix should not reach round seven on style.

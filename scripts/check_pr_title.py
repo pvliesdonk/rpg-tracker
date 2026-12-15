@@ -4,7 +4,8 @@
 
 Pull requests are squash-merged, so the title becomes the commit subject on
 ``main``. The types accepted are the ones ``AGENTS.md`` lists; a test holds
-the two in step.
+the two in step. A ``Revert "..."`` title, as ``git revert`` and GitHub's
+revert button write it, passes too.
 
 Usage: ``python -m scripts.check_pr_title "feat(client): show the purse"``
 """
@@ -18,14 +19,17 @@ if TYPE_CHECKING:
 
 #: The commit types AGENTS.md lists under Conventions.
 ALLOWED_TYPES: tuple[str, ...] = (
+    "build",
+    "chore",
+    "ci",
+    "docs",
     "feat",
     "fix",
-    "docs",
-    "test",
-    "build",
-    "ci",
+    "perf",
     "refactor",
-    "chore",
+    "revert",
+    "style",
+    "test",
 )
 
 # type, an optional (scope), an optional ! for a breaking change, a colon,
@@ -34,6 +38,12 @@ ALLOWED_TYPES: tuple[str, ...] = (
 _SUBJECT = re.compile(
     r"(?P<type>[A-Za-z]+)(?:\([^()\s][^()]*\))?!?: (?P<subject>\S.*)",
 )
+
+# `Revert "<original title>"`, with the one space git writes; the greedy `.+`
+# also takes a revert of a revert, `Revert "Revert "feat: x""`. The quoted
+# title is not checked, as in markdown-vault-mcp: a revert names whatever it
+# reverts.
+_GIT_REVERT = re.compile(r'Revert ".+"')
 
 _TYPES = ", ".join(ALLOWED_TYPES)
 _HOW_TO_FIX = (
@@ -45,6 +55,8 @@ _HOW_TO_FIX = (
 
 def check_title(title: str) -> str | None:
     """Return what is wrong with a pull-request title, or None when it conforms."""
+    if _GIT_REVERT.fullmatch(title):
+        return None
     match = _SUBJECT.fullmatch(title)
     if match is None:
         return f"The title {title!r} is not a Conventional Commit subject.\n{_HOW_TO_FIX}"

@@ -1,44 +1,24 @@
-# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
-# SPDX-License-Identifier: MIT
-
 name: Feature request
 description: >
-  A capability that is missing. Describe the problem and the outcome, not a
-  solution.
+  Suggest a new feature or enhancement. Describe the problem, not a
+  solution. See CONTRIBUTING.md for what makes a useful request.
 title: "[Feature]: "
 labels: ["feature"]
 body:
-  - type: markdown
-    attributes:
-      value: |
-        A feature belongs to a milestone, and a milestone is an epic: an idea
-        with an acceptance outcome, argued in `docs/design/roadmap.md`. A
-        feature starts not ready. Work starts only once refinement has marked
-        it `ready`.
   - type: textarea
     id: problem
     attributes:
       label: What problem does this solve?
       description: >
-        The problem or unmet need, not a solution. Who hits it, and when: at
-        the table, between sessions, or while running the notebook?
+        Describe the problem or unmet need, not a solution. Who hits it,
+        and when?
     validations:
       required: true
   - type: textarea
     id: desired-outcome
     attributes:
       label: Desired outcome
-      description: What becomes true for someone once this exists. Not how to build it.
-    validations:
-      required: true
-  - type: input
-    id: milestone
-    attributes:
-      label: Milestone
-      description: >
-        The milestone whose acceptance outcome this serves, as far as you can
-        tell. Write "none fits" when no milestone does: that is a question for
-        the roadmap, which the owner decides.
+      description: Describe the outcome, not how to implement it.
     validations:
       required: true
   - type: dropdown
@@ -46,15 +26,15 @@ body:
     attributes:
       label: Surface impact
       description: >
-        What the outcome would touch, as far as you can tell. Pick "Not sure"
-        rather than guess.
+        Which compatibility surfaces the outcome would touch, as far as you
+        can tell. Touching a surface does not by itself break compatibility.
+        Pick "Not sure" rather than guess.
       multiple: true
       options:
-        - What a player sees or does (the interface)
-        - The API under /api
-        - Stored data, which must be carried forward
-        - A trust boundary, or something newly stored (the threat model grows)
-        - Running the notebook (configuration, image, deployment)
+        - HTTP API (routes, request and response shapes)
+        - User interface (screens, texts, flows)
+        - Deployment and configuration (image, environment variables, settings)
+        - Stored data (what is kept, and in what format)
         - None (internal only)
         - Not sure
     validations:
@@ -63,6 +43,8 @@ body:
     id: implementation-ideas
     attributes:
       label: Implementation ideas
-      description: Non-binding starting points only. This issue does not prescribe an implementation.
+      description: >
+        Non-binding starting points only. This issue does not prescribe an
+        implementation.
     validations:
       required: false

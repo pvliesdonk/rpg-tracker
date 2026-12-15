@@ -60,14 +60,14 @@ sees — never "since my last push".
    or pull-request-files call is usually an already-granted equivalent —
    see the tool-denial rule below before falling back to "stop and say so".
 
-   The stat is also the size backstop (`AGENTS.md`, the size of a pull request).
+   The stat is also the size backstop (`AGENTS.md`, "PR Discipline").
    Count the changed lines in source files only: tests, docs pages,
    `docs/design/reference/` pages, generated files, lockfiles and
    pointer-only edits stay out.
    Past 400, report an `important/verified` finding on the range itself;
    its justification says why the change is still one behaviour. Past
    1,000, report a `blocker/verified` finding instead. Its fix is the
-   re-plan `AGENTS.md` names, not a review of the whole; the one
+   re-plan that section names, not a review of the whole; the one
    justification is a mechanical edit repeated across files.
 
    If either value is empty, or the stat output does not look like the
@@ -93,12 +93,12 @@ sees — never "since my last push".
   them; read their results instead.
 - **Diff-introduced only.** Pre-existing problems on lines the diff did
   not touch are not findings. Decay worth tracking gets a Decay issue
-  (the `authoring-issues-prs` skill), not a review comment.
+  (see `AGENTS.md`), not a review comment.
 - **Verify narrowly.** One targeted command per hypothesis (one test, one
   type-check of one file, one validated instance) — to confirm or refute a
   specific finding, never to re-execute the suite.
-- **Project review rules live in `REVIEW.md`.** Read it as input to
-  charter 1 below. It is the single
+- **Project review rules live in `REVIEW.md`.** Read it — including its
+  `DOMAIN-REVIEW` block — as input to charter 1 below. It is the single
   place a project writes review rules once for both this skill and any
   hosted reviewer.
 
@@ -116,7 +116,7 @@ single-agent.
 
 **1. Written rules.** Load every rules file applicable to the changed
 files: `AGENTS.md` (and any nested ones on the changed paths),
-`REVIEW.md`, `CONTRIBUTING.md` once it exists (#34). Flag explicit-rule
+`REVIEW.md` with its domain block, `CONTRIBUTING.md`. Flag explicit-rule
 violations and contradictions of documented conventions the diff
 introduces. Don't flag: guidance clearly aimed at writing rather than
 reviewable invariants, style not covered by an explicit rule, anything a
@@ -220,15 +220,16 @@ Coverage: <"full" | what was skipped or unavailable, plainly>
 
 A clean review still states the range, charters, and coverage — never a
 bare "LGTM". Posted to GitHub, the report ends with the attribution footer
-the `authoring-issues-prs` skill names ("Every post"), like any other
+from `CONTRIBUTING.md`'s "Agent-authored posts" section, like any other
 agent post. If a charter could not run (no network, no `gh`, a missing
 tool), the review is still valid; the coverage line names the gap so the
 reader knows what this review is not.
 
 ## Converge, then stop
 
-1. Fix each blocker and important, or answer it as the author: step 6 of
-   the `authoring-issues-prs` skill says how.
+1. Fix each blocker and important, or write its justification — one
+   honest sentence in the PR body, addressed to the human reviewer, saying
+   why the code is right as it stands.
 2. Re-verify what you fixed, narrowly: the check that confirmed the
    finding now confirms the fix. Re-walk affected charters in full only if
    the fixes reshaped the diff.
@@ -238,7 +239,7 @@ reader knows what this review is not.
    That handoff is this skill working as designed — the human decides
    with full information, which is precisely what a review is for.
 
-Once every finding is fixed or answered and the fixes are committed,
+Once every finding is fixed or justified and the fixes are committed,
 record the review of the commit you will push, by piping the report into
 `uv run python -m scripts.check_self_review --record`. After a handoff in step 3,
 record nothing; the human decides. The pre-push hook refuses a push of any

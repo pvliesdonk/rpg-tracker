@@ -1,5 +1,1 @@
-# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
-# SPDX-License-Identifier: MIT
-
-# Every issue starts from a form, so that it has the form's sections and label.
 blank_issues_enabled: false
