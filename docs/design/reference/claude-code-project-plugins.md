@@ -49,6 +49,14 @@ sources:
     title: Cloud environments (what carries over from your setup)
     resource: https://code.claude.com/docs/en/cloud-environments
     accessed: 2026-12-15
+  - id: svelte-marketplace
+    title: sveltejs/ai-tools marketplace.json (at 32e081d9b0e5f444bbdfda1cdad6a67a57275692)
+    resource: https://github.com/sveltejs/ai-tools/blob/32e081d9b0e5f444bbdfda1cdad6a67a57275692/.claude-plugin/marketplace.json
+    accessed: 2026-12-15
+  - id: pvliesdonk-marketplace
+    title: pvliesdonk/claude-plugins marketplace.json (at 52f3ce548c0327eaf2c93bfa2648fd24e9bdfbc2)
+    resource: https://github.com/pvliesdonk/claude-plugins/blob/52f3ce548c0327eaf2c93bfa2648fd24e9bdfbc2/.claude-plugin/marketplace.json
+    accessed: 2026-12-15
   - id: pyright-readme
     title: pyright-lsp plugin README
     resource: https://github.com/anthropics/claude-plugins-official/tree/main/plugins/pyright-lsp
@@ -113,6 +121,19 @@ loading order beyond what a repository's file triggers. Depended on by
   accepted interactively, or whose `hasTrustDialogAccepted` flag is set in
   `~/.claude.json`. [source: org]
 
+### The marketplaces this repository declares
+
+- `sveltejs/ai-tools` publishes a marketplace named `svelte` that lists a
+  plugin named `svelte`, so the plugin's key is `svelte@svelte`.
+  [source: svelte-marketplace]
+- `pvliesdonk/claude-plugins` publishes a marketplace named `pvliesdonk`
+  that lists a plugin named `test-practice` (and `roadmapping`, which this
+  repository vendors instead), so the key is `test-practice@pvliesdonk`.
+  [source: pvliesdonk-marketplace]
+- The name under `extraKnownMarketplaces` is the marketplace's own name, and
+  the part of an `enabledPlugins` key after `@`. [source: settings-reference]
+  [pins: tests/test_agent_instructions.py::test_settings_name_each_plugin_marketplace]
+
 ### Anthropic's official marketplace
 
 - Claude Code adds the `claude-plugins-official` marketplace the first time
@@ -148,6 +169,13 @@ loading order beyond what a repository's file triggers. Depended on by
   `goToDefinition` on 2026-12-15, with the plugin enabled at user level and
   `/usr/bin/pyright-langserver`]
 
+### The Claude workflows
+
+- With this `.claude/settings.json` in the checkout, the Claude Code Review
+  workflow ran to success and posted its review, and its log holds no
+  plugin or marketplace error. [observed: run 49623035448, `pull_request`
+  on commit aeba683 of #195, 2026-12-15]
+
 ## Where this project departs from the subject
 
 - The foundation design (§ 9) lists roadmapping among the expected plugins;
@@ -160,7 +188,3 @@ loading order beyond what a repository's file triggers. Depended on by
   settings) installs and starts `pyright-lsp` after the documented install
   command: the observation above used user-level settings. A fresh-clone
   audit (#36) settles it.
-- Whether the Claude workflows in `.github/workflows/` change behaviour
-  with an enabled-but-not-installed plugin in the project file: their runs
-  are non-interactive, so the marketplaces stay unregistered [unverified];
-  the first workflow run after this change shows it.

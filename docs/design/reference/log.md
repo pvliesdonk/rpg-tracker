@@ -9,7 +9,10 @@
   `pyright-lsp` README. Observed the LSP tool's definition lookup with the
   plugin at user level. The refute pass re-read the install, trust and
   cloud claims; a session with only the repository's declaration is left
-  to #36.
+  to #36. Then, on review: read both declared marketplaces'
+  `marketplace.json` at their current commits for the marketplace and
+  plugin names, and observed the review workflow's run on the PR with the
+  file present.
 - Observed: [claude-code-action's subprocess isolation and Claude Code's
   sandbox](claude-code-action.md), for #185: the code-review skill does not
   follow REVIEW.md while the scrub is set, observed locally; why is marked
