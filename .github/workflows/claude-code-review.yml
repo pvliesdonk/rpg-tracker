@@ -9,8 +9,9 @@
 # the default branch, when there is one, and posts each finding on the line it
 # concerns. Claude's comment on the pull request opens with a verdict, `Ready
 # to merge` or `Actions required`: the Verdict section of REVIEW.md says what
-# each means. The review is read-only and runs no test: it reads what CI
-# found. A review started from a comment (claude.yml) can run tests.
+# each means. The review runs no gate: it infers what it can from CI's
+# result and runs at most part of the test suite. Apart from its trigger and
+# its tools, this job is a close copy of claude.yml's.
 #
 # A pull request that changes this file gets no review from it: the action
 # runs a workflow only when it is identical to the copy on the default branch,
@@ -52,7 +53,7 @@ jobs:
       github.event.sender.type != 'Bot' &&
       !startsWith(github.event.pull_request.head.ref, 'renovate/')
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     # These are the rights of the workflow's own token, which only checks out
     # the code and reads CI results. Claude writes to the pull request as the
     # Claude GitHub App, whose rights are set where the app is installed, so
@@ -80,6 +81,17 @@ jobs:
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
 
+      # The toolchains and locked dependencies of both sides, as in ci.yml,
+      # so that Claude can run part of the suite to check a finding.
+      # Installing changes no tracked file. The uv version comes from
+      # `required-version` in pyproject.toml.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version-file: client/.node-version
+      # Not `make install`, which also installs the git hooks.
+      - run: make install-server install-client
+
       - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23  # v1
         env:
           # Without this the review ends before it has reported: Claude Code
@@ -87,6 +99,13 @@ jobs:
           # at the first result (anthropics/claude-code-action#1499). Remove
           # it when that is fixed.
           CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
+          # Strips the Claude login token and other credentials, by name or
+          # value, from every command Claude starts, the tests included, so
+          # code of the pull request cannot read them. GitHub tokens stay, so
+          # that `gh` works; what bounds them is the app's rights and the
+          # branch rules (#29). Claude Code's sandbox would bound more: #171.
+          # What the scrub removes: https://code.claude.com/docs/en/env-vars
+          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # Claude keeps one comment on the pull request up to date, so a
@@ -117,16 +136,19 @@ jobs:
             3. Get the result of CI for the head commit from your CI tools,
                and infer what you can from it instead of running it again:
                run no whole test suite, build or gate. Read every test the
-               pull request adds or changes. This review cannot run one:
-               when a finding needs a test run to settle, name the test.
+               pull request adds or changes; to check a finding, run part of
+               the suite.
             4. Write your comment as the rules say. Open its text with the
                commit and the verdict, `Ready to merge` or `Actions required`.
                List every finding the skill posted as an action, by its place
                and in one line, without repeating its text.
           # What the review needs: the skill, its agents, the tool that posts
-          # a finding on a line, and commands that read the pull request
-          # and REVIEW.md. Keep in step with the review part of
-          # claude.yml.
+          # a finding on a line, commands that read the pull request and
+          # REVIEW.md, and the two that run part of the suite. Keep in step
+          # with the review part of claude.yml, less what only a fix needs
+          # (`gh pr create` and the gates). Claude can run code of the pull
+          # request through the tests, so what bounds this job is who may
+          # start it (see `if` above) and the branch rules on main (#29).
           #
           # The action adds its own tools for this mode, among them the ones
           # that commit and push. The prompt above forbids a change, and the
@@ -135,5 +157,5 @@ jobs:
           # is not read-only by construction. What keeps a push off main is
           # the branch rules (#29).
           claude_args: |
-            --allowedTools "Skill,Agent,Task,mcp__github_inline_comment__*,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(git show:*)"
+            --allowedTools "Skill,Agent,Task,mcp__github_inline_comment__*,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(git show:*),Bash(uv run pytest:*),Bash(npm test:*)"
             --disallowedTools "Edit,MultiEdit,Write,NotebookEdit,Bash(git add:*),Bash(git rm:*),Bash(git commit:*)"

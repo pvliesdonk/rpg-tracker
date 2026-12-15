@@ -126,6 +126,13 @@ jobs:
           # at the first result (anthropics/claude-code-action#1499). Remove
           # it when that is fixed.
           CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
+          # Strips the Claude login token and other credentials, by name or
+          # value, from every command Claude starts, the tests included, so
+          # code of the pull request cannot read them. GitHub tokens stay, so
+          # that `gh` works; what bounds them is the app's rights and the
+          # branch rules (#29). Claude Code's sandbox would bound more: #171.
+          # What the scrub removes: https://code.claude.com/docs/en/env-vars
+          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # The turns of the run, in the run's summary page.
