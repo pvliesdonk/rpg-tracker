@@ -2,6 +2,18 @@
 
 ## 2026-12-15
 
+- Extended: [claude-code-action's subprocess isolation and Claude Code's
+  sandbox](claude-code-action.md), for #185 and #171. Read the action's
+  settings, SDK-options, run, restore-config and tag-mode source at the
+  pinned commit, Claude Code's settings reference (the `sandbox` keys), its
+  sandbox reference, and setup-uv's caching page; observed `/code-review`,
+  `gh`, the tests and the gates under the scrub and under the sandbox
+  settings, locally on Arch Linux with Claude Code 2.1.347. The claim that
+  the scrub alone requires the sandbox is gone: the observation on #172
+  stands, and the new claims say what the scrub and the settings each
+  isolate. The refute pass narrowed the observation of the review settings
+  to "or parts of them", and marked unverified why the skill gives up under
+  the scrub.
 - Extended: [Renovate's auto-merge, release age, custom managers and commit
   author](renovate.md), for #182. Read `enabled` and `pruneStaleBranches`
   on the configuration options page; added the section Disabled updates.

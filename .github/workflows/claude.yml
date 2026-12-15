@@ -119,14 +119,14 @@ jobs:
       # Not `make install`, which also installs the git hooks.
       - run: make install-server install-client
 
-      # What Claude Code's sandbox needs. With CLAUDE_CODE_SUBPROCESS_ENV_SCRUB
-      # set, Claude Code runs no command outside its sandbox, and the sandbox
-      # needs bubblewrap and socat (#176). The action installs them only for
-      # allowed_non_write_users, which this workflow does not set; this is a
-      # copy of the action's own step. Ubuntu's AppArmor keeps bubblewrap from
-      # making the user namespaces it runs in, unless the sysctl allows it.
-      # How the action and the sandbox behave:
-      # docs/design/reference/claude-code-action.md.
+      # What Claude Code's sandbox needs: bubblewrap and socat (#176). The
+      # settings below turn the sandbox on and make Claude Code stop at
+      # startup when it cannot start, so a failure here fails the job. The
+      # action installs them only for allowed_non_write_users, which this
+      # workflow does not set; this is a copy of the action's own step.
+      # Ubuntu's AppArmor keeps bubblewrap from making the user namespaces it
+      # runs in, unless the sysctl allows it. How the action and the sandbox
+      # behave: docs/design/reference/claude-code-action.md.
       - name: Install the sandbox's dependencies
         run: |
           sudo apt-get update -qq
@@ -142,16 +142,49 @@ jobs:
           # at the first result (anthropics/claude-code-action#1499). Remove
           # it when that is fixed.
           CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
-          # Strips the Claude login token and other credentials, by name or
-          # value, from every command Claude starts, the tests included, so
-          # code of the pull request cannot read them. GitHub tokens stay, so
-          # that `gh` works; what bounds them is the app's rights and the
-          # branch rules (#29). With it, Claude Code runs every command in its
-          # sandbox (the step above); what that sandbox bounds here: #171.
-          # What the scrub removes: https://code.claude.com/docs/en/env-vars
-          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
+          # uv works in a temporary cache: the sandbox cannot write the one
+          # setup-uv made, and setup-uv saves that cache after the job.
+          UV_NO_CACHE: "1"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # As in claude-code-review.yml, every command Claude runs runs in
+          # Claude Code's sandbox, without the Claude login token and the
+          # action's other credentials; keep the two in step. A fix differs:
+          # it commits and pushes with git, from inside the sandbox, so .git
+          # stays writable; and it installs and checks, so the sandbox also
+          # reaches PyPI and npm, and npm writes its cache in ~/.npm. In the
+          # sandbox `make lint-server` and the client's coverage fail (#186).
+          settings: |
+            {
+              "sandbox": {
+                "enabled": true,
+                "failIfUnavailable": true,
+                "allowUnsandboxedCommands": false,
+                "network": {
+                  "strictAllowlist": true,
+                  "allowedDomains": [
+                    "api.github.com", "github.com",
+                    "pypi.org", "files.pythonhosted.org", "registry.npmjs.org"
+                  ]
+                },
+                "filesystem": {
+                  "allowWrite": ["~/.npm"]
+                },
+                "credentials": {
+                  "envVars": [
+                    {"name": "CLAUDE_CODE_OAUTH_TOKEN", "mode": "deny"},
+                    {"name": "ANTHROPIC_API_KEY", "mode": "deny"},
+                    {"name": "ANTHROPIC_CUSTOM_HEADERS", "mode": "deny"},
+                    {"name": "ALL_INPUTS", "mode": "deny"},
+                    {"name": "DEFAULT_WORKFLOW_TOKEN", "mode": "deny"},
+                    {"name": "OVERRIDE_GITHUB_TOKEN", "mode": "deny"},
+                    {"name": "SSH_SIGNING_KEY", "mode": "deny"},
+                    {"name": "ACTIONS_RUNTIME_TOKEN", "mode": "deny"},
+                    {"name": "ACTIONS_ID_TOKEN_REQUEST_TOKEN", "mode": "deny"}
+                  ]
+                }
+              }
+            }
           # The turns of the run, in the run's summary page.
           display_report: true
           include_fix_links: false
