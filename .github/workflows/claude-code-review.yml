@@ -113,9 +113,11 @@ jobs:
                sections CI result and Verdict from its output.
             2. Call the Skill tool with the skill `code-review` and the
                arguments `medium --comment ${{ github.event.pull_request.number }}`.
-            3. Run no build or gate, and no test beyond the one targeted
-               command REVIEW.md's "Investigate narrowly" allows. Get the
-               result of CI for the head commit from your CI tools.
+            3. Get the result of CI for the head commit from your CI tools,
+               and infer what you can from it instead of running it again:
+               run no whole test suite, build or gate. Read every test the
+               pull request adds or changes; to check a finding, run part of
+               the suite where your tools allow it.
             4. Write your comment as the rules say. Open its text with the
                commit and the verdict, `Ready to merge` or `Actions required`.
                List every finding the skill posted as an action, by its place
