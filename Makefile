@@ -146,6 +146,12 @@ references: ## Check the reference pages and their bundle in docs/design/referen
 	@# A page whose stale_after has come is marked RE-RESEARCH; it fails only with --strict.
 	uv run python -m scripts.check_references
 
+.PHONY: skills
+skills: ## Check that the skills library-skills installed still match the installed packages
+	@# A broken link (after a Python or package update) is repaired by
+	@# `uv run library-skills --claude --yes --no-tool-skill`.
+	uv run library-skills --claude --check
+
 .PHONY: pr-title
 pr-title: ## Check that PR_TITLE is a Conventional Commit subject (CI runs it on pull requests)
 	uv run python -m scripts.check_pr_title "$$PR_TITLE"
@@ -184,4 +190,4 @@ check-renovate: ## Validate Renovate's settings in renovate.json5
 	npx --yes --package renovate@$(RENOVATE_VERSION) -- renovate-config-validator --strict
 
 .PHONY: check
-check: lint types boundary coverage contract build-client references check-renovate ## Run every gate
+check: lint types boundary coverage contract build-client references skills check-renovate ## Run every gate
