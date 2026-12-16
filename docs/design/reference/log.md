@@ -1,5 +1,14 @@
 # Reference research log
 
+## 2026-12-16
+
+- New: [Pull request size and review effectiveness](pull-request-size.md),
+  for #70, ported from markdown-vault-mcp (1f2cca556), where it was
+  researched on 2026-10-17. Not re-researched: its `stale_after` is
+  2027-04-17. Departures: this repository's dependents only, no count of
+  the sibling's directory, the date rpg-tracker adopted the limits, and
+  how the file cap reads for a change across the server and the client.
+
 ## 2026-12-15
 
 - New: [Claude Code plugins a repository declares](claude-code-project-plugins.md),

@@ -20,7 +20,12 @@ frontmatter of every page and of this bundle.
 - [OpenSSF Best Practices badge criteria](openssf-best-practices-criteria.md):
   every criterion at passing, silver and gold, quoted from the criteria
   pages, and how a level is achieved. Read it before writing or changing
-  the criteria map that #34 adds to `docs/contribute/`.
+  the [criteria map](../../contribute/openssf-criteria-map.md).
+- [Pull request size and review effectiveness](pull-request-size.md): what
+  review studies, practice guides and coding-agent benchmarks say about
+  the size of a change, and the evidence for the limits in `AGENTS.md`,
+  "PR Discipline". Read it before changing those limits or the sizing step
+  of the `authoring-issues-prs` skill.
 - [SonarQube Cloud analysis from CI](sonarqube-cloud-ci-analysis.md): the
   coverage formats for Python and TypeScript, pull-request analysis, and how
   a failed quality gate fails the job. Read it before changing the `sonar`
