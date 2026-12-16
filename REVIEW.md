@@ -23,6 +23,12 @@ After the verdict, list each nit under `Nits`, by its place and in one line.
 A nit is a finding the `code-review` skill marks as a nit: it needs no
 action and leaves the verdict as it is.
 
+Then list each finding the skill marks as pre-existing under `Pre-existing`,
+by its place and in one line. It is not an action and leaves the verdict as
+it is. For each one that is not a nit, propose a Decay issue
+(`.github/ISSUE_TEMPLATE/decay.yml`): its What, Where, Why it compounds and
+Suggested direction, for the account holder to file.
+
 ## Tests
 
 For a diff that adds or changes a test, fixture or conftest under `tests/`

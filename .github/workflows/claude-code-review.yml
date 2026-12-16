@@ -158,8 +158,8 @@ jobs:
             4. Write your comment as the rules say. Open its text with the
                commit and the verdict the rules name. List every finding the
                skill posted by its place and in one line, without repeating
-               its text: as an action, or under Nits when the skill marks it
-               a nit.
+               its text: as an action, under Nits when the skill marks it a
+               nit, or under Pre-existing when it marks it pre-existing.
           # What the review needs: the skill, its agents, the tool that posts
           # a finding on a line, commands that read the pull request and
           # REVIEW.md, and the two that run part of the suite. Keep in step
