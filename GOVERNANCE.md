@@ -1,7 +1,11 @@
 # Governance
 
-rpg-tracker is a single-maintainer project. This page says who decides,
-how, and what changes when a second maintainer joins.
+rpg-tracker is a single-maintainer project with a single operator: it is
+built for the maintainer to run for their own group. The best practices
+still apply, but what only a second maintainer or a second operator would
+need is built when one arrives, not before (the Shared maintenance and
+First release milestones in `docs/design/roadmap.md`). This page says who
+decides, how, and what changes when a second maintainer joins.
 
 ## Roles
 
@@ -9,7 +13,9 @@ how, and what changes when a second maintainer joins.
   repository owner and its only admin. The maintainer sets direction
   (`docs/design/roadmap.md`), triages issues, reviews and merges pull
   requests, handles security reports (`SECURITY.md`) and enforces the code
-  of conduct (`CODE_OF_CONDUCT.md`).
+  of conduct (`CODE_OF_CONDUCT.md`). The maintainer is a security
+  professional, certified CISSP-ISSAP, CISM and CSSLP, and designs the
+  project's security (`docs/design/threat-model.md`).
 - **Contributor**: anyone who files an issue or opens a pull request, under
   `CONTRIBUTING.md`.
 - **Agents**: coding agents work under the maintainer's account. What they
