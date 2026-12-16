@@ -43,8 +43,8 @@ criteria pages, and the rules by which a project meets a level. It leaves out
 the details and rationale the pages show on request, the badge application
 itself, and the OSPS Baseline levels the site also lists. The
 [criteria map](../../contribute/openssf-criteria-map.md) says which of these
-criteria this project meets and where; the foundation design's section 8 decides which it
-aims for.
+criteria this project meets and where; the foundation design's section 8
+decides which it aims for.
 
 ## Scope
 
