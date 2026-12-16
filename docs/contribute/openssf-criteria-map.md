@@ -73,7 +73,7 @@ not meet falls in three groups:
 | `release_notes_vulns` | MUST | N/A | No release notes and no publicly known vulnerability yet, the case the criterion names for N/A |
 | `report_process` | MUST | Met | Issue forms, `.github/ISSUE_TEMPLATE/`; `CONTRIBUTING.md`, Filing issues |
 | `report_tracker` | SHOULD | Met | GitHub issues |
-| `report_responses` | MUST | Met | Bug reports are triaged into milestones; re-check the 2–12 month window before an application |
+| `report_responses` | MUST | Met | Every bug report so far comes from the maintainer's account, so none from outside awaits an answer; re-check the 2–12 month window before an application |
 | `enhancement_responses` | SHOULD | Met | As `report_responses` |
 | `report_archive` | MUST | Met | GitHub issues, open and closed, searchable |
 | `vulnerability_report_process` | MUST | Met | `SECURITY.md` |
