@@ -110,8 +110,7 @@ split after the fact keeps the defects that grew in it. The limits are
   Carving the existing diff into pieces keeps the problems that grew in
   it.
 
-The numbers and their sources: `docs/design/reference/pull-request-size.md`,
-not yet ported (#70).
+The numbers and their sources: `docs/design/reference/pull-request-size.md`.
 
 ### 6. Place the issue in its milestone
 

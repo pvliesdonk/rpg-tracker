@@ -1,5 +1,31 @@
 # Reference research log
 
+## 2026-12-16
+
+- New: [Pull request size and review effectiveness](pull-request-size.md),
+  for #70, ported from markdown-vault-mcp (1f2cca556), where it was
+  researched on 2026-10-17. Departures: this repository's dependents only,
+  no count of the sibling's directory, the date rpg-tracker adopted the
+  limits, and how the file cap reads for a change across the server and
+  the client.
+- Then re-ran the refute pass on every claim against its source, so the
+  page's verification is this repository's own, and promoted it to
+  `stable`. Read the Google, kernel, Chroma, Anthropic, Claude Code,
+  SmartBear and LinearB pages, the arXiv HTML of Kudrjavets 2022, SWE-bench
+  (v3), Multi-SWE-bench (v1) and SWE-Bench Pro (v2), and the PDFs of Bosu
+  2015, the MSR-TR-2016-27 appendix, Sadowski 2018, Rigby and Bird 2013,
+  Herzig 2013 and di Biase 2019. Corrected: Google's five ways to split
+  (not four), its "often useful" planning advice and "typical response" to
+  a very large CL, the file-deletion quote, the kernel's "two or more
+  patches" and its series rule; Kudrjavets's figures and which data each
+  quote describes; the MacLeod source, which is the report's appendix.
+  Claude Code's best-practices page no longer says that performance
+  degrades as context fills or that a one-sentence diff needs no plan, so
+  that claim now quotes what the page says, and the rule no longer
+  credits it with the one-sentence test. Graphite's post returned 404, so
+  its figures are now `[unverified]`, beside the Cisco study's; the rule
+  relies on neither. Next review: 2027-06-16.
+
 ## 2026-12-15
 
 - New: [Claude Code plugins a repository declares](claude-code-project-plugins.md),
