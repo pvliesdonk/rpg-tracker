@@ -65,6 +65,7 @@ Unknowns:
 - How forward-auth login behaves in a web app installed on a phone's home screen. Resolved by: this milestone, whose first deployment is the test.
 - Whether live updates pass cleanly through the proxy and its login layer. Resolved by: this milestone's deployment existing; the answer feeds the refinement of Live between devices.
 - Where identity stops and the campaign roster begins. Resolved by: refining this milestone.
+- How the image is built, checked and delivered: built on the owner's host or published by CI, and which image a CI check runs. Foundation left it out of CI on 16 December 2026 (`docs/design/reference/container-image-ci.md`). Resolved by: refining this milestone; "one documented step" in its acceptance depends on it.
 
 ### Capture at the table
 

@@ -12,6 +12,13 @@
 
 ## 2026-12-16
 
+- Added [Building, checking and publishing the server's container image](container-image-ci.md)
+  after the CI image job of #204 failed at Docker Hub's token endpoint with
+  the hosted runners' own credential. Five questions researched in parallel
+  from Docker's, GitHub's, AWS's, Google's, Renovate's, uv's, uvicorn's and
+  FastAPI's docs, BuildKit's source and registry API calls, then a separate
+  refute pass that corrected eleven claims. It moved the image build out of
+  Foundation's CI gates.
 - Extended [claude-code-action](claude-code-action.md) with the action's
   commits: the author it configures, the `Co-authored-by` trailer its prompt
   asks for, and the sign-off it does not ask for. Read from `action.yml`,

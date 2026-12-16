@@ -28,6 +28,13 @@ frontmatter of every page and of this bundle.
   the size of a change, and the evidence for the limits in the
   `authoring-issues-prs` skill, "Size the change before coding". Read it
   before changing those limits.
+- [Building, checking and publishing the server's container image](container-image-ci.md):
+  Docker Hub pulls and the shared credential on GitHub-hosted runners,
+  Docker's documented build-and-test pattern in GitHub Actions, other
+  registries for the base images, uv's, uvicorn's and FastAPI's container
+  guidance, and publishing to ghcr.io and updating a compose deployment.
+  Read it before changing `Dockerfile`, `compose.yaml`, the image targets
+  of `Makefile`, or adding an image job to CI.
 - [A SvelteKit single-page build served by a Python server](sveltekit-spa-served-by-python.md):
   the build's fallback page and its name, which requests get it, how each
   file may be cached, why the build works only at the root of its origin,

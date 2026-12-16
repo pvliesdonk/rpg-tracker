@@ -92,15 +92,15 @@ Both sides are built and checked from the repository root with `make` (`make hel
 | References | `make references` checks the reference pages in `docs/design/reference/` | |
 | SonarQube | SonarQube Cloud analyses both sides with their coverage reports, in CI only; the job fails when the quality gate does | the same job |
 
-CI (`.github/workflows/ci.yml`) runs one job per gate and side on every pull request and on `main`, plus `references` and `sonar`, which cover both sides, and `image`, which builds and runs the image; the job `CI Success` passes only when all of them did.
+CI (`.github/workflows/ci.yml`) runs one job per gate and side on every pull request and on `main`, plus `references` and `sonar`, which cover both sides; the job `CI Success` passes only when all of them did.
 
 ## Image
 
-`Dockerfile` builds one image in three stages: the client's build (Node from `client/.node-version`, `npm ci`, `npm run build`), the server installed with its locked dependencies into a virtual environment as a wheel (Python from `.python-version`, uv inside `pyproject.toml`'s `required-version`), and a runtime stage that holds only that environment and the client's build. Every base image is pinned by digest, and Renovate's `dockerfile` manager moves tag and digest.
+`Dockerfile` builds one image in three stages: the client's build (Node from `client/.node-version`, `npm ci`, `npm run build`), the server installed with its locked dependencies into a virtual environment as a wheel (Python from `.python-version`, uv inside `pyproject.toml`'s `required-version`), and a runtime stage that holds only that environment and the client's build. Every base image is pinned by digest, and Renovate's `dockerfile` manager moves tag and digest in a group of its own that waits for a person, who runs `make image-check` before merging it.
 
 The runtime stage sets `RPG_TRACKER_CLIENT_DIR=/app/client` and starts exactly one uvicorn process on port 8000, as decision [0003](../decisions/0003-single-server-process.md) requires, as an unprivileged user (uid 10001). Its health check asks for `/api/version` from inside the container. `.dockerignore` lets in only what the stages copy.
 
-`compose.yaml` is the example to run it from. It publishes no port, so only a reverse proxy on the same network reaches it (threat model, T10), and it runs the container read-only, with every capability dropped and no new privileges. `make image` builds the image; `make image-check` starts the compose example, waits for the health check, asks for `/api/version` and for `/` as a browser navigation from inside the container, and stops it. CI runs `make image-check` in the job `Image`. The image is built, never published.
+`compose.yaml` is the example to run it from. It publishes no port, so only a reverse proxy on the same network reaches it (threat model, T10), and it runs the container read-only, with every capability dropped and no new privileges. `make image` builds the image; `make image-check` starts the compose example, waits for the health check, asks for `/api/version` and for `/` as a browser navigation from inside the container, and stops it. No CI job builds the image, and it is never published: how the image is built, checked and delivered is decided with the "Running at home" milestone ([#2](https://github.com/pvliesdonk/rpg-tracker/issues/2)), and the evidence is in the reference [Building, checking and publishing the server's container image](reference/container-image-ci.md).
 
 ## Not built yet
 

@@ -4,6 +4,7 @@
 # One image that serves the API and the client's build from one origin.
 # Build: `make image`. Run: `docker compose up` with compose.yaml beside this file.
 # Each base is pinned by digest; Renovate moves the tag and the digest together.
+# How Docker, uv and uvicorn behave here: docs/design/reference/container-image-ci.md.
 
 # The client's build: static files and the fallback page index.html.
 # Node's major version follows client/.node-version.
