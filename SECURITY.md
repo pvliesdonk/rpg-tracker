@@ -13,7 +13,9 @@ project guards against and what it leaves to whoever runs it.
 Do not open a public issue, pull request or discussion for a suspected
 vulnerability. If the reporting form is unavailable, open an issue with the
 "Private contact request" form; it says nothing about the finding itself,
-and a maintainer replies with a private channel.
+and a maintainer replies with a private channel. The project has one
+maintainer (`GOVERNANCE.md`), so there is no other route, including for a
+report about the maintainer.
 
 Include what you can of:
 
