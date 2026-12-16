@@ -70,7 +70,28 @@ Threats that arrive with later milestones and are written down when they are bui
 - **Domain code imports no framework** (`make boundary-server`, `make boundary-client`), so the rules that protect the notebook's data can be tested without the web layer in the way.
 - **Everything the server answers lives under `/api`,** and under `/api` the server never redirects: a redirect there is reserved for what an expired login will look like to the client.
 
+## Trade-offs
+
+Where the project departs from common practice, because following it would
+leave the notebook less safe, not more.
+
+- **Sign-off is recommended, not required.** A required `Signed-off-by` line
+  would refuse the commits of bots that do not add one, Renovate's among
+  them, and a check cannot tell a bot it should exempt from a person who
+  forgot. Requiring it would mean giving up Renovate's automatic updates.
+  Those updates are the larger safety: a known vulnerability left in a
+  dependency nobody updated is likelier, and closer to hand for an
+  attacker, than a malicious release arriving through an update, which T8
+  and T11 bound. The legal assurance a sign-off adds is small for a project
+  with one maintainer. `CONTRIBUTING.md` recommends it.
+- **The server speaks HTTP, not TLS.** TLS ends at the reverse proxy the
+  operator already runs for the login (trust boundary 2), and the server's
+  port is not published past it (T10). A TLS stack inside the app would
+  mean certificates generated, renewed and configured by a one-person
+  project, more likely to be weak or expired than a maintained proxy's.
+  What remains is the hop between the proxy and the server, on the
+  operator's own machine or network.
+
 ## Not yet done
 
 - No security review has been done. One is planned before the first release; who performs it is an unknown of that milestone ([roadmap](roadmap.md), First release, #11).
-- `SECURITY.md`, with how to report a vulnerability privately: #34.

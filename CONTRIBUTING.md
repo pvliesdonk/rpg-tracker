@@ -96,7 +96,8 @@ the `self-reviewing` skill before every push ("Hard PR Acceptance Gates"), and f
 - It conforms to `docs/design/architecture.md`, or changes it in the same
   pull request.
 - It is offered under the project's MIT licence (`LICENSE`). Signing off
-  commits is welcome but not required.
+  commits (`git commit -s`) is recommended but not required; why it is
+  not required is a trade-off in `docs/design/threat-model.md`.
 
 ### Coding standards
 
