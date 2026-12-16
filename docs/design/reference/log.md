@@ -7,6 +7,17 @@
   asks for, and the sign-off it does not ask for. Read from `action.yml`,
   `git-config.ts`, `create-prompt/index.ts` and `git-commit.sh` at the
   pinned commit. No commit by the action exists on this repository yet.
+- New: [A SvelteKit single-page build served by a Python server](sveltekit-spa-served-by-python.md),
+  for #202, the third first reference page of the foundation design
+  (section 9). Read SvelteKit's single-page, adapter-static and
+  configuration pages, FastAPI's frontend page, Starlette's static files
+  page, RFC 9111 and RFC 8246, and the installed sources of SvelteKit
+  3.5.3, FastAPI 0.168.1 and Starlette 1.10.0. Observed the build's
+  contents, its hashed names across two builds, a spike of
+  `app.frontend()`, the server's answers with `curl`, and Chromium's
+  Accept headers and a full page load through the server alone. The refute
+  pass replaced two claims first written from expectation (that names
+  change between builds, which Accept a script sends) with observations.
 - New: [Pull request size and review effectiveness](pull-request-size.md),
   for #70, ported from markdown-vault-mcp (1f2cca556), where it was
   researched on 2026-10-17. Departures: this repository's dependents only,
