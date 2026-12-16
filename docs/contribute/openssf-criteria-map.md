@@ -132,7 +132,7 @@ not meet falls in four groups:
 |---|---|---|---|
 | `achieve_passing` | MUST | Not yet | Passing's release criteria wait for the First release milestone |
 | `contribution_requirements` | MUST | Met | `CONTRIBUTING.md`, What a contribution needs to be accepted |
-| `dco` | SHOULD | Trade-off | Recommended, not required (`CONTRIBUTING.md`): requiring it would refuse Renovate's commits and end its automatic updates, the larger safety; contributions are offered under the MIT licence |
+| `dco` | SHOULD | Trade-off | Recommended, not required (`CONTRIBUTING.md`): Renovate signs off, but with fixed text, so a required check would stop its automatic updates, the larger safety, if that text and its recorded author parted (#138); contributions are offered under the MIT licence |
 | `governance` | MUST | Met | `GOVERNANCE.md` |
 | `code_of_conduct` | MUST | Met | `CODE_OF_CONDUCT.md`, the Contributor Covenant 3.0 |
 | `roles_responsibilities` | MUST | Met | `GOVERNANCE.md`, Roles |

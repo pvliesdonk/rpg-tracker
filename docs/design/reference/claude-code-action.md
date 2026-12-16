@@ -1,7 +1,7 @@
 ---
 type: Reference
-title: claude-code-action's subprocess isolation and Claude Code's sandbox
-description: What claude-code-action does with CLAUDE_CODE_SUBPROCESS_ENV_SCRUB, when it installs the sandbox's dependencies, and what Claude Code does with a command when its sandbox cannot start.
+title: claude-code-action's subprocess isolation, its commits, and Claude Code's sandbox
+description: What claude-code-action does with CLAUDE_CODE_SUBPROCESS_ENV_SCRUB, when it installs the sandbox's dependencies, and what Claude Code does with a command when its sandbox cannot start, and which author and trailers the action's commits carry.
 subject_version: "anthropics/claude-code-action at bbf0250c9672175517039bce8e01e0ec1dfc7b23 (v1), which installed Claude Code 2.1.345 on GitHub's ubuntu-26.04 runner"
 valid_for: "claude-code-action v1 at the pinned commit; a new pin of the action or a new Claude Code release can change every claim"
 generated:
@@ -11,6 +11,8 @@ stale_after: 2027-06-15T15:00:00+00:00
 verified:
   - by: process:researching-references
     at: 2026-12-15T15:10:00+00:00
+  - by: process:researching-references
+    at: 2026-12-16T17:00:00+00:00
 status: stable
 sources:
   - id: action-yml
@@ -21,6 +23,18 @@ sources:
     title: claude-code-action's docs/security.md at the pinned commit
     resource: https://github.com/anthropics/claude-code-action/blob/bbf0250c9672175517039bce8e01e0ec1dfc7b23/docs/security.md
     accessed: 2026-12-15
+  - id: git-config
+    title: claude-code-action's src/github/operations/git-config.ts at the pinned commit
+    resource: https://github.com/anthropics/claude-code-action/blob/bbf0250c9672175517039bce8e01e0ec1dfc7b23/src/github/operations/git-config.ts
+    accessed: 2026-12-16
+  - id: create-prompt
+    title: claude-code-action's src/create-prompt/index.ts at the pinned commit
+    resource: https://github.com/anthropics/claude-code-action/blob/bbf0250c9672175517039bce8e01e0ec1dfc7b23/src/create-prompt/index.ts
+    accessed: 2026-12-16
+  - id: git-commit-wrapper
+    title: claude-code-action's scripts/git-commit.sh at the pinned commit
+    resource: https://github.com/anthropics/claude-code-action/blob/bbf0250c9672175517039bce8e01e0ec1dfc7b23/scripts/git-commit.sh
+    accessed: 2026-12-16
   - id: sandbox-setup
     title: Claude Code, sandbox setup
     resource: https://code.claude.com/docs/en/sandbox-setup
@@ -31,7 +45,7 @@ sources:
     accessed: 2026-12-15
 ---
 
-# claude-code-action's subprocess isolation and Claude Code's sandbox
+# claude-code-action's subprocess isolation, its commits, and Claude Code's sandbox
 
 `.github/workflows/claude.yml` and `.github/workflows/claude-code-review.yml`
 set neither `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` nor a sandbox, by decision
@@ -57,6 +71,29 @@ whoever reconsiders it.
 - The action's security page ties the scrub to isolation: "On Linux runners
   with bubblewrap available, subprocesses additionally run with PID-namespace
   isolation." [source: action-security] ("Non-Write User Access")
+
+## The action's commits
+
+`.github/workflows/claude.yml` lets Claude commit to a pull request's branch
+when a comment asks it to. No such commit has been made yet on this
+repository; the claims below are read from the action's source.
+
+- `use_commit_signing` defaults to `false`, and `claude.yml` does not set
+  it. Then Claude commits with git through the action's wrappers.
+  [source: action-yml] (`use_commit_signing`) [source: create-prompt]
+  (the "Non-signing instructions" branch)
+- In that mode the action sets git's author to the app's account:
+  `user.name` is its login and `user.email` is
+  `<id>+<login>@users.noreply.github.com`. The defaults are `claude[bot]`
+  and `41898282`. [source: git-config] (`configureGitAuth`)
+  [source: action-yml] (`bot_name`, `bot_id`)
+- The action's prompt asks for a `Co-authored-by` trailer naming the user
+  whose comment started the run. It asks for no `Signed-off-by` line.
+  [source: create-prompt] (`coAuthorLine` and the commit instructions)
+- The commit wrapper accepts `-s` and `--signoff`, so a sign-off is possible
+  if Claude is told to add one. It would then name the author git is
+  configured with. [source: git-commit-wrapper] (the accepted flags) That
+  the sign-off names `claude[bot]` is [unverified]: no commit has shown it.
 
 ## Claude Code
 

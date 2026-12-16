@@ -8,10 +8,12 @@ Each page here records how something outside this repository behaves, with
 its sources and the date it is due for review. `make references` checks the
 frontmatter of every page and of this bundle.
 
-- [claude-code-action's subprocess isolation and Claude Code's sandbox](claude-code-action.md):
+- [claude-code-action's subprocess isolation, its commits, and Claude Code's sandbox](claude-code-action.md):
   when the action installs bubblewrap and socat, what the env scrub does,
   and how a command fails when the sandbox cannot start. The workflows use
-  neither, by decision 0004; read it before bringing either back.
+  neither, by decision 0004; read it before bringing either back. Also
+  which author and trailers Claude's commits carry: a `Co-authored-by`
+  line, and no sign-off unless Claude is told to add one.
 - [Claude Code plugins a repository declares](claude-code-project-plugins.md):
   `enabledPlugins` and `extraKnownMarketplaces` in `.claude/settings.json`,
   what a fresh clone and a cloud session do with them, and the binary a
