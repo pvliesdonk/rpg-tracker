@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 REFERENCE = ROOT / "docs/design/reference/openssf-best-practices-criteria.md"
 MAP = ROOT / "docs/contribute/openssf-criteria-map.md"
 LEVELS = ("Passing", "Silver", "Gold")
-VERDICTS = {"Met", "Not yet", "Not met", "N/A"}
+VERDICTS = {"Met", "Not yet", "Trade-off", "N/A"}
 
 
 def _sections(text: str, marker: str) -> dict[str, str]:

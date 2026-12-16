@@ -20,17 +20,22 @@ criterion, or stops meeting one, updates its row in the same pull request.
 | Verdict | Meaning |
 |---|---|
 | Met | Met now, at the place named |
-| Not yet | Not met; the row names where it is planned or tracked |
-| Not met | A SHOULD or SUGGESTED criterion the project has decided not to follow, with the decision |
+| Not yet | Not met yet; built when the milestone or issue the row names needs it |
+| Trade-off | Deliberately not met, because following the criterion would leave the project less safe; the argument is in `docs/design/threat-model.md`, Trade-offs |
 | N/A | Does not apply to this project, for the reason given; the badge counts N/A as met where the criterion allows it |
 
 "Asks" is the criterion's key word at that level.
 
 ## Summary
 
+The project has one maintainer and one operator: it is built for the
+maintainer to run for their own group (`GOVERNANCE.md`). The criteria still
+apply, but what only a second maintainer, a second operator or a release
+would need is built when the milestone that needs it arrives, not before.
+
 The project meets every passing criterion that does not need a release, a
 second person or something the software does not do yet. What it does
-not meet falls in three groups:
+not meet falls in four groups:
 
 - **No release yet:** version numbers, release notes, signed releases,
   installation and an upgrade path, reproducible builds and the security
@@ -41,9 +46,13 @@ not meet falls in three groups:
   contributors and review by a second person. All belong to the
   [Shared maintenance](https://github.com/pvliesdonk/rpg-tracker/milestone/12)
   milestone, and `GOVERNANCE.md` records them as known gaps.
-- **Not built yet:** hardening, dynamic analysis beyond the test suites,
-  run-time assertions in the software, and a quick start for users. The
-  notebook itself does not exist yet ([README](../../README.md), Status).
+- **Not built yet:** hardening, tests generated from the API description
+  (#22), run-time assertions in the software, and a quick start for users.
+  The notebook itself does not exist yet ([README](../../README.md),
+  Status).
+- **Trade-offs:** sign-off and TLS inside the server, where common practice
+  would leave the project less safe (`docs/design/threat-model.md`,
+  Trade-offs).
 
 ## Passing
 
@@ -92,7 +101,7 @@ not meet falls in three groups:
 | `warnings` | MUST | Met | Ruff, mypy, ESLint, `svelte-check` (`CONTRIBUTING.md`, Coding standards) |
 | `warnings_fixed` | MUST | Met | CI fails on any finding (`eslint --max-warnings=0`, `svelte-check --fail-on-warnings`); a silenced finding carries its reason (`AGENTS.md`, Conventions) |
 | `warnings_strict` | SUGGESTED | Met | Ruff with every rule selected; mypy strict (`pyproject.toml`); `typescript-eslint`'s strict type-checked rules (`client/eslint.config.js`) |
-| `know_secure_design` | MUST | Met | The maintainer; applied in `docs/design/threat-model.md`, Design rules. To be attested by the maintainer in an application |
+| `know_secure_design` | MUST | Met | The maintainer, a security professional certified CISSP-ISSAP, CISM and CSSLP (`GOVERNANCE.md`, Roles); applied in `docs/design/threat-model.md`, Design rules and Trade-offs |
 | `know_common_errors` | MUST | Met | As `know_secure_design`; the threats and their counters are in `docs/design/threat-model.md`, Threats |
 | `crypto_published` | MUST | N/A | The software implements and calls no cryptography; TLS is the reverse proxy's (`docs/design/threat-model.md`, Trust boundaries) |
 | `crypto_call` | SHOULD | N/A | As `crypto_published` |
@@ -112,7 +121,7 @@ not meet falls in three groups:
 | `static_analysis_common_vulnerabilities` | SUGGESTED | Met | CodeQL for Python, TypeScript and workflows; Ruff's `S` rules |
 | `static_analysis_fixed` | MUST | Met | No open CodeQL alert; the open code-scanning alerts are Scorecard's practice checks, not vulnerabilities |
 | `static_analysis_often` | SUGGESTED | Met | Every pull request and every push to `main` |
-| `dynamic_analysis` | SUGGESTED | Not yet | The browser tests run the built page with an accessibility check (`client/e2e/`), but no fuzzer or scanner runs; no release to apply one to yet |
+| `dynamic_analysis` | SUGGESTED | Not yet | The API is one route so far; tests generated from the API description will send generated input to every endpoint (#22; threat model, T4) |
 | `dynamic_analysis_unsafe` | SUGGESTED | N/A | Python and TypeScript only; no memory-unsafe language |
 | `dynamic_analysis_enable_assertions` | SUGGESTED | Met | The test suites run with assertions enabled |
 | `dynamic_analysis_fixed` | MUST | N/A | No dynamic analysis has found a vulnerability |
@@ -123,7 +132,7 @@ not meet falls in three groups:
 |---|---|---|---|
 | `achieve_passing` | MUST | Not yet | Passing's release criteria wait for the First release milestone |
 | `contribution_requirements` | MUST | Met | `CONTRIBUTING.md`, What a contribution needs to be accepted |
-| `dco` | SHOULD | Not met | Signing off is welcome but not required (`CONTRIBUTING.md`; decided on #167); contributions are offered under the MIT licence |
+| `dco` | SHOULD | Trade-off | Recommended, not required (`CONTRIBUTING.md`): requiring it would refuse Renovate's commits and end its automatic updates, the larger safety; contributions are offered under the MIT licence |
 | `governance` | MUST | Met | `GOVERNANCE.md` |
 | `code_of_conduct` | MUST | Met | `CODE_OF_CONDUCT.md`, the Contributor Covenant 3.0 |
 | `roles_responsibilities` | MUST | Met | `GOVERNANCE.md`, Roles |
@@ -165,7 +174,7 @@ not meet falls in three groups:
 | `crypto_weaknesses` | MUST NOT | N/A | As `crypto_published` at passing |
 | `crypto_algorithm_agility` | SHOULD | N/A | As `crypto_published` at passing |
 | `crypto_credential_agility` | MUST | N/A | The software processes no credentials or keys yet |
-| `crypto_used_network` | SHOULD | Not met | The server speaks HTTP behind a reverse proxy that terminates TLS (`docs/design/threat-model.md`, Trust boundaries); a decision of the design, revisited with the First release milestone |
+| `crypto_used_network` | SHOULD | Trade-off | TLS ends at the operator's reverse proxy, and the server's port is not published past it; a TLS stack maintained inside the app would be the weaker choice |
 | `crypto_tls12` | SHOULD | N/A | The software does not use TLS itself |
 | `crypto_certificate_verification` | MUST | N/A | As `crypto_tls12` |
 | `crypto_verification_private` | MUST | N/A | As `crypto_tls12` |
@@ -197,7 +206,7 @@ not meet falls in three groups:
 | `test_continuous_integration` | MUST | Met | As at passing |
 | `test_statement_coverage90` | MUST | Met | 90 % statement floor on both sides (`make coverage`) |
 | `test_branch_coverage80` | MUST | Met | 80 % branch floor on both sides (`make coverage`) |
-| `crypto_used_network` | MUST | Not yet | As at silver, where it is a SHOULD set aside; at gold it is a MUST |
+| `crypto_used_network` | MUST | Trade-off | As at silver; at gold it is a MUST, so gold stays out of reach while the trade-off holds |
 | `crypto_tls12` | MUST | N/A | As at silver |
 | `hardened_site` | MUST | Met | GitHub serves the repository with HSTS, CSP, `X-Frame-Options` and `X-Content-Type-Options` (observed 16 December 2026) |
 | `security_review` | MUST | Not yet | Scheduled before the first release; who performs it is an unknown of the First release milestone |
