@@ -38,9 +38,10 @@ Every change reaches `main` through a pull request with a green
 `CI Success` check, and is squash-merged
 (`docs/contribute/repository-protection.md`). The ruleset requires no
 approving review, because there is no second person to give one; the
-maintainer merges, and automated dependency updates from Renovate merge
-themselves once CI passes. Only the maintainer marks a pull request ready
-for review or merges it.
+maintainer merges. The one exception is Renovate's non-major dependency
+updates, which merge themselves once CI passes (`renovate.json5`). Every
+other pull request is marked ready for review and merged by the maintainer
+alone.
 
 ## Known gaps
 
