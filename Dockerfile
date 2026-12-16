@@ -10,7 +10,8 @@
 FROM node:26-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS client
 WORKDIR /src/client
 COPY client/package.json client/package-lock.json client/.npmrc ./
-RUN npm ci
+# No install script runs (client/.npmrc says so too).
+RUN npm ci --ignore-scripts
 COPY client/ ./
 RUN npm run build
 
@@ -18,6 +19,8 @@ RUN npm run build
 # as a wheel, not as an editable checkout, so no source tree is needed at runtime.
 # Python's minor version follows .python-version; uv stays inside the
 # required-version range of pyproject.toml.
+# --no-build refuses to build any dependency from source, so no dependency's
+# setup code runs; uv still builds this project's own wheel with uv_build.
 FROM python:3.15-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d AS server
 COPY --from=ghcr.io/astral-sh/uv:0.13.7@sha256:96f40d3904aad8d0bd010539001d36c8e2188b981e1334471a90c4a1d93bb490 /uv /bin/uv
 ENV UV_COMPILE_BYTECODE=1 \
@@ -26,10 +29,10 @@ ENV UV_COMPILE_BYTECODE=1 \
     UV_PROJECT_ENVIRONMENT=/app/.venv
 WORKDIR /src
 COPY pyproject.toml uv.lock ./
-RUN uv sync --locked --no-dev --no-install-project
+RUN uv sync --locked --no-dev --no-install-project --no-build
 COPY README.md LICENSE ./
 COPY src/ src/
-RUN uv sync --locked --no-dev --no-editable
+RUN uv sync --locked --no-dev --no-editable --no-build
 
 FROM python:3.15-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d
 RUN useradd --system --no-create-home --uid 10001 notebook
