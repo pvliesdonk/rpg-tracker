@@ -94,9 +94,10 @@ leave the notebook less safe, not more.
   certificates generated, renewed and configured by a one-person project,
   more likely to be weak or expired than a maintained proxy's. What remains
   is the hop between the proxy and the server, on the operator's own
-  machine or container network. The examples and the default installation
-  put a TLS-terminating proxy in front (T10, #20); the server itself does
-  not. OpenSSF's gold criterion `crypto_used_network` requires secure
+  machine or container network. *Intended*: the examples and the default
+  installation put a TLS-terminating proxy in front (T10, #20), so the
+  secure setup is the one a new operator gets; the server itself never
+  speaks TLS. OpenSSF's gold criterion `crypto_used_network` requires secure
   protocols for all of the software's network communications, with no
   exception for that hop, so it rules out this deployment; the project
   does not meet it, and accepts that gold is out of reach until the
