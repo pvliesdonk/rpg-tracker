@@ -8,8 +8,9 @@
 # The review is Claude Code's own `/code-review`. It follows a REVIEW.md on
 # the default branch, when there is one, and posts each finding on the line it
 # concerns. Claude's comment on the pull request opens with a verdict, `Ready
-# to merge` or `Actions required`: the Verdict section of REVIEW.md says what
-# each means. The review runs no gate: it infers what it can from CI's
+# to merge`, `Waiting for CI` or `Actions required`, and lists nits apart:
+# the Verdict section of REVIEW.md says what each means. The review waits up
+# to 30 minutes for CI on the head commit to finish, and runs no gate: it infers what it can from CI's
 # result and runs at most part of the test suite. Apart from its trigger and
 # its tools, this job is a close copy of claude.yml's.
 #
@@ -95,6 +96,24 @@ jobs:
       # Not `make install`, which also installs the git hooks.
       - run: make install-server install-client
 
+      # CI starts with the review, so the review would otherwise read a run
+      # still in progress. Waits up to 30 minutes; past that, the review says
+      # `Waiting for CI`.
+      - name: Wait for CI on the head commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          for _ in $(seq 90); do
+            runs="$(gh run list --repo "$REPO" --workflow CI --commit "$SHA" --json status)"
+            if [ "$(jq 'length > 0 and all(.status == "completed")' <<<"$runs")" = true ]; then
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "CI on $SHA has not finished; reviewing anyway."
+
       - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23  # v1
         env:
           # Without this the review ends before it has reported: Claude Code
@@ -135,9 +154,10 @@ jobs:
                pull request adds or changes; to check a finding, run part of
                the suite.
             4. Write your comment as the rules say. Open its text with the
-               commit and the verdict, `Ready to merge` or `Actions required`.
-               List every finding the skill posted as an action, by its place
-               and in one line, without repeating its text.
+               commit and the verdict the rules name. List every finding the
+               skill posted by its place and in one line, without repeating
+               its text: as an action, or under Nits when the skill marks it
+               a nit.
           # What the review needs: the skill, its agents, the tool that posts
           # a finding on a line, commands that read the pull request and
           # REVIEW.md, and the two that run part of the suite. Keep in step

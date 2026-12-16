@@ -9,13 +9,19 @@ do not count.
 
 ## Verdict
 
-Open the report with the commit you reviewed and one of two verdicts:
+Open the report with the commit you reviewed and one of three verdicts:
 
-- `Ready to merge`: that CI run succeeded and the review posted no finding.
+- `Ready to merge`: that CI run succeeded and no finding is an action.
+- `Waiting for CI`: no finding is an action, and that CI run has not
+  finished.
 - `Actions required`: followed by the actions as a numbered list, each with
-  its place (`file:line`) and what to do. Every finding posted on a line is
-  an action, and so is a CI run that failed, has not finished or does not
-  exist.
+  its place (`file:line`) and what to do. An action is a finding that needs
+  a change, or a CI run that failed or does not exist. A run that has not
+  finished is never an action.
+
+After the verdict, list each nit under `Nits`, by its place and in one line.
+A nit is a finding the `code-review` skill marks as a nit: it needs no
+action and leaves the verdict as it is.
 
 ## Tests
 
