@@ -30,8 +30,8 @@
     'npm', // client/package.json and package-lock.json
     'nodenv', // client/.node-version
     'github-actions',
-    // The image base. No Dockerfile exists yet (#20); the manager finds it
-    // when one does.
+    // The images in Dockerfile: the bases of its stages and uv's image, each
+    // pinned by digest.
     'dockerfile',
     // RENOVATE_VERSION in the Makefile (customManagers below).
     'custom.regex',
@@ -117,12 +117,12 @@
       enabled: false,
     },
     {
-      description: 'Node and its types move together: client/.node-version, which CI installs, and @types/node.',
+      description: 'Node and its types move together: client/.node-version, which CI installs, and @types/node. The node base of the Dockerfile goes to the Image group below.',
       matchPackageNames: ['node', '@types/node'],
       groupName: 'Node',
     },
     {
-      description: 'A new Python release (.python-version, which CI installs, and the image base once #20 adds it) comes in a group of its own: the dependencies may not support it yet, and a failure would hold back the other routine updates. A minor one merges itself once CI Success passes.',
+      description: 'A new Python release (.python-version, which CI installs; the python base of the Dockerfile goes to the Image group below) comes in a group of its own: the dependencies may not support it yet, and a failure would hold back the other routine updates. A minor one merges itself once CI Success passes.',
       matchPackageNames: ['python'],
       groupName: 'Python',
     },
@@ -134,6 +134,18 @@
       // every other routine update.
       groupName: 'uv_build',
       rangeStrategy: 'replace',
+      automerge: false,
+    },
+    {
+      description: "uv's image in the Dockerfile must stay inside [tool.uv] required-version in pyproject.toml too, or the image build fails: raise this bound by hand with that range.",
+      matchDatasources: ['docker'],
+      matchPackageNames: ['ghcr.io/astral-sh/uv'],
+      allowedVersions: '<0.14.0',
+    },
+    {
+      description: 'The images in the Dockerfile come in a group of their own and wait for a person: no CI job builds the image (docs/design/architecture.md, Image), so CI Success says nothing about them. Run make image-check before merging.',
+      matchManagers: ['dockerfile'],
+      groupName: 'Image',
       automerge: false,
     },
   ],

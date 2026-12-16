@@ -11,7 +11,7 @@ Two programs, built and tested separately, that do not yet talk to each other:
 - the **server**, a Python package (`rpg_tracker`) that answers HTTP under `/api`;
 - the **client**, a SvelteKit application in `client/`, built to static files and rendered entirely in the browser.
 
-The server can also serve the client's build, so that a browser loads the page and calls the API from one origin (Server, below). The image that ships both does not exist yet ([#20](https://github.com/pvliesdonk/rpg-tracker/issues/20)), and neither does the generated API client that will join the two ([#18](https://github.com/pvliesdonk/rpg-tracker/issues/18)). Today the page shows a fixed example and makes no request.
+The server can also serve the client's build, so that a browser loads the page and calls the API from one origin (Server, below). One image ships both that way (Image, below). The generated API client that will join the two does not exist yet ([#18](https://github.com/pvliesdonk/rpg-tracker/issues/18)). Today the page shows a fixed example and makes no request.
 
 ```
 browser ── page and scripts ──> client build (vite dev server, or the server with RPG_TRACKER_CLIENT_DIR set)
@@ -94,6 +94,14 @@ Both sides are built and checked from the repository root with `make` (`make hel
 
 CI (`.github/workflows/ci.yml`) runs one job per gate and side on every pull request and on `main`, plus `references` and `sonar`, which cover both sides; the job `CI Success` passes only when all of them did.
 
+## Image
+
+`Dockerfile` builds one image in three stages: the client's build (Node from `client/.node-version`, `npm ci`, `npm run build`), the server installed with its locked dependencies into a virtual environment as a wheel (Python from `.python-version`, uv inside `pyproject.toml`'s `required-version`), and a runtime stage that holds only that environment and the client's build. Every base image is pinned by digest, and Renovate's `dockerfile` manager moves tag and digest in a group of its own that waits for a person, who runs `make image-check` before merging it.
+
+The runtime stage sets `RPG_TRACKER_CLIENT_DIR=/app/client` and starts exactly one uvicorn process on port 8000, as decision [0003](../decisions/0003-single-server-process.md) requires, as an unprivileged user (uid 10001). Its health check asks for `/api/version` from inside the container. `.dockerignore` lets in only what the stages copy.
+
+`compose.yaml` is the example to run it from. It publishes no port, so only a reverse proxy on the same network reaches it (threat model, T10), and it runs the container read-only, with every capability dropped and no new privileges. `make image` builds the image; `make image-check` starts the compose example, waits for the health check, asks for `/api/version` and for `/` as a browser navigation from inside the container, and stops it. No CI job builds the image, and it is never published: how the image is built, checked and delivered is decided with the "Running at home" milestone ([#2](https://github.com/pvliesdonk/rpg-tracker/issues/2)), and the evidence is in the reference [Building, checking and publishing the server's container image](reference/container-image-ci.md).
+
 ## Not built yet
 
-Each of these is a foundation issue: the image that serves both sides (#20), the API contract (#18), the boundary checker (#19), the browser test at phone width (#21), tests generated from the API description (#22). The product's own parts (storage, login, live updates, pictures) belong to later milestones in [the roadmap](roadmap.md).
+Each of these is a foundation issue: the API contract (#18), the boundary checker (#19), the browser test at phone width (#21), tests generated from the API description (#22). The product's own parts (storage, login, live updates, pictures) belong to later milestones in [the roadmap](roadmap.md).
