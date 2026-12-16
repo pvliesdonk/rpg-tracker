@@ -93,11 +93,12 @@ Code without matching docs is incomplete.
 
 ## Documentation Conventions
 
-Put internal docs in one of these three subtrees:
+Put internal docs in one of these subtrees:
 
 - `docs/design/`: design specs and architecture notes, with `docs/design/reference/` for the external-behaviour references.
 - `docs/decisions/`: architecture decision records.
 - `docs/superpowers/`: specs and plans written with an agent, committed.
+- `docs/contribute/`: how the project is run; `where-docs-go.md` there maps every kind of doc to its place.
 
 ## Roadmap
 

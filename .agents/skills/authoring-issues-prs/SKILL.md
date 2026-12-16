@@ -70,10 +70,11 @@ Forms live in `.github/ISSUE_TEMPLATE/` of the target repo:
 | A consequential unknown to answer within an agreed appetite | `research.yml` |
 | Structural decay worth refactoring later | `decay.yml` |
 | A question or support request | `question.yml` |
+| A request for a private channel, about a security finding or a conduct matter; the issue says nothing about the matter | `private-contact-request.yml` |
 
 When filing via API/CLI rather than the web form, mirror the chosen form's
 section headings and apply its labels (`bug`, `feature`, `decay`,
-`question`, `research`) so the issue is indistinguishable from a form-filed one.
+`question`, `research`, `contact`) so the issue is indistinguishable from a form-filed one.
 
 ### 5. Size the change before coding
 

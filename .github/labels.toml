@@ -40,6 +40,11 @@ name = "question"
 color = "d876e3"
 description = "Further information is requested"
 
+[[label]]
+name = "contact"
+color = "5319e7"
+description = "A request for a private channel, about a security finding or a conduct matter"
+
 # The roadmap: a milestone is an epic, refined into features by one issue.
 
 [[label]]

@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+# SPDX-License-Identifier: MIT
+name: Private contact request
+description: >
+  Ask the maintainer for a private channel, about a security finding or a
+  conduct matter. This issue is public: say nothing about the matter itself.
+title: "Private contact request"
+labels: ["contact"]
+body:
+  - type: checkboxes
+    id: nothing-public
+    attributes:
+      label: Before you post
+      options:
+        - label: >
+            This issue says nothing about the finding or the matter itself;
+            the maintainer replies here with a private channel.
+          required: true
