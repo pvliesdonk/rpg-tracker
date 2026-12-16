@@ -48,10 +48,9 @@ fix lands there. This section changes with the first release.
 ## Where a fix lands
 
 Report here regardless of where the flaw sits; the maintainers route it.
-A flaw in any file of this repository is fixed here. A flaw in the
-[fastmcp-pvl-core](https://github.com/pvliesdonk/fastmcp-pvl-core) library
-is fixed there and reaches this project through a dependency bump, and the
-advisory here links the upstream one.
+A flaw in any file of this repository is fixed here. A flaw in a
+dependency is fixed by its own project and reaches this one through a
+Renovate update, and the advisory here links the upstream one.
 
 ## Disclosure and credit
 
