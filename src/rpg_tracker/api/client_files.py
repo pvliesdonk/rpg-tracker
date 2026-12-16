@@ -122,8 +122,8 @@ class ClientFiles(StaticFiles):
         """
         if scope["type"] == "http" and _is_api_path(scope["path"]):
             await self._not_found(scope, receive, send)
-            return
-        await super().__call__(scope, receive, send)
+        else:
+            await super().__call__(scope, receive, send)
 
     async def get_response(self, path: str, scope: Scope) -> Response:
         """Answer with the file at ``path``, or with the fallback page for a navigation.
