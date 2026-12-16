@@ -46,8 +46,8 @@ not meet falls in four groups:
   contributors and review by a second person. All belong to the
   [Shared maintenance](https://github.com/pvliesdonk/rpg-tracker/milestone/12)
   milestone, and `GOVERNANCE.md` records them as known gaps.
-- **Not built yet:** hardening, tests generated from the API description
-  (#22), run-time assertions in the software, and a quick start for users.
+- **Not built yet:** hardening, run-time assertions in the software, and a
+  quick start for users.
   The notebook itself does not exist yet ([README](../../README.md),
   Status).
 - **Trade-offs:** sign-off and TLS inside the server, where common practice
@@ -101,7 +101,7 @@ not meet falls in four groups:
 | `warnings` | MUST | Met | Ruff, mypy, ESLint, `svelte-check` (`CONTRIBUTING.md`, Coding standards) |
 | `warnings_fixed` | MUST | Met | CI fails on any finding (`eslint --max-warnings=0`, `svelte-check --fail-on-warnings`); a silenced finding carries its reason (`AGENTS.md`, Conventions) |
 | `warnings_strict` | SUGGESTED | Met | Ruff with every rule selected; mypy strict (`pyproject.toml`); `typescript-eslint`'s strict type-checked rules (`client/eslint.config.js`) |
-| `know_secure_design` | MUST | Met | The maintainer, a security professional certified CISSP-ISSAP, CISM and CSSLP (`GOVERNANCE.md`, Roles); applied in `docs/design/threat-model.md`, Design rules and Trade-offs |
+| `know_secure_design` | MUST | Met | The maintainer, a security professional certified CISSP, ISSAP, CISM and CSSLP (`GOVERNANCE.md`, Roles); applied in `docs/design/threat-model.md`, Design rules and Trade-offs |
 | `know_common_errors` | MUST | Met | As `know_secure_design`; the threats and their counters are in `docs/design/threat-model.md`, Threats |
 | `crypto_published` | MUST | N/A | The software implements and calls no cryptography; TLS is the reverse proxy's (`docs/design/threat-model.md`, Trust boundaries) |
 | `crypto_call` | SHOULD | N/A | As `crypto_published` |
@@ -121,7 +121,7 @@ not meet falls in four groups:
 | `static_analysis_common_vulnerabilities` | SUGGESTED | Met | CodeQL for Python, TypeScript and workflows; Ruff's `S` rules |
 | `static_analysis_fixed` | MUST | Met | No open CodeQL alert; the open code-scanning alerts are Scorecard's practice checks, not vulnerabilities |
 | `static_analysis_often` | SUGGESTED | Met | Every pull request and every push to `main` |
-| `dynamic_analysis` | SUGGESTED | Not yet | The API is one route so far; tests generated from the API description will send generated input to every endpoint (#22; threat model, T4) |
+| `dynamic_analysis` | SUGGESTED | Met | By policy: every API endpoint gets tests generated from the API description, which send it generated input (`docs/design/threat-model.md`, T4; #22), and CI runs them on every change |
 | `dynamic_analysis_unsafe` | SUGGESTED | N/A | Python and TypeScript only; no memory-unsafe language |
 | `dynamic_analysis_enable_assertions` | SUGGESTED | Met | The test suites run with assertions enabled |
 | `dynamic_analysis_fixed` | MUST | N/A | No dynamic analysis has found a vulnerability |
@@ -206,10 +206,10 @@ not meet falls in four groups:
 | `test_continuous_integration` | MUST | Met | As at passing |
 | `test_statement_coverage90` | MUST | Met | 90 % statement floor on both sides (`make coverage`) |
 | `test_branch_coverage80` | MUST | Met | 80 % branch floor on both sides (`make coverage`) |
-| `crypto_used_network` | MUST | Trade-off | As at silver; at gold it is a MUST, so gold stays out of reach while the trade-off holds |
+| `crypto_used_network` | MUST | Trade-off | As at silver. The gold wording requires secure protocols for all network communication, which rules out the plain-HTTP hop behind a TLS-terminating proxy that FastAPI's deployment guidance describes; gold stays out of reach on this criterion until it allows for that |
 | `crypto_tls12` | MUST | N/A | As at silver |
 | `hardened_site` | MUST | Met | GitHub serves the repository with HSTS, CSP, `X-Frame-Options` and `X-Content-Type-Options` (observed 16 December 2026) |
 | `security_review` | MUST | Not yet | Scheduled before the first release; who performs it is an unknown of the First release milestone |
 | `hardening` | MUST | Not yet | As at silver |
-| `dynamic_analysis` | MUST | Not yet | As at passing |
+| `dynamic_analysis` | MUST | Met | As at passing |
 | `dynamic_analysis_enable_assertions` | SHOULD | Not yet | The software has few run-time assertions yet; domain rules raise on a broken precondition (`docs/design/threat-model.md`, Design rules) |
