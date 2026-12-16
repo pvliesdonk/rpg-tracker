@@ -193,7 +193,7 @@ not meet falls in four groups:
 | `achieve_silver` | MUST | Not yet | Silver is not met |
 | `bus_factor` | MUST | Not yet | As at silver; Shared maintenance milestone |
 | `contributors_unassociated` | MUST | Not yet | One contributor; Shared maintenance milestone |
-| `copyright_per_file` | MUST | Met | A header in every file with comments (`AGENTS.md`, Conventions); `REUSE.toml` for files without comments and for Markdown; `make licences` (`reuse lint`) checks every file in CI |
+| `copyright_per_file` | MUST | Met | A header in each source file whose format has comments, except Markdown (`AGENTS.md`, Conventions); `REUSE.toml` for Markdown, the files without comments and the plugin-installed `tests/support/size_guard.py`; `make licences` (`reuse lint`) checks every tracked file in CI. Met only if `REUSE.toml` counts as the statement "in each source file" for those |
 | `license_per_file` | MUST | Met | As `copyright_per_file` |
 | `repo_distributed` | MUST | Met | git |
 | `small_tasks` | MUST | Not yet | The `good first issue` label exists (`.github/labels.toml`); no issue carries it yet |

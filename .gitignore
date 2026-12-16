@@ -23,3 +23,6 @@ dist/
 
 # Agent working files
 .superpowers/
+# Claude Code's worktrees of this clone: each is a whole checkout, which
+# `reuse lint` and other tree walks would otherwise read as part of this one.
+/.claude/worktrees/

@@ -150,6 +150,7 @@ references: ## Check the reference pages and their bundle in docs/design/referen
 	uv run python -m scripts.check_references
 
 .PHONY: licences
+# How REUSE decides what is covered: docs/design/reference/reuse.md.
 licences: ## Check that every file states its copyright and licence (REUSE; REUSE.toml covers files without comments)
 	uv run reuse lint
 
