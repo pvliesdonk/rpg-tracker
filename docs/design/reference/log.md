@@ -25,6 +25,11 @@
   nothing is prerendered, and re-observed every answer with `curl`, a
   conditional request and Chromium. Dropped the claims about Starlette's
   `StaticFiles` options, which the project no longer uses directly.
+- Then corrected the cache rule after a security review: a navigation to a
+  missing chunk's name got the page marked `immutable`. Observed with
+  `curl`, fixed by reading the request rather than the path alone, and
+  added `Vary: Accept`; the RFC 9111 claim about `Vary` is left
+  `[unverified]`.
 - New: [Pull request size and review effectiveness](pull-request-size.md),
   for #70, ported from markdown-vault-mcp (1f2cca556), where it was
   researched on 2026-10-17. Departures: this repository's dependents only,
