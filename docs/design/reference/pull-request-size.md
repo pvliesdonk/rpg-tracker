@@ -96,8 +96,8 @@ sources:
 This reference records what the world knows about how the size of a code
 change affects its review and, since the author here is usually a coding
 agent, how it affects the author's ability to finish the change without
-losing track of it. It leaves out branching strategy and release mechanics,
-which `github-integration-branches.md` covers. The pull-request sizing rule
+losing track of it. It leaves out branching strategy and release mechanics.
+The pull-request sizing rule
 in `AGENTS.md` ("PR Discipline") and its procedure in the
 `authoring-issues-prs` skill ("Size the change before coding") are derived
 from the claims below; the `self-reviewing` skill's size backstop reads the
@@ -115,7 +115,7 @@ same numbers.
   protection.
 - Depended on by: `AGENTS.md` § PR Discipline, the `authoring-issues-prs`
   skill § Size the change before coding, the `self-reviewing` skill § Select
-  the range, the `roadmapping` skill § Refining an epic.
+  the range.
 
 ## Claims
 
