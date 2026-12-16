@@ -61,7 +61,7 @@ The server keeps no state between requests, and does no I/O beyond answering HTT
 `client/` is a SvelteKit project with `@sveltejs/adapter-static`. It is a single-page application:
 
 - `src/routes/+layout.ts` sets `ssr = false`, so every page is rendered in the browser.
-- The build (`npm run build`, output in `client/build/`) is static files plus a fallback page, `200.html`, which a server answers for any path the build does not know, so the client's router can take over. `make build-client` fails if the fallback page is missing.
+- The build (`npm run build`, output in `client/build/`) is static files plus a fallback page, `200.html`, which a server answers to a browser's navigation to any path the build does not know, so the client's router can take over (the server does this when it serves the build; see Server). `make build-client` fails if the fallback page is missing.
 
 What it holds:
 

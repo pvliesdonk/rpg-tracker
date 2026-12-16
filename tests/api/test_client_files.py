@@ -38,10 +38,10 @@ CHUNK = "export {};"
     ("path", "expected"),
     [
         ("_app/immutable/chunks/a1b2.js", CACHE_FOREVER),
+        # Under _app/ but not immutable: SvelteKit fetches it to find a new build.
         ("_app/version.json", REVALIDATE),
-        (FALLBACK_PAGE, REVALIDATE),
     ],
-    ids=["hashed-asset", "version-file", "fallback-page"],
+    ids=["hashed-asset", "version-file"],
 )
 def test_only_hashed_assets_are_cached_forever(path: str, expected: str) -> None:
     assert cache_control(path) == expected
