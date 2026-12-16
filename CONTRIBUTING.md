@@ -88,7 +88,7 @@ the `self-reviewing` skill before every push ("Hard PR Acceptance Gates"), and f
 
 - It closes or references an issue, unless it is a typo fix or a
   Renovate update.
-- It is one behaviour, sized as `AGENTS.md` ("PR Discipline") says.
+- It is one behaviour, sized as the `authoring-issues-prs` skill, "Size the change before coding", says.
 - It passes `make check`, the same gates CI runs.
 - It updates the documentation it touches in the same pull request
   (`AGENTS.md`, "Documentation Discipline"); where documentation goes:

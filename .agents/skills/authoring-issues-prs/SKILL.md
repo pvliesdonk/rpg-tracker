@@ -17,8 +17,8 @@ description: >-
 `CONTRIBUTING.md` holds the issue rules, the agent-post footer and the
 routing; `AGENTS.md` and `.github/PULL_REQUEST_TEMPLATE.md` hold
 the PR rules. This skill adds the order of operations, the sizing
-procedure behind the limits `AGENTS.md` sets, and the API steps issue forms
-cannot perform; it states none of the other rules itself.
+procedure and its limits, and the API steps issue forms cannot perform;
+it states none of the other rules itself.
 
 ## Procedure
 
@@ -80,10 +80,17 @@ section headings and apply its labels (`bug`, `feature`, `decay`,
 
 Estimate the pull request from the plan, before the first edit; a line
 count arrives only after the author's focus has been spent, and a diff
-split after the fact keeps the defects that grew in it. The limits are
-`AGENTS.md`'s ("PR Discipline"); this step is how to apply them.
+split after the fact keeps the defects that grew in it. Two questions,
+answered in this order, with different remedies:
 
-- **One behaviour.** Write the PR title now, as a conventional commit. If
+- **One feature per issue.** Start only from an issue labelled `ready`.
+  If the issue holds more than one feature (a frontend and a backend),
+  stop implementing: it goes back to its milestone's refinement (the
+  `roadmapping` skill). File each new issue through steps 1–4 as a task
+  of its own; it starts without `ready` until refinement makes it so,
+  and the session implements none of them. Never serve such an issue
+  with several PRs, and never split it into issues for size alone.
+- **One behaviour per PR.** Write the PR title now, as a conventional commit. If
   it needs `and`, or a refactoring rides with a behaviour change, that is
   two PRs; a local rename inside the change may stay. A new tool and its
   registration are one behaviour.
@@ -95,9 +102,9 @@ split after the fact keeps the defects that grew in it. The limits are
   edit repeated at every site (a rename, a signature update at each
   caller) counts as one file. A sixth file for one behaviour means the
   behaviour is bigger than one PR.
-- **Past either limit**, file the work as several feature issues in its
-  milestone (step 6), each passing both tests, stacked when one depends
-  on another.
+- **Past either limit**, plan several PRs for the same issue, each
+  passing both tests: `Refs #N` on each, `Closes #N` on the last. Never
+  ship the work of several issues in one PR.
 - **One PR at a time.** Run the `self-reviewing` skill on the current PR
   and push it before starting the next; a stacked child branches from the pushed one. The
   `stacking-prs` skill runs a stack.
@@ -105,7 +112,7 @@ split after the fact keeps the defects that grew in it. The limits are
   the file test counts, so tests, docs and reference pages stay out of it.
   Past 400, check the diff against the one-behaviour test and say in the
   PR body why it still passes; a single new module with its tests often
-  does. Past 1,000, stop: re-plan the issue into children that pass the
+  does. Past 1,000, stop: re-plan the work into PRs that pass the
   tests above and implement each on a fresh branch in a fresh session.
   Carving the existing diff into pieces keeps the problems that grew in
   it.
