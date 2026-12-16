@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+# SPDX-License-Identifier: MIT
+
+# An example of running the notebook: `docker compose up --build`, then open
+# http://localhost:8000. Put it behind your own proxy for TLS and login
+# (docs/design/threat-model.md).
+services:
+  notebook:
+    build: .
+    image: rpg-tracker:local
+    ports:
+      - "127.0.0.1:8000:8000"
+    restart: unless-stopped
+    # One container, one server process: live updates will be held in its
+    # memory (docs/decisions/0003-single-server-process.md). Do not scale it.
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
