@@ -36,6 +36,25 @@ make serve-client   # in another
 
 `make serve-api` serves <http://127.0.0.1:8000/api/version>. `make serve-client` serves the client's page and prints its address; it passes `/api` on to the server at `API_PROXY_TARGET` (default `http://127.0.0.1:8000`), and the page shows the server's version. `make help` lists the single checks, and [`AGENTS.md`](AGENTS.md) holds the conventions.
 
+## Running the image
+
+One image serves the API and the client's page from one origin. It is built from the repository, not published, and needs Docker with Compose:
+
+```sh
+make image        # build rpg-tracker:local
+make image-check  # start the compose example, check it serves the page and the API, and stop it
+```
+
+[`compose.yaml`](compose.yaml) is the example to run it from (`docker compose up --build --detach`). It publishes no port on purpose: the notebook is meant to sit behind your own reverse proxy, which terminates TLS and, once the notebook has a login, signs people in ([threat model](docs/design/threat-model.md), T10). Put the service on your proxy's network and send the proxy to `http://notebook:8000`. The notebook has no login yet, so do not open it to anyone you would not show your notes to.
+
+For a quick look on this machine alone, publish the port to loopback only:
+
+```sh
+docker run --rm -p 127.0.0.1:8000:8000 rpg-tracker:local
+```
+
+and open <http://127.0.0.1:8000>. The container runs one server process as an unprivileged user and keeps no data yet. Never start more than one: the notebook will hold live updates in that process's memory ([decision 0003](docs/decisions/0003-single-server-process.md)).
+
 ## Feedback and contributing
 
 Bug reports and ideas are welcome as [issues](https://github.com/pvliesdonk/rpg-tracker/issues). Before contributing, read [`CONTRIBUTING.md`](CONTRIBUTING.md); everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md), and [`GOVERNANCE.md`](GOVERNANCE.md) says who decides. Report a vulnerability privately, as [`SECURITY.md`](SECURITY.md) says, never in a public issue.
