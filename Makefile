@@ -142,7 +142,7 @@ contract: api-generator ## Fail when the client's API types differ from what the
 build-client: ## Build the client and check that it is a single-page build
 	cd client && npm run build
 	@# The page that answers every path the build does not know.
-	test -f client/build/200.html
+	test -f client/build/index.html
 
 .PHONY: references
 references: ## Check the reference pages and their bundle in docs/design/reference/

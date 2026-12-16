@@ -1,5 +1,15 @@
 # Reference research log
 
+## 2026-12-17
+
+- Revised [A SvelteKit single-page build served by a Python server](sveltekit-spa-served-by-python.md):
+  the cache rule now reads the answer's `Content-Type`, not the request's
+  `Accept`, after the earlier copy of FastAPI's navigation test was found
+  to differ from it on a quoted quality. Read RFC 9110 section 15.4.5 and
+  RFC 9111 sections 3.2 and 4.3.4 on what a 304 carries and what a cache
+  keeps, which is why every 304 now gets `no-cache`. Re-observed with
+  `curl`.
+
 ## 2026-12-16
 
 - Extended [claude-code-action](claude-code-action.md) with the action's
@@ -7,6 +17,29 @@
   asks for, and the sign-off it does not ask for. Read from `action.yml`,
   `git-config.ts`, `create-prompt/index.ts` and `git-commit.sh` at the
   pinned commit. No commit by the action exists on this repository yet.
+- New: [A SvelteKit single-page build served by a Python server](sveltekit-spa-served-by-python.md),
+  for #20, the third first reference page of the foundation design
+  (section 9). Read SvelteKit's single-page, adapter-static and
+  configuration pages, FastAPI's frontend page, Starlette's static files
+  page, RFC 9111 and RFC 8246, and the installed sources of SvelteKit
+  3.5.3, FastAPI 0.168.1 and Starlette 1.10.0. Observed the build's
+  contents, its hashed names across two builds, a spike of
+  `app.frontend()`, the server's answers with `curl`, and Chromium's
+  Accept headers and a full page load through the server alone. The refute
+  pass replaced two claims first written from expectation (that names
+  change between builds, which Accept a script sends) with observations.
+- Then revised it when the server moved to FastAPI's `app.frontend()`:
+  the first version weighed that helper as it comes against a hand-made
+  server, not against the helper with small fixes. Renamed the fallback
+  `index.html`, recorded why SvelteKit's warning does not apply while
+  nothing is prerendered, and re-observed every answer with `curl`, a
+  conditional request and Chromium. Dropped the claims about Starlette's
+  `StaticFiles` options, which the project no longer uses directly.
+- Then corrected the cache rule after a security review: a navigation to a
+  missing chunk's name got the page marked `immutable`. Observed with
+  `curl`, fixed by reading the request rather than the path alone, and
+  added `Vary: Accept`; the RFC 9111 claim about `Vary` is left
+  `[unverified]`.
 - New: [Pull request size and review effectiveness](pull-request-size.md),
   for #70, ported from markdown-vault-mcp (1f2cca556), where it was
   researched on 2026-10-17. Departures: this repository's dependents only,

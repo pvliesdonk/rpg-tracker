@@ -22,9 +22,13 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			// A single-page app: every path the build does not know is answered
-			// with this page, which starts the client-side router.
-			adapter: adapter({ fallback: '200.html' })
+			// A single-page app: every navigation to a path the build does not
+			// know is answered with this page, which starts the client-side
+			// router. Named index.html because FastAPI's app.frontend() takes no
+			// other name; SvelteKit warns against it only when the home page is
+			// prerendered, and nothing here is
+			// (docs/design/reference/sveltekit-spa-served-by-python.md).
+			adapter: adapter({ fallback: 'index.html' })
 		}),
 
 		// For component tests: resolves Svelte's browser build and clears the

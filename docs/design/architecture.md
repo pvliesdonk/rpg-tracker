@@ -11,10 +11,10 @@ Two programs, built and tested separately, that do not yet talk to each other:
 - the **server**, a Python package (`rpg_tracker`) that answers HTTP under `/api`;
 - the **client**, a SvelteKit application in `client/`, built to static files and rendered entirely in the browser.
 
-The intended whole is one image in which the server also serves the client's files, so that a browser loads the page and calls the API from one origin. That image does not exist yet ([#20](https://github.com/pvliesdonk/rpg-tracker/issues/20)), and neither does the generated API client that will join the two ([#18](https://github.com/pvliesdonk/rpg-tracker/issues/18)). Today the page shows a fixed example and makes no request.
+The server can also serve the client's build, so that a browser loads the page and calls the API from one origin (Server, below). The image that ships both does not exist yet ([#20](https://github.com/pvliesdonk/rpg-tracker/issues/20)), and neither does the generated API client that will join the two ([#18](https://github.com/pvliesdonk/rpg-tracker/issues/18)). Today the page shows a fixed example and makes no request.
 
 ```
-browser ── page and scripts ──> client build (vite dev server today; the image later, #20)
+browser ── page and scripts ──> client build (vite dev server, or the server with RPG_TRACKER_CLIENT_DIR set)
 browser ── JSON under /api ───> server (uvicorn, FastAPI)   [no call yet, #18]
 ```
 
@@ -26,7 +26,7 @@ The slice holds no data, has no database and no login. Nothing a user writes is 
 
 | Package | Holds | May import |
 |---|---|---|
-| `rpg_tracker.api` | The HTTP layer: the application factory (`app.py`) and the shapes of what the API sends and receives (`schemas.py`, Pydantic models) | FastAPI, Pydantic, the domain package |
+| `rpg_tracker.api` | The HTTP layer: the application factory (`app.py`), the shapes of what the API sends and receives (`schemas.py`, Pydantic models), and the cache headers of the client's build (`client_files.py`) | FastAPI, Pydantic, the domain package |
 | `rpg_tracker.domain` | Domain rules. Today one: `text.fold`, the form of a name used to match and sort it (case-folded, accents removed, compatibility characters expanded) | The standard library and other domain modules |
 
 The import rule for `domain` is written in the package's docstring and checked by `make boundary-server` (`scripts/check_boundary.py`).
@@ -44,14 +44,25 @@ Two settings of the factory shape what a client will see:
 - Trailing slashes are not redirected (`redirect_slashes=False`). A path that differs only by its trailing slash is unknown and answers 404. The reason is in the code: under `/api`, a redirect is how an expired login will look to the client, so the server itself never sends one there.
 - The OAuth2 redirect helper page FastAPI would add at `/docs/oauth2-redirect` is switched off, because it would sit outside `/api` and nothing signs in through the interactive page.
 
-The server keeps no state between requests, and the slice does no I/O beyond answering HTTP.
+When the environment variable `RPG_TRACKER_CLIENT_DIR` names the client's build (`client/build`), the factory serves it with FastAPI's `app.frontend()`, whose routes come after every path operation:
+
+- a file the build holds is served as it is;
+- any other GET or HEAD whose `Accept` names HTML gets the fallback page, `index.html`, with status 200, so the client's router takes over a deep link;
+- anything else is a 404, so a script or stylesheet missing after an update is never answered with the page, and the API client's request for an unknown `/api` path still gets the JSON 404;
+- a wrong method on an API route still gets the router's 405.
+
+A browser navigation to an unknown `/api` path gets the page too; only an address typed into a browser does that. The middleware `ClientCacheControl` (`client_files.py`) adds `Cache-Control` to each 200 or 304 outside `/api`, chosen from the answer: `public, max-age=31536000, immutable` for a file under `_app/immutable/`, whose names change with their content, unless the answer is HTML (the page, answered to a navigation under a chunk's name), and `no-cache` for everything else, the fallback page and every 304 included, so a phone revalidates it and sees a new build on its next visit. Every answer outside `/api` also carries `Vary: Accept`, since `Accept` decides between a file, the page and a 404.
+
+A missing build directory, or one without `index.html`, stops the server from starting (`check_dir=True`). Unset, the server answers only `/api`, as the tests and `make serve-api` run it. The sources for each rule, and why the fallback is named `index.html` against SvelteKit's advice, are in the reference [A SvelteKit single-page build served by a Python server](reference/sveltekit-spa-served-by-python.md).
+
+The server keeps no state between requests, and does no I/O beyond answering HTTP and reading the client's build.
 
 ## Client
 
 `client/` is a SvelteKit project with `@sveltejs/adapter-static`. It is a single-page application:
 
 - `src/routes/+layout.ts` sets `ssr = false`, so every page is rendered in the browser.
-- The build (`npm run build`, output in `client/build/`) is static files plus a fallback page, `200.html`, which a server answers for any path the build does not know, so the client's router can take over. `make build-client` fails if the fallback page is missing.
+- The build (`npm run build`, output in `client/build/`) is static files plus a fallback page, `index.html`, which a server answers to a browser's navigation to any path the build does not know, so the client's router can take over (the server does this when it serves the build; see Server). `make build-client` fails if the fallback page is missing. The name `index.html` is what FastAPI's `app.frontend()` takes; SvelteKit advises against it only for a build with a prerendered home page, and this one prerenders nothing.
 
 What it holds:
 
