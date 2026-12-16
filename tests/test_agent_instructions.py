@@ -12,7 +12,11 @@ Each skill in `SKILLS` below gets a `.claude/skills/<name>` symlink into
 `.agents/skills/<name>`; every other entry under `.claude/skills/` is left
 alone, except that a symlink there must still resolve to a skill inside
 `.agents/skills/` (a stray symlink pointing outside the skills tree would
-silently defeat the guard).
+silently defeat the guard). The one exception is a library's own skill:
+`make install-server` runs `library-skills`, which links both
+`.agents/skills/<name>` and `.claude/skills/<name>` into the package under
+`.venv/`. Those links are gitignored and name the local Python version, so
+the test compares their text instead of resolving them.
 """
 
 from __future__ import annotations
@@ -73,17 +77,25 @@ def test_skill_link_resolves_into_agents_skills(name: str) -> None:
     assert (entry / "SKILL.md").is_file(), f"{entry} does not resolve to a SKILL.md"
 
 
+def _is_library_link(link: Path) -> bool:
+    """Tell whether a skill link points into the installed packages under `.venv/`."""
+    return link.is_symlink() and link.readlink().parts[:3] == ("..", "..", ".venv")
+
+
 def test_other_claude_skills_only_constrained_when_symlinked() -> None:
     claude_skills = _claude_skills_dir()
-    agents_skills = (REPO_ROOT / ".agents" / "skills").resolve()
+    agents_skills = REPO_ROOT / ".agents" / "skills"
     for entry in claude_skills.iterdir():
-        if entry.name in SKILLS:
+        # Listed skills have their own test; real directories are left alone.
+        if entry.name in SKILLS or not entry.is_symlink():
             continue
-        # Real directories are allowed and left untouched; only
-        # a symlink is constrained, and only to resolve to a skill inside
-        # .agents/skills/.
-        if entry.is_symlink():
-            assert entry.resolve().parent == agents_skills, (
-                f"{entry} is a symlink but does not resolve inside .agents/skills/"
+        library = agents_skills / entry.name
+        if _is_library_link(library):
+            assert entry.readlink() == library.readlink(), (
+                f"{entry} does not link where {library} does"
             )
-            assert (entry / "SKILL.md").is_file(), f"{entry} does not resolve to a SKILL.md"
+            continue
+        assert entry.resolve().parent == agents_skills.resolve(), (
+            f"{entry} is a symlink but does not resolve inside .agents/skills/"
+        )
+        assert (entry / "SKILL.md").is_file(), f"{entry} does not resolve to a SKILL.md"

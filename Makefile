@@ -19,8 +19,11 @@ help: ## List the targets
 
 .PHONY: install install-server install-client install-hooks install-browser
 install: install-server install-client install-hooks ## Install both sides' locked dependencies and the git hooks
-install-server: ## Install the server's locked dependencies
+install-server: ## Install the server's locked dependencies and link FastAPI's skill
 	uv sync --locked
+	@# Links .agents/skills/fastapi and .claude/skills/fastapi into the installed
+	@# package; both are gitignored, so they follow the local Python version.
+	uv run library-skills --claude --yes --no-tool-skill -s fastapi
 install-client: ## Install the client's locked dependencies
 	cd client && npm ci
 	@# For an editor: the gates below generate these files themselves.
