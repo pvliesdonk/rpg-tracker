@@ -46,10 +46,10 @@ not meet falls in four groups:
   contributors and review by a second person. All belong to the
   [Shared maintenance](https://github.com/pvliesdonk/rpg-tracker/milestone/12)
   milestone, and `GOVERNANCE.md` records them as known gaps.
-- **Not built yet:** hardening, run-time assertions in the software, and a
-  quick start for users.
-  The notebook itself does not exist yet ([README](../../README.md),
-  Status).
+- **Not built yet:** hardening, the tests generated from the API
+  description (#22), run-time assertions in the software, and a quick
+  start for users. The notebook itself does not exist yet
+  ([README](../../README.md), Status).
 - **Trade-offs:** sign-off and TLS inside the server, where common practice
   would leave the project less safe (`docs/design/threat-model.md`,
   Trade-offs).
@@ -82,7 +82,7 @@ not meet falls in four groups:
 | `release_notes_vulns` | MUST | N/A | No release notes and no publicly known vulnerability yet, the case the criterion names for N/A |
 | `report_process` | MUST | Met | Issue forms, `.github/ISSUE_TEMPLATE/`; `CONTRIBUTING.md`, Filing issues |
 | `report_tracker` | SHOULD | Met | GitHub issues |
-| `report_responses` | MUST | Met | Every bug report so far comes from the maintainer's account, so none from outside awaits an answer; re-check the 2–12 month window before an application |
+| `report_responses` | MUST | Met | Bug reports come in as GitHub issues, which the maintainer triages (`GOVERNANCE.md`, Roles); re-check the 2–12 month window before an application |
 | `enhancement_responses` | SHOULD | Met | As `report_responses` |
 | `report_archive` | MUST | Met | GitHub issues, open and closed, searchable |
 | `vulnerability_report_process` | MUST | Met | `SECURITY.md` |
@@ -114,14 +114,14 @@ not meet falls in four groups:
 | `crypto_random` | MUST | N/A | The software generates no keys or nonces |
 | `delivery_mitm` | MUST | Met | Source and dependencies arrive over HTTPS (GitHub, PyPI, npm) |
 | `delivery_unsigned` | MUST NOT | Met | Lockfile hashes arrive with the lockfiles over HTTPS; nothing fetches a hash over HTTP |
-| `vulnerabilities_fixed_60_days` | MUST | Met | No open vulnerability; CI's dependency audits fail on a known one in a dependency |
+| `vulnerabilities_fixed_60_days` | MUST | Met | CI's dependency audits fail a change while a dependency has a known vulnerability; a reported one is fixed within the targets of `SECURITY.md` |
 | `vulnerabilities_critical_fixed` | SHOULD | Met | `SECURITY.md`, Response targets and scope |
 | `no_leaked_credentials` | MUST | Met | CI's secret scan reads every new commit (`.github/workflows/ci.yml`, Secret scan) |
 | `static_analysis` | MUST | Met | Ruff's security rules, CodeQL (`.github/workflows/codeql.yml`) and SonarQube on every pull request |
 | `static_analysis_common_vulnerabilities` | SUGGESTED | Met | CodeQL for Python, TypeScript and workflows; Ruff's `S` rules |
-| `static_analysis_fixed` | MUST | Met | No open CodeQL alert; the open code-scanning alerts are Scorecard's practice checks, not vulnerabilities |
+| `static_analysis_fixed` | MUST | Met | CodeQL reports its findings as code-scanning alerts on each pull request, and a confirmed vulnerability is fixed within the targets of `SECURITY.md`; Scorecard's alerts there are practice checks, not vulnerabilities |
 | `static_analysis_often` | SUGGESTED | Met | Every pull request and every push to `main` |
-| `dynamic_analysis` | SUGGESTED | Met | By policy: every API endpoint gets tests generated from the API description, which send it generated input (`docs/design/threat-model.md`, T4; #22), and CI runs them on every change |
+| `dynamic_analysis` | SUGGESTED | Not yet | The policy is set: every API endpoint gets tests generated from the API description, which send it generated input (`docs/design/threat-model.md`, T4). The tests arrive with #22, and this row becomes Met then |
 | `dynamic_analysis_unsafe` | SUGGESTED | N/A | Python and TypeScript only; no memory-unsafe language |
 | `dynamic_analysis_enable_assertions` | SUGGESTED | Met | The test suites run with assertions enabled |
 | `dynamic_analysis_fixed` | MUST | N/A | No dynamic analysis has found a vulnerability |
@@ -208,8 +208,8 @@ not meet falls in four groups:
 | `test_branch_coverage80` | MUST | Met | 80 % branch floor on both sides (`make coverage`) |
 | `crypto_used_network` | MUST | Trade-off | As at silver. The gold wording requires secure protocols for all network communication, which rules out the plain-HTTP hop behind a TLS-terminating proxy that FastAPI's deployment guidance describes; gold stays out of reach on this criterion until it allows for that |
 | `crypto_tls12` | MUST | N/A | As at silver |
-| `hardened_site` | MUST | Met | GitHub serves the repository with HSTS, CSP, `X-Frame-Options` and `X-Content-Type-Options` (observed 16 December 2026) |
+| `hardened_site` | MUST | Met | Every project site is on GitHub, which serves HSTS, CSP, `X-Frame-Options` and `X-Content-Type-Options` (observed 16 December 2026; re-check before an application) |
 | `security_review` | MUST | Not yet | Scheduled before the first release; who performs it is an unknown of the First release milestone |
 | `hardening` | MUST | Not yet | As at silver |
-| `dynamic_analysis` | MUST | Met | As at passing |
+| `dynamic_analysis` | MUST | Not yet | As at passing |
 | `dynamic_analysis_enable_assertions` | SHOULD | Not yet | The software has few run-time assertions yet; domain rules raise on a broken precondition (`docs/design/threat-model.md`, Design rules) |
