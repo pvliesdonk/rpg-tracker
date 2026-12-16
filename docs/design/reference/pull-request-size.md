@@ -312,8 +312,8 @@ above 228 changes and Google's "1000 is too large" bracket the region. Past
 past 1,000 (Google: "usually too large") the rule forces the re-plan.
 Because only source files count, a reference page never does: it is checked
 claim by claim against its sources (the `researching-references` skill's
-own process), not read as a diff, and two of the six pages already in this
-directory exceed 400 lines on their own.
+own process), not read as a diff, and a page in this directory can exceed
+400 lines on its own.
 
 The first version of the rule (2026-10-17) capped files at three and
 stopped every diff past 400 lines, tests and docs pages included. Applied
