@@ -5,7 +5,12 @@
 - New: [Pull request size and review effectiveness](pull-request-size.md),
   for #70, ported from markdown-vault-mcp (1f2cca556), where it was
   researched on 2026-10-17. Not re-researched: its `stale_after` is
-  2027-04-17. Departures: this repository's dependents only, no count of
+  2027-04-17. Its `verified` entry is the sibling's refute pass of
+  2026-10-17, inherited, not a check made here. It stays `status: draft`,
+  as the sibling left it: that refute pass kept the Cisco study's figures
+  unverified, and promoting the page to stable is the next re-research's
+  call, due by 2027-04-17. The sizing rule cites it as the evidence
+  gathered so far. Departures: this repository's dependents only, no count of
   the sibling's directory, the date rpg-tracker adopted the limits, and
   how the file cap reads for a change across the server and the client.
 
