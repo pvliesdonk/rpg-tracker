@@ -17,8 +17,8 @@ description: >-
 `CONTRIBUTING.md` holds the issue rules, the agent-post footer and the
 routing; `AGENTS.md` and `.github/PULL_REQUEST_TEMPLATE.md` hold
 the PR rules. This skill adds the order of operations, the sizing
-procedure behind the limits `AGENTS.md` sets, and the API steps issue forms
-cannot perform; it states none of the other rules itself.
+procedure and its limits, and the API steps issue forms cannot perform;
+it states none of the other rules itself.
 
 ## Procedure
 
