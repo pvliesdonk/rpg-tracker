@@ -75,15 +75,20 @@ Threats that arrive with later milestones and are written down when they are bui
 Where the project departs from common practice, because following it would
 leave the notebook less safe, not more.
 
-- **Sign-off is recommended, not required.** A required `Signed-off-by` line
-  would refuse the commits of bots that do not add one, Renovate's among
-  them, and a check cannot tell a bot it should exempt from a person who
-  forgot. Requiring it would mean giving up Renovate's automatic updates.
+- **Sign-off is recommended, not required.** Renovate signs off its
+  commits, but the line is fixed text in `renovate.json5`. It names the
+  author GitHub records only because it was written to, and nothing would
+  notice if the two parted (#138). Claude's commits from `claude.yml` carry
+  no sign-off unless Claude is told to add one
+  ([reference](reference/claude-code-action.md)). A required check would
+  stop every automatic update the day Renovate's line and its author part,
+  and a check cannot tell a bot's drifted line from a person who forgot.
   Those updates are the larger safety: a known vulnerability left in a
   dependency nobody updated is likelier, and closer to hand for an
   attacker, than a malicious release arriving through an update, which T8
-  and T11 bound. The legal assurance a sign-off adds is small for a project
-  with one maintainer. `CONTRIBUTING.md` recommends it.
+  and T11 bound. A bot's sign-off is configured text, not a person's
+  certification, and the legal assurance a sign-off adds is small for a
+  project with one maintainer. `CONTRIBUTING.md` recommends it.
 - **The server speaks HTTP, not TLS.** TLS ends at the reverse proxy the
   operator already runs for the login (trust boundary 2), and the server's
   port is not published past it (T10). This is the deployment FastAPI's

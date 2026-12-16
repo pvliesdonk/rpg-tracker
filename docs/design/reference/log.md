@@ -2,6 +2,11 @@
 
 ## 2026-12-16
 
+- Extended [claude-code-action](claude-code-action.md) with the action's
+  commits: the author it configures, the `Co-authored-by` trailer its prompt
+  asks for, and the sign-off it does not ask for. Read from `action.yml`,
+  `git-config.ts`, `create-prompt/index.ts` and `git-commit.sh` at the
+  pinned commit. No commit by the action exists on this repository yet.
 - New: [Pull request size and review effectiveness](pull-request-size.md),
   for #70, ported from markdown-vault-mcp (1f2cca556), where it was
   researched on 2026-10-17. Departures: this repository's dependents only,
