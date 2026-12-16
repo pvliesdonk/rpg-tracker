@@ -193,8 +193,8 @@ not meet falls in four groups:
 | `achieve_silver` | MUST | Not yet | Silver is not met |
 | `bus_factor` | MUST | Not yet | As at silver; Shared maintenance milestone |
 | `contributors_unassociated` | MUST | Not yet | One contributor; Shared maintenance milestone |
-| `copyright_per_file` | MUST | Not yet | Required of every file with comments (`AGENTS.md`, Conventions); Ruff checks Python files only, the rest is #26 |
-| `license_per_file` | MUST | Not yet | As `copyright_per_file` |
+| `copyright_per_file` | MUST | Met | A header in every file with comments (`AGENTS.md`, Conventions); `REUSE.toml` for files without comments and for Markdown; `make licences` (`reuse lint`) checks every file in CI |
+| `license_per_file` | MUST | Met | As `copyright_per_file` |
 | `repo_distributed` | MUST | Met | git |
 | `small_tasks` | MUST | Not yet | The `good first issue` label exists (`.github/labels.toml`); no issue carries it yet |
 | `require_2FA` | MUST | Not yet | Not required by the project; it needs an organization setting, and the repository belongs to a personal account |
