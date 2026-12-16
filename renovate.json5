@@ -136,5 +136,11 @@
       rangeStrategy: 'replace',
       automerge: false,
     },
+    {
+      description: "uv's image in the Dockerfile must stay inside [tool.uv] required-version in pyproject.toml too, or the image build fails: raise this bound by hand with that range.",
+      matchDatasources: ['docker'],
+      matchPackageNames: ['ghcr.io/astral-sh/uv'],
+      allowedVersions: '<0.14.0',
+    },
   ],
 }

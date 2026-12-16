@@ -23,7 +23,8 @@ build-backend = "uv_build"
 [tool.uv]
 # One statement of which uv this project is built and checked with: uv itself
 # refuses to run outside it, and CI installs the newest version inside it.
-# Keep it in step with the uv_build range under [build-system].
+# Keep it in step with the uv_build range under [build-system], and with
+# uv's image in Dockerfile, which renovate.json5 holds inside it.
 required-version = ">=0.13.7,<0.14.0"
 
 [tool.ruff]
