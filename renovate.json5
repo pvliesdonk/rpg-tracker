@@ -51,7 +51,7 @@
   // code needs; an update that fits them changes only the lockfile.
   rangeStrategy: 'update-lockfile',
   semanticCommits: 'enabled',
-  // Every commit carries a sign-off, for the sign-off check #26 plans. The app
+  // Every commit carries a sign-off, which CONTRIBUTING.md recommends. The app
   // commits through GitHub's API, and GitHub records every commit's author as
   // renovate[bot] whatever gitAuthor says, so the sign-off names that author.
   // It is a fixed string: a change of the app's identity would part the two
