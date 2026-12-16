@@ -328,12 +328,17 @@ did. In pvliesdonk/fastmcp-server-template, the pull requests above about
 1,000 lines (724, 695, 735, 725) were followed by fix-up pull requests;
 none were found after those in the 400 to 1,000 band (693, 689, 737,
 738). The rule was revised on 2026-10-21 to the limits above. These are
-observations on two repositories, not a study.
+observations on two repositories, not a study. rpg-tracker adopted the
+revised limits unchanged on 2026-12-13 (#70).
 
 Where this project departs from the subject: SWE-Bench Pro's three-file
 cliff is not the cap. The benchmark's agent has to locate the change from
 the issue text alone, which SWE-bench finds models struggle with; the rule
 applies to a plan that already names its files.
+In this repository one behaviour often spans a server module, the client
+generated from the API description and a client component; the generated
+client is not counted, so such a change counts two files, and the server
+and client sides need no separate cap.
 Google's "include a usage of the API in the same CL" and the kernel's "API
 update and new driver are two patches" disagree; the rule follows Google
 for a tool and its registration (both must land for the tool to exist) and
