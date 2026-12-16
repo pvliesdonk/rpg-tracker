@@ -5,7 +5,7 @@
 # Build: `make image`. Run: `docker compose up` with compose.yaml beside this file.
 # Each base is pinned by digest; Renovate moves the tag and the digest together.
 
-# The client's build: static files and the fallback page 200.html.
+# The client's build: static files and the fallback page index.html.
 # Node's major version follows client/.node-version.
 FROM node:26-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS client
 WORKDIR /src/client
