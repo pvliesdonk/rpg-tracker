@@ -4,6 +4,11 @@ These rules govern every issue and pull request, and where each kind of fix
 goes. File and open both with the `authoring-issues-prs` skill; where the
 skill and this file disagree, this file wins.
 
+Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
+Report a suspected vulnerability privately, as the
+[security policy](SECURITY.md) says, never in an issue.
+[Governance](GOVERNANCE.md) says who decides and how.
+
 ## Filing issues
 
 File every issue with a form from `.github/ISSUE_TEMPLATE/`. Before filing,
@@ -78,6 +83,32 @@ human's reply adopts it.
 Follow `AGENTS.md` for issue linking ("PR Discipline") and the gates and
 the `self-reviewing` skill before every push ("Hard PR Acceptance Gates"), and fill every section of
 `.github/PULL_REQUEST_TEMPLATE.md`. Squash-merge every PR.
+
+### What a contribution needs to be accepted
+
+- It closes or references an issue, unless it is a typo fix or a
+  Renovate update.
+- It is one behaviour, sized as `AGENTS.md` ("PR Discipline") says.
+- It passes `make check`, the same gates CI runs.
+- It updates the documentation it touches in the same pull request
+  (`AGENTS.md`, "Documentation Discipline"); where documentation goes:
+  [`docs/contribute/where-docs-go.md`](docs/contribute/where-docs-go.md).
+- It conforms to `docs/design/architecture.md`, or changes it in the same
+  pull request.
+- It is offered under the project's MIT licence (`LICENSE`). Signing off
+  commits is welcome but not required.
+
+### Coding standards
+
+- **Python** (the server): Ruff with every rule selected and Google-style
+  docstrings, and mypy in strict mode; settings in `pyproject.toml`.
+- **TypeScript and Svelte** (the client): ESLint with no warnings allowed,
+  Prettier, and `svelte-check`; settings in `client/`.
+- **Both**: a type hint on every signature, a docstring on every public
+  function, and the SPDX header lines `AGENTS.md` ("Conventions") names.
+- Silence a finding only on the one line or file that needs it, with the
+  reason beside it.
+- `make format` applies the formatters; `make lint` and `make types` check.
 
 ### Tests
 
