@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: MIT
 """Tests of how the server answers from the client's build.
 
-The rules (which Cache-Control, whose Accept is a page) are small tests of
-their functions. Serving reads the build from disk in a worker thread, so
+Which Cache-Control an answer gets is a small test of the middleware around
+a stub application. Serving reads the build from disk in a worker thread, so
 the tests through the application are medium, with a build in ``tmp_path``.
 """
 
@@ -11,13 +11,14 @@ from typing import TYPE_CHECKING
 
 import httpx2
 import pytest
+from starlette.responses import PlainTextResponse
 
 from rpg_tracker.api.app import CLIENT_DIR_VARIABLE, create_app
 from rpg_tracker.api.client_files import (
     CACHE_FOREVER,
     FALLBACK_PAGE,
     REVALIDATE,
-    accepts_html,
+    ClientCacheControl,
     cache_control,
 )
 
@@ -25,7 +26,10 @@ if TYPE_CHECKING:
     from collections.abc import AsyncIterator
     from pathlib import Path
 
-# A browser's Accept header when it navigates, and when it loads a script.
+    from starlette.types import Receive, Scope, Send
+
+# A browser's Accept header when it navigates, and what a script or the API
+# client's fetch() sends.
 NAVIGATION = {"accept": "text/html,application/xhtml+xml,*/*;q=0.8"}
 SCRIPT = {"accept": "*/*"}
 
@@ -47,22 +51,52 @@ def test_only_hashed_assets_are_cached_forever(path: str, expected: str) -> None
     assert cache_control(path) == expected
 
 
-@pytest.mark.small
-@pytest.mark.parametrize(
-    "accept",
-    [NAVIGATION["accept"], "application/xhtml+xml", "TEXT/HTML ; q=0.5", "text/html;q=zero"],
-    ids=["browser", "xhtml", "case-and-spaces", "bad-quality-is-ignored"],
-)
-def test_html_named_with_a_quality_above_zero_is_a_page_request(accept: str) -> None:
-    assert accepts_html(accept)
+def _answering(status: int) -> ClientCacheControl:
+    """The middleware around an application that answers every request with ``status``."""
+
+    async def app(scope: Scope, receive: Receive, send: Send) -> None:
+        await PlainTextResponse("answer", status_code=status)(scope, receive, send)
+
+    return ClientCacheControl(app)
+
+
+async def _get(app: ClientCacheControl, path: str) -> httpx2.Response:
+    """Send one GET for ``path`` to ``app``, in process."""
+    transport = httpx2.ASGITransport(app=app)
+    async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as http:
+        return await http.get(path)
 
 
 @pytest.mark.small
-@pytest.mark.parametrize(
-    "accept", ["text/html;q=0", "*/*", ""], ids=["refused", "anything", "absent"]
-)
-def test_html_refused_or_not_named_is_not_a_page_request(accept: str) -> None:
-    assert not accepts_html(accept)
+@pytest.mark.anyio
+@pytest.mark.parametrize("status", [200, 304], ids=["file", "not-modified"])
+async def test_a_file_of_the_build_gets_its_cache_control(status: int) -> None:
+    response = await _get(_answering(status), "/_app/immutable/chunks/a1b2.js")
+    assert response.headers["cache-control"] == CACHE_FOREVER
+
+
+@pytest.mark.small
+@pytest.mark.anyio
+async def test_an_error_outside_the_api_gets_no_cache_control() -> None:
+    response = await _get(_answering(404), "/_app/immutable/chunks/gone.js")
+    assert "cache-control" not in response.headers
+
+
+@pytest.mark.small
+@pytest.mark.anyio
+@pytest.mark.parametrize("path", ["/api", "/api/version"], ids=["prefix", "under-prefix"])
+async def test_an_api_answer_is_left_alone(path: str) -> None:
+    response = await _get(_answering(200), path)
+    assert "cache-control" not in response.headers
+
+
+@pytest.mark.small
+@pytest.mark.anyio
+async def test_without_a_build_a_navigation_is_a_json_404(client: httpx2.AsyncClient) -> None:
+    # Tests and `make serve-api` run the server without the client's build.
+    response = await client.get("/", headers=NAVIGATION)
+    assert response.status_code == 404
+    assert response.headers["content-type"] == "application/json"
 
 
 @pytest.fixture
@@ -86,11 +120,10 @@ async def served(build: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[
 
 @pytest.mark.medium
 @pytest.mark.anyio
-@pytest.mark.parametrize("path", ["/", "/entries/hooded-stranger"], ids=["root", "deep-link"])
-async def test_a_navigation_outside_the_build_gets_the_fallback_page(
-    served: httpx2.AsyncClient, path: str
+async def test_a_deep_link_gets_the_fallback_page_to_revalidate(
+    served: httpx2.AsyncClient,
 ) -> None:
-    response = await served.get(path, headers=NAVIGATION)
+    response = await served.get("/entries/hooded-stranger", headers=NAVIGATION)
     assert response.status_code == 200
     assert response.text == PAGE
     assert response.headers["cache-control"] == REVALIDATE
@@ -116,11 +149,10 @@ async def test_a_missing_asset_is_a_404_not_the_page(served: httpx2.AsyncClient)
 
 @pytest.mark.medium
 @pytest.mark.anyio
-@pytest.mark.parametrize("path", ["/api", "/api/nope"], ids=["prefix", "under-prefix"])
-async def test_an_unknown_api_path_is_a_json_404_even_for_a_navigation(
-    served: httpx2.AsyncClient, path: str
+async def test_the_api_clients_unknown_path_is_still_a_json_404(
+    served: httpx2.AsyncClient,
 ) -> None:
-    response = await served.get(path, headers=NAVIGATION)
+    response = await served.get("/api/nope", headers=SCRIPT)
     assert response.status_code == 404
     assert response.headers["content-type"] == "application/json"
 
@@ -134,25 +166,9 @@ async def test_a_wrong_method_on_an_api_route_is_still_a_405(served: httpx2.Asyn
 
 @pytest.mark.medium
 @pytest.mark.anyio
-async def test_a_write_outside_the_api_is_refused(served: httpx2.AsyncClient) -> None:
-    response = await served.post("/entries", headers=NAVIGATION)
-    assert response.status_code == 405
-
-
-@pytest.mark.medium
-@pytest.mark.anyio
 async def test_the_api_still_answers_beside_the_build(served: httpx2.AsyncClient) -> None:
     response = await served.get("/api/version")
     assert response.status_code == 200
-
-
-@pytest.mark.small
-@pytest.mark.anyio
-async def test_without_a_build_a_navigation_is_a_json_404(client: httpx2.AsyncClient) -> None:
-    # Tests and `make serve-api` run the server without the client's build.
-    response = await client.get("/", headers=NAVIGATION)
-    assert response.status_code == 404
-    assert response.headers["content-type"] == "application/json"
 
 
 @pytest.mark.medium

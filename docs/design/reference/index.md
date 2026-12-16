@@ -29,10 +29,11 @@ frontmatter of every page and of this bundle.
   `authoring-issues-prs` skill, "Size the change before coding". Read it
   before changing those limits.
 - [A SvelteKit single-page build served by a Python server](sveltekit-spa-served-by-python.md):
-  the build's fallback page, which requests get it, how each file may be
-  cached, why the build works only at the root of its origin, and why the
-  server does not use FastAPI's `app.frontend()`. Read it before changing
-  `src/rpg_tracker/api/client_files.py` or the client's adapter settings.
+  the build's fallback page and its name, which requests get it, how each
+  file may be cached, why the build works only at the root of its origin,
+  and how FastAPI's `app.frontend()` serves it. Read it before changing how
+  `src/rpg_tracker/api/app.py` serves the client, `client_files.py`, or the
+  client's adapter settings.
 - [SonarQube Cloud analysis from CI](sonarqube-cloud-ci-analysis.md): the
   coverage formats for Python and TypeScript, pull-request analysis, and how
   a failed quality gate fails the job. Read it before changing the `sonar`

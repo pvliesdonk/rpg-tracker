@@ -18,6 +18,13 @@
   Accept headers and a full page load through the server alone. The refute
   pass replaced two claims first written from expectation (that names
   change between builds, which Accept a script sends) with observations.
+- Then revised it when the server moved to FastAPI's `app.frontend()`:
+  the first version weighed that helper as it comes against a hand-made
+  server, not against the helper with small fixes. Renamed the fallback
+  `index.html`, recorded why SvelteKit's warning does not apply while
+  nothing is prerendered, and re-observed every answer with `curl`, a
+  conditional request and Chromium. Dropped the claims about Starlette's
+  `StaticFiles` options, which the project no longer uses directly.
 - New: [Pull request size and review effectiveness](pull-request-size.md),
   for #70, ported from markdown-vault-mcp (1f2cca556), where it was
   researched on 2026-10-17. Departures: this repository's dependents only,

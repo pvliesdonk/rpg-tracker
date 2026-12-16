@@ -3,13 +3,12 @@
 """The application factory."""
 
 import os
-from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
 
 from rpg_tracker import __version__
-from rpg_tracker.api.client_files import ClientFiles
+from rpg_tracker.api.client_files import FALLBACK_PAGE, ClientCacheControl
 from rpg_tracker.api.schemas import VersionInfo
 
 _NAME = "rpg-tracker"
@@ -34,8 +33,9 @@ def create_app() -> FastAPI:
 
     The API description and its interactive page are served under /api as
     well, so the client owns every path outside it. When the environment
-    variable ``RPG_TRACKER_CLIENT_DIR`` names the client's build, every
-    request no route matched is answered from it (``ClientFiles``).
+    variable ``RPG_TRACKER_CLIENT_DIR`` names the client's build, FastAPI's
+    ``app.frontend()`` answers every request no route matched from it, and
+    ``ClientCacheControl`` says how long a browser may keep each answer.
 
     Returns:
         A new application with every route registered.
@@ -63,6 +63,8 @@ def create_app() -> FastAPI:
 
     client_dir = os.environ.get(CLIENT_DIR_VARIABLE)
     if client_dir:
-        app.router.default = ClientFiles(Path(client_dir), not_found=app.router.default)
+        # Checked here, so a missing build or fallback page stops the start.
+        app.frontend("/", directory=client_dir, fallback=FALLBACK_PAGE, check_dir=True)
+        app.add_middleware(ClientCacheControl)
 
     return app

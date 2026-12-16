@@ -26,7 +26,7 @@ The slice holds no data, has no database and no login. Nothing a user writes is 
 
 | Package | Holds | May import |
 |---|---|---|
-| `rpg_tracker.api` | The HTTP layer: the application factory (`app.py`), the shapes of what the API sends and receives (`schemas.py`, Pydantic models), and the serving of the client's build (`client_files.py`) | FastAPI, Pydantic, the domain package |
+| `rpg_tracker.api` | The HTTP layer: the application factory (`app.py`), the shapes of what the API sends and receives (`schemas.py`, Pydantic models), and the cache headers of the client's build (`client_files.py`) | FastAPI, Pydantic, the domain package |
 | `rpg_tracker.domain` | Domain rules. Today one: `text.fold`, the form of a name used to match and sort it (case-folded, accents removed, compatibility characters expanded) | The standard library and other domain modules |
 
 The import rule for `domain` is written in the package's docstring and checked by `make boundary-server` (`scripts/check_boundary.py`).
@@ -44,15 +44,16 @@ Two settings of the factory shape what a client will see:
 - Trailing slashes are not redirected (`redirect_slashes=False`). A path that differs only by its trailing slash is unknown and answers 404. The reason is in the code: under `/api`, a redirect is how an expired login will look to the client, so the server itself never sends one there.
 - The OAuth2 redirect helper page FastAPI would add at `/docs/oauth2-redirect` is switched off, because it would sit outside `/api` and nothing signs in through the interactive page.
 
-When the environment variable `RPG_TRACKER_CLIENT_DIR` names the client's build (`client/build`), the factory installs `ClientFiles` (`client_files.py`) as the router's default application, so it answers only requests that matched no route:
+When the environment variable `RPG_TRACKER_CLIENT_DIR` names the client's build (`client/build`), the factory serves it with FastAPI's `app.frontend()`, whose routes come after every path operation:
 
 - a file the build holds is served as it is;
-- any other GET or HEAD whose `Accept` names HTML gets the fallback page, `200.html`, with status 200, so the client's router takes over a deep link;
-- anything else is a 404, so a script or stylesheet missing after an update is never answered with the page;
-- a path under `/api` goes to the router's own 404, even for a browser, and a wrong method on an API route still gets the router's 405;
-- files under `_app/immutable/`, whose names change with their content, carry `Cache-Control: public, max-age=31536000, immutable`; every other file, the fallback page included, carries `no-cache`, so a phone revalidates it and sees a new build on its next visit.
+- any other GET or HEAD whose `Accept` names HTML gets the fallback page, `index.html`, with status 200, so the client's router takes over a deep link;
+- anything else is a 404, so a script or stylesheet missing after an update is never answered with the page, and the API client's request for an unknown `/api` path still gets the JSON 404;
+- a wrong method on an API route still gets the router's 405.
 
-A missing build directory, or one without `200.html`, stops the server from starting. Unset, the server answers only `/api`, as the tests and `make serve-api` run it. Why the server does not use FastAPI's `app.frontend()`, and the sources for each rule, are in the reference [A SvelteKit single-page build served by a Python server](reference/sveltekit-spa-served-by-python.md).
+A browser navigation to an unknown `/api` path gets the page too; only an address typed into a browser does that. The middleware `ClientCacheControl` (`client_files.py`) adds `Cache-Control` to each 200 or 304 outside `/api`: `public, max-age=31536000, immutable` under `_app/immutable/`, whose names change with their content, and `no-cache` for every other file, the fallback page included, so a phone revalidates it and sees a new build on its next visit.
+
+A missing build directory, or one without `index.html`, stops the server from starting (`check_dir=True`). Unset, the server answers only `/api`, as the tests and `make serve-api` run it. The sources for each rule, and why the fallback is named `index.html` against SvelteKit's advice, are in the reference [A SvelteKit single-page build served by a Python server](reference/sveltekit-spa-served-by-python.md).
 
 The server keeps no state between requests, and does no I/O beyond answering HTTP and reading the client's build.
 
@@ -61,7 +62,7 @@ The server keeps no state between requests, and does no I/O beyond answering HTT
 `client/` is a SvelteKit project with `@sveltejs/adapter-static`. It is a single-page application:
 
 - `src/routes/+layout.ts` sets `ssr = false`, so every page is rendered in the browser.
-- The build (`npm run build`, output in `client/build/`) is static files plus a fallback page, `200.html`, which a server answers to a browser's navigation to any path the build does not know, so the client's router can take over (the server does this when it serves the build; see Server). `make build-client` fails if the fallback page is missing.
+- The build (`npm run build`, output in `client/build/`) is static files plus a fallback page, `index.html`, which a server answers to a browser's navigation to any path the build does not know, so the client's router can take over (the server does this when it serves the build; see Server). `make build-client` fails if the fallback page is missing. The name `index.html` is what FastAPI's `app.frontend()` takes; SvelteKit advises against it only for a build with a prerendered home page, and this one prerenders nothing.
 
 What it holds:
 
