@@ -7,15 +7,6 @@ description: >
 title: "Private contact request"
 labels: ["contact"]
 body:
-  - type: dropdown
-    id: about
-    attributes:
-      label: About
-      options:
-        - A security finding (see SECURITY.md)
-        - A conduct matter (see CODE_OF_CONDUCT.md)
-    validations:
-      required: true
   - type: checkboxes
     id: nothing-public
     attributes:
