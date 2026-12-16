@@ -11,9 +11,9 @@ Before reporting, read `docs/design/threat-model.md`. It states what the
 project guards against and what it leaves to whoever runs it.
 
 Do not open a public issue, pull request or discussion for a suspected
-vulnerability. If the reporting form is unavailable, open an issue titled
-"Security contact request" that says nothing about the finding itself, and a
-maintainer replies with a private channel.
+vulnerability. If the reporting form is unavailable, open an issue with the
+"Private contact request" form; it says nothing about the finding itself,
+and a maintainer replies with a private channel.
 
 Include what you can of:
 
