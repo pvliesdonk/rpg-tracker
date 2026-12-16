@@ -10,8 +10,9 @@
 # concerns. Claude's comment on the pull request opens with a verdict, `Ready
 # to merge`, `Waiting for CI` or `Actions required`, and lists nits apart:
 # the Verdict section of REVIEW.md says what each means. The review waits up
-# to 30 minutes for CI on the head commit to finish, and runs no gate: it infers what it can from CI's
-# result and runs at most part of the test suite. Apart from its trigger and
+# to 30 minutes for CI on the head commit to finish, and runs no gate: it
+# infers what it can from CI's result and runs at most part of the test
+# suite. Apart from its trigger and
 # its tools, this job is a close copy of claude.yml's.
 #
 # A pull request that changes this file gets no review from it: the action
@@ -107,8 +108,8 @@ jobs:
         run: |
           for _ in $(seq 90); do
             # A failed call counts as "not finished yet", not as a failed review.
-            runs="$(gh run list --repo "$REPO" --workflow CI --commit "$SHA" --json status || echo '[]')"
-            if [ "$(jq 'length > 0 and all(.status == "completed")' <<<"$runs")" = true ]; then
+            runs="$(gh run list --repo "$REPO" --workflow CI --commit "$SHA" --json status,conclusion || echo '[]')"
+            if [ "$(jq 'map(select(.conclusion != "cancelled")) | length > 0 and all(.status == "completed")' <<<"$runs")" = true ]; then
               exit 0
             fi
             sleep 20
