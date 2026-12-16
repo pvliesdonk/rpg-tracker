@@ -41,9 +41,9 @@ What the OpenSSF Best Practices badge asks of a project at its three
 levels, passing, silver and gold, with each criterion's text quoted from the
 criteria pages, and the rules by which a project meets a level. It leaves out
 the details and rationale the pages show on request, the badge application
-itself, and the OSPS Baseline levels the site also lists. The criteria map
-that #34 adds to `docs/contribute/` will say which of these criteria this
-project meets and where; the foundation design's section 8 decides which it
+itself, and the OSPS Baseline levels the site also lists. The
+[criteria map](../../contribute/openssf-criteria-map.md) says which of these
+criteria this project meets and where; the foundation design's section 8 decides which it
 aims for.
 
 ## Scope
@@ -55,7 +55,7 @@ aims for.
   (`?details=true&rationale=true` on each criteria page); how the badge
   application fills answers in automatically; the OSPS Baseline levels 1 to
   3 shown on the all-levels page.
-- Depended on by: the criteria map that #34 adds to `docs/contribute/`;
+- Depended on by: the [criteria map](../../contribute/openssf-criteria-map.md);
   `docs/superpowers/specs/2026-12-13-repo-foundation-design.md` § 8.
 - Size: about 48 KB, above the skill's practice of around 25 KB, which
   names no exception; keeping the page whole is a judgement, stated here.
