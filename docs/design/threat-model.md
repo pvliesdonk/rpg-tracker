@@ -86,11 +86,21 @@ leave the notebook less safe, not more.
   with one maintainer. `CONTRIBUTING.md` recommends it.
 - **The server speaks HTTP, not TLS.** TLS ends at the reverse proxy the
   operator already runs for the login (trust boundary 2), and the server's
-  port is not published past it (T10). A TLS stack inside the app would
-  mean certificates generated, renewed and configured by a one-person
-  project, more likely to be weak or expired than a maintained proxy's.
-  What remains is the hop between the proxy and the server, on the
-  operator's own machine or network.
+  port is not published past it (T10). This is the deployment FastAPI's
+  own documentation describes as common practice: a TLS termination proxy
+  handles HTTPS and passes plain HTTP to the application
+  ([FastAPI, About HTTPS](https://fastapi.tiangolo.com/deployment/https/),
+  read 16 December 2026). A TLS stack inside the app would mean
+  certificates generated, renewed and configured by a one-person project,
+  more likely to be weak or expired than a maintained proxy's. What remains
+  is the hop between the proxy and the server, on the operator's own
+  machine or container network. The examples and the default installation
+  put a TLS-terminating proxy in front (T10, #20); the server itself does
+  not. OpenSSF's gold criterion `crypto_used_network` requires secure
+  protocols for all of the software's network communications, with no
+  exception for that hop, so it rules out this deployment; the project
+  does not meet it, and accepts that gold is out of reach until the
+  criterion allows for a terminating proxy.
 
 ## Not yet done
 

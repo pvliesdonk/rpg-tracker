@@ -14,7 +14,8 @@ decides, how, and what changes when a second maintainer joins.
   (`docs/design/roadmap.md`), triages issues, reviews and merges pull
   requests, handles security reports (`SECURITY.md`) and enforces the code
   of conduct (`CODE_OF_CONDUCT.md`). The maintainer is a security
-  professional, certified CISSP-ISSAP, CISM and CSSLP, and designs the
+  professional, certified CISSP, ISSAP, CISM and
+  CSSLP, and designs the
   project's security (`docs/design/threat-model.md`).
 - **Contributor**: anyone who files an issue or opens a pull request, under
   `CONTRIBUTING.md`.
