@@ -167,6 +167,26 @@ SECRETS_RANGE ?= $(shell git rev-parse --verify -q origin/main >/dev/null && ech
 # gitleaks v8.30.1, pinned by digest.
 GITLEAKS_IMAGE := ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
 
+.PHONY: image image-check
+# What image-check runs inside the container: the API answers, and a
+# navigation to / gets the page.
+export IMAGE_CHECK := import urllib.request as r; \
+print(r.urlopen("http://127.0.0.1:8000/api/version").read().decode()); \
+page = r.urlopen(r.Request("http://127.0.0.1:8000/", headers={"Accept": "text/html"})).read(); \
+assert b"<html" in page, "No page at /"
+
+image: ## Build the image that serves the API and the client's build (needs Docker; not published)
+	docker build -t rpg-tracker:local .
+image-check: ## Start the compose example, check that it serves the page and the API, and stop it (needs Docker)
+	@# compose waits for the image's health check. The example publishes no
+	@# port, so the page is asked for from inside the container, as a
+	@# browser navigation: it must come back as the client's fallback page.
+	docker compose up --build --detach --wait
+	@status=0; \
+	docker compose exec -T notebook python -c "$$IMAGE_CHECK" || status=1; \
+	docker compose down; \
+	exit $$status
+
 .PHONY: secrets
 secrets: ## Scan the commits in SECRETS_RANGE for secrets (needs Docker)
 	@# The repository is mounted at its own path, read-only, and so is its

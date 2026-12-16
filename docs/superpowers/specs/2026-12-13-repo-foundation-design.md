@@ -229,7 +229,9 @@ Each is a research task done with `researching-references`, and each replaces a 
 
 ### On every pull request
 
-Lint and format, both sides; type checks, both sides; tests with coverage, both sides; browser tests; the contract check; the boundary check; the generated API tests; SonarQube; dependency audit, both ecosystems; secret scan; CodeQL; licence-header check; sign-off check; pull-request title; image build (built, not published).
+Lint and format, both sides; type checks, both sides; tests with coverage, both sides; browser tests; the contract check; the boundary check; the generated API tests; SonarQube; dependency audit, both ecosystems; secret scan; CodeQL; licence-header check; sign-off check; pull-request title.
+
+**[owner]** 16 December 2026: the image build left this list. A build that is never published checks a stand-in for whatever is deployed, and its base-image pulls depend on a Docker Hub credential the project does not control (`docs/design/reference/container-image-ci.md`). How the image is built, checked and delivered is decided with the "Running at home" milestone (#2); Foundation keeps the Dockerfile, the compose example and `make image-check` as a local check.
 
 One job named `CI Success` depends on all of them and is the only check the branch rules require **[designer's call]**, as in the siblings, so adding a gate never means editing the rules.
 

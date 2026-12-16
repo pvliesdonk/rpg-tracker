@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+# SPDX-License-Identifier: MIT
+
+# Only what the Dockerfile copies reaches the build, so a local build output,
+# environment or secret never does.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!LICENSE
+!src/
+!client/
+client/node_modules/
+client/build/
+client/.svelte-kit/
+client/coverage/
+client/src/lib/paraglide/
+client/project.inlang/cache/
+client/test-results/
+client/playwright-report/
+**/__pycache__/
