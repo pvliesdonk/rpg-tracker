@@ -25,9 +25,9 @@ frontmatter of every page and of this bundle.
   the [criteria map](../../contribute/openssf-criteria-map.md).
 - [Pull request size and review effectiveness](pull-request-size.md): what
   review studies, practice guides and coding-agent benchmarks say about
-  the size of a change, and the evidence for the limits in `AGENTS.md`,
-  "PR Discipline". Read it before changing those limits or the sizing step
-  of the `authoring-issues-prs` skill.
+  the size of a change, and the evidence for the limits in the
+  `authoring-issues-prs` skill, "Size the change before coding". Read it
+  before changing those limits.
 - [SonarQube Cloud analysis from CI](sonarqube-cloud-ci-analysis.md): the
   coverage formats for Python and TypeScript, pull-request analysis, and how
   a failed quality gate fails the job. Read it before changing the `sonar`
