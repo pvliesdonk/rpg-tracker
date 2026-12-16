@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+# SPDX-License-Identifier: MIT
+
 name: Feature request
 description: >
   Suggest a new feature or enhancement. Describe the problem, not a

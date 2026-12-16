@@ -1,0 +1,55 @@
+# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+# SPDX-License-Identifier: MIT
+
+# Copyright and licence for the files that cannot carry the header in a
+# comment (REUSE Specification 3.3; docs/design/reference/reuse.md). Every
+# other file carries the two header lines itself (AGENTS.md, Conventions).
+#
+# Keep each entry narrow: an explicit path, or one glob for one file type. A
+# catch-all would let a new file without its header pass `reuse lint`. When
+# several tables match a file, the last one wins, so an exception follows the
+# rule it departs from.
+
+version = 1
+
+# Formats without comments: JSON, the lockfiles, the version pins.
+[[annotations]]
+path = [
+  ".claude/settings.json",
+  ".github/repository-settings.json",
+  ".github/rulesets/protect-main.json",
+  ".python-version",
+  "uv.lock",
+  "client/.node-version",
+  "client/messages/en.json",
+  "client/package-lock.json",
+  "client/package.json",
+  "client/project.inlang/settings.json",
+]
+SPDX-FileCopyrightText = "2026 Peter van Liesdonk"
+SPDX-License-Identifier = "MIT"
+
+# Markdown: skills and reference pages must open with their frontmatter, and
+# several pages quote the header tags as prose, which REUSE would otherwise
+# read as the page's own licensing. `override` makes this table the only
+# source for every Markdown file.
+[[annotations]]
+path = "**/*.md"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Peter van Liesdonk"
+SPDX-License-Identifier = "MIT"
+
+# The Contributor Covenant 3.0, under its own licence (its Attribution section).
+[[annotations]]
+path = "CODE_OF_CONDUCT.md"
+precedence = "override"
+SPDX-FileCopyrightText = "Organization for Ethical Source"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# Installed by the test-practice plugin (pvliesdonk/claude-plugins, MIT) and
+# replaced when the plugin updates it, so it is not edited here; Ruff skips
+# tests/support for the same reason.
+[[annotations]]
+path = "tests/support/size_guard.py"
+SPDX-FileCopyrightText = "2026 Peter van Liesdonk"
+SPDX-License-Identifier = "MIT"

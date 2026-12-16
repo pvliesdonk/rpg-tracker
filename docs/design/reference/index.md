@@ -49,3 +49,9 @@ frontmatter of every page and of this bundle.
   how an update merges itself through GitHub, how long a release is held,
   how a regex manager finds a version, and who authors the hosted app's
   commits. Read it before changing `renovate.json5`.
+- [REUSE, the specification and the tool that check each file's copyright and licence](reuse.md):
+  which files must carry licensing information, how `REUSE.toml` and
+  comment headers give it, what `reuse lint` checks and what it does not,
+  and how it fits this repository's languages, files without comments and
+  generated files. Read it before changing `REUSE.toml`, `LICENSES/`, or
+  the header convention in `AGENTS.md`.

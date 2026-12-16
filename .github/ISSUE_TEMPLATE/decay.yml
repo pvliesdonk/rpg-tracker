@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+# SPDX-License-Identifier: MIT
+
 name: Decay / structural debt
 description: >
   An observation of structural decay worth refactoring later, not a bug or
