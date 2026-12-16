@@ -42,9 +42,9 @@ def _sections(text: str, marker: str) -> dict[str, str]:
 @pytest.mark.parametrize("level", LEVELS)
 def test_the_map_has_one_row_per_criterion_of_the_level(level: str) -> None:
     reference = _sections(REFERENCE.read_text(encoding="utf-8"), "### ")[level]
-    expected = re.findall(r"^- `([a-z0-9_]+)`:", reference, flags=re.MULTILINE)
+    expected = re.findall(r"^- `([A-Za-z0-9_]+)`:", reference, flags=re.MULTILINE)
     rows = re.findall(
-        r"^\| `([a-z0-9_]+)` \|",
+        r"^\| `([A-Za-z0-9_]+)` \|",
         _sections(MAP.read_text(encoding="utf-8"), "## ")[level],
         flags=re.MULTILINE,
     )
@@ -56,7 +56,7 @@ def test_the_map_has_one_row_per_criterion_of_the_level(level: str) -> None:
 @pytest.mark.medium
 def test_every_row_gives_a_known_verdict() -> None:
     verdicts = re.findall(
-        r"^\| `[a-z0-9_]+` \| [A-Z ]+ \| ([^|]+?) \|",
+        r"^\| `[A-Za-z0-9_]+` \| [A-Z ]+ \| ([^|]+?) \|",
         MAP.read_text(encoding="utf-8"),
         flags=re.MULTILINE,
     )
