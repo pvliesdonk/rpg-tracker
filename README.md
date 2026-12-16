@@ -38,7 +38,7 @@ make serve-client   # in another
 
 ## Feedback and contributing
 
-Bug reports and ideas are welcome as [issues](https://github.com/pvliesdonk/rpg-tracker/issues). A contribution guide and a security policy are being written ([#34](https://github.com/pvliesdonk/rpg-tracker/issues/34)).
+Bug reports and ideas are welcome as [issues](https://github.com/pvliesdonk/rpg-tracker/issues). Before contributing, read [`CONTRIBUTING.md`](CONTRIBUTING.md); everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md), and [`GOVERNANCE.md`](GOVERNANCE.md) says who decides. Report a vulnerability privately, as [`SECURITY.md`](SECURITY.md) says, never in a public issue.
 
 ## Licence
 
