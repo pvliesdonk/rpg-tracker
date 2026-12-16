@@ -106,7 +106,8 @@ jobs:
           SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           for _ in $(seq 90); do
-            runs="$(gh run list --repo "$REPO" --workflow CI --commit "$SHA" --json status)"
+            # A failed call counts as "not finished yet", not as a failed review.
+            runs="$(gh run list --repo "$REPO" --workflow CI --commit "$SHA" --json status || echo '[]')"
             if [ "$(jq 'length > 0 and all(.status == "completed")' <<<"$runs")" = true ]; then
               exit 0
             fi
