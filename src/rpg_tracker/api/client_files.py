@@ -9,7 +9,8 @@ Which header each file needs, and why, is in
 
 from typing import TYPE_CHECKING, Final
 
-from starlette.datastructures import Headers, MutableHeaders
+from starlette.datastructures import MutableHeaders
+from starlette.status import HTTP_200_OK, HTTP_304_NOT_MODIFIED
 
 if TYPE_CHECKING:
     from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -25,60 +26,29 @@ REVALIDATE = "no-cache"
 
 _IMMUTABLE_DIR = "_app/immutable/"
 _API_PREFIX = "/api"
-_CACHEABLE_STATUSES = frozenset({200, 304})
-_HTML_TYPES = frozenset({"text/html", "application/xhtml+xml"})
+_PAGE_TYPE = "text/html"
 
 
-def cache_control(path: str, accept: str) -> str:
-    """Choose the Cache-Control value for an answer from the client's build.
+def cache_control(path: str, content_type: str) -> str:
+    """Choose the Cache-Control value for a file the client's build answers with.
 
     Args:
         path: The request's path inside the build, without a leading slash.
-        accept: The request's Accept header, or an empty string.
+        content_type: The answer's Content-Type, or an empty string.
 
     Returns:
         ``CACHE_FOREVER`` under ``_app/immutable/``, where every name carries
-        a hash of the content, unless the request is a navigation:
-        ``app.frontend()`` answers a navigation to a missing file with the
-        fallback page, which must never be kept under a chunk's name.
-        ``REVALIDATE`` for anything else, the fallback page included, so
-        that a phone sees a new build on its next visit.
+        a hash of the content, when the answer names a type other than a
+        page: ``app.frontend()`` answers a navigation to a missing file with
+        the fallback page, which must never be kept under a chunk's name.
+        ``REVALIDATE`` for anything else, the fallback page and an answer
+        without a type included, so that a phone sees a new build on its next
+        visit.
     """
-    if path.startswith(_IMMUTABLE_DIR) and not accepts_html(accept):
+    is_file = bool(content_type) and not content_type.lower().startswith(_PAGE_TYPE)
+    if path.startswith(_IMMUTABLE_DIR) and is_file:
         return CACHE_FOREVER
     return REVALIDATE
-
-
-def accepts_html(accept: str) -> bool:
-    """Tell whether an Accept header names HTML, as a browser's navigation does.
-
-    The same rule by which ``app.frontend()`` decides whether a request for a
-    missing file gets the fallback page.
-
-    Args:
-        accept: The request's Accept header, or an empty string.
-
-    Returns:
-        True when the header lists ``text/html`` or ``application/xhtml+xml``
-        with a quality other than zero.
-    """
-    for item in accept.split(","):
-        media_type, _, parameters = item.partition(";")
-        if media_type.strip().lower() in _HTML_TYPES and not _refused(parameters):
-            return True
-    return False
-
-
-def _refused(parameters: str) -> bool:
-    """Tell whether a media range's parameters give it a quality of zero."""
-    for parameter in parameters.split(";"):
-        name, _, value = parameter.partition("=")
-        if name.strip().lower() == "q":
-            try:
-                return float(value) == 0
-            except ValueError:
-                return False
-    return False
 
 
 def _is_api_path(path: str) -> bool:
@@ -89,11 +59,13 @@ def _is_api_path(path: str) -> bool:
 class ClientCacheControl:
     """Adds Cache-Control and ``Vary: Accept`` to the answers outside /api.
 
-    Outside /api, only the client's build answers, so every 200 or 304 there
-    is one of its files or its fallback page, and gets Cache-Control. Which
-    of a file, the page or a 404 comes back depends on the request's Accept,
-    so every answer there varies with it, errors included. Answers under
-    /api are passed on unchanged.
+    Outside /api, only the client's build answers, so every 200 there is one
+    of its files or its fallback page, and gets Cache-Control chosen from
+    what it is. A 304 must repeat Cache-Control too, but carries no
+    Content-Type to choose by, so it gets ``REVALIDATE``: a 304 under a
+    chunk's name may stand for the page. Which of a file, the page or a 404
+    comes back depends on the request's Accept, so every answer there varies
+    with it, errors included. Answers under /api are passed on unchanged.
     """
 
     def __init__(self, app: ASGIApp) -> None:
@@ -115,15 +87,17 @@ class ClientCacheControl:
         if scope["type"] != "http" or _is_api_path(scope["path"]):
             await self.app(scope, receive, send)
             return
-        accept = Headers(scope=scope).get("accept", "")
-        value = cache_control(scope["path"].lstrip("/"), accept)
+        path = scope["path"].lstrip("/")
 
         async def send_with_header(message: Message) -> None:
             if message["type"] == "http.response.start":
                 headers = MutableHeaders(scope=message)
                 headers.add_vary_header("Accept")
-                if message["status"] in _CACHEABLE_STATUSES:
-                    headers["cache-control"] = value
+                if message["status"] == HTTP_200_OK:
+                    content_type = headers.get("content-type", "")
+                    headers["cache-control"] = cache_control(path, content_type)
+                elif message["status"] == HTTP_304_NOT_MODIFIED:
+                    headers["cache-control"] = REVALIDATE
             await send(message)
 
         await self.app(scope, receive, send_with_header)

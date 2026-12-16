@@ -1,5 +1,15 @@
 # Reference research log
 
+## 2026-12-17
+
+- Revised [A SvelteKit single-page build served by a Python server](sveltekit-spa-served-by-python.md):
+  the cache rule now reads the answer's `Content-Type`, not the request's
+  `Accept`, after the earlier copy of FastAPI's navigation test was found
+  to differ from it on a quoted quality. Read RFC 9110 section 15.4.5 and
+  RFC 9111 sections 3.2 and 4.3.4 on what a 304 carries and what a cache
+  keeps, which is why every 304 now gets `no-cache`. Re-observed with
+  `curl`.
+
 ## 2026-12-16
 
 - Extended [claude-code-action](claude-code-action.md) with the action's
@@ -8,7 +18,7 @@
   `git-config.ts`, `create-prompt/index.ts` and `git-commit.sh` at the
   pinned commit. No commit by the action exists on this repository yet.
 - New: [A SvelteKit single-page build served by a Python server](sveltekit-spa-served-by-python.md),
-  for #202, the third first reference page of the foundation design
+  for #20, the third first reference page of the foundation design
   (section 9). Read SvelteKit's single-page, adapter-static and
   configuration pages, FastAPI's frontend page, Starlette's static files
   page, RFC 9111 and RFC 8246, and the installed sources of SvelteKit

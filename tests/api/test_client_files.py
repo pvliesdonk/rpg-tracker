@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 import httpx2
 import pytest
-from starlette.responses import PlainTextResponse
+from starlette.responses import Response
 
 from rpg_tracker.api.app import CLIENT_DIR_VARIABLE, create_app
 from rpg_tracker.api.client_files import (
@@ -19,7 +19,6 @@ from rpg_tracker.api.client_files import (
     FALLBACK_PAGE,
     REVALIDATE,
     ClientCacheControl,
-    accepts_html,
     cache_control,
 )
 
@@ -36,52 +35,34 @@ SCRIPT = {"accept": "*/*"}
 
 PAGE = "<!doctype html><title>page</title>"
 CHUNK = "export {};"
+SCRIPT_TYPE = "text/javascript; charset=utf-8"
+PAGE_TYPE = "text/html; charset=utf-8"
 
 
 @pytest.mark.small
 @pytest.mark.parametrize(
-    ("path", "expected"),
+    ("path", "content_type", "expected"),
     [
-        ("_app/immutable/chunks/a1b2.js", CACHE_FOREVER),
+        ("_app/immutable/chunks/a1b2.js", SCRIPT_TYPE, CACHE_FOREVER),
         # Under _app/ but not immutable: SvelteKit fetches it to find a new build.
-        ("_app/version.json", REVALIDATE),
+        ("_app/version.json", "application/json", REVALIDATE),
+        # app.frontend() answers a navigation to a missing chunk with the page.
+        ("_app/immutable/chunks/future.js", PAGE_TYPE, REVALIDATE),
+        ("_app/immutable/chunks/future.js", "TEXT/HTML", REVALIDATE),
+        ("_app/immutable/chunks/a1b2.js", "", REVALIDATE),
     ],
-    ids=["hashed-asset", "version-file"],
+    ids=["hashed-asset", "version-file", "page-under-a-chunks-name", "page-in-capitals", "no-type"],
 )
-def test_only_hashed_assets_are_cached_forever(path: str, expected: str) -> None:
-    assert cache_control(path, SCRIPT["accept"]) == expected
+def test_only_hashed_files_are_cached_forever(path: str, content_type: str, expected: str) -> None:
+    assert cache_control(path, content_type) == expected
 
 
-@pytest.mark.small
-def test_a_navigation_is_never_cached_forever() -> None:
-    # app.frontend() answers a navigation to a missing file with the page,
-    # which must not be kept for a year under a chunk's name.
-    assert cache_control("_app/immutable/chunks/future.js", NAVIGATION["accept"]) == REVALIDATE
-
-
-@pytest.mark.small
-@pytest.mark.parametrize(
-    "accept",
-    [NAVIGATION["accept"], "application/xhtml+xml", "TEXT/HTML ; q=0.5", "text/html;q=zero"],
-    ids=["browser", "xhtml", "case-and-spaces", "bad-quality-is-ignored"],
-)
-def test_html_named_with_a_quality_above_zero_is_a_navigation(accept: str) -> None:
-    assert accepts_html(accept)
-
-
-@pytest.mark.small
-@pytest.mark.parametrize(
-    "accept", ["text/html;q=0", "*/*", ""], ids=["refused", "anything", "absent"]
-)
-def test_html_refused_or_not_named_is_not_a_navigation(accept: str) -> None:
-    assert not accepts_html(accept)
-
-
-def _answering(status: int) -> ClientCacheControl:
-    """The middleware around an application that answers every request with ``status``."""
+def _answering(status: int, media_type: str = SCRIPT_TYPE) -> ClientCacheControl:
+    """The middleware around an application that answers every request alike."""
 
     async def app(scope: Scope, receive: Receive, send: Send) -> None:
-        await PlainTextResponse("answer", status_code=status)(scope, receive, send)
+        response = Response("answer", status_code=status, media_type=media_type)
+        await response(scope, receive, send)
 
     return ClientCacheControl(app)
 
@@ -95,18 +76,24 @@ async def _get(app: ClientCacheControl, path: str, accept: str = "*/*") -> httpx
 
 @pytest.mark.small
 @pytest.mark.anyio
-@pytest.mark.parametrize("status", [200, 304], ids=["file", "not-modified"])
-async def test_a_file_of_the_build_gets_its_cache_control(status: int) -> None:
-    response = await _get(_answering(status), "/_app/immutable/chunks/a1b2.js")
+async def test_a_file_of_the_build_gets_its_cache_control() -> None:
+    response = await _get(_answering(200), "/_app/immutable/chunks/a1b2.js")
     assert response.headers["cache-control"] == CACHE_FOREVER
 
 
 @pytest.mark.small
 @pytest.mark.anyio
-async def test_a_navigation_to_a_chunks_name_is_revalidated() -> None:
-    response = await _get(
-        _answering(304), "/_app/immutable/chunks/future.js", accept=NAVIGATION["accept"]
-    )
+async def test_the_answers_type_decides_not_the_requests_accept() -> None:
+    # A page under a chunk's name, whatever Accept the request sent.
+    response = await _get(_answering(200, PAGE_TYPE), "/_app/immutable/chunks/future.js")
+    assert response.headers["cache-control"] == REVALIDATE
+
+
+@pytest.mark.small
+@pytest.mark.anyio
+async def test_a_not_modified_answer_is_revalidated() -> None:
+    # It has no Content-Type to decide by, and may stand for the page.
+    response = await _get(_answering(304), "/_app/immutable/chunks/a1b2.js")
     assert response.headers["cache-control"] == REVALIDATE
 
 
