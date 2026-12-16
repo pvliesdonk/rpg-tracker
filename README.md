@@ -17,6 +17,16 @@ Nothing is released, and there is no notebook to use yet. The repository holds t
 
 You need [uv](https://docs.astral.sh/uv/), `make`, and [Node.js](https://nodejs.org/) 26 with its npm; uv fetches the right Python.
 
+Working with Claude Code, `.claude/settings.json` enables the plugins the repository expects. Claude Code registers their marketplaces once you trust the folder; then install each plugin it enables once per clone, one command per plugin:
+
+```sh
+claude plugin install test-practice@pvliesdonk --scope project
+claude plugin install svelte@svelte --scope project
+claude plugin install pyright-lsp@claude-plugins-official --scope project
+```
+
+The Python language server plugin also needs `pyright-langserver` on your `PATH` (`npm install -g pyright`, or `uv tool install pyright`).
+
 ```sh
 make install   # install the locked dependencies of the server and the client
 make check     # lint, types, the boundary checks, tests, the coverage floors, the API contract, the client build, the reference pages and the Renovate settings

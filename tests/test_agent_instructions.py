@@ -17,10 +17,16 @@ silently defeat the guard). The one exception is a library's own skill:
 `.agents/skills/<name>` and `.claude/skills/<name>` into the package under
 `.venv/`. Those links are gitignored and name the local Python version, so
 the test compares their text instead of resolving them.
+
+`.claude/settings.json` enables the plugins the repository expects; each
+must come from a marketplace a fresh clone can find, declared there or added
+by Claude Code itself (docs/design/reference/claude-code-project-plugins.md).
 """
 
 from __future__ import annotations
 
+import json
+import re
 from pathlib import Path
 
 import pytest
@@ -30,6 +36,9 @@ pytestmark = pytest.mark.medium
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 AGENTS_LIMIT = 40_000
+# Claude Code adds this marketplace itself on first start
+# (docs/design/reference/claude-code-project-plugins.md).
+BUILT_IN_MARKETPLACES = frozenset({"claude-plugins-official"})
 STUB = (
     "@AGENTS.md\n\nProject instructions live in `AGENTS.md` (domain content between its "
     "`DOMAIN-START` / `DOMAIN-END` markers). This file is only the import; "
@@ -99,3 +108,17 @@ def test_other_claude_skills_only_constrained_when_symlinked() -> None:
             f"{entry} is a symlink but does not resolve inside .agents/skills/"
         )
         assert (entry / "SKILL.md").is_file(), f"{entry} does not resolve to a SKILL.md"
+
+
+def test_settings_name_each_plugin_marketplace() -> None:
+    settings = json.loads((REPO_ROOT / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    declared = BUILT_IN_MARKETPLACES | set(settings.get("extraKnownMarketplaces", {}))
+    plugins = settings.get("enabledPlugins", {})
+    assert plugins, ".claude/settings.json enables no plugin"
+    for plugin in plugins:
+        assert re.fullmatch(r"[^@]+@[^@]+", plugin), f"{plugin} is not in name@marketplace form"
+        _, _, marketplace = plugin.partition("@")
+        assert marketplace in declared, (
+            f"{plugin} comes from a marketplace .claude/settings.json does not declare; "
+            "add it to extraKnownMarketplaces so a fresh clone can install the plugin"
+        )
