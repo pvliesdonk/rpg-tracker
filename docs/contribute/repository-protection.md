@@ -46,6 +46,15 @@ The reasoning:
   are a proposal on #78 for the owner to confirm. Scorecard's alerts are
   practice checks, not findings in the code, and the rule does not require
   Scorecard.
+
+  A pull request is also held when CodeQL has no analysis for it: a run
+  cancelled by a newer push is replaced by that push's run, so wait for it;
+  a run that failed is re-run from the Actions tab. Whether a pull request
+  from a fork gets its analysis uploaded is not yet known. An alert that is
+  wrong is dismissed in code scanning with its reason; one that is right is
+  fixed. If an alert already open on `main` turns out to hold every pull
+  request, the owner merges the fix with the pull-request bypass (#93),
+  which is what that bypass is kept for.
 - **`CI Success` must come from the GitHub Actions app** (`integration_id`
   15368, `gh api /apps/github-actions`). Unpinned, a required check is
   satisfied by a commit status or check run of that name from anyone allowed
