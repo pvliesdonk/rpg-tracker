@@ -55,3 +55,7 @@ frontmatter of every page and of this bundle.
   and how it fits this repository's languages, files without comments and
   generated files. Read it before changing `REUSE.toml`, `LICENSES/`, or
   the header convention in `AGENTS.md`.
+- [GitHub repository rulesets, as the protection files use them](github-rulesets.md):
+  what each bypass mode lets an actor do, and how to read the bypass the
+  calling account holds. Read it before changing `.github/rulesets/` or
+  `scripts/check_protection.py`.

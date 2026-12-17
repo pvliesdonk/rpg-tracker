@@ -35,7 +35,17 @@ The reasoning:
 Ruleset bypass lists name roles, teams, apps, or deploy keys, not user
 accounts. The shipped entry grants bypass to the **repository admin role**
 (`actor_id` 5, the one actor a checked-in file can name without knowing an
-account), with `bypass_mode: always`.
+account), with `bypass_mode: pull_request`: an admin can bypass the rules
+only on a pull request, never on a direct push
+([reference](../design/reference/github-rulesets.md)).
+
+So a direct push to `main` is refused for the owner as for everyone else,
+and every change reaches `main` through a pull request. The owner keeps one
+deliberate override: merging a pull request whose `CI Success` has not
+passed, for when a broken check blocks its own fix. The owner chose this
+over `always`, which also let an admin push straight to `main`, on #93
+(17 December 2026). The rulesets stay editable by an admin either way, so
+neither choice can lock the owner out.
 
 Everyone below admin, including outside collaborators, write-role
 contributors, and any workflow using the default `GITHUB_TOKEN`, goes
