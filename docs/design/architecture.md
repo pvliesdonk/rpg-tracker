@@ -90,9 +90,10 @@ Both sides are built and checked from the repository root with `make` (`make hel
 | Tests | pytest with size marks and the size guard | Vitest with size tags, the small-test guard and the warnings check; component tests in jsdom |
 | Coverage floors | 90 % statements, 80 % branches, 90 % of changed lines | the same |
 | References | `make references` checks the reference pages in `docs/design/reference/` | |
+| Licences | `make licences` (`reuse lint`, REUSE Specification 3.3) checks that every tracked file states its copyright and licence, in a header or through `REUSE.toml` | the same job |
 | SonarQube | SonarQube Cloud analyses both sides with their coverage reports, in CI only; the job fails when the quality gate does | the same job |
 
-CI (`.github/workflows/ci.yml`) runs one job per gate and side on every pull request and on `main`, plus `references` and `sonar`, which cover both sides; the job `CI Success` passes only when all of them did.
+CI (`.github/workflows/ci.yml`) runs one job per gate and side on every pull request and on `main`, plus `references`, `licences` and `sonar`, which cover both sides; the job `CI Success` passes only when all of them did.
 
 ## Image
 

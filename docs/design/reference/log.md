@@ -12,6 +12,13 @@
 
 ## 2026-12-16
 
+- Added [REUSE, the specification and the tool that check each file's copyright and licence](reuse.md)
+  for the licence-header check (#26), which the foundation design left at
+  "check first: whether the REUSE tool fits both languages and generated
+  files". Read the REUSE Specification 3.3, its FAQ, and the reuse-tool
+  README and changelog. Observed `reuse lint` 6.3.0 on this repository
+  before and after the change, with a header-less probe file and after
+  regenerating the client's build and API types.
 - Added [Building, checking and publishing the server's container image](container-image-ci.md)
   after the CI image job of #204 failed at Docker Hub's token endpoint with
   the hosted runners' own credential. Five questions researched in parallel
