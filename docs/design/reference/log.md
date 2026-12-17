@@ -2,6 +2,11 @@
 
 ## 2026-12-17
 
+- Added [GitHub repository rulesets, as the protection files use them](github-rulesets.md)
+  for the owner's bypass (#93): the bypass modes from GitHub's REST
+  reference and its guide to creating rulesets, and the live bypass read
+  with `current_user_can_bypass`. The other protection issues of the
+  Foundation stack extend it.
 - Revised [A SvelteKit single-page build served by a Python server](sveltekit-spa-served-by-python.md):
   the cache rule now reads the answer's `Content-Type`, not the request's
   `Accept`, after the earlier copy of FastAPI's navigation test was found
