@@ -1,0 +1,40 @@
+---
+type: Reference
+title: GitHub squash merges and the sign-off line
+description: Whether the commit a squash merge writes on main carries the pull request's sign-offs.
+subject_version: "GitHub.com pull request merges, as of 2026-12-17"
+valid_for: "GitHub.com squash merges; re-check when GitHub changes its squash message options"
+generated:
+  by: process:researching-references
+  at: 2026-12-17T21:30:00+01:00
+stale_after: 2027-06-17T21:30:00+01:00
+verified:
+  - by: process:researching-references
+    at: 2026-12-17T21:40:00+01:00
+status: stable
+sources:
+  - id: merges
+    title: About pull request merges
+    resource: https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/incorporating-changes-from-a-pull-request/about-pull-request-merges
+    accessed: 2026-12-17
+  - id: squashing
+    title: Configuring commit squashing for pull requests
+    resource: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/configuring-commit-squashing-for-pull-requests
+    accessed: 2026-12-17
+---
+
+# GitHub squash merges and the sign-off line
+
+The project needs every commit on `main` to be signed off (#213). Pull requests are squash-merged, so the commit on `main` is a new one that GitHub writes. `scripts/check_sign_off.py` checks the pull request's commits; this page records why that is enough: the squash commit carries their sign-offs.
+
+## Scope
+
+- Covers: the sign-off lines of a squash commit, with the message set to the pull request's title and body (`squash_merge_commit_message: PR_BODY` in `.github/repository-settings.json`).
+- Depended on by: `scripts/check_sign_off.py` (its module docstring); `.github/workflows/ci.yml`, the `sign-off` job, which runs on pull requests only.
+- Not pinned: no test can squash-merge. A squash commit on `main` without a `Signed-off-by` line would show the claim broken.
+
+## Claims
+
+- A squash merge writes one new commit on the base branch, with a message GitHub builds from the repository's settings. [source: merges] [source: squashing] The documentation does not say what happens to the commits' sign-off lines. [source: merges] [source: squashing]
+- The squash commit carries the sign-offs of the pull request's commits, after the body. They are copied from the commits, not added for whoever merges. [observed: #122, merged by the owner; its one commit was signed off by Renovate Bot, and its squash commit c38c125 carries that sign-off and none of the owner's. Also f899419 (#221) and 7f88729 (#217)]
+- A pull request whose commits carry no sign-off gets a squash commit with none. [observed: 8663ed9 (#209) and 1fb8b07 (#210), made before sign-off was required]

@@ -59,6 +59,10 @@ frontmatter of every page and of this bundle.
   what each bypass mode lets an actor do, and how to read the bypass the
   calling account holds. Read it before changing `.github/rulesets/` or
   `scripts/check_protection.py`.
+- [GitHub squash merges and the sign-off line](github-squash-sign-off.md):
+  why the sign-off check reads a pull request's own commits: a squash
+  commit on `main` carries their sign-offs. Read it before
+  changing the squash message setting or the check.
 - [GitHub Actions deployment environments, as the protection workflow uses them](github-environments.md):
   which jobs read an environment's secrets, and how a deployment branch
   policy keeps the admin token on `main`. Read it before changing how

@@ -2,6 +2,9 @@
 
 ## 2026-12-17
 
+- Added [GitHub squash merges and the sign-off line](github-squash-sign-off.md)
+  for the sign-off check (#213), from GitHub's pages on merges, squashing
+  and the sign-off policy, and from squash commits already on `main`.
 - Recorded in [GitHub Actions deployment environments](github-environments.md)
   what the first `protection.yml` run after #94 showed: the environment is
   created without a branch policy, and the repository secret still answers.

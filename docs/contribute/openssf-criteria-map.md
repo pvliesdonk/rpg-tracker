@@ -50,9 +50,8 @@ not meet falls in four groups:
   description (#22), run-time assertions in the software, and a quick
   start for users. The notebook itself does not exist yet
   ([README](../../README.md), Status).
-- **Trade-offs:** sign-off and TLS inside the server, where common practice
-  would leave the project less safe (`docs/design/threat-model.md`,
-  Trade-offs).
+- **Trade-offs:** TLS inside the server, where common practice would leave
+  the project less safe (`docs/design/threat-model.md`, Trade-offs).
 
 ## Passing
 
@@ -132,7 +131,7 @@ not meet falls in four groups:
 |---|---|---|---|
 | `achieve_passing` | MUST | Not yet | Passing's release criteria wait for the First release milestone |
 | `contribution_requirements` | MUST | Met | `CONTRIBUTING.md`, What a contribution needs to be accepted |
-| `dco` | SHOULD | Trade-off | Recommended, not required (`CONTRIBUTING.md`): Renovate signs off, but with fixed text, so a required check would stop its automatic updates, the larger safety, if that text and its recorded author parted (#138); contributions are offered under the MIT licence |
+| `dco` | SHOULD | Met | Every commit of a pull request is signed off by its author, checked by the `Sign-off` job (`scripts/check_sign_off.py`, `CONTRIBUTING.md`); a bot's sign-off passes by its name whatever the address, so Renovate's fixed line cannot stop its updates (#138, #213) |
 | `governance` | MUST | Met | `GOVERNANCE.md` |
 | `code_of_conduct` | MUST | Met | `CODE_OF_CONDUCT.md`, the Contributor Covenant 3.0 |
 | `roles_responsibilities` | MUST | Met | `GOVERNANCE.md`, Roles |

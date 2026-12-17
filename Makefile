@@ -158,6 +158,13 @@ licences: ## Check that every file states its copyright and licence (REUSE; REUS
 pr-title: ## Check that PR_TITLE is a Conventional Commit subject (CI runs it on pull requests)
 	uv run python -m scripts.check_pr_title "$$PR_TITLE"
 
+.PHONY: sign-off
+# The commits a sign-off check reads: by default, those on this branch and
+# not on main, as for the secret scan. CI passes the pull request's range.
+SIGN_OFF_RANGE ?= $(shell git rev-parse --verify -q origin/main >/dev/null && echo origin/main || echo main)..HEAD
+sign-off: ## Check that every commit in SIGN_OFF_RANGE is signed off by its author (CI runs it on pull requests)
+	uv run python -m scripts.check_sign_off "$(SIGN_OFF_RANGE)"
+
 .PHONY: audit audit-server audit-client
 audit: audit-server audit-client ## Look up the locked dependencies of both sides in vulnerability databases
 audit-server: ## Audit uv.lock (uv's audit command, a preview feature in this uv)
@@ -212,4 +219,4 @@ check-renovate: ## Validate Renovate's settings in renovate.json5
 	npx --yes --package renovate@$(RENOVATE_VERSION) -- renovate-config-validator --strict
 
 .PHONY: check
-check: lint types boundary coverage contract build-client references licences check-renovate ## Run every gate
+check: lint types boundary coverage contract build-client references licences check-renovate sign-off ## Run every gate
