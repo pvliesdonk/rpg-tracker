@@ -34,9 +34,9 @@ _RECORD = "\x1e"
 _FORMAT = f"--format=%H{_FIELD}%an{_FIELD}%ae{_FIELD}%B{_RECORD}"
 
 # A sign-off line. The key is matched without regard to case, as the DCO app
-# does; the name and the address are what git writes.
+# does; the name and the address are what git writes, on the same line.
 _SIGN_OFF = re.compile(
-    r"^signed-off-by:\s*(?P<name>.*?)\s*<(?P<address>[^<>]*)>\s*$",
+    r"^signed-off-by:[ \t]*(?P<name>.*?)[ \t]*<(?P<address>[^<>]*)>[ \t]*$",
     re.IGNORECASE | re.MULTILINE,
 )
 
@@ -98,7 +98,11 @@ def main(argv: Sequence[str], read: Callable[[str], list[Commit]] = read_commits
     if len(argv) != 1:
         sys.stderr.write("usage: python -m scripts.check_sign_off RANGE\n")
         return 2
-    commits = read(argv[0])
+    try:
+        commits = read(argv[0])
+    except subprocess.CalledProcessError as error:
+        sys.stderr.write(f"git could not list the commits of {argv[0]}:\n{error.stderr}")
+        return 2
     problems = [p for p in map(check_commit, commits) if p is not None]
     if not problems:
         sys.stdout.write(f"Every commit is signed off by its author ({len(commits)} checked).\n")

@@ -111,6 +111,23 @@ def test_main_passes_when_every_commit_is_signed_off(capsys: pytest.CaptureFixtu
 
 
 @pytest.mark.small
+def test_a_sign_off_must_name_its_signer_on_one_line() -> None:
+    message = "fix: round down\n\nSigned-off-by:\n<ada@example.org>\n"
+
+    assert check_commit(_commit(PERSON, message)) is not None
+
+
+@pytest.mark.small
+def test_main_reports_a_range_git_cannot_read(capsys: pytest.CaptureFixture[str]) -> None:
+    def unreadable(commit_range: str) -> list[Commit]:
+        raise subprocess.CalledProcessError(128, ["git", "log", commit_range], stderr="bad range\n")
+
+    assert main(["nowhere..HEAD"], read=unreadable) == 2
+    err = capsys.readouterr().err
+    assert err == "git could not list the commits of nowhere..HEAD:\nbad range\n"
+
+
+@pytest.mark.small
 def test_main_wants_exactly_one_range() -> None:
     assert main([], read=lambda _: []) == 2
 
