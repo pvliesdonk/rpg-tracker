@@ -228,6 +228,28 @@ def test_every_required_check_is_the_name_of_a_job_in_ci() -> None:
     assert set(required) <= job_names
 
 
+# The GitHub Actions app (`gh api /apps/github-actions`), which reports CI's jobs.
+GITHUB_ACTIONS_APP_ID = 15368
+
+
+@pytest.mark.medium
+def test_every_required_check_must_come_from_github_actions() -> None:
+    # Unpinned, a required check is satisfied by a status of that name from
+    # anyone who may post one, such as the Renovate app (#117). This holds the
+    # files to the pin; check_protection.py compares the live ruleset with
+    # them, so a pin dropped or changed live is reported there.
+    pins = [
+        check.get("integration_id")
+        for path in (ROOT / ".github/rulesets").glob("*.json")
+        for rule in json.loads(path.read_text(encoding="utf-8"))["rules"]
+        if rule["type"] == "required_status_checks"
+        for check in rule["parameters"]["required_status_checks"]
+    ]
+
+    assert pins
+    assert set(pins) == {GITHUB_ACTIONS_APP_ID}
+
+
 @pytest.mark.small
 def test_a_list_matches_when_only_one_pairing_of_items_fits() -> None:
     # The first expected item fits both live items, the second only the first.
