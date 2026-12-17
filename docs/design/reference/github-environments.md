@@ -33,14 +33,14 @@ sources:
 
 # GitHub Actions deployment environments, as the protection workflow uses them
 
-This page records what `protection.yml` relies on when it keeps the admin token `RELEASE_TOKEN` in the environment `protection` (#94). It leaves out required reviewers, wait timers and custom protection rules, which the environment does not use.
+This page records what `protection.yml` relies on when its jobs name the environment `protection` (#94), and what a later move of an admin credential into that environment would rely on (#220). It leaves out required reviewers, wait timers and custom protection rules, which the environment does not use.
 
 ## Scope
 
 - Covers: environment secrets, deployment branch policies, and the API calls that set them up.
 - Does not cover: reviewers, wait timers, custom deployment protection rules, environment variables.
 - Depended on by: `.github/workflows/protection.yml` (`environment: protection` on `apply` and `check`); `docs/contribute/repository-protection.md`; `docs/design/threat-model.md`, T6.
-- Not pinned: no test asserts these claims. The proof is a `protection.yml` run on `main` that passes with the secret in the environment only.
+- Not pinned: no test asserts these claims. The proof of a move would be a `protection.yml` run on `main` that passes with the secret in the environment only.
 
 ## Claims
 
@@ -57,4 +57,4 @@ This page records what `protection.yml` relies on when it keeps the admin token 
 - `PUT /repos/{owner}/{repo}/environments/{name}` takes `deployment_branch_policy` with `protected_branches` and `custom_branch_policies`, both required booleans. [source: env-api] ("Create or update an environment")
 - `POST /repos/{owner}/{repo}/environments/{name}/deployment-branch-policies` takes `name`, a name pattern (required), and `type`, `branch` or `tag`. [source: policy-api] ("Create a deployment branch policy")
 - A job that names an environment its ref may not deploy to fails without running its steps. [unverified] The documentation says which refs "can deploy", not how a refused job ends. A manual run of `protection.yml` on a branch would show it, but the workflow's own `github.ref` guards skip those jobs first.
-- A workflow run that references an environment that does not exist creates an environment of that name. [source: manage] Such an environment has no branch policy, so `protection` must be set up as `docs/contribute/repository-protection.md` says. Until then, the jobs read the repository-level `RELEASE_TOKEN` as before. [unverified] that a repository secret stays readable to a job that names an environment without that secret; the first run after the merge shows it.
+- A workflow run that references an environment that does not exist creates an environment of that name. [source: manage] Such an environment has no branch policy. [observed: `gh api repos/pvliesdonk/rpg-tracker/environments/protection` after run 50086387943 on 03a4748 reported `deployment_branch_policy: null`] A job that names an environment without the secret still reads the repository secret of that name. [observed: run 50086387943 on 03a4748, `apply` and `check` succeeded with `RELEASE_TOKEN` only at repository level, `gh secret list --env protection` empty]

@@ -21,14 +21,11 @@
 # Auth: the settings and the rulesets need `administration: write`, which
 # GITHUB_TOKEN cannot be given, so apply and check use RELEASE_TOKEN, a
 # repository admin's token. The check needs it too: GitHub shows a ruleset's
-# bypass list only to those who may edit it. RELEASE_TOKEN is a secret of the
-# environment `protection`, whose deployment branch policy admits only main
-# (#94): a job on any other ref that names the environment is refused before
-# it starts, and a job that does not name it never sees the secret. The
-# guards on github.ref below only keep runs elsewhere from showing as failed.
-# The environment is set up by hand (docs/contribute/repository-protection.md),
-# and nothing here checks it: until it is, and the repository-level secret is
-# deleted, a branch can still read RELEASE_TOKEN.
+# bypass list only to those who may edit it. Apply and check name the
+# environment `protection` (#94), but RELEASE_TOKEN stays a repository
+# secret, shared with the release workflows to come, so a branch can still
+# read it; scoping credentials per workflow is #220. The guards on
+# github.ref below keep runs elsewhere from applying or checking.
 name: Repository protection
 
 on:

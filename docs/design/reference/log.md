@@ -2,6 +2,10 @@
 
 ## 2026-12-17
 
+- Recorded in [GitHub Actions deployment environments](github-environments.md)
+  what the first `protection.yml` run after #94 showed: the environment is
+  created without a branch policy, and the repository secret still answers.
+  `RELEASE_TOKEN` stays a repository secret (#220).
 - Added [GitHub Actions deployment environments](github-environments.md)
   for keeping `RELEASE_TOKEN` to `main` (#94), from GitHub's environments
   reference and its REST pages for environments and branch policies.
