@@ -17,6 +17,10 @@ sources:
     title: REST API endpoints for rules (repository rulesets)
     resource: https://docs.github.com/en/rest/repos/rules
     accessed: 2026-12-17
+  - id: rest-repos
+    title: REST API endpoints for repositories
+    resource: https://docs.github.com/en/rest/repos/repos
+    accessed: 2026-12-17
   - id: creating
     title: Creating rulesets for a repository
     resource: https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository
@@ -29,8 +33,8 @@ This page records how GitHub's repository rulesets behave, as far as `.github/ru
 
 ## Scope
 
-- Covers: bypass actors and their modes, how to read the calling account's bypass, and pinning a required status check to an app.
-- Does not cover yet: strict status checks (#129), code scanning merge protection (#78).
+- Covers: bypass actors and their modes, how to read the calling account's bypass, pinning a required status check to an app, and strict status checks.
+- Does not cover yet: code scanning merge protection (#78).
 - Depended on by: `.github/rulesets/protect-main.json`; `docs/contribute/repository-protection.md`, "Who bypasses, and how".
 - Pinned: the required check's app, by `tests/scripts/test_check_protection.py`. Not pinned: the bypass claims; `protection.yml`'s `probe` job pushes to `main` with `GITHUB_TOKEN`, which is no bypass actor, so it does not exercise the bypass list.
 
@@ -56,3 +60,5 @@ This page records how GitHub's repository rulesets behave, as far as `.github/ru
 - Without `integration_id`, nothing in the rule says who must report the check, so a status of that name from any account or app allowed to post statuses counts. [source: rest-rules] (the parameter is optional and is the only one naming a source) [unverified] that GitHub then accepts a status from any poster; #117's "Done when" asks for a throwaway status posted by a token other than GitHub Actions' to settle it.
 - `GET /repos/{owner}/{repo}/rulesets/{id}` returns an unpinned check with no `integration_id` key: `[{"context": "CI Success"}]`. [observed: the live `protect-main` ruleset before #117, 2026-12-17] `scripts/check_protection.py` compares every key the file sets, so once the file pins the check, a live check without the key, or with another app, is reported as a difference.
 - The GitHub Actions app has id 15368, and CI's `CI Success` check runs on `main` carry that app. [observed: `gh api /apps/github-actions` and `gh api repos/pvliesdonk/rpg-tracker/commits/<sha>/check-runs`, field `app.id`, 2026-12-17]
+- `strict_required_status_checks_policy` (required, boolean) decides "whether pull requests targeting a matching branch must be tested with the latest code"; it "will not take effect unless at least one status check is enabled". [source: rest-rules] (`required_status_checks` rule parameters)
+- The repository setting `allow_update_branch` offers to update a pull request's branch that is behind its base "even if it is not required to be up to date before merging"; with strict checks it is not needed for that. [source: rest-repos] ("Update a repository", `allow_update_branch`)

@@ -2,6 +2,10 @@
 
 ## 2026-12-17
 
+- Extended [GitHub repository rulesets](github-rulesets.md) with pinning a
+  required check to an app (#117) and strict status checks (#129), and
+  [Renovate](renovate.md) with `rebaseWhen`, read from Renovate's
+  configuration options, for the strict check.
 - Added [GitHub repository rulesets, as the protection files use them](github-rulesets.md)
   for the owner's bypass (#93): the bypass modes from GitHub's REST
   reference and its guide to creating rulesets, and the live bypass read
