@@ -18,7 +18,7 @@ One ruleset, and the merge settings:
 
 | File | Targets | Rules |
 |---|---|---|
-| `protect-main.json` | the default branch | pull request required (zero approvals, squash merges only), `CI Success` status check (the branch need not be up to date with `main`), no deletion, no force push |
+| `protect-main.json` | the default branch | pull request required (zero approvals, squash merges only), `CI Success` status check from the GitHub Actions app (the branch need not be up to date with `main`), no deletion, no force push |
 | `repository-settings.json` | the repository | squash merges only, with the pull request's title and description as the commit message, and auto-merge allowed, which Renovate uses (`renovate.json5`) |
 
 The reasoning:
@@ -29,6 +29,11 @@ The reasoning:
   patch/minor auto-merge. The pull request requirement still routes every
   change through CI and the review tooling; the check requirement is what
   holds an auto-merge until CI is green.
+- **`CI Success` must come from the GitHub Actions app** (`integration_id`
+  15368, `gh api /apps/github-actions`). Unpinned, a required check is
+  satisfied by a commit status or check run of that name from anyone allowed
+  to post one; the Renovate app holds that right, so it could pass its own
+  pull request without CI (#117).
 
 ## Who bypasses, and how
 
@@ -83,13 +88,14 @@ List its context in the `required_status_checks` array of
 `.github/rulesets/protect-main.json` instead, next to `CI Success`:
 
 ```json
-{ "context": "CI Success" },
-{ "context": "SPA source up-to-date" }
+{ "context": "CI Success", "integration_id": 15368 },
+{ "context": "SPA source up-to-date", "integration_id": 15368 }
 ```
 
 Write each name as the check appears on the pull request. That is the job's
 `name:` when it has one and the job id otherwise, not the workflow's name,
-and not the file it lives in.
+and not the file it lives in. Pin it to the app that reports it, as for
+`CI Success`; a test holds every required check to the GitHub Actions app.
 
 The edited files reach GitHub the same way as any other ruleset change:
 commit them and merge to `main`, and the `.github/rulesets/` path filter

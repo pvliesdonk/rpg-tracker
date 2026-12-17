@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: GitHub repository rulesets, as the protection files use them
-description: How a branch ruleset's bypass list behaves, by bypass mode, and how to read which bypass the calling account holds.
+description: How a branch ruleset's bypass list behaves, by bypass mode, how to read which bypass the calling account holds, and how a required status check is tied to the app that must report it.
 subject_version: "GitHub REST API 2022-11-28 (repository rules) and GitHub's ruleset documentation, as of 2026-12-17"
 valid_for: "GitHub.com repository rulesets, REST API version 2022-11-28"
 generated:
@@ -29,10 +29,10 @@ This page records how GitHub's repository rulesets behave, as far as `.github/ru
 
 ## Scope
 
-- Covers: bypass actors and their modes, and how to read the calling account's bypass.
-- Does not cover yet: required status checks pinned to an app (#117), strict status checks (#129), code scanning merge protection (#78).
+- Covers: bypass actors and their modes, how to read the calling account's bypass, and pinning a required status check to an app.
+- Does not cover yet: strict status checks (#129), code scanning merge protection (#78).
 - Depended on by: `.github/rulesets/protect-main.json`; `docs/contribute/repository-protection.md`, "Who bypasses, and how".
-- Not pinned: no test asserts these claims. `protection.yml`'s `probe` job pushes to `main` with `GITHUB_TOKEN`, which is no bypass actor, so it does not exercise the bypass list.
+- Pinned: the required check's app, by `tests/scripts/test_check_protection.py`. Not pinned: the bypass claims; `protection.yml`'s `probe` job pushes to `main` with `GITHUB_TOKEN`, which is no bypass actor, so it does not exercise the bypass list.
 
 ## Claims
 
@@ -49,3 +49,10 @@ This page records how GitHub's repository rulesets behave, as far as `.github/ru
 - `GET /repos/{owner}/{repo}/rulesets/{ruleset_id}` returns `current_user_can_bypass`, one of `always`, `pull_requests_only`, `never` or `exempt`. [source: rest-rules] (response schema) This is a way to see the owner's bypass without pushing.
   - Before #93 the owner's token read `always`, with `bypass_actors` `[{"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"}]`. [observed: `gh api repos/pvliesdonk/rpg-tracker/rulesets/<id>`, 2026-12-17]
   - After #93 is applied it should read `pull_requests_only`. [unverified] The same call after the apply run confirms it.
+
+### Required status checks and the app that reports them
+
+- Each entry of `required_status_checks` has a `context`, the name the status check must have on the commit, and an optional `integration_id`, "the optional integration ID that this status check must originate from". Both the create and the update endpoints accept it. [source: rest-rules] (`required_status_checks` rule parameters) [pins: tests/scripts/test_check_protection.py::test_every_required_check_must_come_from_github_actions]
+- Without `integration_id`, nothing in the rule says who must report the check, so a status of that name from any account or app allowed to post statuses counts. [source: rest-rules] (the parameter is optional and is the only one naming a source) [unverified] that GitHub then accepts a status from any poster; #117's "Done when" asks for a throwaway status posted by a token other than GitHub Actions' to settle it.
+- `GET /repos/{owner}/{repo}/rulesets/{id}` returns an unpinned check with no `integration_id` key: `[{"context": "CI Success"}]`. [observed: the live `protect-main` ruleset before #117, 2026-12-17] `scripts/check_protection.py` compares every key the file sets, so once the file pins the check, a live check without the key, or with another app, is reported as a difference.
+- The GitHub Actions app has id 15368, and CI's `CI Success` check runs on `main` carry that app. [observed: `gh api /apps/github-actions` and `gh api repos/pvliesdonk/rpg-tracker/commits/<sha>/check-runs`, field `app.id`, 2026-12-17]
