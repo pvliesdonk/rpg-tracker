@@ -21,6 +21,10 @@ sources:
     title: REST API endpoints for deployment environments
     resource: https://docs.github.com/en/rest/deployments/environments
     accessed: 2026-12-17
+  - id: manage
+    title: Managing environments for deployment
+    resource: https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments
+    accessed: 2026-12-17
   - id: policy-api
     title: REST API endpoints for deployment branch policies
     resource: https://docs.github.com/en/rest/deployments/branch-policies
@@ -53,3 +57,4 @@ This page records what `protection.yml` relies on when it keeps the admin token 
 - `PUT /repos/{owner}/{repo}/environments/{name}` takes `deployment_branch_policy` with `protected_branches` and `custom_branch_policies`, both required booleans. [source: env-api] ("Create or update an environment")
 - `POST /repos/{owner}/{repo}/environments/{name}/deployment-branch-policies` takes `name`, a name pattern (required), and `type`, `branch` or `tag`. [source: policy-api] ("Create a deployment branch policy")
 - A job that names an environment its ref may not deploy to fails without running its steps. [unverified] The documentation says which refs "can deploy", not how a refused job ends. A manual run of `protection.yml` on a branch would show it, but the workflow's own `github.ref` guards skip those jobs first.
+- A workflow run that references an environment that does not exist creates an environment of that name. [source: manage] Such an environment has no branch policy, so `protection` must be set up as `docs/contribute/repository-protection.md` says. Until then, the jobs read the repository-level `RELEASE_TOKEN` as before. [unverified] that a repository secret stays readable to a job that names an environment without that secret; the first run after the merge shows it.
