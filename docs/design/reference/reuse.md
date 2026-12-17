@@ -43,7 +43,7 @@ This page records what the REUSE Specification asks of a project and what the `r
 
 - Covers: which files are covered and which are ignored, licence files, comment headers, `.license` files, `REUSE.toml` and its precedence, ignore blocks, what `reuse lint` checks, the tool's version line, licence and installation, and observations on this repository.
 - Does not cover: SPDX documents, snippets, `reuse spdx`, DEP5 configuration, the Docker image.
-- Depended on by: `REUSE.toml`, `LICENSES/`; `AGENTS.md`, Conventions (the header lines); `docs/superpowers/specs/2026-12-13-repo-foundation-design.md`, section 6 (Licence).
+- Depended on by: `REUSE.toml`, `LICENSES/`, the `licences` target of the `Makefile` and the `licences` job of `.github/workflows/ci.yml`; `AGENTS.md`, Conventions (the header lines); `docs/superpowers/specs/2026-12-13-repo-foundation-design.md`, section 6 (Licence).
 - Not pinned: no test in this repository asserts these claims. `reuse lint` is the check itself.
 
 ## Claims

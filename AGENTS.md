@@ -12,7 +12,7 @@ A self-hosted, shared notebook for a tabletop roleplaying group
 - Write commit subjects and pull-request titles as conventional commits: one type from `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style`, `test`, an optional scope (`feat(client): ...`), and `!` for a breaking change. The `Pull-request title` job fails any other title; retitle to clear it, no push needed. Accepted types: `scripts/check_pr_title.py`.
 - `Revert "..."` titles pass the title job.
 - Write a Google-style docstring on every public function and a type hint on every signature.
-- Start every source file whose format has comments with the two header lines, in its comment syntax: `SPDX-FileCopyrightText: <year> Peter van Liesdonk` and `SPDX-License-Identifier: MIT` (OpenSSF `copyright_per_file`, `license_per_file`). Files without comments (JSON, lockfiles, `.node-version`) and Markdown files carry none; `REUSE.toml` gives them their licensing, one explicit path or one file-type glob per entry, never a catch-all (`docs/design/reference/reuse.md`). Ruff's `CPY001` checks Python files only; nothing checks the others yet (#26).
+- Start every source file whose format has comments with the two header lines, in its comment syntax: `SPDX-FileCopyrightText: <year> Peter van Liesdonk` and `SPDX-License-Identifier: MIT` (OpenSSF `copyright_per_file`, `license_per_file`). Files without comments (JSON, lockfiles, `.node-version`) and Markdown files carry none; `REUSE.toml` gives them their licensing, one explicit path or one file-type glob per entry, never a catch-all (`docs/design/reference/reuse.md`). `make licences` (`reuse lint`) checks that every file has both; Ruff's `CPY001` also checks the exact lines in Python files.
 - Silence a lint or type finding on the one line or file that needs it, with the reason in a comment beside it (OpenSSF `coding_standards_enforced`, `warnings_fixed`).
 
 ## Skills
@@ -39,7 +39,7 @@ Before you open a PR, and before every later push to its branch, pass every gate
 3. Types: `make types`.
 4. Patch coverage ≥ 90% on the lines the PR adds or changes: `make coverage`, which also holds each side's total floors; the gate is a floor: cover each new or changed behaviour with a test that would fail if the behaviour broke (the `writing-tests` skill).
 5. Docs: `README.md` and `docs/**` reflect every user-facing change in the same commit (Documentation Discipline below).
-6. The rest: `make check` runs every gate above with the boundary, API-contract, client-build, reference and Renovate checks; `make help` lists each target.
+6. The rest: `make check` runs every gate above with the boundary, API-contract, client-build, reference, licence and Renovate checks; `make help` lists each target.
 
 A review from another workflow (a plan executor's reviewer, a code-review skill or command) does not replace the `self-reviewing` skill; run the skill as well.
 
