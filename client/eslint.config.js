@@ -107,8 +107,8 @@ export default defineConfig(
 	{
 		// The boundary rule, for imports: domain code imports other domain
 		// modules only. tsconfig.domain.json holds the other half: no browser
-		// or Node API, checked by `make boundary-client`. Nothing tests these
-		// rules yet (#74): after changing one, trip it by hand.
+		// or Node API, checked by `make boundary-client`. Both halves are tested
+		// in tests/boundary/ (#74).
 		files: ['src/lib/domain/**'],
 		rules: {
 			'no-restricted-imports': [
