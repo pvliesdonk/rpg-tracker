@@ -18,7 +18,7 @@ One ruleset, and the merge settings:
 
 | File | Targets | Rules |
 |---|---|---|
-| `protect-main.json` | the default branch | pull request required (zero approvals, squash merges only), `CI Success` status check from the GitHub Actions app, on a branch up to date with `main`, no deletion, no force push |
+| `protect-main.json` | the default branch | pull request required (zero approvals, squash merges only), `CI Success` status check from the GitHub Actions app, on a branch up to date with `main`, CodeQL results without an error or a high or critical security alert, no deletion, no force push |
 | `repository-settings.json` | the repository | squash merges only, with the pull request's title and description as the commit message, and auto-merge allowed, which Renovate uses (`renovate.json5`) |
 
 The reasoning:
@@ -38,6 +38,14 @@ The reasoning:
   merge sends each open pull request back for an update and a fresh CI run,
   pull requests are not opened side by side unless they form a stack
   (`AGENTS.md`, PR Discipline).
+- **CodeQL's findings block a merge** (#78). CodeQL runs as a workflow of
+  its own (`codeql.yml`), so `CI Success` cannot wait for it; the
+  ruleset's code scanning rule does instead. A pull request cannot merge
+  while CodeQL's analysis is still running, or when it finds an alert of
+  severity "error" or of security severity high or critical. The thresholds
+  are a proposal on #78 for the owner to confirm. Scorecard's alerts are
+  practice checks, not findings in the code, and the rule does not require
+  Scorecard.
 - **`CI Success` must come from the GitHub Actions app** (`integration_id`
   15368, `gh api /apps/github-actions`). Unpinned, a required check is
   satisfied by a commit status or check run of that name from anyone allowed

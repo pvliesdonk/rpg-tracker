@@ -119,7 +119,7 @@ not meet falls in four groups:
 | `no_leaked_credentials` | MUST | Met | CI's secret scan reads every new commit (`.github/workflows/ci.yml`, Secret scan) |
 | `static_analysis` | MUST | Met | Ruff's security rules, CodeQL (`.github/workflows/codeql.yml`) and SonarQube on every pull request |
 | `static_analysis_common_vulnerabilities` | SUGGESTED | Met | CodeQL for Python, TypeScript and workflows; Ruff's `S` rules |
-| `static_analysis_fixed` | MUST | Met | CodeQL reports its findings as code-scanning alerts on each pull request, and a confirmed vulnerability is fixed within the targets of `SECURITY.md`; Scorecard's alerts there are practice checks, not vulnerabilities |
+| `static_analysis_fixed` | MUST | Met | CodeQL reports its findings as code-scanning alerts on each pull request, and one of severity error or of high or critical security severity blocks the merge (`protect-main.json`), and a confirmed vulnerability is fixed within the targets of `SECURITY.md`; Scorecard's alerts there are practice checks, not vulnerabilities |
 | `static_analysis_often` | SUGGESTED | Met | Every pull request and every push to `main` |
 | `dynamic_analysis` | SUGGESTED | Not yet | The policy is set: every API endpoint gets tests generated from the API description, which send it generated input (`docs/design/threat-model.md`, T4). The tests arrive with #22, and this row becomes Met then |
 | `dynamic_analysis_unsafe` | SUGGESTED | N/A | Python and TypeScript only; no memory-unsafe language |

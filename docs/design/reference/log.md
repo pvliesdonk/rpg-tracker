@@ -2,6 +2,9 @@
 
 ## 2026-12-17
 
+- Extended [GitHub repository rulesets](github-rulesets.md) with code
+  scanning merge protection (#78), from GitHub's REST reference and its page
+  of available rules, and observed which tools' alerts are open on `main`.
 - Extended [GitHub repository rulesets](github-rulesets.md) with pinning a
   required check to an app (#117) and strict status checks (#129), and
   [Renovate](renovate.md) with `rebaseWhen`, read from Renovate's
