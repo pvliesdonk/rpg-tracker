@@ -2,6 +2,9 @@
 
 ## 2026-12-17
 
+- Added [GitHub Actions deployment environments](github-environments.md)
+  for keeping `RELEASE_TOKEN` to `main` (#94), from GitHub's environments
+  reference and its REST pages for environments and branch policies.
 - Extended [GitHub repository rulesets](github-rulesets.md) with code
   scanning merge protection (#78), from GitHub's REST reference and its page
   of available rules, and observed which tools' alerts are open on `main`.

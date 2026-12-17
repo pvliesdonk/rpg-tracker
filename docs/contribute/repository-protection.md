@@ -100,6 +100,26 @@ The apply step needs `administration: write`, a permission the default
 `GITHUB_TOKEN` cannot be granted, so it runs with `RELEASE_TOKEN`, a
 repository admin's token.
 
+`RELEASE_TOKEN` is a secret of the deployment environment `protection`,
+not of the repository (#94). The environment's deployment branch policy
+admits only `main`, and a job reads an environment's secrets only when it
+names the environment, so a branch that edits a workflow, or adds one,
+cannot reach the admin token before review. The environment is set up by
+hand, once, by an admin:
+
+```bash
+repo=OWNER/REPO
+gh api -X PUT "repos/$repo/environments/protection" --input - <<'JSON'
+{"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
+JSON
+gh api -X POST "repos/$repo/environments/protection/deployment-branch-policies" \
+  -f name=main -f type=branch
+gh secret set RELEASE_TOKEN --env protection --repo "$repo"   # paste the token
+```
+
+Then, once a `protection.yml` run on `main` has passed with it, delete the
+repository-level secret: `gh secret delete RELEASE_TOKEN --repo "$repo"`.
+
 ## Requiring a check outside `ci.yml`
 
 `CI Success` is the only context the shipped ruleset requires, and it is an
