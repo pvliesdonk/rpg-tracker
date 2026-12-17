@@ -235,7 +235,9 @@ GITHUB_ACTIONS_APP_ID = 15368
 @pytest.mark.medium
 def test_every_required_check_must_come_from_github_actions() -> None:
     # Unpinned, a required check is satisfied by a status of that name from
-    # anyone who may post one, such as the Renovate app (#117).
+    # anyone who may post one, such as the Renovate app (#117). This holds the
+    # files to the pin; check_protection.py compares the live ruleset with
+    # them, so a pin dropped or changed live is reported there.
     pins = [
         check.get("integration_id")
         for path in (ROOT / ".github/rulesets").glob("*.json")
