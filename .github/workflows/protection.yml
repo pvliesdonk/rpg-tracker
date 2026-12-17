@@ -16,13 +16,19 @@
 # Triggers: a push to main that touches the files, this workflow or the check
 # script applies, checks and probes; workflow_dispatch does the same on
 # demand; the schedule only checks. Every job runs only on main, so a manual
-# run started on another branch does nothing. That guard is in this file, so
-# a branch that changes the file can still reach RELEASE_TOKEN (#94).
+# run started on another branch does nothing.
 #
 # Auth: the settings and the rulesets need `administration: write`, which
 # GITHUB_TOKEN cannot be given, so apply and check use RELEASE_TOKEN, a
 # repository admin's token. The check needs it too: GitHub shows a ruleset's
-# bypass list only to those who may edit it.
+# bypass list only to those who may edit it. RELEASE_TOKEN is a secret of the
+# environment `protection`, whose deployment branch policy admits only main
+# (#94): a job on any other ref that names the environment is refused before
+# it starts, and a job that does not name it never sees the secret. The
+# guards on github.ref below only keep runs elsewhere from showing as failed.
+# The environment is set up by hand (docs/contribute/repository-protection.md),
+# and nothing here checks it: until it is, and the repository-level secret is
+# deleted, a branch can still read RELEASE_TOKEN.
 name: Repository protection
 
 on:
@@ -56,6 +62,7 @@ jobs:
   apply:
     name: Apply settings and rulesets
     if: ${{ github.event_name != 'schedule' && github.ref == 'refs/heads/main' }}
+    environment: protection
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -106,6 +113,7 @@ jobs:
     if: >-
       ${{ !cancelled() && github.ref == 'refs/heads/main' &&
       (needs.apply.result == 'success' || needs.apply.result == 'skipped') }}
+    environment: protection
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

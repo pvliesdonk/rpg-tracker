@@ -59,3 +59,7 @@ frontmatter of every page and of this bundle.
   what each bypass mode lets an actor do, and how to read the bypass the
   calling account holds. Read it before changing `.github/rulesets/` or
   `scripts/check_protection.py`.
+- [GitHub Actions deployment environments, as the protection workflow uses them](github-environments.md):
+  which jobs read an environment's secrets, and how a deployment branch
+  policy keeps the admin token on `main`. Read it before changing how
+  `protection.yml` gets `RELEASE_TOKEN`.
