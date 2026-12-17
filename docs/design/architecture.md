@@ -6,16 +6,16 @@ The reasons behind the shape are in the decision records: [the stack](../decisio
 
 ## Overview
 
-Two programs, built and tested separately, that do not yet talk to each other:
+Two programs, built and tested separately, joined by an API client generated from the server's API description:
 
 - the **server**, a Python package (`rpg_tracker`) that answers HTTP under `/api`;
 - the **client**, a SvelteKit application in `client/`, built to static files and rendered entirely in the browser.
 
-The server can also serve the client's build, so that a browser loads the page and calls the API from one origin (Server, below). One image ships both that way (Image, below). The generated API client that will join the two does not exist yet ([#18](https://github.com/pvliesdonk/rpg-tracker/issues/18)). Today the page shows a fixed example and makes no request.
+The server can also serve the client's build, so that a browser loads the page and calls the API from one origin (Server, below). One image ships both that way (Image, below). The page makes one request, for the server's version, and shows the totals of a fixed example purse (Client, and Contract between server and client, below).
 
 ```
 browser ── page and scripts ──> client build (vite dev server, or the server with RPG_TRACKER_CLIENT_DIR set)
-browser ── JSON under /api ───> server (uvicorn, FastAPI)   [no call yet, #18]
+browser ── JSON under /api ───> server (uvicorn, FastAPI)
 ```
 
 The slice holds no data, has no database and no login. Nothing a user writes is stored anywhere.
@@ -68,7 +68,9 @@ What it holds:
 
 | Place | Holds |
 |---|---|
-| `src/routes/` | One layout (sets the document title) and one page, which shows the totals of a fixed example purse |
+| `src/routes/` | One layout (sets the document title) and one page. The page's load function asks the server for its version and passes the answer on unawaited, so the page shows at once; the page shows the version, or why there is none, and the totals of a fixed example purse |
+| `src/lib/api/` | The API client (`client.ts`): the only way the client's code reaches the server, built with `openapi-fetch` on the generated types in `generated/schema.ts`. A call answers either the value or why there is none: an error status, a request that never arrived, or an answer that is not JSON. It stays free of Svelte and browser-only APIs |
+| `src/lib/config.ts` | Settings read at build time. Today one: the API's base address, `VITE_API_BASE_URL`, empty for the page's own origin |
 | `src/lib/domain/` | Domain rules free of Svelte, SvelteKit and browser-only APIs. Today one: `purse.ts`, `purseTotals`, which adds up a list of signed coin changes per denomination and refuses amounts and totals that are not exact whole numbers |
 | `messages/en.json` | Every text a user reads, compiled by Paraglide into `src/lib/paraglide/` (generated, not committed); components call `m.some_message()`. Only English ships, and the locale is never read from the address or a cookie |
 
@@ -76,7 +78,7 @@ Modules under `src/lib/` are imported as `#lib/...` (a Node subpath import in `p
 
 ## Contract between server and client
 
-Not built. The plan ([#18](https://github.com/pvliesdonk/rpg-tracker/issues/18)) is that the server's OpenAPI description generates a typed client, committed to the repository, which is the only way the client calls the server; CI regenerates it and fails on a difference. Until then the description at `/api/openapi.json` exists but nothing reads it.
+The server's OpenAPI description generates the client's API types (`openapi-typescript`) into `client/src/lib/api/generated/schema.ts`, which is committed. `make api-client` regenerates it; `make contract` generates it again into a scratch file and fails on any difference, so a route or schema change on the server that the client's types do not follow fails CI. A call through `src/lib/api/client.ts` that no longer matches the server then fails the client's type check. The rules for changing the API are in the `changing-the-api` skill.
 
 ## Build and gates
 
@@ -87,13 +89,20 @@ Both sides are built and checked from the repository root with `make` (`make hel
 | Toolchain | Python 3.14, `uv` with `uv.lock` | Node.js 26, npm with `package-lock.json` |
 | Lint and format | Ruff, every rule set, complexity limits from the first line | ESLint, Prettier |
 | Types | mypy, strict | `svelte-check`, TypeScript strict |
+| Boundary | `make boundary-server` (`scripts/check_boundary.py`) | `make boundary-client` (`tsconfig.domain.json`); its import rules run in `make lint-client` |
 | Tests | pytest with size marks and the size guard | Vitest with size tags, the small-test guard and the warnings check; component tests in jsdom |
 | Coverage floors | 90 % statements, 80 % branches, 90 % of changed lines | the same |
 | References | `make references` checks the reference pages in `docs/design/reference/` | |
 | Licences | `make licences` (`reuse lint`, REUSE Specification 3.3) checks that every tracked file states its copyright and licence, in a header or through `REUSE.toml` | the same job |
 | SonarQube | SonarQube Cloud analyses both sides with their coverage reports, in CI only; the job fails when the quality gate does | the same job |
+| Contract | `make contract` fails when the client's generated API types differ from the server's API description | the same job |
+| Browser tests | | `make test-browser`: Playwright starts the server and the built page, then checks in Chromium at phone width (Pixel 7) that the page shows the server's version, nothing is wider than the screen, and axe finds no WCAG 2.2 A or AA violation |
+| Dependency audit | `make audit-server` (`uv audit`) | `make audit-client` (`npm audit`) |
+| Secrets | `make secrets` (gitleaks, in Docker) scans the commits the branch adds | the same job |
+| Renovate settings | `make check-renovate` validates `renovate.json5` | the same job |
+| Pull-request title | `make pr-title` checks it is a conventional commit, on pull requests only | the same job |
 
-CI (`.github/workflows/ci.yml`) runs one job per gate and side on every pull request and on `main`, plus `references`, `licences` and `sonar`, which cover both sides; the job `CI Success` passes only when all of them did.
+CI (`.github/workflows/ci.yml`) runs one job per gate and side on every pull request and on `main`; the jobs that cover both sides run once. The job `CI Success` passes only when all of them did, and it is the check the branch rules on `main` require. CodeQL (`codeql.yml`) runs beside CI, and the branch rules refuse a merge while it reports an error or a high or critical security alert (`docs/contribute/repository-protection.md`).
 
 ## Image
 
@@ -105,4 +114,4 @@ The runtime stage sets `RPG_TRACKER_CLIENT_DIR=/app/client` and starts exactly o
 
 ## Not built yet
 
-Each of these is a foundation issue: the API contract (#18), the boundary checker (#19), the browser test at phone width (#21), tests generated from the API description (#22). The product's own parts (storage, login, live updates, pictures) belong to later milestones in [the roadmap](roadmap.md).
+Tests generated from the API description ([#22](https://github.com/pvliesdonk/rpg-tracker/issues/22)) wait for the first real routes, in the "Capture at the table" milestone. The product's own parts (storage, login, live updates, pictures) belong to later milestones in [the roadmap](roadmap.md).
