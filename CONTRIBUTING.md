@@ -97,9 +97,11 @@ time, or as a stack of dependent pull requests (`AGENTS.md`, PR Discipline).
   [`docs/contribute/where-docs-go.md`](docs/contribute/where-docs-go.md).
 - It conforms to `docs/design/architecture.md`, or changes it in the same
   pull request.
-- It is offered under the project's MIT licence (`LICENSE`). Signing off
-  commits (`git commit -s`) is recommended but not required; why it is
-  not required is a trade-off in `docs/design/threat-model.md`.
+- It is offered under the project's MIT licence (`LICENSE`), and every
+  commit is signed off by its author (`git commit -s`), certifying the
+  [Developer Certificate of Origin](https://developercertificate.org/).
+  The `Sign-off` job checks it; to sign off commits already made, run
+  `git rebase --signoff origin/main` and push with `--force-with-lease`.
 
 ### Coding standards
 

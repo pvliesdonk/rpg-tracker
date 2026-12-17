@@ -101,6 +101,7 @@ Both sides are built and checked from the repository root with `make` (`make hel
 | Secrets | `make secrets` (gitleaks, in Docker) scans the commits the branch adds | the same job |
 | Renovate settings | `make check-renovate` validates `renovate.json5` | the same job |
 | Pull-request title | `make pr-title` checks it is a conventional commit, on pull requests only | the same job |
+| Sign-off | `make sign-off` checks that every commit of a pull request, merges aside, is signed off by its author; in CI on pull requests only | the same job |
 
 CI (`.github/workflows/ci.yml`) runs one job per gate and side on every pull request and on `main`; the jobs that cover both sides run once. The job `CI Success` passes only when all of them did, and it is the check the branch rules on `main` require. CodeQL (`codeql.yml`) runs beside CI, and the branch rules refuse a merge while it reports an error or a high or critical security alert (`docs/contribute/repository-protection.md`).
 

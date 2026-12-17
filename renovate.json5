@@ -51,11 +51,11 @@
   // code needs; an update that fits them changes only the lockfile.
   rangeStrategy: 'update-lockfile',
   semanticCommits: 'enabled',
-  // Every commit carries a sign-off, which CONTRIBUTING.md recommends. The app
+  // Every commit carries a sign-off, which the Sign-off job requires. The app
   // commits through GitHub's API, and GitHub records every commit's author as
   // renovate[bot] whatever gitAuthor says, so the sign-off names that author.
-  // It is a fixed string: a change of the app's identity would part the two
-  // unnoticed (#138).
+  // It is a fixed string: a change of the app's address would part the two,
+  // so the check accepts a bot's sign-off by its name alone (#138).
   commitBody: 'Signed-off-by: renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>',
   // platformAutomerge stays at its default: Renovate turns on GitHub's
   // auto-merge, which merges as soon as CI Success, the check the branch
