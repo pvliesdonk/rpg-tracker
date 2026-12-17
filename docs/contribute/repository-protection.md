@@ -18,7 +18,7 @@ One ruleset, and the merge settings:
 
 | File | Targets | Rules |
 |---|---|---|
-| `protect-main.json` | the default branch | pull request required (zero approvals, squash merges only), `CI Success` status check from the GitHub Actions app (the branch need not be up to date with `main`), no deletion, no force push |
+| `protect-main.json` | the default branch | pull request required (zero approvals, squash merges only), `CI Success` status check from the GitHub Actions app, on a branch up to date with `main`, no deletion, no force push |
 | `repository-settings.json` | the repository | squash merges only, with the pull request's title and description as the commit message, and auto-merge allowed, which Renovate uses (`renovate.json5`) |
 
 The reasoning:
@@ -29,6 +29,15 @@ The reasoning:
   patch/minor auto-merge. The pull request requirement still routes every
   change through CI and the review tooling; the check requirement is what
   holds an auto-merge until CI is green.
+- **The branch must be up to date with `main`** (strict status checks,
+  #129). Otherwise two pull requests green on the same base both merge, and
+  nothing ran CI on the two together until the push run on `main`. Renovate
+  rebases its own branches when they fall behind (`rebaseWhen` `auto` turns
+  into `behind-base-branch` when it auto-merges or `main` requires
+  up-to-date branches, `docs/design/reference/renovate.md`). Because every
+  merge sends each open pull request back for an update and a fresh CI run,
+  pull requests are not opened side by side unless they form a stack
+  (`AGENTS.md`, PR Discipline).
 - **`CI Success` must come from the GitHub Actions app** (`integration_id`
   15368, `gh api /apps/github-actions`). Unpinned, a required check is
   satisfied by a commit status or check run of that name from anyone allowed
