@@ -26,7 +26,9 @@
 # (#94): a job on any other ref that names the environment is refused before
 # it starts, and a job that does not name it never sees the secret. The
 # guards on github.ref below only keep runs elsewhere from showing as failed.
-# The environment is set up by hand (docs/contribute/repository-protection.md).
+# The environment is set up by hand (docs/contribute/repository-protection.md),
+# and nothing here checks it: until it is, and the repository-level secret is
+# deleted, a branch can still read RELEASE_TOKEN.
 name: Repository protection
 
 on:

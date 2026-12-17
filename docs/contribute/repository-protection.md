@@ -117,8 +117,14 @@ gh api -X POST "repos/$repo/environments/protection/deployment-branch-policies" 
 gh secret set RELEASE_TOKEN --env protection --repo "$repo"   # paste the token
 ```
 
-Then, once a `protection.yml` run on `main` has passed with it, delete the
-repository-level secret: `gh secret delete RELEASE_TOKEN --repo "$repo"`.
+Then confirm that the environment holds the secret
+(`gh secret list --env protection --repo "$repo"` lists `RELEASE_TOKEN`)
+and delete the repository-level one:
+`gh secret delete RELEASE_TOKEN --repo "$repo"`. A passing run before that
+proves nothing, because the repository-level secret still answers. The
+next `protection.yml` run on `main` (a `workflow_dispatch`) then shows the
+environment's copy works. Nothing in the repository checks this set-up, so
+until it is done a branch can still read the repository-level secret.
 
 ## Requiring a check outside `ci.yml`
 

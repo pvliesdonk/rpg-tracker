@@ -11,7 +11,7 @@ stale_after: 2027-06-17T16:30:00+01:00
 verified:
   - by: process:researching-references
     at: 2026-12-17T16:40:00+01:00
-status: stable
+status: draft
 sources:
   - id: envs
     title: Deployments and environments
