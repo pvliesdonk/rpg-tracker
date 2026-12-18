@@ -31,8 +31,8 @@ The maintainer decides. A decision is recorded where it applies:
 - direction and the order of work: `docs/design/roadmap.md`, the
   milestones, and the issues' dependencies on GitHub;
 - architecture: an architecture decision record in `docs/decisions/`;
-- how the system behaves: `docs/design/architecture.md`, which every change
-  conforms to or changes in the same pull request;
+- how the system behaves: `docs/design/`, entered at `architecture.md`,
+  which every change conforms to or changes in the same pull request;
 - anything else: a reply on the issue or pull request concerned.
 
 Disagreement goes on the issue or pull request, where the maintainer

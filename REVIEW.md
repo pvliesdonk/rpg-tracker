@@ -39,6 +39,17 @@ behaviour needs, another unit's private attributes asserted on or a unit's
 own helpers patched, a fake defined inside one test file, a `time.sleep` or a
 wall-clock assertion, a parametrized case that repeats another's branch, or a
 bug fix without a regression test.
+## Design as built
+
+`docs/design/` describes the system on `main` (`AGENTS.md`, Design). Report
+as an action, citing the place in the diff:
+
+- a change in behaviour that `docs/design/` describes, without the page
+  changed to match;
+- a part of the product built in the diff that no page in `docs/design/`
+  describes;
+- a new trust boundary, or something newly stored, without an entry in
+  `docs/design/threat-model.md`.
 <!-- DOMAIN-REVIEW-END -->
 
 ## Don't reproduce CI

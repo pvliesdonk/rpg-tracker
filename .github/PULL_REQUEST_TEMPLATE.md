@@ -36,7 +36,8 @@ found nothing.
 ## Docs impact
 
 - [ ] `README.md`
-- [ ] `docs/design/`
+- [ ] `docs/design/` describes what this PR builds or changes, as built
+- [ ] `docs/design/threat-model.md`, for a new trust boundary or stored data
 - [ ] Inline docstrings
 - [ ] Ported enduring decisions the spec explains but the code and
       `docs/design/` do not now show, or explained why none needed porting.
