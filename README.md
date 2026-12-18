@@ -39,14 +39,26 @@ make serve-client   # in another
 
 ## Running the image
 
-One image serves the API and the client's page from one origin. It is built from the repository, not published, and needs Docker with Compose:
+One image serves the API and the client's page from one origin. CI builds it, checks it, and publishes it from `main` as `ghcr.io/pvliesdonk/rpg-tracker:edge`, together with `sha-<commit>` for each build. It needs Docker with Compose.
+
+[`compose.yaml`](compose.yaml) is the example to run it from (`docker compose up --detach`). It publishes no port on purpose: the notebook is meant to sit behind your own reverse proxy, which terminates TLS and signs people in ([threat model](docs/design/threat-model.md), T10). Put the service on your proxy's network and send the proxy to `http://notebook:8000`.
+
+To bring a newer build into use, from the directory with your compose file:
+
+```sh
+docker compose up --detach --pull always
+```
+
+To go back, set `RPG_TRACKER_IMAGE` to an earlier `ghcr.io/pvliesdonk/rpg-tracker:sha-<commit>` and run the same command. `edge` follows `main`: there are no releases or version tags yet ([#11](https://github.com/pvliesdonk/rpg-tracker/milestone/11)).
+
+To build and check the image from a checkout instead:
 
 ```sh
 make image        # build rpg-tracker:local
-make image-check  # start the compose example, check it serves the page and the API, and stop it
+make image-check  # start the compose example on it, check it serves the page and the API, and stop it
 ```
 
-[`compose.yaml`](compose.yaml) is the example to run it from (`docker compose up --build --detach`). It publishes no port on purpose: the notebook is meant to sit behind your own reverse proxy, which terminates TLS and signs people in ([threat model](docs/design/threat-model.md), T10). Put the service on your proxy's network and send the proxy to `http://notebook:8000`.
+Run your own build with `RPG_TRACKER_IMAGE=rpg-tracker:local`.
 
 The notebook has no login of its own: it believes the name your proxy passes in a header, and only from your proxy's address ([Login](docs/design/login.md)). Two settings tell it how:
 
@@ -56,7 +68,7 @@ The notebook has no login of its own: it believes the name your proxy passes in 
 Every page and API call then needs a name from the proxy; only `/api/health` answers without one. A browser cannot open the notebook without a proxy until a local mode exists ([#244](https://github.com/pvliesdonk/rpg-tracker/issues/244)). To check on this machine alone that the image starts, publish the port to loopback only:
 
 ```sh
-docker run --rm -e RPG_TRACKER_TRUSTED_PROXIES=127.0.0.1/32 -p 127.0.0.1:8000:8000 rpg-tracker:local
+docker run --rm -e RPG_TRACKER_TRUSTED_PROXIES=127.0.0.1/32 -p 127.0.0.1:8000:8000 ghcr.io/pvliesdonk/rpg-tracker:edge
 curl http://127.0.0.1:8000/api/health
 ```
 

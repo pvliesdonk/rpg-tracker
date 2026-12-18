@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
 
-# An example of running the notebook: `docker compose up --build --detach`.
+# An example of running the notebook: `docker compose up --detach`.
 # It publishes no port. The notebook is meant to be reached only through the
 # operator's reverse proxy, which terminates TLS and handles the login, on a
 # network the two share (docs/design/threat-model.md, T10). Join that network
@@ -9,9 +9,11 @@
 # quick look on this machine alone, see README.md, "Running the image".
 services:
   notebook:
-    build: .
-    # RPG_TRACKER_IMAGE names another image to run, such as the one CI built.
-    image: ${RPG_TRACKER_IMAGE:-rpg-tracker:local}
+    # The image CI checked and published from main. Update to the newest with
+    # `docker compose up -d --pull always`; to go back, set RPG_TRACKER_IMAGE
+    # to an earlier ghcr.io/pvliesdonk/rpg-tracker:sha-<commit>, or to
+    # rpg-tracker:local after `make image`.
+    image: ${RPG_TRACKER_IMAGE:-ghcr.io/pvliesdonk/rpg-tracker:edge}
     expose:
       - "8000"
     environment:
