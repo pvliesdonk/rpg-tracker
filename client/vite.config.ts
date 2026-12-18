@@ -71,7 +71,7 @@ export default defineConfig({
 			provider: 'v8',
 			// Everything the project writes counts, also a file no test imports,
 			// and also the test support code.
-			include: ['src/**/*.{ts,js,svelte}', 'tests/support/**/*.ts'],
+			include: ['src/**/*.{ts,js,svelte}', 'scripts/**/*.ts', 'tests/support/**/*.ts'],
 			// Left out: generated code (Paraglide's output and the API types),
 			// type declarations, and the fixtures that only a run started by
 			// wiring.test.ts executes. Vitest itself leaves out the test files,
