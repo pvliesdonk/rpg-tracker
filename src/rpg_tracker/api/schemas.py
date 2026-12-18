@@ -13,6 +13,12 @@ class Health(BaseModel):
     status: Literal["up"]
 
 
+class Person(BaseModel):
+    """The person asking, named as the owner's proxy names them."""
+
+    name: str
+
+
 class VersionInfo(BaseModel):
     """Which software is answering, and which version of it."""
 
