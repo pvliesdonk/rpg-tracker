@@ -66,7 +66,7 @@ The notebook has no login of its own: it believes the name your proxy passes in 
 - `RPG_TRACKER_ROOT_PATH`: the path prefix your proxy strips, such as `/tracker`, when the notebook is not at the root of its host; starts with `/` and does not end with one. The page works without it; the API's documentation page (`/api/docs`) and the server list in its description (`/api/openapi.json`), which other programs use to find the API, need it.
 - `RPG_TRACKER_USER_HEADER`: the header your proxy puts the name in; default `Remote-User`. With Traefik's ForwardAuth, list that header in `authResponseHeaders`, so that Traefik removes any value a client sent itself.
 
-Every page and API call then needs a name from the proxy; only `/api/health` answers without one. The image cannot run without a proxy: the developer's fixed name (`RPG_TRACKER_DEV_USER`, used by `make serve-api`) stops the server from starting when it serves the client's build, as the image always does. To check on this machine alone that the image starts, publish the port to loopback only:
+Every page and API call then needs a name from the proxy; only `/api/health` answers without one. The image refuses the developer's fixed name (`RPG_TRACKER_DEV_USER`, used by `make serve-api`): the server does not start with it beside the client's build, which the image always serves, nor on an address other than loopback. To check on this machine alone that the image starts, publish the port to loopback only:
 
 ```sh
 docker run --rm -e RPG_TRACKER_TRUSTED_PROXIES=127.0.0.1/32 -p 127.0.0.1:8000:8000 ghcr.io/pvliesdonk/rpg-tracker:edge

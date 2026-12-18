@@ -18,7 +18,7 @@ The server does not start, and says which setting is wrong, when `RPG_TRACKER_TR
 
 With `RPG_TRACKER_DEV_USER` set to a name that is not blank (`rpg_tracker.api.login.load_dev_login`), the server needs no proxy and no proxy range: `FixedNameBackend` names every request as that person, from any peer and whatever headers it carries, so `GET /api/me` answers that name and nothing is refused. Built for [#244](https://github.com/pvliesdonk/rpg-tracker/issues/244).
 
-It cannot be switched on in a deployment by accident: the server does not start when the name is set together with `RPG_TRACKER_CLIENT_DIR`, which the image always sets, or with `RPG_TRACKER_TRUSTED_PROXIES`, and says which. A blank or unset name leaves the proxy login in force.
+It cannot be switched on in a deployment by accident: the server does not start when the name is set together with `RPG_TRACKER_CLIENT_DIR`, which the image always sets, or with `RPG_TRACKER_TRUSTED_PROXIES`, and says which. Nor does it start on an address beyond this machine: with the name set, `--host` must be `localhost` or a loopback IP address (`rpg_tracker.api.serve.check_listening_address`), since anyone who reached the server would be that person. A blank or unset name leaves the proxy login in force.
 
 ## Who is asking
 

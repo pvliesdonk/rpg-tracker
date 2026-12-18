@@ -2,10 +2,16 @@
 # SPDX-License-Identifier: MIT
 """Tests of the ``rpg-tracker`` command that starts the server."""
 
+from typing import TYPE_CHECKING
+
+import httpx2
 import pytest
 
 from rpg_tracker.api.login import TRUSTED_PROXIES_VARIABLE
 from rpg_tracker.api.serve import ROOT_PATH_VARIABLE, main
+
+if TYPE_CHECKING:
+    from fastapi import FastAPI
 
 pytestmark = pytest.mark.small
 
@@ -69,12 +75,44 @@ def test_the_command_does_not_start_without_the_proxy_range(
     assert calls == []
 
 
-def test_the_command_starts_with_a_dev_name_and_no_proxy_range(
+@pytest.mark.anyio
+async def test_the_command_starts_with_a_dev_name_and_no_proxy_range(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.delenv(TRUSTED_PROXIES_VARIABLE, raising=False)
     monkeypatch.delenv("RPG_TRACKER_CLIENT_DIR", raising=False)
+    monkeypatch.delenv(ROOT_PATH_VARIABLE, raising=False)
+    monkeypatch.setenv("RPG_TRACKER_DEV_USER", "dev")
+    apps: list[FastAPI] = []
+    main([], run=lambda app, **_kwargs: apps.append(app))
+    assert len(apps) == 1
+    transport = httpx2.ASGITransport(app=apps[0])
+    async with httpx2.AsyncClient(transport=transport, base_url="http://test") as client:
+        assert (await client.get("/api/me")).json() == {"name": "dev"}
+
+
+@pytest.mark.parametrize("host", ["127.0.0.1", "127.0.0.2", "::1", "localhost"])
+def test_the_command_starts_with_a_dev_name_on_a_loopback_host(
+    monkeypatch: pytest.MonkeyPatch, host: str
+) -> None:
+    monkeypatch.delenv(TRUSTED_PROXIES_VARIABLE, raising=False)
+    monkeypatch.delenv("RPG_TRACKER_CLIENT_DIR", raising=False)
+    monkeypatch.delenv(ROOT_PATH_VARIABLE, raising=False)
+    monkeypatch.setenv("RPG_TRACKER_DEV_USER", "dev")
+    hosts: list[object] = []
+    main(["--host", host], run=lambda _app, **kwargs: hosts.append(kwargs["host"]))
+    assert hosts == [host]
+
+
+@pytest.mark.parametrize("host", ["0.0.0.0", "::", "192.168.1.5", "notebook.example.org"])  # noqa: S104 -- the address under test, not one the test listens on
+def test_the_command_does_not_start_with_a_dev_name_beyond_loopback(
+    monkeypatch: pytest.MonkeyPatch, host: str
+) -> None:
+    # Anyone who can reach the server would be the developer's name (T13).
+    monkeypatch.delenv(TRUSTED_PROXIES_VARIABLE, raising=False)
+    monkeypatch.delenv("RPG_TRACKER_CLIENT_DIR", raising=False)
     monkeypatch.setenv("RPG_TRACKER_DEV_USER", "dev")
     calls: list[object] = []
-    main([], run=lambda app, **_kwargs: calls.append(app))
-    assert len(calls) == 1
+    with pytest.raises(SystemExit, match=r"RPG_TRACKER_DEV_USER.*loopback"):
+        main(["--host", host], run=lambda app, **_kwargs: calls.append(app))
+    assert calls == []
