@@ -8,7 +8,7 @@ This is agent-authored synthesis, not a record of decisions. Every item is tagge
 - Milestones: GitHub milestones in `pvliesdonk/rpg-tracker`. A milestone is an epic. Each has an acceptance outcome and a refinement issue (label `refinement`); research issues carry the label `research` and an appetite.
 - GitHub holds all state. This file holds none.
 - `AGENTS.md` points at this file and says what GitHub and this file each hold; none of the argument is there.
-- Order between executable issues lives in GitHub's issue dependencies. At charting, [#13](https://github.com/pvliesdonk/rpg-tracker/issues/13) blocks the refinement issues of Capture at the table, Nothing is lost and Live between devices. Since Running at home was refined, its first deployment ([#246](https://github.com/pvliesdonk/rpg-tracker/issues/246)) blocks the refinement issues of Capture at the table and Live between devices.
+- Order between executable issues lives in GitHub's issue dependencies. At charting, [#13](https://github.com/pvliesdonk/rpg-tracker/issues/13) blocks the refinement issues of Capture at the table, Nothing is lost and Live between devices. Since Running at home was refined, its first deployment ([#246](https://github.com/pvliesdonk/rpg-tracker/issues/246)) blocks the refinement issues of Capture at the table and Live between devices. Since 18 December 2026, so does the refinement issue of A login of its own ([#275](https://github.com/pvliesdonk/rpg-tracker/issues/275)).
 
 ## Direction and constraints
 
@@ -85,9 +85,27 @@ Settled at a second refinement, 18 December 2026, after the first deployment at 
 - `stated` — The API's description and its interactive page stay served in a deployment, with the page's assets from the CDN ([#42](https://github.com/pvliesdonk/rpg-tracker/issues/42)): "Eventually people will want other ways of interacting with the API, and for that it is good practice to serve the openapi."
 - `stated` — Reading the description without a login waits for the API to get a login of its own, separate from the web login, "token authenticated or something" ([#266](https://github.com/pvliesdonk/rpg-tracker/issues/266)).
 
-New unknown:
+Resolved since:
 
-- How the web client should authenticate its API calls. Today every call rides on the login service's session cookie through forward-auth, which bears on expiry, forged cross-site requests, long-lived connections and home-screen apps. Resolved by: research issue [#267](https://github.com/pvliesdonk/rpg-tracker/issues/267), appetite up to one day, which blocks the refinement of Capture at the table and Live between devices.
+- How the web client should authenticate its API calls. `evidenced` — Research issue [#267](https://github.com/pvliesdonk/rpg-tracker/issues/267) answered it from current practice: under RFC 10017, an app served with its own backend logs people in by OpenID Connect and keeps a session of its own in a cookie only it sets, which forward-auth cannot give ([options](../superpowers/specs/2026-12-18-web-api-auth-options.md); references `browser-app-oauth-practice.md`, `authelia.md`, `browser-login-failure-modes.md`). `stated` — "I lean B and I agree with the different direction" (18 December 2026), B being the server's own login against Authelia. The consequence is the next milestone, A login of its own; this milestone's acceptance, written for the proxy's login, stands, and it still stores nothing.
+
+### A login of its own
+
+[Milestone 13](https://github.com/pvliesdonk/rpg-tracker/milestone/13) · refinement issue [#275](https://github.com/pvliesdonk/rpg-tracker/issues/275)
+
+`stated` — The owner leans to the server logging people in itself by OpenID Connect against the owner's login service, keeping its own session, rather than trusting the proxy's name header (18 December 2026, on the options of [#267](https://github.com/pvliesdonk/rpg-tracker/issues/267)). "We can add a new milestone inbetween" (same day).
+
+`derived` — The notebook stops depending on the login service's cookie and lifetimes: its session is its own, so it decides when a login ends, can end a live-update stream with it, and is not logged out by the login service's short inactivity timer while someone only reads. Clients outside a browser get a login of their own on the same footing ([#266](https://github.com/pvliesdonk/rpg-tracker/issues/266), moved here).
+
+**Acceptance.** Each member of the group logs in to the notebook itself, through the owner's login service, on their own phone and is recognised by name; a page whose login has ended says so instead of looking connected; and a program outside the browser reaches the API with a login of its own, separate from the web login.
+
+Unknowns:
+
+- `derived` — What identifies a person in the stored data. The options paper proposes a login record of its own keyed on the login service's issuer and subject, with authorship on roster members, in place of the spec's "login username"; the subject lives in the login service's database and changes if that is lost unexported. Resolved by: refining this milestone, which blocks the refinement of Capture at the table.
+- `derived` — The client's contract for an ended login (a 401 or a blocked redirect means the login ended; a network error means the server is unreachable), and the defence against forged cross-site writes (a required header on writes, the browser's fetch-site header checked when present, no cross-origin access). Resolved by: refining this milestone; Capture at the table and Live between devices build on both.
+- Whether a login completed in a phone's in-app browser carries back to the app on the home screen. The login still passes through the login service's page on another host. Resolved by: the first deployment, [#246](https://github.com/pvliesdonk/rpg-tracker/issues/246), on an iPhone after a login has ended.
+- Whether a cookie set only by the notebook, with the strictest same-site setting, survives the return from the login service's page on a sibling host. Resolved by: the first feature of this milestone, tried on the owner's deployment.
+- Whether the login service's lifetimes (session and refresh) suit an evening at the table. Resolved by: first use; not knowing changes nothing before then.
 
 ### Capture at the table
 
@@ -103,7 +121,7 @@ Unknowns:
 - Whether capture really is as fast as paper. Resolved by: the group using it at the table once this milestone, Running at home and Nothing is lost are real.
 - How much of the `@` mention belongs here (typing a new name must not interrupt capture) and how much in Finding it again. Resolved by: refining this milestone.
 - Whether the session-start question the spec describes is what the note-taker wants. Resolved by: first real use.
-- How the name the proxy passes becomes a roster member with a display name. Running at home stores nothing, so the first note that "carries who wrote it" is where this lands. Resolved by: refining this milestone.
+- How a login (A login of its own) becomes a roster member with a display name. Running at home stores nothing, so the first note that "carries who wrote it" is where this lands. Resolved by: refining this milestone, once A login of its own has settled what identifies a person.
 
 ### Nothing is lost
 
@@ -130,7 +148,8 @@ Unknowns:
 
 Unknowns:
 
-- What the proxy does to a long-lived connection, and what an expired login looks like from the client. Resolved by: the first deployment in Running at home, [#246](https://github.com/pvliesdonk/rpg-tracker/issues/246), which blocks this milestone's refinement issue.
+- What the proxy does to a long-lived connection. Resolved by: the first deployment in Running at home, [#246](https://github.com/pvliesdonk/rpg-tracker/issues/246), which blocks this milestone's refinement issue.
+- What an ended login looks like from the client, and how a stream learns of it. `evidenced` — Answered in principle by [#267](https://github.com/pvliesdonk/rpg-tracker/issues/267) (reference `browser-login-failure-modes.md`: prefer server-sent events, since a refused WebSocket cannot be told from a lost network); settled for this notebook by A login of its own, whose refinement blocks this milestone's.
 - How a device catches up after a gap. Resolved by: [#13](https://github.com/pvliesdonk/rpg-tracker/issues/13), which blocks this milestone's refinement, then by refining it.
 - Live updates held in the server's memory mean one server process. Recorded as a decision in the foundation ([0003](../decisions/0003-single-server-process.md)); not knowing more changes nothing now.
 
@@ -230,13 +249,15 @@ Unknowns:
 
 `derived` — Running at home comes before any product feature. Deploying an empty app is the cheapest moment to learn how the owner's proxy and login treat it, and two later milestones (Live between devices, and the login-expiry half of Capture at the table) rest on that answer, so the first deployment ([#246](https://github.com/pvliesdonk/rpg-tracker/issues/246)) blocks the refinement of both. It also means every later milestone is tried on real phones as it lands.
 
+`derived` — A login of its own comes after Running at home and before Capture at the table. Capture at the table stores the first note that "carries who wrote it", so what identifies a person must be fixed before it; switching the login after the first write would mean re-mapping every roster member and changing the deployment. Live between devices rests on the same session for its expiry half. Running at home stays as it is: its acceptance is met with the proxy's login, and the first deployment (#246) answers the home-screen question for both logins, since both pass through the login service's page.
+
 `derived` — The research issue on change history and live updates ([#13](https://github.com/pvliesdonk/rpg-tracker/issues/13)) comes before Capture at the table is shaped. It is the one unknown that changes what happens next: Capture at the table, Nothing is lost and Live between devices all record or replay changes, and the first of them to be built fixes how.
 
 `derived` — Capture at the table comes next among the product milestones because the product's main risk is the one the spec names first: capture slower than paper sends the note-taker back to paper, and only use at a table can test that.
 
 `derived` — Nothing is lost comes before the group relies on the app. Real notes entered at the table, with no way back from a wrong edit and no backup, would meet two anti-goals on the first night.
 
-`derived` — So the first real session at the table needs four milestones: Foundation, Running at home, Capture at the table, Nothing is lost. That session is the roadmap's largest source of information, and what the group misses there should set the order of what follows.
+`derived` — So the first real session at the table needs five milestones: Foundation, Running at home, A login of its own, Capture at the table, Nothing is lost. That session is the roadmap's largest source of information, and what the group misses there should set the order of what follows.
 
 `derived` — Live between devices leans next: one person usually leads note-taking, so a first session works without it, but the spec expects several devices at once.
 
@@ -246,7 +267,9 @@ Unknowns:
 
 ## Not on the roadmap
 
-`stated` — Out of scope for the first version (product spec, non-goals and section 16): character sheets, dice and maps; content hidden from some users; roles and permissions; offline use; a recap writer; login built into the app; import from other tools; per-entry custom fields.
+`stated` — Out of scope for the first version (product spec, non-goals and section 16): character sheets, dice and maps; content hidden from some users; roles and permissions; offline use; a recap writer; import from other tools; per-entry custom fields.
+
+`stated` — The spec also listed login built into the app; it "was never a non-goal. It was a nice-to-have not a must" (18 December 2026). It is now on the roadmap as A login of its own.
 
 `stated` — A native app is not a goal; it is to stay possible if that is free (13 December 2026). `evidenced` — The foundation design, section 12, lists the three constraints that keep it possible.
 
@@ -255,3 +278,4 @@ Unknowns:
 - 13 December 2026: charted. Compared with the first sketch of eight areas: Running at home moved ahead of Capture at the table; backup moved into Nothing is lost, which moved ahead of Live between devices; "Pictures, loot and purse" split into Pictures and Coin purse (loot is a list like any other); export split from First release; Campaigns and their setup and Shared maintenance added.
 - 18 December 2026: Foundation closed, its acceptance met (#36). The open question on tests generated from the API description moved with #22 to Capture at the table. The owner's position on the OpenSSF badge was recorded under First release, where #222 moved because two passing criteria need a release.
 - 18 December 2026: Running at home refined into features. The owner settled two of its unknowns: the name is the proxy's and nothing is stored, and CI publishes the image. The roster question moved to Capture at the table. The first deployment (#246) now blocks the refinement of Capture at the table and Live between devices, as the argument for order already said.
+- 18 December 2026: research issue #267 answered how the web client should authenticate its API calls; the owner leans to the server's own OpenID Connect login. A login of its own was added between Running at home and Capture at the table, with #266 moved into it; its refinement issue (#275) blocks the refinement of Capture at the table and Live between devices. The spec's default `header` login, its goal of sitting behind forward-auth, and its reason for OIDC (home-screen redirects, which the research does not support) give way to it once that milestone is built.
