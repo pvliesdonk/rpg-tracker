@@ -28,7 +28,7 @@ claude plugin install pyright-lsp@claude-plugins-official --scope project
 The Python language server plugin also needs `pyright-langserver` on your `PATH` (`npm install -g pyright`, or `uv tool install pyright`).
 
 ```sh
-make install   # install the locked dependencies of the server and the client
+make install   # install the locked dependencies of the server and the client, and the git hooks
 make check     # lint, types, the boundary checks, tests, the coverage floors, the API contract, the client build, the reference pages, every file's copyright and licence, and the Renovate settings
 make serve-api      # in one terminal
 make serve-client   # in another

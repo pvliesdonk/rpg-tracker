@@ -1,16 +1,28 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
 
-# Git hooks, run by lefthook and installed by `make install`.
+# Git hooks, run by lefthook and installed by `make install`. Which of CI's
+# gates run here, and at which stage, was decided on #228.
 #
-# pre-commit: the fast gates of CI (lint and types, both sides), each only
-# when the commit stages a file it reads. They call the same `make` targets as
-# the CI jobs, so they cannot drift from them; like those targets, they read
-# the working tree, not only what is staged. Tests and coverage stay in
-# `make check`, which AGENTS.md asks for before every push.
+# pre-commit: first the formatters, which fix the staged files they are given
+# and stage what they fixed (Ruff on Python, Prettier on the client). Then the
+# fast gates of CI, each only when the commit stages a file it reads: lint and
+# types on both sides, both boundary checks, the API contract, the reference
+# pages and Renovate's settings; and the licence check on every commit, since
+# any new file needs a licence. They call the same `make` targets as the CI
+# jobs, so they cannot drift from them; like those targets, they read the
+# working tree, not only what is staged. Tests, coverage and the client build
+# stay in `make check`, which AGENTS.md asks for before every push; the
+# browser tests and the secret scan (`make test-browser`, `make secrets`) in CI.
+#
+# commit-msg: the commit must be signed off by its author, a merge excepted
+# (scripts/check_sign_off.py --message).
 #
 # pre-push: a recorded self-review of the tip of every branch the push sends
-# (scripts/check_self_review.py, the self-reviewing skill).
+# (scripts/check_self_review.py, the self-reviewing skill), and the sign-off
+# of every commit the push sends that no remote branch has yet, as CI's
+# Sign-off job checks it (scripts/check_sign_off.py --hook). The commit-msg
+# hook does not see a commit a rebase or cherry-pick carries in; this does.
 #
 # When the hook cannot find lefthook (no `lefthook` on PATH, the environment
 # `make install-hooks` ran in deleted, and `uv run lefthook` failing), it
@@ -22,9 +34,21 @@
 # that is right.
 
 pre-commit:
-  # The client targets write the same generated files: one at a time.
+  # The client targets write the same generated files: one at a time. The
+  # formatters have priority 1; the rest, with none, run after them.
   parallel: false
   commands:
+    format-server:
+      priority: 1
+      glob: "*.py"
+      run: uv run ruff check --fix --quiet {staged_files} && uv run ruff format --quiet {staged_files}
+      stage_fixed: true
+    format-client:
+      priority: 1
+      root: "client/"
+      glob: "client/**"
+      run: npx --no-install prettier --write --ignore-unknown --log-level warn {staged_files}
+      stage_fixed: true
     lint-server:
       glob: ["*.py", "pyproject.toml"]
       run: make lint-server
@@ -37,11 +61,36 @@ pre-commit:
     types-client:
       glob: "client/**"
       run: make types-client
+    boundary-server:
+      glob: ["src/**", "scripts/check_boundary.py"]
+      run: make boundary-server
+    boundary-client:
+      glob: ["client/src/lib/domain/**", "client/tsconfig*.json"]
+      run: make boundary-client
+    contract:
+      # The server's API description comes from its code; the client's types
+      # are generated from it.
+      glob: ["src/**", "client/src/lib/api/generated/**"]
+      run: make contract
+    references:
+      # A reference page can pin a test by name, so a renamed test counts.
+      glob: ["docs/design/reference/**", "tests/**", "client/**/*.test.ts"]
+      run: make references
+    check-renovate:
+      glob: "renovate.json5"
+      run: make check-renovate
+    licences:
+      run: make licences
+
+commit-msg:
+  commands:
+    sign-off:
+      run: uv run python -m scripts.check_sign_off --message {1}
 
 pre-push:
-  # A script, not a command: lefthook skips a pre-push command when the
-  # current branch changes no file against its remote, and this check must
-  # run on every push, whichever branches it sends. The script is in
+  # Scripts, not commands: lefthook skips a pre-push command when the current
+  # branch changes no file against its remote, and these checks must run on
+  # every push, whichever branches it sends. The scripts are in
   # .lefthook/pre-push/.
   scripts:
     "self-review.sh":
@@ -50,3 +99,7 @@ pre-push:
       use_stdin: true
       # LEFTHOOK_EXCLUDE selects a script by tag, not by name.
       tags: [self-review]
+    "sign-off.sh":
+      runner: sh
+      use_stdin: true
+      tags: [sign-off]
