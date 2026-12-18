@@ -36,7 +36,7 @@ install-browser: ## Install the Chromium the browser tests run in (CI installs i
 
 .PHONY: serve-api serve-client
 serve-api: ## Run the server on port 8000, where the client's dev server sends /api
-	uv run uvicorn --factory rpg_tracker.api.app:create_app --port 8000
+	uv run rpg-tracker --port 8000
 serve-client: ## Run the client's dev server, which sends /api to API_PROXY_TARGET (default http://127.0.0.1:8000)
 	cd client && npm run dev
 

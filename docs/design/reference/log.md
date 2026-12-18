@@ -2,6 +2,10 @@
 
 ## 2026-12-18
 
+- Added [uvicorn's proxy headers and the client address an application sees](uvicorn-proxy-headers.md)
+  for the login (#241), from uvicorn's settings and deployment pages, its
+  0.57.0 source, and a scratch ASGI app asked with and without
+  `X-Forwarded-For`.
 - Added [How FastAPI builds the OpenAPI document](fastapi-openapi.md) and
   [The API client's generated types and openapi-fetch](openapi-typescript-client.md)
   for the review of the `changing-the-api` skill (#166). Sources: FastAPI's
