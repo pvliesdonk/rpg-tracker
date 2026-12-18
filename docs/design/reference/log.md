@@ -2,6 +2,9 @@
 
 ## 2026-12-18
 
+- Extended [A SvelteKit single-page build served by a Python server](sveltekit-spa-served-by-python.md)
+  for serving under a path prefix (#262): SvelteKit 3.5.3's router types
+  and render source on hash routing, and builds observed with it.
 - Extended [Building, checking and publishing the server's container image](container-image-ci.md)
   for the CI image job (#242): Docker's page on sharing an image between
   jobs, `docker save` and `docker load`, and what `docker compose up

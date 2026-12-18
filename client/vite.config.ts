@@ -8,8 +8,8 @@ import { svelteTesting } from '@testing-library/svelte/vite';
 import { defineConfig } from 'vitest/config';
 
 // The dev server and the preview pass /api on to the server, which runs as a
-// process of its own (`make serve-api`), so the page can use its own origin
-// as the API's address, as it does when the image serves both.
+// process of its own (`make serve-api`), so the page finds the API beside it,
+// as it does when the image serves both.
 const apiProxy = { '/api': process.env['API_PROXY_TARGET'] ?? 'http://127.0.0.1:8000' };
 
 export default defineConfig({
