@@ -7,7 +7,8 @@
 // with hash routing the rest of the build already finds its base itself
 // (docs/design/reference/sveltekit-spa-served-by-python.md, Base path).
 //
-// Usage: node scripts/relative-fallback.ts build/index.html
+// Usage: node scripts/relative-fallback.ts (it takes no arguments: the page it
+// rewrites is always the adapter's build/index.html)
 
 import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -38,11 +39,8 @@ export function relativeAssetLinks(html: string): string {
 
 // Run by every client build (`npm run build`), which the browser tests and
 // the image check use; the tests import the function above instead.
-/* v8 ignore next 7 */
+/* v8 ignore next 4 */
 if (import.meta.main) {
-	const page = process.argv[2];
-	if (page === undefined) {
-		throw new Error('usage: node scripts/relative-fallback.ts <fallback page>');
-	}
+	const page = new URL('../build/index.html', import.meta.url);
 	writeFileSync(page, relativeAssetLinks(readFileSync(page, 'utf8')));
 }
