@@ -1,6 +1,6 @@
 # Party notebook: design
 
-Status: provisional input. The owner approved it at a high level (sections 1 to 3); its detail is re-examined as each roadmap milestone is refined (`docs/design/roadmap.md`). The stack in section 12 is superseded by `2026-12-13-repo-foundation-design.md`, which chose SvelteKit.
+Status: provisional input. The owner approved it at a high level (sections 1 to 3); its detail is re-examined as each roadmap milestone is refined (`docs/design/roadmap.md`). The stack in section 12 is superseded by `2026-12-13-repo-foundation-design.md`, which chose SvelteKit. What is built is described in `docs/design/`, which wins where the two differ; this spec is the plan for the rest.
 Date: 12 December 2026
 Owner: Peter van Liesdonk
 Visual reference: `prototype/index.html` (clickable prototype with invented sample data; open it in a browser at phone and tablet widths)

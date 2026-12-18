@@ -95,8 +95,9 @@ time, or as a stack of dependent pull requests (`AGENTS.md`, PR Discipline).
 - It updates the documentation it touches in the same pull request
   (`AGENTS.md`, "Documentation Discipline"); where documentation goes:
   [`docs/contribute/where-docs-go.md`](docs/contribute/where-docs-go.md).
-- It conforms to `docs/design/architecture.md`, or changes it in the same
-  pull request.
+- It conforms to `docs/design/` (entry point `architecture.md`), or changes
+  it in the same pull request, and it describes there what it builds
+  (`AGENTS.md`, Design).
 - It is offered under the project's MIT licence (`LICENSE`), and every
   commit is signed off by its author (`git commit -s`), certifying the
   [Developer Certificate of Origin](https://developercertificate.org/).

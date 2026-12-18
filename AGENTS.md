@@ -4,7 +4,10 @@ A self-hosted, shared notebook for a tabletop roleplaying group
 
 ## Design
 <!-- DOMAIN-START -->
-[`docs/design/architecture.md`](docs/design/architecture.md) is the specification of the system as built. Make every implementation change conform to it, or change it in the same pull request; when in doubt it wins.
+`docs/design/` is the specification of the system as built. [`architecture.md`](docs/design/architecture.md) is its entry point; each part of the product gets a page of its own there, linked from it, with the pull request that builds its first feature. Make every change conform to it; when code and `docs/design/` disagree, fix one of them in the same pull request, and when in doubt the design wins.
+
+- A pull request that builds part of the product spec (`docs/superpowers/specs/2026-12-12-party-notebook-design.md`) describes what it built, as built, in `docs/design/` in the same pull request. The spec stays the plan for what is not built yet.
+- A pull request that adds a trust boundary or stores something new extends [`docs/design/threat-model.md`](docs/design/threat-model.md) in the same pull request.
 <!-- DOMAIN-END -->
 
 ## Conventions
@@ -100,7 +103,7 @@ Code without matching docs is incomplete.
 
 Put internal docs in one of these subtrees:
 
-- `docs/design/`: design specs and architecture notes, with `docs/design/reference/` for the external-behaviour references.
+- `docs/design/`: the specification of the system as built (entry point `architecture.md`, a page per built part of the product), the threat model and the roadmap, with `docs/design/reference/` for the external-behaviour references.
 - `docs/decisions/`: architecture decision records.
 - `docs/superpowers/`: specs and plans written with an agent, committed.
 - `docs/contribute/`: how the project is run; `where-docs-go.md` there maps every kind of doc to its place.
