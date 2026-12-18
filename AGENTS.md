@@ -75,6 +75,8 @@ Before coding, check the issue and size the change with the `authoring-issues-pr
 
 Open no pull request beside another open one unless the two form a stack (the `stacking-prs` skill): `main` requires a branch up to date with it, so each merge sends every other open pull request back for an update and a fresh CI run. Renovate's pull requests are the exception; Renovate updates its own branches.
 
+An update whose registry gives no publish date is never taken by Renovate on its own. It waits on the Dependency Dashboard (#125) under "Pending Status Checks", where it looks like one still under its three-day age, until the owner ticks it there (#139). Leave it to the owner: do not tick it, and do not set `minimumReleaseAgeBehaviour` to let such updates through.
+
 Claude reviews a pull request once when it leaves draft (`claude-code-review.yml`); request Claude on a pull request or issue with an explicit `@claude` mention (`claude.yml`). `REVIEW.md` holds the review's rules; deterministic CI remains the merge gate.
 
 ## GitHub Review Types
