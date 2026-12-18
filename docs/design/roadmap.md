@@ -8,7 +8,7 @@ This is agent-authored synthesis, not a record of decisions. Every item is tagge
 - Milestones: GitHub milestones in `pvliesdonk/rpg-tracker`. A milestone is an epic. Each has an acceptance outcome and a refinement issue (label `refinement`); research issues carry the label `research` and an appetite.
 - GitHub holds all state. This file holds none.
 - `AGENTS.md` points at this file and says what GitHub and this file each hold; none of the argument is there.
-- Order between executable issues lives in GitHub's issue dependencies. At charting, [#13](https://github.com/pvliesdonk/rpg-tracker/issues/13) blocks the refinement issues of Capture at the table, Nothing is lost and Live between devices.
+- Order between executable issues lives in GitHub's issue dependencies. At charting, [#13](https://github.com/pvliesdonk/rpg-tracker/issues/13) blocks the refinement issues of Capture at the table, Nothing is lost and Live between devices. Since Running at home was refined, its first deployment ([#246](https://github.com/pvliesdonk/rpg-tracker/issues/246)) blocks the refinement issues of Capture at the table and Live between devices.
 
 ## Direction and constraints
 
@@ -64,10 +64,19 @@ Unknowns:
 
 Unknowns:
 
-- How forward-auth login behaves in a web app installed on a phone's home screen. Resolved by: this milestone, whose first deployment is the test.
-- Whether live updates pass cleanly through the proxy and its login layer. Resolved by: this milestone's deployment existing; the answer feeds the refinement of Live between devices.
-- Where identity stops and the campaign roster begins. Resolved by: refining this milestone.
-- How the image is built, checked and delivered: built on the owner's host or published by CI, and which image a CI check runs. Foundation left it out of CI on 16 December 2026 (`docs/design/reference/container-image-ci.md`). Resolved by: refining this milestone; "one documented step" in its acceptance depends on it.
+- How forward-auth login behaves in a web app installed on a phone's home screen. Resolved by: the first deployment, [#246](https://github.com/pvliesdonk/rpg-tracker/issues/246).
+- Whether live updates pass cleanly through the proxy and its login layer. Resolved by: the first deployment, [#246](https://github.com/pvliesdonk/rpg-tracker/issues/246), as far as an app without live updates can show it; the answer feeds the refinement of Live between devices.
+
+Settled at refinement, 18 December 2026:
+
+- `stated` — "Recognised by name" means the name the owner's proxy passes for the logged-in person, and this milestone stores nothing. The owner's choice between two options the agent put to them in the refinement session; the wording is the agent's.
+- `derived` — So identity stops at that name, and the roster begins with the milestone that first stores campaign data (Capture at the table, below).
+- `stated` — CI builds, checks and publishes one image, and the owner's host pulls it. The owner's choice in the same session, and in the same way.
+- `derived` — The option not chosen was building on the host from a checkout (`docs/design/reference/container-image-ci.md`).
+- `stated` — "This works for me" (18 December 2026), to the agent's proposal for [#242](https://github.com/pvliesdonk/rpg-tracker/issues/242): an `edge` image on a merge to `main` that changes what goes into the image, an image check on a pull request only when the build recipe changes, the check run on the image that is published, and base images pulled with the hosted runners' shared Docker Hub login. The owner's reason for not building on every run: "Every CI run or commit I find a waste of resources."
+- `stated` — Without a login, only a bare health answer responds ([#241](https://github.com/pvliesdonk/rpg-tracker/issues/241)). The owner's choice among three options the agent put to them; the wording is the agent's.
+- `derived` — Versioned releases, signing and reproducible builds stay with First release; this milestone publishes an image the owner can pull, not a release.
+- `derived` — The spec's `basic` login mode is asked for by nothing in the acceptance. It is an open question on [#244](https://github.com/pvliesdonk/rpg-tracker/issues/244), not a feature.
 
 ### Capture at the table
 
@@ -83,6 +92,7 @@ Unknowns:
 - Whether capture really is as fast as paper. Resolved by: the group using it at the table once this milestone, Running at home and Nothing is lost are real.
 - How much of the `@` mention belongs here (typing a new name must not interrupt capture) and how much in Finding it again. Resolved by: refining this milestone.
 - Whether the session-start question the spec describes is what the note-taker wants. Resolved by: first real use.
+- How the name the proxy passes becomes a roster member with a display name. Running at home stores nothing, so the first note that "carries who wrote it" is where this lands. Resolved by: refining this milestone.
 
 ### Nothing is lost
 
@@ -109,7 +119,7 @@ Unknowns:
 
 Unknowns:
 
-- What the proxy does to a long-lived connection, and what an expired login looks like from the client. Resolved by: Running at home. When that milestone is refined, the feature that first deploys the app becomes a blocker of this milestone's refinement issue.
+- What the proxy does to a long-lived connection, and what an expired login looks like from the client. Resolved by: the first deployment in Running at home, [#246](https://github.com/pvliesdonk/rpg-tracker/issues/246), which blocks this milestone's refinement issue.
 - How a device catches up after a gap. Resolved by: [#13](https://github.com/pvliesdonk/rpg-tracker/issues/13), which blocks this milestone's refinement, then by refining it.
 - Live updates held in the server's memory mean one server process. Recorded as a decision in the foundation ([0003](../decisions/0003-single-server-process.md)); not knowing more changes nothing now.
 
@@ -207,7 +217,7 @@ Unknowns:
 
 `derived` — Foundation came first for what it teaches as much as for what depends on it. Its thin slice is the cheapest test of the assumptions every later milestone leans on: that two languages can share one set of gates, that the contract between server and client can be enforced, and that the coverage figures are livable. Finding any of those wrong after product code exists costs far more.
 
-`derived` — Running at home comes before any product feature. Deploying an empty app is the cheapest moment to learn how the owner's proxy and login treat it, and two later milestones (Live between devices, and the login-expiry half of Capture at the table) rest on that answer. It also means every later milestone is tried on real phones as it lands.
+`derived` — Running at home comes before any product feature. Deploying an empty app is the cheapest moment to learn how the owner's proxy and login treat it, and two later milestones (Live between devices, and the login-expiry half of Capture at the table) rest on that answer, so the first deployment ([#246](https://github.com/pvliesdonk/rpg-tracker/issues/246)) blocks the refinement of both. It also means every later milestone is tried on real phones as it lands.
 
 `derived` — The research issue on change history and live updates ([#13](https://github.com/pvliesdonk/rpg-tracker/issues/13)) comes before Capture at the table is shaped. It is the one unknown that changes what happens next: Capture at the table, Nothing is lost and Live between devices all record or replay changes, and the first of them to be built fixes how.
 
@@ -233,3 +243,4 @@ Unknowns:
 
 - 13 December 2026: charted. Compared with the first sketch of eight areas: Running at home moved ahead of Capture at the table; backup moved into Nothing is lost, which moved ahead of Live between devices; "Pictures, loot and purse" split into Pictures and Coin purse (loot is a list like any other); export split from First release; Campaigns and their setup and Shared maintenance added.
 - 18 December 2026: Foundation closed, its acceptance met (#36). The open question on tests generated from the API description moved with #22 to Capture at the table. The owner's position on the OpenSSF badge was recorded under First release, where #222 moved because two passing criteria need a release.
+- 18 December 2026: Running at home refined into features. The owner settled two of its unknowns: the name is the proxy's and nothing is stored, and CI publishes the image. The roster question moved to Capture at the table. The first deployment (#246) now blocks the refinement of Capture at the table and Live between devices, as the argument for order already said.
