@@ -66,7 +66,8 @@
   // after it is published: a compromised release is usually withdrawn before
   // then, and nobody reads a routine update before it merges. Not covered:
   // an indirect dependency the package manager resolves, and a pin (#115).
-  // An update with no publish date is not taken at all (#139).
+  // An update with no publish date is not taken at all: it waits on the
+  // Dependency Dashboard until the owner forces it (#139; AGENTS.md).
   minimumReleaseAge: '3 days',
   automergeStrategy: 'squash',
   // A refresh of every locked version, direct and indirect. It can take a
