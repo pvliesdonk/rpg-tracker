@@ -77,6 +77,14 @@ sources:
     title: GitHub Docs, "Dependency caching reference", restrictions for accessing a cache
     resource: https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching
     accessed: 2026-12-18
+  - id: runner-2205
+    title: actions/runner issue 2205, a job needing a job that ran after a skipped one is skipped
+    resource: https://github.com/actions/runner/issues/2205
+    accessed: 2026-12-18
+  - id: gh-workflow-needs
+    title: GitHub Docs, "Workflow syntax", jobs.<job_id>.needs
+    resource: https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax
+    accessed: 2026-12-18
   - id: docker-save
     title: Docker Docs, "docker image save"
     resource: https://docs.docker.com/reference/cli/docker/image/save/
@@ -444,6 +452,19 @@ host. Read it before changing `Dockerfile`, `compose.yaml`, the `image` and
   without a login. `GITHUB_TOKEN` cannot push into a namespace that already
   holds an unlinked package. [source: gh-container-registry]
   [source: gh-package-visibility]
+- "If a job fails or is skipped, all jobs that need it are skipped unless
+  the jobs use a conditional expression that causes the job to continue."
+  [source: gh-workflow-needs] A skip carries past a job that itself ran
+  under `always()`: a job needing it, with no status function in its `if`,
+  is skipped too (open, labelled a bug). [source: runner-2205] So the
+  `publish` job checks `!cancelled()` and the results of `ci-success` and
+  `image` explicitly, because `pr-title` and `sign-off` are skipped
+  upstream of `CI Success` on every run on `main`.
+- A pull of a package that does not exist yet may be refused as `denied`
+  rather than `manifest unknown` when the token may write packages.
+  [unverified] The first publish settles it; the `publish` job treats
+  both as "no edge yet", since a push such a pull refuses would fail the
+  same way.
 - An attestation gives SLSA v1.0 Build Level 2 and has no value unless
   someone verifies it. [source: gh-attestations] It is verified with `gh
   attestation verify oci://ghcr.io/OWNER/IMAGE:TAG -R OWNER/REPO`, and

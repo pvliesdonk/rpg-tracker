@@ -58,7 +58,7 @@ make image        # build rpg-tracker:local
 make image-check  # start the compose example on it, check it serves the page and the API, and stop it
 ```
 
-Run your own build with `RPG_TRACKER_IMAGE=rpg-tracker:local`.
+Run your own build with `RPG_TRACKER_IMAGE=rpg-tracker:local docker compose up --detach`, without `--pull always`, which would look for that tag in a registry. The published image pulls without a login once the package has been made public after its first publish.
 
 The notebook has no login of its own: it believes the name your proxy passes in a header, and only from your proxy's address ([Login](docs/design/login.md)). Two settings tell it how:
 
