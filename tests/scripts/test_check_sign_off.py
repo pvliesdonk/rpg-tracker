@@ -2,14 +2,23 @@
 # SPDX-License-Identifier: MIT
 """Tests of the script that checks every commit is signed off by its author."""
 
+import io
 import subprocess
 from typing import TYPE_CHECKING
 
 import pytest
 
-from scripts.check_sign_off import Commit, check_commit, main, parse_log, read_commits
+from scripts.check_sign_off import (
+    Commit,
+    check_commit,
+    main,
+    next_commit_author,
+    parse_log,
+    read_commits,
+)
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
     from pathlib import Path
 
 PERSON = ("Ada Lovelace", "ada@example.org")
@@ -119,17 +128,89 @@ def test_a_sign_off_must_name_its_signer_on_one_line() -> None:
 
 @pytest.mark.small
 def test_main_reports_a_range_git_cannot_read(capsys: pytest.CaptureFixture[str]) -> None:
-    def unreadable(commit_range: str) -> list[Commit]:
-        raise subprocess.CalledProcessError(128, ["git", "log", commit_range], stderr="bad range\n")
+    def unreadable(revisions: Sequence[str]) -> list[Commit]:
+        raise subprocess.CalledProcessError(128, ["git", "log", *revisions], stderr="bad range\n")
 
     assert main(["nowhere..HEAD"], read=unreadable) == 2
     err = capsys.readouterr().err
     assert err == "git could not list the commits of nowhere..HEAD:\nbad range\n"
 
 
+SIGNED = "fix: a\n\nSigned-off-by: Ada Lovelace <ada@example.org>\n"
+TIP = "a" * 40
+ZERO = "0" * 40
+
+
 @pytest.mark.small
-def test_main_wants_exactly_one_range() -> None:
+def test_the_hook_checks_what_the_push_sends_that_no_remote_has() -> None:
+    asked: list[Sequence[str]] = []
+
+    def read(revisions: Sequence[str]) -> list[Commit]:
+        asked.append(revisions)
+        return [_commit(PERSON, SIGNED)]
+
+    stdin = io.StringIO(f"refs/heads/work {TIP} refs/heads/work {ZERO}\n")
+
+    assert main(["--hook"], read=read, stdin=stdin) == 0
+    assert asked == [[TIP, "--not", "--remotes"]]
+
+
+@pytest.mark.small
+def test_the_hook_refuses_a_push_with_an_unsigned_commit() -> None:
+    stdin = io.StringIO(f"refs/heads/work {TIP} refs/heads/work {ZERO}\n")
+
+    assert main(["--hook"], read=lambda _: [_commit(PERSON, "fix: b\n")], stdin=stdin) == 1
+
+
+@pytest.mark.small
+def test_the_hook_passes_a_push_that_only_deletes() -> None:
+    def read(revisions: Sequence[str]) -> list[Commit]:
+        raise AssertionError(revisions)
+
+    stdin = io.StringIO(f"(delete) {ZERO} refs/heads/work {TIP}\n")
+
+    assert main(["--hook"], read=read, stdin=stdin) == 0
+
+
+@pytest.mark.small
+@pytest.mark.parametrize(
+    ("message", "status"),
+    [(SIGNED, 0), ("fix: a\n", 1)],
+    ids=["signed", "unsigned"],
+)
+def test_a_commit_message_is_held_to_its_authors_sign_off(
+    tmp_path: Path, message: str, status: int, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "COMMIT_EDITMSG"
+    path.write_text(message, encoding="utf-8")
+
+    assert main(["--message", str(path)], author=lambda: PERSON) == status
+    if status:
+        assert f"The commit by {AUTHOR} has no Signed-off-by line." in capsys.readouterr().err
+
+
+@pytest.mark.small
+def test_a_merge_message_needs_no_sign_off(tmp_path: Path) -> None:
+    path = tmp_path / "MERGE_MSG"
+    path.write_text("Merge branch 'main'\n", encoding="utf-8")
+
+    assert main(["--message", str(path)], author=lambda: None) == 0
+
+
+@pytest.mark.small
+def test_main_wants_one_way_to_run() -> None:
     assert main([], read=lambda _: []) == 2
+
+
+_ENV = {
+    "GIT_AUTHOR_NAME": PERSON[0],
+    "GIT_AUTHOR_EMAIL": PERSON[1],
+    "GIT_COMMITTER_NAME": PERSON[0],
+    "GIT_COMMITTER_EMAIL": PERSON[1],
+    "GIT_CONFIG_GLOBAL": "/dev/null",
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "PATH": "/usr/bin:/bin",
+}
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -138,15 +219,7 @@ def _git(repo: Path, *args: str) -> str:
         check=True,
         capture_output=True,
         text=True,
-        env={
-            "GIT_AUTHOR_NAME": PERSON[0],
-            "GIT_AUTHOR_EMAIL": PERSON[1],
-            "GIT_COMMITTER_NAME": PERSON[0],
-            "GIT_COMMITTER_EMAIL": PERSON[1],
-            "GIT_CONFIG_GLOBAL": "/dev/null",
-            "GIT_CONFIG_NOSYSTEM": "1",
-            "PATH": "/usr/bin:/bin",
-        },
+        env=_ENV,
     ).stdout.strip()
 
 
@@ -165,7 +238,24 @@ def test_git_gives_the_range_without_its_merges(
     _git(tmp_path, "merge", "-q", "--no-edit", "main")
     monkeypatch.chdir(tmp_path)
 
-    commits = read_commits("main..work")
+    commits = read_commits(["main..work"])
 
     assert [c.message.splitlines()[0] for c in commits] == ["fix: unsigned", "fix: signed"]
     assert [check_commit(c) is None for c in commits] == [False, True]
+
+
+@pytest.mark.medium
+def test_the_next_commits_author_comes_from_git_and_a_merge_has_none(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _git(tmp_path, "init", "-q", "-b", "main")
+    _git(tmp_path, "commit", "-q", "--allow-empty", "-m", "chore: base")
+    for name, value in _ENV.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.chdir(tmp_path)
+
+    assert next_commit_author() == PERSON
+
+    (tmp_path / ".git" / "MERGE_HEAD").write_text(_git(tmp_path, "rev-parse", "HEAD") + "\n")
+
+    assert next_commit_author() is None

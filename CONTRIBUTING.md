@@ -101,7 +101,8 @@ time, or as a stack of dependent pull requests (`AGENTS.md`, PR Discipline).
 - It is offered under the project's MIT licence (`LICENSE`), and every
   commit is signed off by its author (`git commit -s`), certifying the
   [Developer Certificate of Origin](https://developercertificate.org/).
-  The `Sign-off` job checks it; to sign off commits already made, run
+  The `commit-msg` and pre-push hooks (`make install`) and the `Sign-off`
+  job check it; to sign off commits already made, run
   `git rebase --signoff origin/main` and push with `--force-with-lease`.
 
 ### Coding standards
