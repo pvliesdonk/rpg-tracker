@@ -467,14 +467,17 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BEFORE: ${{ github.event.before }}
-        # A push whose `before` is all zeros has no earlier commit to compare
-        # with, so it builds.
+        # A pull request compares its own commits with the point it branched
+        # from (three dots), not with whatever main holds now. A push whose
+        # `before` is all zeros has no earlier commit to compare with, so it
+        # builds.
         run: |
           if [ "$EVENT" = "workflow_dispatch" ]; then
             built=true
           elif [ "$EVENT" = "pull_request" ]; then
-            built=$(git diff --name-only "$BASE" HEAD | python3 -m scripts.image_inputs pr)
+            built=$(git diff --name-only "$BASE...$HEAD_SHA" | python3 -m scripts.image_inputs pr)
           elif [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
             built=true
           else
