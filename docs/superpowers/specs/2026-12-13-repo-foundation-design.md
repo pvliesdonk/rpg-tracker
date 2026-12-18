@@ -17,6 +17,8 @@ Give the party notebook a repository in which the product can be built properly 
 
 **[owner]** The owner does not care about the OpenSSF badge itself, but does care about including the best practices while they are still cheap. The badge criteria are used as a checklist of practices worth having.
 
+**[owner]** (18 Dec 2026, #222) Not caring about the badge does not mean not wanting it: it is wanted when it comes at a reasonable price, not at any price. The passing badge waits for the first release, which two of its MUST criteria need.
+
 What success looks like: a thin working slice (server answers, client shows it, image builds) has passed through every gate, each gate has been seen to fail when it should, and the first product feature can start without anyone having to decide how tests, reviews, contracts or documentation work.
 
 ## 2. Goals, non-goals, anti-goals
@@ -37,7 +39,7 @@ What success looks like: a thin working slice (server answers, client shows it, 
 - Any product feature. No campaigns, lists, entries, database or authentication.
 - A release pipeline, published images, signing or a changelog generator. These are designed when there is something to release (a roadmap milestone).
 - A published documentation site.
-- Obtaining the badge.
+- Obtaining the badge in this milestone: two passing criteria need a release (#222, First release milestone).
 - A native app. Only the constraints in section 12 that keep one possible.
 
 ### Anti-goals
@@ -79,7 +81,7 @@ Shaped for silver, with gold kept in reach. Passing-only was rejected because th
 ## 5. Decisions the owner made
 
 - The stack in 4A, with SvelteKit.
-- Silver-shaped practices; gold-level ones included where cheap; the badge is not a goal.
+- Silver-shaped practices; gold-level ones included where cheap; the badge is taken when it is cheap, not pursued at any price.
 - The roadmap uses the `roadmapping` plugin.
 - Tests are set up with the `test-practice` plugin.
 - SonarQube integration.
