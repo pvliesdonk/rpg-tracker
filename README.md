@@ -39,7 +39,7 @@ make serve-client   # in another
 
 ## Running the image
 
-One image serves the API and the client's page from one origin. CI builds it, checks it, and publishes it from `main` as `ghcr.io/pvliesdonk/rpg-tracker:edge`, together with `sha-<commit>` for each build. It needs Docker with Compose.
+One image serves the API and the client's page from one origin. CI builds it, checks it, and publishes it from `main` as `ghcr.io/pvliesdonk/rpg-tracker:edge`, together with `sha-<commit>` for each build it publishes. It needs Docker with Compose.
 
 [`compose.yaml`](compose.yaml) is the example to run it from (`docker compose up --detach`). It publishes no port on purpose: the notebook is meant to sit behind your own reverse proxy, which terminates TLS and signs people in ([threat model](docs/design/threat-model.md), T10). Put the service on your proxy's network and send the proxy to `http://notebook:8000`.
 

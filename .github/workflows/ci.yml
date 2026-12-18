@@ -583,19 +583,28 @@ jobs:
     # artifact, never a rebuild. Pull requests never reach it, so it is the
     # one job that holds `packages: write`.
     needs: [ci-success, image]
-    if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.image.outputs.built == 'true' }}
+    # !cancelled() and explicit results, not the implicit success(): pr-title
+    # and sign-off are skipped outside pull requests, and a skip upstream of
+    # CI Success would otherwise skip this job on every run on main
+    # (actions/runner#2205). Not always(): a failed gate must still stop it.
+    if: ${{ !cancelled() && needs.ci-success.result == 'success' && needs.image.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.image.outputs.built == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
       packages: write
-    # Two quick merges queue rather than race, so `edge` ends on the newer
-    # build; a waiting run is replaced by a newer one, never cancelled
-    # mid-push.
+    # Runs queue rather than push at once. A waiting run is replaced by a
+    # newer one, never cancelled mid-push. Order comes from the edge step
+    # below, not from the queue: runs join it when their gates finish.
     concurrency:
       group: publish-edge
       cancel-in-progress: false
     steps:
+      # History, to tell whether the published edge is newer than this commit.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
           name: image
@@ -605,12 +614,34 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Push as edge and sha-<commit>
+      - name: Push as sha-<commit>
         env:
           REPOSITORY: ghcr.io/${{ github.repository }}
         run: |
-          short=${GITHUB_SHA::7}
-          for tag in edge "sha-$short"; do
-            docker tag rpg-tracker:ci "$REPOSITORY:$tag"
-            docker push "$REPOSITORY:$tag"
-          done
+          docker tag rpg-tracker:ci "$REPOSITORY:sha-${GITHUB_SHA::7}"
+          docker push "$REPOSITORY:sha-${GITHUB_SHA::7}"
+      # edge only moves forward: it stays when it already carries a newer
+      # commit of main (a later merge whose gates finished first, or a re-run
+      # of an older run). No edge yet, or one from history main no longer
+      # has, is replaced. Any other failure to read edge fails the job.
+      - name: Move edge forward
+        env:
+          REPOSITORY: ghcr.io/${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if docker pull --quiet "$REPOSITORY:edge" > /dev/null 2> pull.err; then
+            current=$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$REPOSITORY:edge")
+            if [ -n "$current" ] && [ "$current" != "$GITHUB_SHA" ] && git merge-base --is-ancestor "$GITHUB_SHA" "$current" 2> /dev/null; then
+              echo "::notice::edge already carries $current, newer than $GITHUB_SHA; edge stays."
+              exit 0
+            fi
+          # ghcr.io may refuse a pull of a package that does not exist yet as
+          # `denied`; a push it denies would fail below just the same.
+          elif grep -qiE "not found|manifest unknown|denied" pull.err; then
+            echo "No edge published yet."
+          else
+            cat pull.err >&2
+            exit 1
+          fi
+          docker tag rpg-tracker:ci "$REPOSITORY:edge"
+          docker push "$REPOSITORY:edge"
