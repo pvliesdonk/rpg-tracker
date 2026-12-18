@@ -87,3 +87,12 @@ names.
 - A router's `PathPrefix` matches by plain string prefix, so ``PathPrefix(`/tracker`)`` also matches `/trackerx`; the README's example matches `Path(`/tracker`)` or ``PathPrefix(`/tracker/`)``. [unverified: read by the reviewer of #262 in Traefik v3.8.3's `pkg/muxer/http/matcher.go`; to be confirmed on the owner's Traefik when the notebook is deployed under `/tracker`]
 - Middlewares run in the order listed, and StripPrefix rewrites the request's path before later ones see it, so a ForwardAuth listed after it is told the stripped address in `X-Forwarded-Uri`. The README lists the login first. [unverified: same reading, `pkg/middlewares/stripprefix/strip_prefix.go` and `pkg/middlewares/auth/forward.go`; same confirmation]
 - RedirectRegex matches against the scheme, host and full request URI, query included. [unverified: same reading, `pkg/middlewares/redirect/redirect_regex.go`; same confirmation]
+- The README's labels behave as intended on Traefik 3.7.13 with Authelia's ForwardAuth listed first:
+  - Without a session, `/tracker`, `/tracker/`, `/tracker?x=1` and `/tracker/api/me` each redirect to the login with the full prefixed address as the return address (`rd=https://dnd.liesdonk.nl/tracker/...`). So the login runs before the strip and sees the prefix.
+  - A client-sent `Remote-User` gets the same redirect.
+  - `/trackerx` is not taken by the router: it gets another router's 404.
+  - With the login bypassed, `/tracker` redirected to `/tracker/`, and the notebook saw `/` and `/api/me`, so the prefix was stripped.
+
+  [observed: `curl` from the owner's host against `https://dnd.liesdonk.nl/tracker...`, before and after the owner removed an Authelia bypass for the host, 18 December 2026]
+
+  This confirms the configuration, not the source readings above, which remain unverified.
