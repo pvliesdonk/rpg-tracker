@@ -5,7 +5,8 @@
 // generated/schema.ts, which is generated from the server's API description
 // (`make api-client`), so a call that no longer matches the server fails the
 // type check. This module stays free of Svelte and browser-only APIs, so that
-// a native shell could use it (design section 12).
+// a native shell could use it (design section 12). How openapi-fetch answers:
+// docs/design/reference/openapi-typescript-client.md.
 
 import createClient from 'openapi-fetch';
 import type { components, paths } from '#lib/api/generated/schema.ts';

@@ -19,6 +19,14 @@ frontmatter of every page and of this bundle.
   what a fresh clone and a cloud session do with them, and the binary a
   code intelligence plugin needs. Read it before changing
   `.claude/settings.json`.
+- [How FastAPI builds the OpenAPI document](fastapi-openapi.md): operation
+  ids, response and component schemas, the 422 response, how stable the
+  document is between runs, and what an upgrade can change in it. Read it
+  before changing a route or the API export (`changing-the-api` skill).
+- [The API client's generated types and openapi-fetch](openapi-typescript-client.md):
+  what openapi-typescript writes into `schema.ts`, and how openapi-fetch
+  calls the server and reports errors. Read it before changing
+  `client/src/lib/api/` or the contract targets.
 - [OpenSSF Best Practices badge criteria](openssf-best-practices-criteria.md):
   every criterion at passing, silver and gold, quoted from the criteria
   pages, and how a level is achieved. Read it before writing or changing

@@ -1,5 +1,13 @@
 # Reference research log
 
+## 2026-12-18
+
+- Added [How FastAPI builds the OpenAPI document](fastapi-openapi.md) and
+  [The API client's generated types and openapi-fetch](openapi-typescript-client.md)
+  for the review of the `changing-the-api` skill (#166). Sources: FastAPI's
+  docs and 0.168.1 source, openapi-typescript 7.13.0 and openapi-fetch
+  0.17.0 source and changelogs, and scratch documents run through both.
+
 ## 2026-12-17
 
 - Added [GitHub squash merges and the sign-off line](github-squash-sign-off.md)
