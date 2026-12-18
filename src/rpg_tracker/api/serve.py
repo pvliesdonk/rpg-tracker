@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Final
 import uvicorn
 
 from rpg_tracker.api.app import create_app
-from rpg_tracker.api.login import LoginSettingsError, load_login_settings
+from rpg_tracker.api.login import LoginSettingsError, load_dev_login, load_login_settings
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
@@ -88,7 +88,7 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
     """
     arguments = _parse(argv)
     try:
-        login = load_login_settings(os.environ)
+        login = load_dev_login(os.environ) or load_login_settings(os.environ)
         root_path = load_root_path(os.environ)
     except (LoginSettingsError, RootPathError) as error:
         message = f"rpg-tracker: {error}"

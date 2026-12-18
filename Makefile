@@ -35,8 +35,9 @@ install-browser: ## Install the Chromium the browser tests run in (CI installs i
 	cd client && npx --no-install playwright install --only-shell chromium
 
 .PHONY: serve-api serve-client
-serve-api: ## Run the server on port 8000, where the client's dev server sends /api (it trusts 127.0.0.1 as its proxy)
-	RPG_TRACKER_TRUSTED_PROXIES=127.0.0.1/32 uv run rpg-tracker --port 8000
+DEV_USER ?= dev
+serve-api: ## Run the server on port 8000, where the client's dev server sends /api, with every request from DEV_USER (default dev)
+	RPG_TRACKER_DEV_USER=$(DEV_USER) uv run rpg-tracker --port 8000
 serve-client: ## Run the client's dev server, which sends /api to API_PROXY_TARGET (default http://127.0.0.1:8000)
 	cd client && npm run dev
 
