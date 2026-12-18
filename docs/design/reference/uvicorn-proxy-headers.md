@@ -110,7 +110,8 @@ servers than uvicorn.
   connection's peer whatever headers the request carries.
   [source: uv-config-src] [observed: the same app and request with
   `--no-proxy-headers` answered `('127.0.0.1', 39610)`]
-  [pins: tests/api/test_serve.py::test_the_command_starts_uvicorn_with_proxy_headers_off]
+  [pins: tests/api/test_serve.py::test_the_command_starts_uvicorn_with_proxy_headers_off,
+  tests/api/test_serve_process.py::test_a_forwarding_header_cannot_claim_the_proxys_address]
 - The project starts uvicorn only through its own command, which passes
   `proxy_headers=False`, so that no launch can leave the rewrite on
   (`docs/superpowers/specs/2026-12-18-proxy-login-design.md`, "What is

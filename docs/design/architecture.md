@@ -18,7 +18,7 @@ browser ── page and scripts ──> client build (vite dev server, or the se
 browser ── JSON under /api ───> server (uvicorn, FastAPI)
 ```
 
-The slice holds no data, has no database and no login. Nothing a user writes is stored anywhere.
+The slice holds no data and has no database. Every request but a bare health answer needs a name from the owner's reverse proxy ([Login](login.md)). Nothing a user writes is stored anywhere.
 
 ## Server
 
@@ -26,16 +26,16 @@ The slice holds no data, has no database and no login. Nothing a user writes is 
 
 | Package | Holds | May import |
 |---|---|---|
-| `rpg_tracker.api` | The HTTP layer: the application factory (`app.py`), the shapes of what the API sends and receives (`schemas.py`, Pydantic models), and the cache headers of the client's build (`client_files.py`) | FastAPI, Pydantic, the domain package |
+| `rpg_tracker.api` | The HTTP layer: the application factory (`app.py`), the shapes of what the API sends and receives (`schemas.py`, Pydantic models), the cache headers of the client's build (`client_files.py`), the login (`login.py`) and the command that starts the server (`serve.py`) | FastAPI, Pydantic, the domain package |
 | `rpg_tracker.domain` | Domain rules. Today one: `text.fold`, the form of a name used to match and sort it (case-folded, accents removed, compatibility characters expanded) | The standard library and other domain modules |
 
 The import rule for `domain` is written in the package's docstring and checked by `make boundary-server` (`scripts/check_boundary.py`).
 
-`rpg_tracker.api.app.create_app()` builds a new FastAPI application each time it is called; nothing is created at import. It is started by the `rpg-tracker` command (`rpg_tracker.api.serve`), the only supported way, which runs one uvicorn process with proxy headers off: with them on, as uvicorn's own command line has them by default, any request from loopback could set the client address the application sees with `X-Forwarded-For` ([reference](reference/uvicorn-proxy-headers.md)). The image, `make serve-api` and the browser tests all start it that way. The application answers four paths, all under `/api`, so that every path outside it is left to the client:
+`rpg_tracker.api.app.create_app(login)` builds a new FastAPI application each time it is called, from the login's settings; nothing is created at import. It is started by the `rpg-tracker` command (`rpg_tracker.api.serve`), the only supported way, which runs one uvicorn process with proxy headers off: with them on, as uvicorn's own command line has them by default, any request from loopback could set the client address the application sees with `X-Forwarded-For` ([reference](reference/uvicorn-proxy-headers.md)). The image, `make serve-api` and the browser tests all start it that way. The application answers four paths, all under `/api`, so that every path outside it is left to the client:
 
 | Path | Answers |
 |---|---|
-| `GET /api/health` | `{"status": "up"}` and nothing else; the image's health check asks it |
+| `GET /api/health` | `{"status": "up"}` and nothing else; the image's health check asks it, and it is the one path answered without a login |
 | `GET /api/version` | `{"name": "rpg-tracker", "version": "<package version>"}`, the version read from the installed package's metadata |
 | `GET /api/openapi.json` | The OpenAPI description FastAPI generates from the routes and schemas |
 | `GET /api/docs` | FastAPI's interactive page for the description, which loads its scripts and styles from outside hosts ([#42](https://github.com/pvliesdonk/rpg-tracker/issues/42)) |
@@ -55,6 +55,8 @@ When the environment variable `RPG_TRACKER_CLIENT_DIR` names the client's build 
 A browser navigation to an unknown `/api` path gets the page too; only an address typed into a browser does that. The middleware `ClientCacheControl` (`client_files.py`) adds `Cache-Control` to each 200 or 304 outside `/api`, chosen from the answer: `public, max-age=31536000, immutable` for a file under `_app/immutable/`, whose names change with their content, unless the answer is HTML (the page, answered to a navigation under a chunk's name), and `no-cache` for everything else, the fallback page and every 304 included, so a phone revalidates it and sees a new build on its next visit. Every answer outside `/api` also carries `Vary: Accept`, since `Accept` decides between a file, the page and a 404.
 
 A missing build directory, or one without `index.html`, stops the server from starting (`check_dir=True`). Unset, the server answers only `/api`, as the tests and `make serve-api` run it. The sources for each rule, and why the fallback is named `index.html` against SvelteKit's advice, are in the reference [A SvelteKit single-page build served by a Python server](reference/sveltekit-spa-served-by-python.md).
+
+In front of every path, client files included, the login refuses a request that did not come from the proxy with a name: [Login](login.md).
 
 The server keeps no state between requests, and does no I/O beyond answering HTTP and reading the client's build.
 
@@ -97,7 +99,7 @@ Both sides are built and checked from the repository root with `make` (`make hel
 | Licences | `make licences` (`reuse lint`, REUSE Specification 3.3) checks that every tracked file states its copyright and licence, in a header or through `REUSE.toml` | the same job |
 | SonarQube | SonarQube Cloud analyses both sides with their coverage reports, in CI only; the job fails when the quality gate does | the same job |
 | Contract | `make contract` fails when the client's generated API types differ from the server's API description | the same job |
-| Browser tests | | `make test-browser`: Playwright starts the server and the built page, then checks in Chromium at phone width (Pixel 7) that the page shows the server's version, nothing is wider than the screen, and axe finds no WCAG 2.2 A or AA violation |
+| Browser tests | | `make test-browser`: Playwright starts the server and the built page, sends the name header the proxy would, then checks in Chromium at phone width (Pixel 7) that the page shows the server's version, nothing is wider than the screen, and axe finds no WCAG 2.2 A or AA violation |
 | Dependency audit | `make audit-server` (`uv audit`) | `make audit-client` (`npm audit`) |
 | Secrets | `make secrets` (gitleaks, in Docker) scans the commits the branch adds | the same job |
 | Renovate settings | `make check-renovate` validates `renovate.json5` | the same job |
@@ -116,4 +118,4 @@ The runtime stage sets `RPG_TRACKER_CLIENT_DIR=/app/client` and starts exactly o
 
 ## Not built yet
 
-Tests generated from the API description ([#22](https://github.com/pvliesdonk/rpg-tracker/issues/22)) wait for the first real routes, in the "Capture at the table" milestone. The product's own parts (storage, login, live updates, pictures) belong to later milestones in [the roadmap](roadmap.md).
+Tests generated from the API description ([#22](https://github.com/pvliesdonk/rpg-tracker/issues/22)) wait for the first real routes, in the "Capture at the table" milestone. The product's own parts (storage, live updates, pictures) belong to later milestones in [the roadmap](roadmap.md).

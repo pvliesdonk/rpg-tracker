@@ -8,11 +8,22 @@ pieces do: ``docs/design/reference/starlette-authentication.md``,
 """
 
 from dataclasses import dataclass
-from ipaddress import IPv4Network, IPv6Network, ip_network
+from ipaddress import IPv4Address, IPv4Network, IPv6Address, IPv6Network, ip_address, ip_network
 from typing import TYPE_CHECKING, Final
+
+from starlette.authentication import AuthCredentials, AuthenticationBackend, SimpleUser
+from starlette.middleware.authentication import AuthenticationMiddleware
+from starlette.responses import JSONResponse, PlainTextResponse, Response
+from starlette.status import HTTP_401_UNAUTHORIZED, WS_1008_POLICY_VIOLATION
+
+from rpg_tracker.api.client_files import is_api_path
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+
+    from fastapi import FastAPI
+    from starlette.requests import HTTPConnection
+    from starlette.types import ASGIApp, Receive, Scope, Send
 
 TRUSTED_PROXIES_VARIABLE: Final = "RPG_TRACKER_TRUSTED_PROXIES"
 """Names the proxy's address ranges, comma-separated; the server does not start without it."""
@@ -21,6 +32,11 @@ USER_HEADER_VARIABLE: Final = "RPG_TRACKER_USER_HEADER"
 """Names the header the proxy puts the person's name in."""
 
 DEFAULT_USER_HEADER: Final = "Remote-User"
+
+OPEN_PATHS: Final = frozenset({"/api/health"})
+"""The only paths answered without a login: the bare health answer."""
+
+NOT_LOGGED_IN: Final = "Not logged in"
 
 
 class LoginSettingsError(ValueError):
@@ -73,3 +89,110 @@ def load_login_settings(environ: Mapping[str, str]) -> LoginSettings:
     ranges = tuple(_parse_range(part) for part in parts if part)
     header = environ.get(USER_HEADER_VARIABLE, "").strip() or DEFAULT_USER_HEADER
     return LoginSettings(trusted_proxies=ranges, user_header=header)
+
+
+def _peer_address(conn: HTTPConnection) -> IPv4Address | IPv6Address | None:
+    """The connection's own peer, with an IPv4-mapped IPv6 address as IPv4."""
+    if conn.client is None:
+        return None
+    try:
+        address = ip_address(conn.client.host)
+    except ValueError:
+        return None
+    if isinstance(address, IPv6Address) and address.ipv4_mapped is not None:
+        return address.ipv4_mapped
+    return address
+
+
+class ProxyHeaderBackend(AuthenticationBackend):
+    """Believes the proxy's name header, and only from the proxy's addresses.
+
+    A request from anywhere else, or with no name, two names or a blank one,
+    stays anonymous; ``RequireLogin`` refuses it.
+    """
+
+    def __init__(self, settings: LoginSettings) -> None:
+        """Keep the settings.
+
+        Args:
+            settings: The proxy's address ranges and the name header.
+        """
+        self.settings = settings
+
+    async def authenticate(self, conn: HTTPConnection) -> tuple[AuthCredentials, SimpleUser] | None:
+        """Name the person asking, when the proxy has.
+
+        Args:
+            conn: The request or WebSocket being answered.
+
+        Returns:
+            The person, or ``None`` when the request did not come from the
+            proxy with exactly one non-blank name.
+        """
+        peer = _peer_address(conn)
+        if peer is None or not any(peer in network for network in self.settings.trusted_proxies):
+            return None
+        names = conn.headers.getlist(self.settings.user_header)
+        if len(names) != 1 or not names[0].strip():
+            return None
+        return AuthCredentials(["authenticated"]), SimpleUser(names[0].strip())
+
+
+class RequireLogin:
+    """Refuses every request that ``AuthenticationMiddleware`` left anonymous.
+
+    Under /api the refusal is JSON, elsewhere plain text; both are 401, are
+    never kept by a cache and are never a redirect. A WebSocket is closed.
+    Paths in ``open_paths`` and non-HTTP scopes (lifespan) pass.
+    """
+
+    def __init__(self, app: ASGIApp, open_paths: frozenset[str]) -> None:
+        """Wrap the application.
+
+        Args:
+            app: The application behind the login.
+            open_paths: Paths answered without a login.
+        """
+        self.app = app
+        self.open_paths = open_paths
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Pass the request on when someone is logged in, or refuse it.
+
+        Args:
+            scope: The request's ASGI scope.
+            receive: The ASGI receive channel.
+            send: The ASGI send channel.
+        """
+        if scope["type"] not in {"http", "websocket"} or scope["path"] in self.open_paths:
+            await self.app(scope, receive, send)
+            return
+        if scope["user"].is_authenticated:
+            await self.app(scope, receive, send)
+            return
+        if scope["type"] == "websocket":
+            await send({"type": "websocket.close", "code": WS_1008_POLICY_VIOLATION})
+            return
+        await _refusal(scope["path"])(scope, receive, send)
+
+
+def _refusal(path: str) -> Response:
+    """The answer to a request without a login."""
+    status, headers = HTTP_401_UNAUTHORIZED, {"cache-control": "no-store"}
+    if is_api_path(path):
+        return JSONResponse({"detail": NOT_LOGGED_IN}, status_code=status, headers=headers)
+    return PlainTextResponse(NOT_LOGGED_IN, status_code=status, headers=headers)
+
+
+def add_login(app: FastAPI, settings: LoginSettings) -> None:
+    """Put the login in front of everything the application answers.
+
+    Call it after every other middleware is added, so that the login is the
+    outermost layer: authentication first, then the refusal.
+
+    Args:
+        app: The application.
+        settings: The proxy's address ranges and the name header.
+    """
+    app.add_middleware(RequireLogin, open_paths=OPEN_PATHS)
+    app.add_middleware(AuthenticationMiddleware, backend=ProxyHeaderBackend(settings))

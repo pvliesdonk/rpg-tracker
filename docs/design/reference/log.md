@@ -2,6 +2,12 @@
 
 ## 2026-12-18
 
+- Added [Starlette's authentication middleware](starlette-authentication.md)
+  and [Traefik's ForwardAuth middleware and the headers it passes on](traefik-forward-auth.md)
+  for the login (#241), from Starlette 1.10.0's docs and source and from
+  Traefik's ForwardAuth page and v3.8.3 source. The page is silent on a
+  client-sent header when the login service sends none; the source removes
+  it.
 - Added [uvicorn's proxy headers and the client address an application sees](uvicorn-proxy-headers.md)
   for the login (#241), from uvicorn's settings and deployment pages, its
   0.57.0 source, and a scratch ASGI app asked with and without

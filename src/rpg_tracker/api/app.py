@@ -9,6 +9,7 @@ from fastapi.routing import APIRoute
 
 from rpg_tracker import __version__
 from rpg_tracker.api.client_files import FALLBACK_PAGE, ClientCacheControl
+from rpg_tracker.api.login import LoginSettings, add_login
 from rpg_tracker.api.schemas import Health, VersionInfo
 
 _NAME = "rpg-tracker"
@@ -29,7 +30,7 @@ def _operation_id(route: APIRoute) -> str:
     return route.name
 
 
-def create_app() -> FastAPI:
+def create_app(login: LoginSettings) -> FastAPI:
     """Build the application.
 
     The API description and its interactive page are served under /api as
@@ -37,6 +38,11 @@ def create_app() -> FastAPI:
     variable ``RPG_TRACKER_CLIENT_DIR`` names the client's build, FastAPI's
     ``app.frontend()`` answers every request no route matched from it, and
     ``ClientCacheControl`` says how long a browser may keep each answer.
+    In front of everything, the login refuses every request that did not
+    come from the proxy with a name, except the health answer.
+
+    Args:
+        login: The proxy's address ranges and the name header.
 
     Returns:
         A new application with every route registered.
@@ -73,4 +79,5 @@ def create_app() -> FastAPI:
         app.frontend("/", directory=client_dir, fallback=FALLBACK_PAGE, check_dir=True)
         app.add_middleware(ClientCacheControl)
 
+    add_login(app, login)
     return app

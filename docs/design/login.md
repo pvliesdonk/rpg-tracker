@@ -1,0 +1,50 @@
+# Login
+
+The notebook has no login of its own. The owner's reverse proxy logs people in and passes the logged-in person's name on in a request header; the server believes that header only when the request arrived directly from the proxy, and refuses everything else but a bare health answer. Nothing about the person is stored: the name is the proxy's. Built for [#241](https://github.com/pvliesdonk/rpg-tracker/issues/241), milestone Running at home; the design it follows is `docs/superpowers/specs/2026-12-18-proxy-login-design.md`.
+
+## Settings
+
+Read from the environment by the `rpg-tracker` command when the server starts (`rpg_tracker.api.login.load_login_settings`):
+
+| Variable | Meaning |
+|---|---|
+| `RPG_TRACKER_TRUSTED_PROXIES` | Required. The address ranges the proxy connects from, comma-separated (`172.18.0.0/16, 10.0.0.2/32`). |
+| `RPG_TRACKER_USER_HEADER` | The header the proxy puts the name in. Default `Remote-User`. |
+
+The server does not start, and says which setting is wrong, when `RPG_TRACKER_TRUSTED_PROXIES` is unset or empty, is not an address range, has host bits set (`10.0.0.1/8`), or includes a range that would trust every address (`0.0.0.0/0`, `::/0`).
+
+## Who is asking
+
+Starlette's `AuthenticationMiddleware` runs first, with one backend, `ProxyHeaderBackend` ([reference](reference/starlette-authentication.md)). A request is from a person when:
+
+- its connection's own peer address lies in one of the trusted ranges, an IPv4-mapped IPv6 address (`::ffff:10.0.0.5`) counting as its IPv4 address; and
+- it carries the name header exactly once, with a value that is not blank.
+
+The person is then a `SimpleUser` whose `display_name` is the header's value, stripped of surrounding spaces. Anything else (another peer, no peer address as behind a Unix socket, no name, a blank name, the header twice) leaves the request anonymous. The header name is matched case-insensitively and exactly: `Remote_User` is a different header.
+
+The peer address is the connection's own because the server starts only through the `rpg-tracker` command, which runs uvicorn with proxy headers off; otherwise a request from loopback could choose the address with `X-Forwarded-For` ([reference](reference/uvicorn-proxy-headers.md)). The server never reads `X-Forwarded-For`.
+
+## What is refused
+
+`RequireLogin`, inside the authentication layer and outside everything else, refuses every anonymous request except `GET /api/health`:
+
+- under `/api`: 401, `{"detail": "Not logged in"}`, JSON;
+- outside `/api` (the client's page and files): 401, `Not logged in`, plain text;
+- both with `Cache-Control: no-store`, and never a redirect: under `/api` a redirect is reserved for what an expired login looks like to the client;
+- a WebSocket is closed with code 1008.
+
+The API description (`/api/openapi.json`) and `/api/docs` are refused like everything else. Lifespan events pass through.
+
+## What the proxy must do
+
+The server's trust is only as good as the proxy's. With Traefik's ForwardAuth, the name header must be listed in `authResponseHeaders`: Traefik then removes any value of that header the client sent, and sets it only from the login service's answer ([reference](reference/traefik-forward-auth.md)). A header that is not listed passes through from the client. The proxy's side of the deployment example is [#245](https://github.com/pvliesdonk/rpg-tracker/issues/245).
+
+## Where it runs
+
+| Launch | Trusted range | Name |
+|---|---|---|
+| The image, through `compose.yaml` | `RPG_TRACKER_TRUSTED_PROXIES` from the operator's environment; compose stops until it is set | from the proxy |
+| `make image-check` | `127.0.0.1/32`: it asks from inside the container | `Remote-User: image-check` |
+| `make serve-api` | `127.0.0.1/32` | none: a browser through the client's dev server is refused until a local mode exists ([#244](https://github.com/pvliesdonk/rpg-tracker/issues/244)) |
+| Browser tests | `127.0.0.1/32`, where Vite's preview passes `/api` on from | `Remote-User: browser-test`, added by Playwright |
+| In-process tests | `127.0.0.1/32` (`tests/support/login.py`) | `Remote-User: alice` |

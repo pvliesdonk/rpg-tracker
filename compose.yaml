@@ -13,6 +13,13 @@ services:
     image: rpg-tracker:local
     expose:
       - "8000"
+    environment:
+      # The address range your reverse proxy reaches the notebook from. The
+      # server believes the logged-in name only from there, and does not
+      # start without it; compose stops here until it is set.
+      RPG_TRACKER_TRUSTED_PROXIES: ${RPG_TRACKER_TRUSTED_PROXIES:?set it to the address range your reverse proxy connects from}
+      # The header your proxy puts the logged-in name in.
+      RPG_TRACKER_USER_HEADER: ${RPG_TRACKER_USER_HEADER:-Remote-User}
     restart: unless-stopped
     # One container, one server process: live updates will be held in its
     # memory (docs/decisions/0003-single-server-process.md). Do not scale it.
