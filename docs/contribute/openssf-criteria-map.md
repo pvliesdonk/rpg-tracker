@@ -11,8 +11,9 @@ The criteria's text is in
 [the reference page](../design/reference/openssf-best-practices-criteria.md);
 which of them the project aims for is decided in the
 [foundation design, section 8](../superpowers/specs/2026-12-13-repo-foundation-design.md#8-the-practice-checklist).
-Applying for the badge is a non-goal; the map keeps "we follow the
-practices" checkable without it.
+The badge is wanted when it is cheap, not at any price; registering waits
+for the first release, which two passing criteria need (#222). Until then
+the map keeps "we follow the practices" checkable without it.
 
 Checked against `main` on 16 December 2026. A change that meets a
 criterion, or stops meeting one, updates its row in the same pull request.
