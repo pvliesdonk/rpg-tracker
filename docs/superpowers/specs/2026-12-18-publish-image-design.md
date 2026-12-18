@@ -21,7 +21,7 @@ The owner deploys an image that CI has checked, and updates the host with one do
 
 ## Anti-goals
 
-- A merge that changes only docs, tests or CI publishes nothing, and a pull request that leaves the recipe alone builds nothing. The owner sees every unneeded run as waste.
+- A merge that changes only docs, tests or CI publishes nothing (`README.md` excepted: it goes into the image as the package's readme, so a change to it publishes; ruled at the final review), and a pull request that leaves the recipe alone builds nothing. The owner sees every unneeded run as waste.
 - No secret of the project's own. The job uses only `GITHUB_TOKEN`.
 
 ## Approaches

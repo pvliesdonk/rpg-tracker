@@ -25,7 +25,7 @@
 
 ## Review focus
 
-1. **A merge to `main` that touches only docs, tests outside `client/`, or CI publishes nothing**, and a pull request that leaves the recipe alone builds nothing. Pinned by the script's tests (Task 1).
+1. **A merge to `main` that touches only docs (`README.md` excepted), tests outside `client/`, or CI publishes nothing**, and a pull request that leaves the recipe alone builds nothing. Pinned by the script's tests (Task 1).
 2. **`github.event.before` is all zeros on `main`** (a new branch, or a force push): the job builds rather than diffing against nothing. Pinned by the decide step's explicit branch (Task 2). Check it by reading the step.
 3. **The check runs against something other than the new build**, such as a stale local tag or the published `edge`: `make image-check IMAGE=<missing tag>` must fail, not pull or build (Task 2, step 4).
 4. **Two merges in quick succession publish out of order:** a concurrency group on `publish` (Task 3).
@@ -167,5 +167,5 @@ Branch `feat/image-publish`, stacked on `feat/image-ci-check` (`gh stack add`). 
 ### After the stack merges (with the owner)
 
 - The owner merges with `gh stack merge` or the stack's merge in the web UI.
-- On `main` only image contents count, and this stack changes none, so its merge publishes nothing. Start the first publish with `gh workflow run ci.yml --ref main`, after the owner agrees, and watch `publish` push both tags.
+- PR 2 changes `README.md`, which goes into the image, so merging the stack publishes the first image itself (ruled at the final review). If it did not, start the first publish with `gh workflow run ci.yml --ref main`, after the owner agrees, and watch `publish` push both tags.
 - The owner makes the package public (Package settings → Change visibility). Then check an anonymous pull: `docker logout ghcr.io; docker pull ghcr.io/pvliesdonk/rpg-tracker:edge`.

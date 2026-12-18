@@ -27,8 +27,9 @@ on:
     types: [opened, edited, synchronize, reopened]
   push:
     branches: [main]
-  # A manual run on main builds the image whatever changed. It publishes the
-  # first image, and later one whose base images moved without a change here.
+  # A manual run builds the image whatever changed; on main it also
+  # publishes, which recovers a build that a failed gate kept from being
+  # published.
   workflow_dispatch:
 
 # A pull request's runs share one group, so a new push cancels the run for
@@ -470,18 +471,23 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BEFORE: ${{ github.event.before }}
         # A pull request compares its own commits with the point it branched
-        # from (three dots), not with whatever main holds now. A push whose
-        # `before` is all zeros has no earlier commit to compare with, so it
-        # builds.
+        # from (three dots), not with whatever main holds now. A push builds
+        # when its `before` is all zeros or not in the clone (a new branch, a
+        # force push): there is nothing to compare with. pipefail, so a failing
+        # git diff fails the step instead of reading as "nothing changed";
+        # --no-renames lists a file moved out of the image under its old path
+        # too, and quotePath=false keeps non-ASCII names as they are.
         run: |
+          set -euo pipefail
+          changed() { git -c core.quotePath=false diff --no-renames --name-only "$@"; }
           if [ "$EVENT" = "workflow_dispatch" ]; then
             built=true
           elif [ "$EVENT" = "pull_request" ]; then
-            built=$(git diff --name-only "$BASE...$HEAD_SHA" | python3 -m scripts.image_inputs pr)
-          elif [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            built=$(changed "$BASE...$HEAD_SHA" | python3 -m scripts.image_inputs pr)
+          elif [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
             built=true
           else
-            built=$(git diff --name-only "$BEFORE" "$GITHUB_SHA" | python3 -m scripts.image_inputs main)
+            built=$(changed "$BEFORE" "$GITHUB_SHA" | python3 -m scripts.image_inputs main)
           fi
           echo "built=$built" | tee -a "$GITHUB_OUTPUT"
       - if: ${{ steps.decide.outputs.built == 'true' }}
@@ -497,7 +503,10 @@ jobs:
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
-          cache-from: type=gha
+          # Only pull requests read the shared cache: other jobs on main run
+          # dev-only dependencies that could write to it, and the image built
+          # on main is the one published.
+          cache-from: ${{ github.event_name == 'pull_request' && 'type=gha' || '' }}
           cache-to: type=gha,mode=max
       - if: ${{ steps.decide.outputs.built == 'true' }}
         run: make image-check IMAGE=rpg-tracker:ci

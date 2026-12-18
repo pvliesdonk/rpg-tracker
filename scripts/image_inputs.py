@@ -15,6 +15,8 @@ only, before any project dependency is installed.
 Usage: ``git diff --name-only BASE HEAD | python3 -m scripts.image_inputs pr|main``
 """
 
+from __future__ import annotations
+
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, TextIO
