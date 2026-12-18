@@ -19,7 +19,7 @@ from starlette.middleware.authentication import AuthenticationMiddleware
 from starlette.responses import JSONResponse, PlainTextResponse, Response
 from starlette.status import HTTP_401_UNAUTHORIZED, WS_1008_POLICY_VIOLATION
 
-from rpg_tracker.api.client_files import is_api_path
+from rpg_tracker.api.client_files import CLIENT_DIR_VARIABLE, is_api_path
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -35,6 +35,9 @@ USER_HEADER_VARIABLE: Final = "RPG_TRACKER_USER_HEADER"
 """Names the header the proxy puts the person's name in."""
 
 DEFAULT_USER_HEADER: Final = "Remote-User"
+
+DEV_USER_VARIABLE: Final = "RPG_TRACKER_DEV_USER"
+"""Names the one person every request is from, for a developer's run without a proxy."""
 
 OPEN_PATHS: Final = frozenset({"/api/health"})
 """The only paths answered without a login: the bare health answer."""
@@ -95,6 +98,49 @@ def load_login_settings(environ: Mapping[str, str]) -> LoginSettings:
     ranges = tuple(_parse_range(part) for part in parts if part)
     header = environ.get(USER_HEADER_VARIABLE, "").strip() or DEFAULT_USER_HEADER
     return LoginSettings(trusted_proxies=ranges, user_header=header)
+
+
+@dataclass(frozen=True)
+class DevLogin:
+    """A developer's run without a proxy: every request is from one person.
+
+    Attributes:
+        name: The person every request is from.
+    """
+
+    name: str
+
+
+type Login = LoginSettings | DevLogin
+"""How the server learns who is asking: from the proxy, or a fixed name."""
+
+
+def load_dev_login(environ: Mapping[str, str]) -> DevLogin | None:
+    """Read a developer's fixed name, the switch for a run without a proxy.
+
+    It cannot be combined with what a deployment sets: the client's build,
+    which the image always serves, or a proxy range.
+
+    Args:
+        environ: The environment, such as ``os.environ``.
+
+    Returns:
+        The fixed name, stripped, or ``None`` when the setting is unset or blank.
+
+    Raises:
+        LoginSettingsError: The name is set beside the client's build or a
+            proxy range.
+    """
+    name = environ.get(DEV_USER_VARIABLE, "").strip()
+    if not name:
+        return None
+    for other in (CLIENT_DIR_VARIABLE, TRUSTED_PROXIES_VARIABLE):
+        if environ.get(other):
+            message = (
+                f"{DEV_USER_VARIABLE} is for a run without a proxy; it cannot be set with {other}"
+            )
+            raise LoginSettingsError(message)
+    return DevLogin(name=name)
 
 
 def _peer_address(conn: HTTPConnection) -> IPv4Address | IPv6Address | None:
@@ -208,7 +254,33 @@ def _refusal(path: str) -> Response:
     return PlainTextResponse(NOT_LOGGED_IN, status_code=status, headers=headers)
 
 
-def add_login(app: FastAPI, settings: LoginSettings) -> None:
+class FixedNameBackend(AuthenticationBackend):
+    """Names every request as one person: a developer's ``DevLogin``."""
+
+    def __init__(self, login: DevLogin) -> None:
+        """Keep the name.
+
+        Args:
+            login: The person every request is from.
+        """
+        self.login = login
+
+    async def authenticate(
+        self,
+        conn: HTTPConnection,  # noqa: ARG002 -- the backend interface passes it; the name ignores it
+    ) -> tuple[AuthCredentials, SimpleUser]:
+        """Name the person asking: always the same one.
+
+        Args:
+            conn: The request or WebSocket being answered; unused.
+
+        Returns:
+            The fixed person.
+        """
+        return AuthCredentials(["authenticated"]), SimpleUser(self.login.name)
+
+
+def add_login(app: FastAPI, login: Login) -> None:
     """Put the login in front of everything the application answers.
 
     Call it after every other middleware is added, so that the login is the
@@ -216,7 +288,11 @@ def add_login(app: FastAPI, settings: LoginSettings) -> None:
 
     Args:
         app: The application.
-        settings: The proxy's address ranges and the name header.
+        login: The proxy's address ranges and the name header, or a
+            developer's fixed name.
     """
+    backend: AuthenticationBackend = (
+        FixedNameBackend(login) if isinstance(login, DevLogin) else ProxyHeaderBackend(login)
+    )
     app.add_middleware(RequireLogin, open_paths=OPEN_PATHS)
-    app.add_middleware(AuthenticationMiddleware, backend=ProxyHeaderBackend(settings))
+    app.add_middleware(AuthenticationMiddleware, backend=backend)

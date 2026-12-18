@@ -8,14 +8,13 @@ from fastapi import FastAPI, Request
 from fastapi.routing import APIRoute
 
 from rpg_tracker import __version__
-from rpg_tracker.api.client_files import FALLBACK_PAGE, ClientCacheControl
-from rpg_tracker.api.login import LoginSettings, add_login
+from rpg_tracker.api.client_files import CLIENT_DIR_VARIABLE, FALLBACK_PAGE, ClientCacheControl
+from rpg_tracker.api.login import Login, add_login
 from rpg_tracker.api.schemas import Health, Person, VersionInfo
 
 _NAME = "rpg-tracker"
 
-CLIENT_DIR_VARIABLE = "RPG_TRACKER_CLIENT_DIR"
-"""Names the client's build to serve; unset, the server answers only /api."""
+__all__ = ["CLIENT_DIR_VARIABLE", "create_app"]
 
 
 def _operation_id(route: APIRoute) -> str:
@@ -30,7 +29,7 @@ def _operation_id(route: APIRoute) -> str:
     return route.name
 
 
-def create_app(login: LoginSettings) -> FastAPI:
+def create_app(login: Login) -> FastAPI:
     """Build the application.
 
     The API description and its interactive page are served under /api as
@@ -39,10 +38,12 @@ def create_app(login: LoginSettings) -> FastAPI:
     ``app.frontend()`` answers every request no route matched from it, and
     ``ClientCacheControl`` says how long a browser may keep each answer.
     In front of everything, the login refuses every request that did not
-    come from the proxy with a name, except the health answer.
+    come from the proxy with a name, except the health answer; a
+    developer's ``DevLogin`` names every request instead.
 
     Args:
-        login: The proxy's address ranges and the name header.
+        login: The proxy's address ranges and the name header, or a
+            developer's fixed name.
 
     Returns:
         A new application with every route registered.

@@ -15,7 +15,7 @@ from starlette.middleware.authentication import AuthenticationMiddleware
 from starlette.requests import HTTPConnection
 
 from rpg_tracker.api.app import create_app
-from rpg_tracker.api.login import LoginSettings, ProxyHeaderBackend, RequireLogin
+from rpg_tracker.api.login import DevLogin, LoginSettings, ProxyHeaderBackend, RequireLogin
 
 if TYPE_CHECKING:
     from starlette.types import Message, Receive, Scope, Send
@@ -176,3 +176,11 @@ async def test_the_name_is_read_as_utf8_and_stripped_of_spaces(value: bytes, nam
 
 async def test_a_name_that_is_not_utf8_is_refused() -> None:
     assert await _name_from(b"\xff\xfe") is None
+
+
+async def test_with_a_dev_login_every_request_is_the_fixed_name() -> None:
+    # No proxy and no header: a developer's browser through the dev server.
+    transport = httpx2.ASGITransport(app=create_app(DevLogin(name="dev")), client=("192.0.2.9", 1))
+    async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as http:
+        response = await http.get("/api/me")
+    assert response.json() == {"name": "dev"}

@@ -10,8 +10,15 @@ Read from the environment by the `rpg-tracker` command when the server starts (`
 |---|---|
 | `RPG_TRACKER_TRUSTED_PROXIES` | Required. The address ranges the proxy connects from, comma-separated (`172.18.0.5/32, 10.0.0.2/32`). Prefer the proxy's single address: a whole Docker network also holds its gateway, the address a client reaching a published port can arrive from. |
 | `RPG_TRACKER_USER_HEADER` | The header the proxy puts the name in. Default `Remote-User`. |
+| `RPG_TRACKER_DEV_USER` | For a developer's run without a proxy only: every request is from this name (Developer's run, below). |
 
 The server does not start, and says which setting is wrong, when `RPG_TRACKER_TRUSTED_PROXIES` is unset or empty, is not an address range, has host bits set (`10.0.0.1/8`), or includes a range that would trust every address (`0.0.0.0/0`, `::/0`).
+
+## Developer's run
+
+With `RPG_TRACKER_DEV_USER` set to a name that is not blank (`rpg_tracker.api.login.load_dev_login`), the server needs no proxy and no proxy range: `FixedNameBackend` names every request as that person, from any peer and whatever headers it carries, so `GET /api/me` answers that name and nothing is refused. Built for [#244](https://github.com/pvliesdonk/rpg-tracker/issues/244).
+
+It cannot be switched on in a deployment by accident: the server does not start when the name is set together with `RPG_TRACKER_CLIENT_DIR`, which the image always sets, or with `RPG_TRACKER_TRUSTED_PROXIES`, and says which. Nor does it start on an address beyond this machine: with the name set, `--host` must be `localhost` or a loopback IP address (`rpg_tracker.api.serve.check_listening_address`), since anyone who reached the server would be that person. A blank or unset name leaves the proxy login in force.
 
 ## Who is asking
 
@@ -49,6 +56,6 @@ The server's trust is only as good as the proxy's. With Traefik's ForwardAuth, t
 |---|---|---|
 | The image, through `compose.yaml` | `RPG_TRACKER_TRUSTED_PROXIES` from the operator's environment; compose stops until it is set | from the proxy |
 | `make image-check` | `127.0.0.1/32`: it asks from inside the container | `Remote-User: image-check` |
-| `make serve-api` | `127.0.0.1/32` | none: a browser through the client's dev server is refused until a local mode exists ([#244](https://github.com/pvliesdonk/rpg-tracker/issues/244)) |
+| `make serve-api` | none | `RPG_TRACKER_DEV_USER=dev` (`DEV_USER=...` picks another): every request, the client's dev server's included |
 | Browser tests | `127.0.0.1/32`, where Vite's preview passes `/api` on from | `Remote-User: browser-test`, added by Playwright |
 | In-process tests | `127.0.0.1/32` (`tests/support/login.py`) | `Remote-User: alice` |
