@@ -31,10 +31,11 @@ The slice holds no data, has no database and no login. Nothing a user writes is 
 
 The import rule for `domain` is written in the package's docstring and checked by `make boundary-server` (`scripts/check_boundary.py`).
 
-`rpg_tracker.api.app.create_app()` builds a new FastAPI application each time it is called; nothing is created at import. It is run with `uvicorn rpg_tracker.api.app:create_app --factory`. The application answers three paths, all under `/api`, so that every path outside it is left to the client:
+`rpg_tracker.api.app.create_app()` builds a new FastAPI application each time it is called; nothing is created at import. It is run with `uvicorn rpg_tracker.api.app:create_app --factory`. The application answers four paths, all under `/api`, so that every path outside it is left to the client:
 
 | Path | Answers |
 |---|---|
+| `GET /api/health` | `{"status": "up"}` and nothing else; the image's health check asks it |
 | `GET /api/version` | `{"name": "rpg-tracker", "version": "<package version>"}`, the version read from the installed package's metadata |
 | `GET /api/openapi.json` | The OpenAPI description FastAPI generates from the routes and schemas |
 | `GET /api/docs` | FastAPI's interactive page for the description, which loads its scripts and styles from outside hosts ([#42](https://github.com/pvliesdonk/rpg-tracker/issues/42)) |
@@ -109,7 +110,7 @@ CI (`.github/workflows/ci.yml`) runs one job per gate and side on every pull req
 
 `Dockerfile` builds one image in three stages: the client's build (Node from `client/.node-version`, `npm ci`, `npm run build`), the server installed with its locked dependencies into a virtual environment as a wheel (Python from `.python-version`, uv inside `pyproject.toml`'s `required-version`), and a runtime stage that holds only that environment and the client's build. Every base image is pinned by digest, and Renovate's `dockerfile` manager moves tag and digest in a group of its own that waits for a person, who runs `make image-check` before merging it.
 
-The runtime stage sets `RPG_TRACKER_CLIENT_DIR=/app/client` and starts exactly one uvicorn process on port 8000, as decision [0003](../decisions/0003-single-server-process.md) requires, as an unprivileged user (uid 10001). Its health check asks for `/api/version` from inside the container. `.dockerignore` lets in only what the stages copy.
+The runtime stage sets `RPG_TRACKER_CLIENT_DIR=/app/client` and starts exactly one uvicorn process on port 8000, as decision [0003](../decisions/0003-single-server-process.md) requires, as an unprivileged user (uid 10001). Its health check asks for `/api/health` from inside the container. `.dockerignore` lets in only what the stages copy.
 
 `compose.yaml` is the example to run it from. It publishes no port, so only a reverse proxy on the same network reaches it (threat model, T10), and it runs the container read-only, with every capability dropped and no new privileges. `make image` builds the image; `make image-check` starts the compose example, waits for the health check, asks for `/api/version` and for `/` as a browser navigation from inside the container, and stops it. No CI job builds the image, and it is never published. The owner decided on 18 December 2026 that CI will build, check and publish one image for the host to pull; that is [#242](https://github.com/pvliesdonk/rpg-tracker/issues/242), in the "Running at home" milestone, and the evidence is in the reference [Building, checking and publishing the server's container image](reference/container-image-ci.md).
 

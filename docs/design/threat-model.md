@@ -50,7 +50,7 @@ Each row names the boundary, the threat, what stands against it today, and what 
 
 | # | Boundary | Threat | Today | Open |
 |---|---|---|---|---|
-| T1 | 1 | Anyone who reaches the server reads `/api/version`, `/api/openapi.json` and `/api/docs` without a login | Accepted: the slice holds no data, and the repository and its versions are public | Login arrives with Running at home (#241); whether `/api/docs` is served at all, and to whom: #42 |
+| T1 | 1 | Anyone who reaches the server reads `/api/health`, `/api/version`, `/api/openapi.json` and `/api/docs` without a login | Accepted: the slice holds no data, and the repository and its versions are public | Login arrives with Running at home (#241); whether `/api/docs` is served at all, and to whom: #42 |
 | T2 | 3 | A script loaded by `/api/docs` from an outside host is changed or the host is taken over. The client is served from the same origin, so once users have a login session, such a script runs with the user's access | Nothing: the page uses FastAPI's default asset addresses, which load the latest 5.x release from the CDN without integrity checks | #42 |
 | T3 | 1, 2 | Spoofing: a request claims a user it is not | No users exist | *Intended*: the header is believed only from the proxy's addresses, a request without it gets 401, and API tests cover both modes (product spec, sections 10 and 12). Built with Running at home (#241) |
 | T4 | 1 | Malformed or hostile input reaches a rule that assumes it is valid | The design rule below; Pydantic schemas describe every response; the domain functions refuse values outside their domain (`purseTotals` raises on an amount or total that is not an exact whole number) | Tests generated from the API description send generated input to every endpoint: #22 |
