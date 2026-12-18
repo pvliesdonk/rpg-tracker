@@ -75,14 +75,14 @@ curl http://127.0.0.1:8000/api/health
 To serve the notebook under a path on a host you already use, such as `https://example.org/tracker/`, the same image needs no setting: have your proxy strip the prefix before passing a request on, and redirect the address without the trailing slash to the one with it. With Traefik, as labels on the service in a compose file (where `$$` stands for one `$`):
 
 ```yaml
-traefik.http.routers.tracker.rule: Host(`example.org`) && PathPrefix(`/tracker`)
-traefik.http.routers.tracker.middlewares: tracker-slash,tracker-strip,<your login middleware>
-traefik.http.middlewares.tracker-slash.redirectregex.regex: "^(https?://[^/]+/tracker)$$"
-traefik.http.middlewares.tracker-slash.redirectregex.replacement: "$${1}/"
+traefik.http.routers.tracker.rule: Host(`example.org`) && (Path(`/tracker`) || PathPrefix(`/tracker/`))
+traefik.http.routers.tracker.middlewares: <your login middleware>,tracker-slash,tracker-strip
+traefik.http.middlewares.tracker-slash.redirectregex.regex: "^(https?://[^/]+/tracker)(\\?.*)?$$"
+traefik.http.middlewares.tracker-slash.redirectregex.replacement: "$${1}/$${2}"
 traefik.http.middlewares.tracker-strip.stripprefix.prefixes: /tracker
 ```
 
-Addresses inside the notebook then look like `https://example.org/tracker/#/...`.
+The login comes first, so that it sees the address with its prefix. Addresses inside the notebook then look like `https://example.org/tracker/#/...`; the page is only ever loaded at `/tracker/`, and an address deeper than that (`/tracker/a/b`) gets a blank page. Under a prefix, the API's own documentation page (`/api/docs`) does not load, because it asks for `/api/openapi.json` outside the prefix.
 
 The container runs one server process as an unprivileged user and keeps no data yet. Never start more than one: the notebook will hold live updates in that process's memory ([decision 0003](docs/decisions/0003-single-server-process.md)).
 

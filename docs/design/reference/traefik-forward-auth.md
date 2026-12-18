@@ -81,3 +81,9 @@ names.
   but forwards others untouched. The notebook ignores `X-Forwarded-For`
   entirely ([uvicorn's proxy headers](uvicorn-proxy-headers.md)), so this
   does not reach its login. [source: tr-fa-doc]
+
+### Serving under a path prefix
+
+- A router's `PathPrefix` matches by plain string prefix, so ``PathPrefix(`/tracker`)`` also matches `/trackerx`; the README's example matches `Path(`/tracker`)` or ``PathPrefix(`/tracker/`)``. [unverified: read by the reviewer of #262 in Traefik v3.8.3's `pkg/muxer/http/matcher.go`; to be confirmed on the owner's Traefik when the notebook is deployed under `/tracker`]
+- Middlewares run in the order listed, and StripPrefix rewrites the request's path before later ones see it, so a ForwardAuth listed after it is told the stripped address in `X-Forwarded-Uri`. The README lists the login first. [unverified: same reading, `pkg/middlewares/stripprefix/strip_prefix.go` and `pkg/middlewares/auth/forward.go`; same confirmation]
+- RedirectRegex matches against the scheme, host and full request URI, query included. [unverified: same reading, `pkg/middlewares/redirect/redirect_regex.go`; same confirmation]

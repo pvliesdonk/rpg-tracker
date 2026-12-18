@@ -27,6 +27,12 @@ describe('relativeAssetLinks', { tags: ['small'] }, () => {
 		expect(relativeAssetLinks(page)).toBe('<a href="/x/_app/y">x</a> <link href="./_app/a.js">');
 	});
 
+	it('refuses a page that still links /_app/ in a form it does not rewrite', () => {
+		const page = '<link href="/_app/a.js"> <script>import(`/_app/b.js`)</script>';
+
+		expect(() => relativeAssetLinks(page)).toThrow(/_app/);
+	});
+
 	it('refuses a page with no link to the build', () => {
 		expect(() => relativeAssetLinks('<html><body></body></html>')).toThrow(/_app/);
 	});

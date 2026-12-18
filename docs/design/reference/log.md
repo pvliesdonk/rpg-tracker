@@ -5,6 +5,8 @@
 - Extended [A SvelteKit single-page build served by a Python server](sveltekit-spa-served-by-python.md)
   for serving under a path prefix (#262): SvelteKit 3.5.3's router types
   and render source on hash routing, and builds observed with it.
+  Added unverified claims to [Traefik's ForwardAuth middleware](traefik-forward-auth.md)
+  on PathPrefix, StripPrefix order and RedirectRegex, to confirm at deployment.
 - Extended [Building, checking and publishing the server's container image](container-image-ci.md)
   for the CI image job (#242): Docker's page on sharing an image between
   jobs, `docker save` and `docker load`, and what `docker compose up

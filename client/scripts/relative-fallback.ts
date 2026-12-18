@@ -13,6 +13,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 // A quoted value that starts with /_app/: an href, a src or an import().
 const ABSOLUTE_BUILD_LINK = /(["'])\/_app\//;
+// /_app/ left at the start of any other value (unquoted, in backticks): a form
+// SvelteKit did not use when this was written, which would break a prefix.
+const LEFTOVER_BUILD_LINK = /(^|[^.\w/-])\/_app\//;
 
 /**
  * Rewrites every quoted link that starts with `/_app/` to start with `./_app/`.
@@ -26,7 +29,11 @@ export function relativeAssetLinks(html: string): string {
 	if (!ABSOLUTE_BUILD_LINK.test(html)) {
 		throw new Error('the fallback page has no link starting with /_app/ to make relative');
 	}
-	return html.replaceAll(new RegExp(ABSOLUTE_BUILD_LINK, 'g'), '$1./_app/');
+	const rewritten = html.replaceAll(new RegExp(ABSOLUTE_BUILD_LINK, 'g'), '$1./_app/');
+	if (LEFTOVER_BUILD_LINK.test(rewritten)) {
+		throw new Error('the fallback page still links /_app/ in a form this step does not rewrite');
+	}
+	return rewritten;
 }
 
 // Run by every client build (`npm run build`), which the browser tests and

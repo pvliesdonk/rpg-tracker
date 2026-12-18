@@ -89,7 +89,7 @@ The client's own tests are Vitest tests, which `[pins: ...]` cannot name (the ch
 - A call is addressed by path and method: `GET(path, init)`, `POST(...)` and so on, where the path must match a key of `paths` literally. There is no call by operation id. [source: ofetch-intro] (Basic usage) [source: ofetch-source] (the methods `createClient` returns)
 - The URL is `baseUrl` followed by the path, with one trailing slash taken off `baseUrl`. [source: ofetch-source] (`createFinalURL`, `removeTrailingSlash`) Asserted by `asks the version route at the base address`.
 - `fetch` defaults to `globalThis.fetch`, and openapi-fetch calls it with a `Request` it built, plus a second argument that is `undefined` unless `requestInitExt` is set under Node. [source: ofetch-source] (`coreFetch`) [source: ofetch-api] (Options) The typed option is `(input: Request) => Promise<Response>`, which `ApiOptions.fetch` in client.ts repeats. [source: ofetch-source] (index.d.ts, `ClientOptions`)
-- The `Request` is built with the global `Request` before `fetch` is called, so with `baseUrl: ''` the URL is relative. Under Node that throws a TypeError ("Failed to parse URL") before the given `fetch` runs. [observed: a Node 26 script calling the installed openapi-fetch with baseUrl ''] In a browser the Fetch standard resolves a relative URL against the page's base URL; that this holds for the client's own-origin default is [unverified]: a Playwright run of the built client against the server would settle it.
+- The `Request` is built with the global `Request` before `fetch` is called, so with `baseUrl: ''` the URL is relative. Under Node that throws a TypeError ("Failed to parse URL") before the given `fetch` runs. [observed: a Node 26 script calling the installed openapi-fetch with baseUrl ''] In a browser the Fetch standard resolves a relative URL against the page's base URL; that this holds for the client's own-origin default is [unverified]: a Playwright run of the built client against the server would settle it. Since #262 the client's default is `baseUrl: '.'`, so it asks `./api/...`; in Chromium that resolves against the page, at the root and under `/tracker/`, asserted by both tests in `client/e2e/page.spec.ts`.
 
 ### What a call gives back
 
@@ -108,6 +108,6 @@ The client's own tests are Vitest tests, which `[pins: ...]` cannot name (the ch
 
 ## Not covered
 
-- Whether the relative `baseUrl: ''` resolves against the page in every browser the client supports; a browser test of the built client would settle it.
+- Whether a relative `baseUrl` resolves against the page in browsers other than Chromium, which the browser tests run (`client/e2e/page.spec.ts`).
 - How FastAPI's input and output schemas (`-Input`, `-Output` names) meet the defaulted-property rule above; a server model with a default and a request body would settle it.
 - `parseAs`, middleware, request bodies, path and query serialisation: the client does not use them yet.
