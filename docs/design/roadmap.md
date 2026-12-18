@@ -66,7 +66,6 @@ Unknowns:
 
 - How forward-auth login behaves in a web app installed on a phone's home screen. Resolved by: the first deployment, [#246](https://github.com/pvliesdonk/rpg-tracker/issues/246).
 - Whether live updates pass cleanly through the proxy and its login layer. Resolved by: the first deployment, [#246](https://github.com/pvliesdonk/rpg-tracker/issues/246), as far as an app without live updates can show it; the answer feeds the refinement of Live between devices.
-- How CI pulls its base images from Docker Hub, which `docs/design/reference/container-image-ci.md` leaves open. Resolved by: [#242](https://github.com/pvliesdonk/rpg-tracker/issues/242).
 
 Settled at refinement, 18 December 2026:
 
@@ -74,6 +73,8 @@ Settled at refinement, 18 December 2026:
 - `derived` — So identity stops at that name, and the roster begins with the milestone that first stores campaign data (Capture at the table, below).
 - `stated` — CI builds, checks and publishes one image, and the owner's host pulls it. The owner's choice in the same session, and in the same way.
 - `derived` — The option not chosen was building on the host from a checkout (`docs/design/reference/container-image-ci.md`).
+- `stated` — "This works for me" (18 December 2026), to the agent's proposal for [#242](https://github.com/pvliesdonk/rpg-tracker/issues/242): an `edge` image on a merge to `main` that changes what goes into the image, an image check on a pull request only when the build recipe changes, the check run on the image that is published, and base images pulled with the hosted runners' shared Docker Hub login. The owner's reason for not building on every run: "Every CI run or commit I find a waste of resources."
+- `stated` — Without a login, only a bare health answer responds ([#241](https://github.com/pvliesdonk/rpg-tracker/issues/241)). The owner's choice among three options the agent put to them; the wording is the agent's.
 - `derived` — Versioned releases, signing and reproducible builds stay with First release; this milestone publishes an image the owner can pull, not a release.
 - `derived` — The spec's `basic` login mode is asked for by nothing in the acceptance. It is an open question on [#244](https://github.com/pvliesdonk/rpg-tracker/issues/244), not a feature.
 
