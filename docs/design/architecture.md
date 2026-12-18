@@ -31,11 +31,12 @@ The slice holds no data and has no database. Every request but a bare health ans
 
 The import rule for `domain` is written in the package's docstring and checked by `make boundary-server` (`scripts/check_boundary.py`).
 
-`rpg_tracker.api.app.create_app(login)` builds a new FastAPI application each time it is called, from the login's settings; nothing is created at import. It is started by the `rpg-tracker` command (`rpg_tracker.api.serve`), the only supported way, which runs one uvicorn process with proxy headers off and without uvicorn's `Server` header, so no answer names the server software: with proxy headers on, as uvicorn's own command line has them by default, any request from loopback could set the client address the application sees with `X-Forwarded-For` ([reference](reference/uvicorn-proxy-headers.md)). The image, `make serve-api` and the browser tests all start it that way. The application answers four paths, all under `/api`, so that every path outside it is left to the client:
+`rpg_tracker.api.app.create_app(login)` builds a new FastAPI application each time it is called, from the login's settings; nothing is created at import. It is started by the `rpg-tracker` command (`rpg_tracker.api.serve`), the only supported way, which runs one uvicorn process with proxy headers off and without uvicorn's `Server` header, so no answer names the server software: with proxy headers on, as uvicorn's own command line has them by default, any request from loopback could set the client address the application sees with `X-Forwarded-For` ([reference](reference/uvicorn-proxy-headers.md)). The image, `make serve-api` and the browser tests all start it that way. The application answers five paths, all under `/api`, so that every path outside it is left to the client:
 
 | Path | Answers |
 |---|---|
 | `GET /api/health` | `{"status": "up"}` and nothing else; the image's health check asks it, and it is the one path answered without a login |
+| `GET /api/me` | `{"name": "<name>"}`: the person asking, as the proxy named them ([Login](login.md)) |
 | `GET /api/version` | `{"name": "rpg-tracker", "version": "<package version>"}`, the version read from the installed package's metadata |
 | `GET /api/openapi.json` | The OpenAPI description FastAPI generates from the routes and schemas |
 | `GET /api/docs` | FastAPI's interactive page for the description, which loads its scripts and styles from outside hosts ([#42](https://github.com/pvliesdonk/rpg-tracker/issues/42)) |

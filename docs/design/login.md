@@ -24,6 +24,10 @@ The person is then a `SimpleUser` whose `display_name` is the header's value, re
 
 The peer address is the connection's own because the server starts only through the `rpg-tracker` command, which runs uvicorn with proxy headers off; otherwise a request from loopback could choose the address with `X-Forwarded-For` ([reference](reference/uvicorn-proxy-headers.md)). The server never reads `X-Forwarded-For`.
 
+## Telling the client
+
+`GET /api/me` answers `{"name": "<name>"}`, the `display_name` the backend set: what the proxy passed, stripped. The client shows it with [#243](https://github.com/pvliesdonk/rpg-tracker/issues/243).
+
 ## What is refused
 
 `RequireLogin`, inside the authentication layer and outside everything else, refuses every anonymous request except `GET /api/health`:
