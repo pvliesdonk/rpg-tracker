@@ -446,12 +446,18 @@ host. Read it before changing `Dockerfile`, `compose.yaml`, the `image` and
   `packages: write`, and attests the image with `actions/attest`
   (`attestations: write`, `id-token: write`). [source: gh-publish-docker]
 - A package published from a workflow with `GITHUB_TOKEN` is linked to its
-  repository; a first package is private, and making it public is a manual,
-  irreversible setting, and a linked package inherits the repository's
-  access permissions but not its visibility; public ghcr.io packages pull
-  without a login. `GITHUB_TOKEN` cannot push into a namespace that already
-  holds an unlinked package. [source: gh-container-registry]
-  [source: gh-package-visibility]
+  repository; the documentation says a first package is private, that
+  making it public is a manual, irreversible setting, and that a linked
+  package inherits the repository's access permissions but not its
+  visibility; public ghcr.io packages pull without a login. `GITHUB_TOKEN`
+  cannot push into a namespace that already holds an unlinked package.
+  [source: gh-container-registry] [source: gh-package-visibility]
+- This project's package, linked to a public repository, was public right
+  after its first publish: minutes after CI run 50314893773 pushed it, an
+  anonymous ghcr.io token fetched the `edge` manifest (HTTP 200) and
+  `docker pull` worked after `docker logout`. Observed for this one package
+  only; the visibility page's "first package is private" did not hold here. [observed: anonymous token request and
+  `docker pull` of `ghcr.io/pvliesdonk/rpg-tracker:edge`, 18 December 2026]
 - "If a job fails or is skipped, all jobs that need it are skipped unless
   the jobs use a conditional expression that causes the job to continue."
   [source: gh-workflow-needs] A skip carries past a job that itself ran
