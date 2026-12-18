@@ -28,7 +28,12 @@ export default defineConfig({
 			// other name; SvelteKit warns against it only when the home page is
 			// prerendered, and nothing here is
 			// (docs/design/reference/sveltekit-spa-served-by-python.md).
-			adapter: adapter({ fallback: 'index.html' })
+			adapter: adapter({ fallback: 'index.html' }),
+			// The route is read from the address's #/... part, and the page finds
+			// its own base from where it was loaded, so one build serves at the
+			// root of a domain or under any path prefix (#262). It renders
+			// nothing on the server and takes no page options.
+			router: { type: 'hash' }
 		}),
 
 		// For component tests: resolves Svelte's browser build and clears the

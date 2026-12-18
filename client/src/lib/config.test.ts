@@ -9,10 +9,10 @@ describe('apiBaseUrl', { tags: ['small'] }, () => {
 		vi.unstubAllEnvs();
 	});
 
-	it('is the page’s own origin when no address is set', () => {
+	it('is relative to the page when no address is set, so a prefix carries over', () => {
 		vi.stubEnv('VITE_API_BASE_URL', undefined);
 
-		expect(apiBaseUrl()).toBe('');
+		expect(apiBaseUrl()).toBe('.');
 	});
 
 	it('is the address set at build time', () => {
