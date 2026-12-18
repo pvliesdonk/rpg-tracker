@@ -76,7 +76,7 @@ test-client: ## Run the client's tests
 	cd client && npm test
 
 .PHONY: test-browser
-test-browser: ## Run the browser tests: the built page and the server, in Chromium at phone width
+test-browser: ## Run the browser tests: the built page and the server, at the root and under a path prefix, in Chromium at phone width
 	cd client && npm run test:browser
 
 .PHONY: coverage coverage-server coverage-client

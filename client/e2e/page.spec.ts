@@ -34,3 +34,28 @@ test(
 		).toEqual([]);
 	}
 );
+
+// The prefix proxy started by playwright.config.ts: it answers under
+// /tracker/ only, the way an operator's proxy mounts the notebook (#262).
+const PREFIXED_PAGE = 'http://127.0.0.1:4791/tracker/';
+
+test(
+	'the same build works under a path prefix and asks for nothing outside it',
+	{ tag: '@large' },
+	async ({ page, request }) => {
+		const answer = (await (await request.get('/api/version')).json()) as {
+			name: string;
+			version: string;
+		};
+		const outside: string[] = [];
+		page.on('request', (sent) => {
+			if (!sent.url().startsWith(PREFIXED_PAGE)) outside.push(sent.url());
+		});
+
+		await page.goto(PREFIXED_PAGE.slice(0, -1));
+
+		expect(page.url()).toBe(PREFIXED_PAGE);
+		await expect(page.getByRole('status')).toHaveText(m.server_version(answer));
+		expect(outside).toEqual([PREFIXED_PAGE.slice(0, -1)]);
+	}
+);

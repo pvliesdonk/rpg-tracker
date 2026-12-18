@@ -8,8 +8,8 @@ import { svelteTesting } from '@testing-library/svelte/vite';
 import { defineConfig } from 'vitest/config';
 
 // The dev server and the preview pass /api on to the server, which runs as a
-// process of its own (`make serve-api`), so the page can use its own origin
-// as the API's address, as it does when the image serves both.
+// process of its own (`make serve-api`), so the page finds the API beside it,
+// as it does when the image serves both.
 const apiProxy = { '/api': process.env['API_PROXY_TARGET'] ?? 'http://127.0.0.1:8000' };
 
 export default defineConfig({
@@ -28,7 +28,12 @@ export default defineConfig({
 			// other name; SvelteKit warns against it only when the home page is
 			// prerendered, and nothing here is
 			// (docs/design/reference/sveltekit-spa-served-by-python.md).
-			adapter: adapter({ fallback: 'index.html' })
+			adapter: adapter({ fallback: 'index.html' }),
+			// The route is read from the address's #/... part, and the page finds
+			// its own base from where it was loaded, so one build serves at the
+			// root of a domain or under any path prefix (#262). It renders
+			// nothing on the server and takes no page options.
+			router: { type: 'hash' }
 		}),
 
 		// For component tests: resolves Svelte's browser build and clears the
@@ -71,7 +76,7 @@ export default defineConfig({
 			provider: 'v8',
 			// Everything the project writes counts, also a file no test imports,
 			// and also the test support code.
-			include: ['src/**/*.{ts,js,svelte}', 'tests/support/**/*.ts'],
+			include: ['src/**/*.{ts,js,svelte}', 'scripts/**/*.ts', 'tests/support/**/*.ts'],
 			// Left out: generated code (Paraglide's output and the API types),
 			// type declarations, and the fixtures that only a run started by
 			// wiring.test.ts executes. Vitest itself leaves out the test files,

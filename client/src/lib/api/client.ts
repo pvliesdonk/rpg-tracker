@@ -27,7 +27,7 @@ export type Failure =
 export type Answer<T> = { ok: true; value: T } | ({ ok: false } & Failure);
 
 export interface ApiOptions {
-	/** Where the API is, without the /api prefix: '' for the page's own origin. */
+	/** Where the API is, without the /api prefix: '.' for beside the page, under its prefix. */
 	baseUrl: string;
 	/** The fetch to call through; SvelteKit's in a load function. */
 	fetch?: (request: Request) => Promise<Response>;
