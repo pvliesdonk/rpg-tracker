@@ -8,6 +8,27 @@ Each page here records how something outside this repository behaves, with
 its sources and the date it is due for review. `make references` checks the
 frontmatter of every page and of this bundle.
 
+- [Authenticating a browser application's calls to its own API: current best practice](browser-app-oauth-practice.md):
+  RFC 10017's backend-for-frontend, token-mediating backend and browser
+  client, RFC 9700, the OAuth 2.1 draft, OWASP on sessions, CSRF and token
+  storage, cookie prefixes and what a parent-domain cookie does to
+  SameSite. Read it before choosing how the client logs in or adding writes.
+- [Authelia 4.39: its forward-auth answers, session cookie and OpenID Connect provider](authelia.md):
+  which status an unauthenticated request gets, the session cookie and its
+  inactivity timer, and the provider's flows, clients, tokens and `sub`.
+  Read it before changing the login, the deployment example, or adding OIDC.
+- [Authentication building blocks for a FastAPI server](python-web-auth-libraries.md):
+  what `fastapi.security` does and does not check, Starlette's
+  `SessionMiddleware`, Authlib, PyJWT, joserfc, fastapi-users and others,
+  with versions. Read it before adding a login mode to the server.
+- [Login libraries for a SvelteKit client](sveltekit-auth-libraries.md):
+  better-auth, Auth.js, Lucia and oidc-client-ts, and which of them need a
+  JavaScript server at runtime. Read it before adding login code to `client/`.
+- [What a browser app sees when its login ends](browser-login-failure-modes.md):
+  `fetch`, `EventSource` and `WebSocket` on a refusal or a redirect,
+  long-lived connections, home-screen web apps, and the device grant. Read
+  it before changing how the client reports an expired login or adding live
+  updates.
 - [claude-code-action's subprocess isolation, its commits, and Claude Code's sandbox](claude-code-action.md):
   when the action installs bubblewrap and socat, what the env scrub does,
   and how a command fails when the sandbox cannot start. The workflows use

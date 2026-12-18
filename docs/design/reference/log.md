@@ -2,6 +2,18 @@
 
 ## 2026-12-18
 
+- Added five pages for research issue #267, on how a browser app should
+  authenticate calls to its own API:
+  [current best practice](browser-app-oauth-practice.md) (RFC 10017, RFC
+  9700, draft-ietf-oauth-v2-1-18, RFC 6265bis-22, OWASP);
+  [Authelia 4.39](authelia.md) (v4.39.28 docs and source, carrying over an
+  earlier pass's `curl` observations of the owner's deployment, not re-run);
+  [Python building blocks](python-web-auth-libraries.md) (FastAPI 0.168,
+  Starlette 1.10.0, Authlib 1.9.12 and others, with scratch probes);
+  [SvelteKit login libraries](sveltekit-auth-libraries.md) (better-auth
+  1.7.31, `@auth/sveltekit` 1.11.3, Lucia, oidc-client-ts 3.5.0); and
+  [what a browser app sees when its login ends](browser-login-failure-modes.md)
+  (WHATWG Fetch, HTML and WebSockets, WebKit, RFC 8628).
 - Added [Authelia as the login behind Traefik's ForwardAuth](authelia-forward-auth.md)
   for the deployment example (#245): Authelia v4.39.26's Traefik
   integration, access-control and trusted-header pages, with the bypass
