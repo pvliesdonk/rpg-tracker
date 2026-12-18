@@ -24,7 +24,8 @@ Three ways to run it, one per place it is checked:
   stdin (``lefthook.yml``).
 - ``python -m scripts.check_sign_off --message FILE``: the message of the
   commit being made, against its author (the ``commit-msg`` hook). A merge
-  passes, as above.
+  passes, as above. git gives the hook a file in its git directory, so a
+  path outside that directory is refused rather than read.
 """
 
 import argparse
@@ -32,6 +33,7 @@ import re
 import subprocess
 import sys
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from scripts.check_self_review import pushed_commits
@@ -137,6 +139,17 @@ def next_commit_author() -> tuple[str, str] | None:
     return match["name"], match["address"]
 
 
+def absolute_git_dir() -> Path:
+    """Return the git directory of the repository the script runs in.
+
+    Raises:
+        subprocess.CalledProcessError: the script runs outside a repository.
+    """
+    done = _git("rev-parse", "--absolute-git-dir")
+    done.check_returncode()
+    return Path(done.stdout.strip()).resolve()
+
+
 def _report(problems: list[str], checked: int) -> int:
     if not problems:
         sys.stdout.write(f"Every commit is signed off by its author ({checked} checked).\n")
@@ -161,12 +174,17 @@ def _check_revisions(
     return _report([p for p in map(check_commit, commits) if p is not None], len(commits))
 
 
-def _check_message(path: str, author: Callable[[], tuple[str, str] | None]) -> int:
+def _check_message(
+    path: str, author: Callable[[], tuple[str, str] | None], git_dir: Callable[[], Path]
+) -> int:
     who = author()
     if who is None:
         return 0
-    with open(path, encoding="utf-8") as message:  # noqa: PTH123 -- one read of a path git gives
-        commit = Commit("", who[0], who[1], message.read())
+    message = Path(path).resolve()
+    if not message.is_relative_to(git_dir()):
+        sys.stderr.write(f"{path} is not a commit message git gave this hook.\n")
+        return 2
+    commit = Commit("", who[0], who[1], message.read_text(encoding="utf-8"))
     problem = check_commit(commit)
     return _report([] if problem is None else [problem], 1)
 
@@ -176,6 +194,7 @@ def main(
     read: Callable[[Sequence[str]], list[Commit]] = read_commits,
     stdin: TextIO = sys.stdin,
     author: Callable[[], tuple[str, str] | None] = next_commit_author,
+    git_dir: Callable[[], Path] = absolute_git_dir,
 ) -> int:
     """Run the check the arguments ask for; return the exit status."""
     parser = argparse.ArgumentParser(prog="python -m scripts.check_sign_off")
@@ -188,7 +207,7 @@ def main(
     except SystemExit as exit_:
         return 2 if exit_.code else 0
     if args.message is not None:
-        return _check_message(args.message, author)
+        return _check_message(args.message, author, git_dir)
     if args.hook:
         tips = [sha for _, sha in pushed_commits(stdin.read())]
         if not tips:

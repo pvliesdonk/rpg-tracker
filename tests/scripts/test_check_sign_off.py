@@ -10,6 +10,7 @@ import pytest
 
 from scripts.check_sign_off import (
     Commit,
+    absolute_git_dir,
     check_commit,
     main,
     next_commit_author,
@@ -184,7 +185,7 @@ def test_a_commit_message_is_held_to_its_authors_sign_off(
     path = tmp_path / "COMMIT_EDITMSG"
     path.write_text(message, encoding="utf-8")
 
-    assert main(["--message", str(path)], author=lambda: PERSON) == status
+    assert main(["--message", str(path)], author=lambda: PERSON, git_dir=lambda: tmp_path) == status
     if status:
         assert f"The commit by {AUTHOR} has no Signed-off-by line." in capsys.readouterr().err
 
@@ -194,7 +195,20 @@ def test_a_merge_message_needs_no_sign_off(tmp_path: Path) -> None:
     path = tmp_path / "MERGE_MSG"
     path.write_text("Merge branch 'main'\n", encoding="utf-8")
 
-    assert main(["--message", str(path)], author=lambda: None) == 0
+    assert main(["--message", str(path)], author=lambda: None, git_dir=lambda: tmp_path) == 0
+
+
+@pytest.mark.medium
+def test_a_message_outside_the_git_directory_is_not_read(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    git_dir = tmp_path / ".git"
+    git_dir.mkdir()
+    for path in (tmp_path / "elsewhere", git_dir / ".." / "elsewhere"):
+        path.write_text(SIGNED, encoding="utf-8")
+
+        assert main(["--message", str(path)], author=lambda: PERSON, git_dir=lambda: git_dir) == 2
+        assert "is not a commit message git gave this hook" in capsys.readouterr().err
 
 
 @pytest.mark.small
@@ -255,6 +269,7 @@ def test_the_next_commits_author_comes_from_git_and_a_merge_has_none(
     monkeypatch.chdir(tmp_path)
 
     assert next_commit_author() == PERSON
+    assert absolute_git_dir() == (tmp_path / ".git").resolve()
 
     (tmp_path / ".git" / "MERGE_HEAD").write_text(_git(tmp_path, "rev-parse", "HEAD") + "\n")
 
