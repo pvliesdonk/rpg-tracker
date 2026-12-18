@@ -68,9 +68,11 @@ def _answering(status: int, media_type: str = SCRIPT_TYPE) -> ClientCacheControl
     return ClientCacheControl(app)
 
 
-async def _get(app: ClientCacheControl, path: str, accept: str = "*/*") -> httpx2.Response:
-    """Send one GET for ``path`` to ``app``, in process."""
-    transport = httpx2.ASGITransport(app=app)
+async def _get(
+    app: ClientCacheControl, path: str, accept: str = "*/*", root_path: str = ""
+) -> httpx2.Response:
+    """Send one GET for ``path`` to ``app``, in process, under ``root_path``."""
+    transport = httpx2.ASGITransport(app=app, root_path=root_path)
     async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as http:
         return await http.get(path, headers={"accept": accept})
 
@@ -121,6 +123,18 @@ async def test_an_api_answer_is_left_alone(path: str) -> None:
     response = await _get(_answering(200), path)
     assert "cache-control" not in response.headers
     assert "vary" not in response.headers
+
+
+@pytest.mark.small
+@pytest.mark.anyio
+async def test_under_a_root_path_the_api_is_still_told_apart_from_the_build() -> None:
+    # uvicorn puts the root path in front of the request's path
+    # (docs/design/reference/asgi-root-path.md).
+    chunk = "/tracker/_app/immutable/chunks/a1b2.js"
+    api = await _get(_answering(200), "/tracker/api/version", root_path="/tracker")
+    build = await _get(_answering(200), chunk, root_path="/tracker")
+    assert "cache-control" not in api.headers
+    assert build.headers["cache-control"] == CACHE_FOREVER
 
 
 @pytest.mark.small

@@ -23,6 +23,8 @@ services:
       RPG_TRACKER_TRUSTED_PROXIES: ${RPG_TRACKER_TRUSTED_PROXIES:?set it to the address range your reverse proxy connects from}
       # The header your proxy puts the logged-in name in.
       RPG_TRACKER_USER_HEADER: ${RPG_TRACKER_USER_HEADER:-Remote-User}
+      # The path prefix your proxy strips, such as /tracker; empty at the root.
+      RPG_TRACKER_ROOT_PATH: ${RPG_TRACKER_ROOT_PATH:-}
     restart: unless-stopped
     # One container, one server process: live updates will be held in its
     # memory (docs/decisions/0003-single-server-process.md). Do not scale it.

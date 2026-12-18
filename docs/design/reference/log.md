@@ -2,6 +2,10 @@
 
 ## 2026-12-18
 
+- Added [Serving an ASGI application under a path prefix a proxy strips](asgi-root-path.md)
+  for #42: the ASGI spec on `root_path`, uvicorn's `--root-path` since
+  0.26.0, Starlette's `get_route_path`, FastAPI's docs page and `servers`,
+  observed with the server under uvicorn before and after the fix.
 - Observed the README's prefix labels on the owner's Traefik and Authelia
   ([Traefik's ForwardAuth middleware](traefik-forward-auth.md)): the login sees
   the prefixed address, and the strip and the router's match work as written.

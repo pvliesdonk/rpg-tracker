@@ -108,6 +108,10 @@ How FastAPI turns this project's routes and Pydantic models into the OpenAPI doc
 - `paths` follows route registration order, `components/schemas` is sorted by name, and the whole document is passed through FastAPI's `OpenAPI` model and `jsonable_encoder`, which fix the top-level key order. [source: fa-openapi-source] (`get_openapi`: `{k: definitions[k] for k in sorted(definitions)}`)
 - The export was byte-identical across hash seeds: the real export under `PYTHONHASHSEED` 1 to 5, and a scratch app on `create_app()` with four more routes, two bodies, nested models, path and query parameters and a 204 under seeds 1 to 8. [observed: `sha256sum` of each output] The one hash-dependent path found is the default id of a multi-method route (above), which this project's `_operation_id` avoids by not reading the method.
 
+### Under a path prefix
+
+- The interactive page and the document's `servers` follow the ASGI root path; how, and how the server sets it, is in [Serving an ASGI application under a path prefix a proxy strips](asgi-root-path.md).
+
 ### What an upgrade can change without a change here
 
 - FastAPI 0.128.1 added `input` and `ctx` to the `ValidationError` schema. [source: fa-release-notes] (0.128.1, PR #14791) Changes of this kind reach `schema.ts` once a route has parameters or a body.

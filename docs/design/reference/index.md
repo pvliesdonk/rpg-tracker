@@ -19,6 +19,11 @@ frontmatter of every page and of this bundle.
   what a fresh clone and a cloud session do with them, and the binary a
   code intelligence plugin needs. Read it before changing
   `.claude/settings.json`.
+- [Serving an ASGI application under a path prefix a proxy strips](asgi-root-path.md):
+  the ASGI `root_path`, uvicorn's setting for it, and how Starlette's
+  routing, FastAPI's docs page and `servers`, and middleware read the path
+  under it. Read it before changing `serve.py` or any middleware that
+  reads the request's path.
 - [How FastAPI builds the OpenAPI document](fastapi-openapi.md): operation
   ids, response and component schemas, the 422 response, how stable the
   document is between runs, and what an upgrade can change in it. Read it
