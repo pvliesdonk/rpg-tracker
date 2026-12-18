@@ -20,6 +20,9 @@ export default defineConfig({
 	reporter: process.env['CI'] ? [['list'], ['github']] : 'list',
 	use: {
 		baseURL: PAGE_URL,
+		// What the owner's proxy adds to every request it passes on; the server
+		// trusts it from 127.0.0.1, where Vite's preview passes /api on from.
+		extraHTTPHeaders: { 'Remote-User': 'browser-test' },
 		trace: 'retain-on-failure'
 	},
 	projects: [{ name: 'phone', use: { ...devices['Pixel 7'] } }],
@@ -27,7 +30,9 @@ export default defineConfig({
 		{
 			command: 'uv run rpg-tracker --port 8790',
 			cwd: '..',
-			url: `${API_URL}/api/version`,
+			env: { RPG_TRACKER_TRUSTED_PROXIES: '127.0.0.1/32' },
+			// The one path that answers without a login.
+			url: `${API_URL}/api/health`,
 			reuseExistingServer: false,
 			timeout: 60_000
 		},
