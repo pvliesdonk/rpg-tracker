@@ -70,8 +70,10 @@ Unknowns:
 
 Settled at refinement, 18 December 2026:
 
-- `stated` — "Recognised by name" means the name the owner's proxy passes for the logged-in person. This milestone stores nothing; identity stops at that name, and the roster begins with the milestone that first stores campaign data (Capture at the table, below).
-- `stated` — CI builds, checks and publishes one image, and the owner's host pulls it. Building on the host from a checkout was the alternative (`docs/design/reference/container-image-ci.md`).
+- `stated` — "Recognised by name" means the name the owner's proxy passes for the logged-in person, and this milestone stores nothing. The owner's choice between two options the agent put to them in the refinement session; the wording is the agent's.
+- `derived` — So identity stops at that name, and the roster begins with the milestone that first stores campaign data (Capture at the table, below).
+- `stated` — CI builds, checks and publishes one image, and the owner's host pulls it. The owner's choice in the same session, and in the same way.
+- `derived` — The option not chosen was building on the host from a checkout (`docs/design/reference/container-image-ci.md`).
 - `derived` — Versioned releases, signing and reproducible builds stay with First release; this milestone publishes an image the owner can pull, not a release.
 - `derived` — The spec's `basic` login mode is asked for by nothing in the acceptance. It is an open question on [#244](https://github.com/pvliesdonk/rpg-tracker/issues/244), not a feature.
 
