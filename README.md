@@ -135,7 +135,7 @@ To serve it under a path on a host you already use, `https://example.org/tracker
 
 The login comes first, so that Authelia judges the address with its prefix. Addresses inside the notebook then look like `https://example.org/tracker/#/...`; the page is only ever loaded at `/tracker/`, and an address deeper than that (`/tracker/a/b`) gets a blank page.
 
-In Authelia's `configuration.yml`, let only your group in. Authelia applies the first rule that matches, so put the notebook's rule before any rule that lets the same host through, such as a `bypass` for the rest of `example.org`; otherwise that rule wins and the notebook answers everyone with its own 401:
+In Authelia's `configuration.yml`, let in only people who have logged in, and deny everything no rule names. Authelia applies the first rule that matches, so put the notebook's rule before any rule that lets the same host through, such as a `bypass` for the rest of `example.org`; otherwise that rule wins and the notebook answers everyone with its own 401:
 
 ```yaml
 access_control:
