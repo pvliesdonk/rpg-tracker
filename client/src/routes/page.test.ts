@@ -12,12 +12,15 @@ describe('the page’s load function', { tags: ['small'] }, () => {
 		vi.unstubAllEnvs();
 	});
 
-	it('asks the server at the configured address, through the fetch it is given', async () => {
+	it('asks the server for its version and who is logged in, at the configured address, through the fetch it is given', async () => {
 		vi.stubEnv('VITE_API_BASE_URL', 'http://api.test');
 		const urls: string[] = [];
 		const fetch = (request: Request) => {
 			urls.push(request.url);
-			return Promise.resolve(Response.json({ name: 'rpg-tracker', version: '1.2.3' }));
+			const body = request.url.endsWith('/api/me')
+				? { name: 'Zoë' }
+				: { name: 'rpg-tracker', version: '1.2.3' };
+			return Promise.resolve(Response.json(body));
 		};
 
 		// The load function reads nothing of its event but fetch.
@@ -27,6 +30,7 @@ describe('the page’s load function', { tags: ['small'] }, () => {
 			ok: true,
 			value: { name: 'rpg-tracker', version: '1.2.3' }
 		});
-		expect(urls).toEqual(['http://api.test/api/version']);
+		expect(await data.me).toEqual({ ok: true, value: { name: 'Zoë' } });
+		expect(urls.toSorted()).toEqual(['http://api.test/api/me', 'http://api.test/api/version']);
 	});
 });

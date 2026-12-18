@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
-import { createApi, readVersion } from './client.ts';
+import { createApi, readCurrentPerson, readVersion } from './client.ts';
 
 const BASE = 'http://api.test';
 
@@ -74,5 +74,27 @@ describe('readVersion', { tags: ['small'] }, () => {
 		const answer = await readVersion(createApi({ baseUrl: BASE, fetch: server.fetch }));
 
 		expect(answer).toEqual({ ok: false, reason: 'unreadable' });
+	});
+});
+
+describe('readCurrentPerson', { tags: ['small'] }, () => {
+	// Its failures are told apart as readVersion's are: both go through one helper.
+	it('asks who is logged in at the base address and gives the name', async () => {
+		const server = answering(() => Response.json({ name: 'Zoë' }));
+
+		const answer = await readCurrentPerson(createApi({ baseUrl: BASE, fetch: server.fetch }));
+
+		expect(server.requests.map((request) => [request.method, request.url])).toEqual([
+			['GET', 'http://api.test/api/me']
+		]);
+		expect(answer).toEqual({ ok: true, value: { name: 'Zoë' } });
+	});
+
+	it('names the 401 the server answers when nobody is logged in', async () => {
+		const server = answering(() => Response.json({ detail: 'Not logged in' }, { status: 401 }));
+
+		const answer = await readCurrentPerson(createApi({ baseUrl: BASE, fetch: server.fetch }));
+
+		expect(answer).toEqual({ ok: false, reason: 'status', status: 401 });
 	});
 });
