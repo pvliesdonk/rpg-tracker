@@ -38,8 +38,9 @@ Traefik's ForwardAuth, as on the owner's host. This page records what the
 example relies on from Authelia; Traefik's side is
 [Traefik's ForwardAuth middleware](traefik-forward-auth.md). Not covered:
 Authelia's own setup (storage, sessions, second factors, its inactivity
-timer), OpenID Connect, and how a browser's API call sees an expired login
-(research issue #267).
+timer), OpenID Connect, and how a browser's API call sees an expired login;
+those are in [Authelia 4.39](authelia.md) and
+[what a browser app sees when its login ends](browser-login-failure-modes.md).
 
 ## Scope
 
