@@ -36,6 +36,15 @@ frontmatter of every page and of this bundle.
   the size of a change, and the evidence for the limits in the
   `authoring-issues-prs` skill, "Size the change before coding". Read it
   before changing those limits.
+- [Starlette's authentication middleware](starlette-authentication.md):
+  what `AuthenticationMiddleware` does with a backend's answer, an
+  anonymous request and each scope type, and how headers and the client
+  address read. Read it before changing `src/rpg_tracker/api/login.py`.
+- [Traefik's ForwardAuth middleware and the headers it passes on](traefik-forward-auth.md):
+  that a header listed in `authResponseHeaders` is removed from the
+  client's request and set only from the login service. Read it before
+  changing the proxy's side of the deployment example or which header the
+  login trusts.
 - [uvicorn's proxy headers and the client address an application sees](uvicorn-proxy-headers.md):
   how `X-Forwarded-For` overwrites `scope["client"]` by default, from
   loopback, and how the `rpg-tracker` command turns that off. Read it

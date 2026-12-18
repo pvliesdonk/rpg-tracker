@@ -51,8 +51,15 @@ def cache_control(path: str, content_type: str) -> str:
     return REVALIDATE
 
 
-def _is_api_path(path: str) -> bool:
-    """Tell whether a request path belongs to the API rather than the client."""
+def is_api_path(path: str) -> bool:
+    """Tell whether a request path belongs to the API rather than the client.
+
+    Args:
+        path: The request's path.
+
+    Returns:
+        Whether the path is /api or under it.
+    """
     return path == _API_PREFIX or path.startswith(_API_PREFIX + "/")
 
 
@@ -84,7 +91,7 @@ class ClientCacheControl:
             receive: The ASGI receive channel.
             send: The ASGI send channel.
         """
-        if scope["type"] != "http" or _is_api_path(scope["path"]):
+        if scope["type"] != "http" or is_api_path(scope["path"]):
             await self.app(scope, receive, send)
             return
         path = scope["path"].lstrip("/")

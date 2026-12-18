@@ -35,8 +35,8 @@ install-browser: ## Install the Chromium the browser tests run in (CI installs i
 	cd client && npx --no-install playwright install --only-shell chromium
 
 .PHONY: serve-api serve-client
-serve-api: ## Run the server on port 8000, where the client's dev server sends /api
-	uv run rpg-tracker --port 8000
+serve-api: ## Run the server on port 8000, where the client's dev server sends /api (it trusts 127.0.0.1 as its proxy)
+	RPG_TRACKER_TRUSTED_PROXIES=127.0.0.1/32 uv run rpg-tracker --port 8000
 serve-client: ## Run the client's dev server, which sends /api to API_PROXY_TARGET (default http://127.0.0.1:8000)
 	cd client && npm run dev
 
@@ -183,12 +183,16 @@ GITLEAKS_IMAGE := ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79
 # What image-check runs inside the container: the API answers, and a
 # navigation to / gets the page.
 export IMAGE_CHECK := import urllib.request as r; \
-print(r.urlopen("http://127.0.0.1:8000/api/version").read().decode()); \
-page = r.urlopen(r.Request("http://127.0.0.1:8000/", headers={"Accept": "text/html"})).read(); \
+login = {"Remote-User": "image-check"}; \
+print(r.urlopen(r.Request("http://127.0.0.1:8000/api/version", headers=login)).read().decode()); \
+page = r.urlopen(r.Request("http://127.0.0.1:8000/", headers={"Accept": "text/html", **login})).read(); \
 assert b"<html" in page, "No page at /"
 
 image: ## Build the image that serves the API and the client's build (needs Docker; not published)
 	docker build -t rpg-tracker:local .
+# The check asks from inside the container, so the check is the proxy there;
+# every compose command in the recipe reads the variable.
+image-check: export RPG_TRACKER_TRUSTED_PROXIES := 127.0.0.1/32
 image-check: ## Start the compose example, check that it serves the page and the API, and stop it (needs Docker)
 	@# compose waits for the image's health check. The example publishes no
 	@# port, so the page is asked for from inside the container, as a
