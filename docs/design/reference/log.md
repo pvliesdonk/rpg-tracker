@@ -2,6 +2,10 @@
 
 ## 2026-12-18
 
+- Added [Authelia as the login behind Traefik's ForwardAuth](authelia-forward-auth.md)
+  for the deployment example (#245): Authelia v4.39.26's Traefik
+  integration, access-control and trusted-header pages, with the bypass
+  rule's precedence as seen on the owner's host.
 - Added [Serving an ASGI application under a path prefix a proxy strips](asgi-root-path.md)
   for #42: the ASGI spec on `root_path`, uvicorn's `--root-path` since
   0.26.0, Starlette's `get_route_path`, FastAPI's docs page and `servers`,

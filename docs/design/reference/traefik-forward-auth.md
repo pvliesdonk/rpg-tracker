@@ -40,7 +40,7 @@ names.
 - Does not cover: the login service's own configuration, TLS, Traefik v2.
 - Depended on by: `docs/design/login.md`, `docs/design/threat-model.md`
   (trust boundary 2), and the proxy's side of the deployment example
-  (#245).
+  (README, "Behind Traefik and Authelia").
 
 ## Claims
 
@@ -67,7 +67,8 @@ names.
   (case-insensitive), so an alias does not reach its login; see
   [Starlette's authentication middleware](starlette-authentication.md).
   [source: tr-fa-src] [unverified] what `aliasHeadersStrategy` does by
-  default; read the entry-point documentation to verify, with #245.
+  default; the example does not depend on it, because the notebook reads
+  only the exact name. Read the entry-point documentation to verify.
 - `authResponseHeadersRegex` strips every request header matching the
   regular expression, then copies matching headers from the login
   service's answer. [source: tr-fa-doc] [source: tr-fa-src]
