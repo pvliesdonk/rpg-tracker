@@ -73,6 +73,10 @@ sources:
     title: Docker Docs, "Share built image between jobs with GitHub Actions"
     resource: https://docs.docker.com/build/ci/github-actions/share-image-jobs/
     accessed: 2026-12-18
+  - id: gh-cache-restrictions
+    title: GitHub Docs, "Dependency caching reference", restrictions for accessing a cache
+    resource: https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching
+    accessed: 2026-12-18
   - id: docker-save
     title: Docker Docs, "docker image save"
     resource: https://docs.docker.com/reference/cli/docker/image/save/
@@ -305,6 +309,14 @@ host. Read it before changing `Dockerfile`, `compose.yaml`, the `image` and
   named; `docker load` restores both images and tags.
   [source: docker-save] [source: docker-load] CI's `image` job is what
   exercises it; no test in the suite can.
+- A workflow run restores caches from its own branch or the default
+  branch; a pull request's cache is created for its merge ref and "cannot
+  be restored by the base branch or other pull requests targeting that
+  base branch", and forks' pull requests can read the base branch's
+  caches. [source: gh-cache-restrictions] build-push-action's `gha`
+  backend is GitHub's cache service [source: docker-gha-cache], so a
+  pull request, a fork's included, cannot write what a build on `main`
+  reads; jobs on `main` itself can.
 - `docker compose up` accepts `--pull always|missing|never` and
   `--no-build` ("Don't build an image, even if it's policy"); the page does
   not say what `never` does. [source: compose-up] With `--no-build --pull

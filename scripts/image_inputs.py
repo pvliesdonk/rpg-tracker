@@ -24,10 +24,13 @@ from typing import TYPE_CHECKING, TextIO
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
 
+#: The file that lists what goes into the build context.
+DOCKERIGNORE = ".dockerignore"
+
 #: What a pull request must change for CI to build and check the image.
 RECIPE: tuple[str, ...] = (
     "Dockerfile",
-    ".dockerignore",
+    DOCKERIGNORE,
     "compose.yaml",
     ".python-version",
     "client/.node-version",
@@ -36,7 +39,7 @@ RECIPE: tuple[str, ...] = (
     "scripts/image_inputs.py",
 )
 
-_ALWAYS_IN_IMAGE: tuple[str, ...] = ("Dockerfile", ".dockerignore")
+_ALWAYS_IN_IMAGE: tuple[str, ...] = ("Dockerfile", DOCKERIGNORE)
 _WILDCARDS = frozenset("*?[")
 
 
@@ -48,7 +51,8 @@ def context_paths(dockerignore: str) -> tuple[str, ...]:
             everything and allows paths back with ``!`` lines.
 
     Returns:
-        Each allowed path, without a trailing ``/``, in file order.
+        Each allowed path, without a leading ``/`` or ``./`` or a trailing
+        ``/``, in file order.
 
     Raises:
         ValueError: An allow line holds a wildcard, which this script does
@@ -62,8 +66,14 @@ def context_paths(dockerignore: str) -> tuple[str, ...]:
         if _WILDCARDS & set(entry):
             message = f"cannot match a wildcard allow line in .dockerignore: {entry}"
             raise ValueError(message)
-        paths.append(entry[1:].rstrip("/"))
+        paths.append(_normalised(entry[1:]))
     return tuple(paths)
+
+
+def _normalised(path: str) -> str:
+    """``path`` as Docker reads it: no leading ``/`` or ``./``, no trailing ``/``."""
+    path = path.removeprefix("./").lstrip("/")
+    return path.rstrip("/")
 
 
 def _under(path: str, entries: Iterable[str]) -> bool:
@@ -120,7 +130,7 @@ def main(
     if arguments[0] == "pr":
         build = changes_recipe(changed)
     else:
-        build = changes_image(changed, (root / ".dockerignore").read_text(encoding="utf-8"))
+        build = changes_image(changed, (root / DOCKERIGNORE).read_text(encoding="utf-8"))
     sys.stdout.write("true\n" if build else "false\n")
     return 0
 

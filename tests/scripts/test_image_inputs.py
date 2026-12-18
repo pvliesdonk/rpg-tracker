@@ -26,6 +26,11 @@ def test_the_build_context_is_read_from_dockerignore() -> None:
     )
 
 
+def test_an_allow_line_is_read_as_docker_reads_it() -> None:
+    # Docker treats a leading / or ./ and a trailing / as the same path.
+    assert context_paths("*\n!/src/\n!./client//\n") == ("src", "client")
+
+
 def test_an_allow_line_with_a_wildcard_is_refused() -> None:
     with pytest.raises(ValueError, match=r"!src/\*\.py"):
         context_paths("*\n!src/*.py\n")
@@ -76,6 +81,18 @@ def test_the_command_prints_whether_to_build(capsys: pytest.CaptureFixture[str])
     status = main(["main"], stdin=StringIO("src/x.py\n"), root=ROOT)
     assert status == 0
     assert capsys.readouterr().out == "true\n"
+
+
+@pytest.mark.parametrize(
+    ("changed", "printed"),
+    [("compose.yaml\n", "true\n"), ("src/x.py\n", "false\n")],
+    ids=["recipe", "source-only"],
+)
+def test_the_command_decides_a_pull_request_by_the_recipe(
+    changed: str, printed: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["pr"], stdin=StringIO(changed), root=ROOT) == 0
+    assert capsys.readouterr().out == printed
 
 
 def test_the_command_refuses_an_unknown_mode() -> None:

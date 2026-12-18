@@ -32,6 +32,7 @@ You cannot expect:
 | Pictures from the table | none exist | may show faces and places; uploads from phones carry location data |
 | Who is in the group | none | usernames from the proxy, mapped to a roster |
 | The code and what is built from it | the repository on GitHub, CI runs, the dependencies both sides install | the same, plus a published image |
+| CI's build cache and image artifact | the shared `gha` build cache, which the `image` job writes on pull requests and on `main` and reads only on pull requests; a pull request's entries, a fork's included, are scoped to its merge ref and cannot reach `main` ([reference](reference/container-image-ci.md)). The image built on `main`, kept as a workflow artifact for one day; it holds nothing the published image does not | the same |
 | Secrets of the repository | `CLAUDE_CODE_OAUTH_TOKEN`, used by the two Claude workflows; `SONAR_TOKEN` (#83), present only in CI's `sonar` job, which installs no dependencies and skips the scan for a pull request from a fork; `RENOVATE_TOKEN`, used by no workflow since Renovate runs as Mend's hosted app, and kept by the owner's choice (#132) in case Renovate runs self-hosted again; `RELEASE_TOKEN`, a repository admin's token, a repository secret shared with the release workflows to come, used by `protection.yml` to apply and check the branch rules; scoping it down is #220 | the same |
 | The owner's GitHub account | agents post and push under it | the same |
 
