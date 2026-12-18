@@ -25,7 +25,7 @@ export default defineConfig({
 	projects: [{ name: 'phone', use: { ...devices['Pixel 7'] } }],
 	webServer: [
 		{
-			command: 'uv run uvicorn --factory rpg_tracker.api.app:create_app --port 8790',
+			command: 'uv run rpg-tracker --port 8790',
 			cwd: '..',
 			url: `${API_URL}/api/version`,
 			reuseExistingServer: false,
