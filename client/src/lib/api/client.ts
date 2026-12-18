@@ -12,6 +12,7 @@ import createClient from 'openapi-fetch';
 import type { components, paths } from '#lib/api/generated/schema.ts';
 
 export type VersionInfo = components['schemas']['VersionInfo'];
+export type Person = components['schemas']['Person'];
 
 /**
  * Why there is no usable answer: the server answered with an error status,
@@ -39,10 +40,10 @@ export function createApi(options: ApiOptions) {
 
 export type Api = ReturnType<typeof createApi>;
 
-/** Ask the server which software is answering, and which version of it. */
-export async function readVersion(api: Api): Promise<Answer<VersionInfo>> {
+/** Turn one openapi-fetch call into an Answer, telling its failures apart. */
+async function answerOf<T>(call: Promise<{ data?: T; response: Response }>): Promise<Answer<T>> {
 	try {
-		const { data, response } = await api.GET('/api/version');
+		const { data, response } = await call;
 		if (!response.ok) return { ok: false, reason: 'status', status: response.status };
 		return data === undefined ? { ok: false, reason: 'unreadable' } : { ok: true, value: data };
 	} catch (error) {
@@ -50,4 +51,14 @@ export async function readVersion(api: Api): Promise<Answer<VersionInfo>> {
 		// JSON; anything else thrown is the request failing on its way.
 		return { ok: false, reason: error instanceof SyntaxError ? 'unreadable' : 'unreachable' };
 	}
+}
+
+/** Ask the server which software is answering, and which version of it. */
+export function readVersion(api: Api): Promise<Answer<VersionInfo>> {
+	return answerOf(api.GET('/api/version'));
+}
+
+/** Ask the server who is logged in; a 401 means nobody is. */
+export function readCurrentPerson(api: Api): Promise<Answer<Person>> {
+	return answerOf(api.GET('/api/me'));
 }

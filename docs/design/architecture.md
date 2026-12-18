@@ -11,7 +11,7 @@ Two programs, built and tested separately, joined by an API client generated fro
 - the **server**, a Python package (`rpg_tracker`) that answers HTTP under `/api`;
 - the **client**, a SvelteKit application in `client/`, built to static files and rendered entirely in the browser.
 
-The server can also serve the client's build, so that a browser loads the page and calls the API from one origin (Server, below). One image ships both that way (Image, below). The page makes one request, for the server's version, and shows the totals of a fixed example purse (Client, and Contract between server and client, below).
+The server can also serve the client's build, so that a browser loads the page and calls the API from one origin (Server, below). One image ships both that way (Image, below). The page makes two requests, for the server's version and for who is logged in, and shows the totals of a fixed example purse (Client, and Contract between server and client, below).
 
 ```
 browser ── page and scripts ──> client build (vite dev server, or the server with RPG_TRACKER_CLIENT_DIR set)
@@ -74,7 +74,7 @@ What it holds:
 
 | Place | Holds |
 |---|---|
-| `src/routes/` | One layout (sets the document title) and one page. The page's load function asks the server for its version and passes the answer on unawaited, so the page shows at once; the page shows the version, or why there is none, and the totals of a fixed example purse |
+| `src/routes/` | One layout (sets the document title) and one page. The page's load function asks the server for its version and for who is logged in (`/api/me`) and passes both answers on unawaited, so the page shows at once; the page shows the version, or why there is none; "Logged in as" the name, "You are not logged in" on a 401, or that the server did not say on any other failure, in a polite live region apart from the version's status; and the totals of a fixed example purse |
 | `src/lib/api/` | The API client (`client.ts`): the only way the client's code reaches the server, built with `openapi-fetch` on the generated types in `generated/schema.ts`. A call answers either the value or why there is none: an error status, a request that never arrived, or an answer that is not JSON. It stays free of Svelte and browser-only APIs |
 | `src/lib/config.ts` | Settings read at build time. Today one: the API's base address, `VITE_API_BASE_URL`, or `.` when unset, so the client asks `./api/...` beside the page and under the same prefix |
 | `src/lib/domain/` | Domain rules free of Svelte, SvelteKit and browser-only APIs. Today one: `purse.ts`, `purseTotals`, which adds up a list of signed coin changes per denomination and refuses amounts and totals that are not exact whole numbers |
@@ -102,7 +102,7 @@ Both sides are built and checked from the repository root with `make` (`make hel
 | Licences | `make licences` (`reuse lint`, REUSE Specification 3.3) checks that every tracked file states its copyright and licence, in a header or through `REUSE.toml` | the same job |
 | SonarQube | SonarQube Cloud analyses both sides with their coverage reports, in CI only; the job fails when the quality gate does | the same job |
 | Contract | `make contract` fails when the client's generated API types differ from the server's API description | the same job |
-| Browser tests | | `make test-browser`: Playwright starts the server and the built page, sends the name header the proxy would, then checks in Chromium at phone width (Pixel 7) that the page shows the server's version, nothing is wider than the screen, and axe finds no WCAG 2.2 A or AA violation. A second server serves `client/build` itself, as the image does, behind `e2e/prefix-proxy.ts`, which mounts it under `/tracker` like an operator's proxy; the page must show the version there too and ask for nothing outside `/tracker/` |
+| Browser tests | | `make test-browser`: Playwright starts the server and the built page, sends the name header the proxy would, then checks in Chromium at phone width (Pixel 7) that the page shows the server's version and the name the header carries, nothing is wider than the screen, and axe finds no WCAG 2.2 A or AA violation. A second server serves `client/build` itself, as the image does, behind `e2e/prefix-proxy.ts`, which mounts it under `/tracker` like an operator's proxy; the page must show the version and the name there too and ask for nothing outside `/tracker/` |
 | Dependency audit | `make audit-server` (`uv audit`) | `make audit-client` (`npm audit`) |
 | Secrets | `make secrets` (gitleaks, in Docker) scans the commits the branch adds | the same job |
 | Renovate settings | `make check-renovate` validates `renovate.json5` | the same job |

@@ -33,7 +33,7 @@ The peer address is the connection's own because the server starts only through 
 
 ## Telling the client
 
-`GET /api/me` answers `{"name": "<name>"}`, the `display_name` the backend set: what the proxy passed, stripped. The client shows it with [#243](https://github.com/pvliesdonk/rpg-tracker/issues/243).
+`GET /api/me` answers `{"name": "<name>"}`, the `display_name` the backend set: what the proxy passed, stripped. The page shows it as "Logged in as" the name, and says the person is not logged in when this answers 401 ([#243](https://github.com/pvliesdonk/rpg-tracker/issues/243); architecture, Client).
 
 ## What is refused
 

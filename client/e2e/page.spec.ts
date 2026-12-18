@@ -10,7 +10,7 @@ import { expect, test } from '@playwright/test';
 const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 test(
-	"the page shows the server's version at phone width and passes the accessibility check",
+	"the page shows the server's version and who is logged in at phone width and passes the accessibility check",
 	{ tag: '@large' },
 	async ({ page, request }) => {
 		// The server's answer, through the same proxy the page uses.
@@ -21,6 +21,8 @@ test(
 		await page.goto('/');
 
 		await expect(page.getByRole('status')).toHaveText(m.server_version(answer));
+		// The name Playwright sends as the proxy would (playwright.config.ts).
+		await expect(page.getByText(m.me_logged_in({ name: 'browser-test' }))).toBeVisible();
 		// Nothing is wider than the phone. Measured against the emulated
 		// viewport, not window.innerWidth: a phone widens its layout to fit the
 		// content, and innerWidth with it.
@@ -56,6 +58,7 @@ test(
 
 		expect(page.url()).toBe(PREFIXED_PAGE);
 		await expect(page.getByRole('status')).toHaveText(m.server_version(answer));
+		await expect(page.getByText(m.me_logged_in({ name: 'browser-test' }))).toBeVisible();
 		expect(outside).toEqual([PREFIXED_PAGE.slice(0, -1)]);
 	}
 );

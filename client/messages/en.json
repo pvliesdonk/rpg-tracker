@@ -6,5 +6,8 @@
 	"server_version": "Server: {name} {version}",
 	"server_unreachable": "The server did not answer.",
 	"server_error": "The server answered with error {status}.",
-	"server_unreadable": "The server's answer could not be read."
+	"server_unreadable": "The server's answer could not be read.",
+	"me_logged_in": "Logged in as {name}",
+	"me_not_logged_in": "You are not logged in.",
+	"me_unknown": "The server did not say who is logged in."
 }

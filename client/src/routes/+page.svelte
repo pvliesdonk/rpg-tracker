@@ -18,6 +18,18 @@ SPDX-License-Identifier: MIT
 
 <main>
 	<h1>{m.app_title()}</h1>
+	<!-- Announced when it fills in, without a second status beside the version's. -->
+	<p aria-live="polite">
+		{#await data.me then answer}
+			{#if answer.ok}
+				{m.me_logged_in(answer.value)}
+			{:else if answer.reason === 'status' && answer.status === 401}
+				{m.me_not_logged_in()}
+			{:else}
+				{m.me_unknown()}
+			{/if}
+		{/await}
+	</p>
 	<p role="status">
 		{#await data.version}
 			{m.server_asking()}

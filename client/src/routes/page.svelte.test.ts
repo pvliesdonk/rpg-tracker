@@ -5,13 +5,15 @@
 
 import { render, screen } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
-import type { Answer, VersionInfo } from '#lib/api/client.ts';
+import type { Answer, Person, VersionInfo } from '#lib/api/client.ts';
 import { m } from '#lib/paraglide/messages.js';
 import Page from './+page.svelte';
 
-function renderWith(version: Promise<Answer<VersionInfo>>) {
+const zoe = Promise.resolve<Answer<Person>>({ ok: true, value: { name: 'Zoë' } });
+
+function renderWith(version: Promise<Answer<VersionInfo>>, me: Promise<Answer<Person>> = zoe) {
 	// The page reads only its own data; the rest of PageProps is SvelteKit's.
-	return render(Page, { props: { data: { version }, params: {} } });
+	return render(Page, { props: { data: { version, me }, params: {} } });
 }
 
 const answered = Promise.resolve<Answer<VersionInfo>>({
@@ -65,5 +67,23 @@ describe('the page', { tags: ['medium'] }, () => {
 		renderWith(Promise.resolve({ ok: false, reason: 'unreadable' }));
 
 		expect(await screen.findByText(m.server_unreadable())).toBeTruthy();
+	});
+
+	it('shows the name the person is logged in as', async () => {
+		renderWith(answered);
+
+		expect(await screen.findByText('Logged in as Zoë')).toBeTruthy();
+	});
+
+	it('says nobody is logged in when the server answers 401', async () => {
+		renderWith(answered, Promise.resolve({ ok: false, reason: 'status', status: 401 }));
+
+		expect(await screen.findByText(m.me_not_logged_in())).toBeTruthy();
+	});
+
+	it('says it could not learn who is logged in on any other failure', async () => {
+		renderWith(answered, Promise.resolve({ ok: false, reason: 'unreachable' }));
+
+		expect(await screen.findByText(m.me_unknown())).toBeTruthy();
 	});
 });
