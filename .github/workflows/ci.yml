@@ -27,6 +27,10 @@ on:
     types: [opened, edited, synchronize, reopened]
   push:
     branches: [main]
+  # A manual run builds the image whatever changed; on main it also
+  # publishes, which recovers a build that a failed gate kept from being
+  # published.
+  workflow_dispatch:
 
 # A pull request's runs share one group, so a new push cancels the run for
 # the commit it replaced. A run on main is grouped by commit, so it is never
@@ -441,6 +445,80 @@ jobs:
           path: client/test-results/
           retention-days: 7
 
+  image:
+    name: Image
+    # Always runs, so that CI Success needs no exception for a skipped gate;
+    # its first step decides whether there is anything to build. A pull
+    # request builds when the image's recipe changes; main builds when
+    # anything that goes into the image changes (scripts/image_inputs.py).
+    # It checks the image it built, and on main saves that same image for
+    # publishing, so what is published is what was checked.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      built: ${{ steps.decide.outputs.built }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          # The whole history, to list what changed since the base.
+          fetch-depth: 0
+      - name: Decide whether to build
+        id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+        # A pull request compares its own commits with the point it branched
+        # from (three dots), not with whatever main holds now. A push builds
+        # when its `before` is all zeros or not in the clone (a new branch, a
+        # force push): there is nothing to compare with. pipefail, so a failing
+        # git diff fails the step instead of reading as "nothing changed";
+        # --no-renames lists a file moved out of the image under its old path
+        # too, and quotePath=false keeps non-ASCII names as they are.
+        run: |
+          set -euo pipefail
+          changed() { git -c core.quotePath=false diff --no-renames --name-only "$@"; }
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            built=true
+          elif [ "$EVENT" = "pull_request" ]; then
+            built=$(changed "$BASE...$HEAD_SHA" | python3 -m scripts.image_inputs pr)
+          elif [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            built=true
+          else
+            built=$(changed "$BEFORE" "$GITHUB_SHA" | python3 -m scripts.image_inputs main)
+          fi
+          echo "built=$built" | tee -a "$GITHUB_OUTPUT"
+      - if: ${{ steps.decide.outputs.built == 'true' }}
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
+      # Loaded into the runner's Docker, not pushed: the check runs on it next.
+      - if: ${{ steps.decide.outputs.built == 'true' }}
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
+        with:
+          context: .
+          load: true
+          push: false
+          tags: rpg-tracker:ci
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          # Only pull requests read the shared cache: other jobs on main run
+          # dev-only dependencies that could write to it, and the image built
+          # on main is the one published.
+          cache-from: ${{ github.event_name == 'pull_request' && 'type=gha' || '' }}
+          cache-to: type=gha,mode=max
+      - if: ${{ steps.decide.outputs.built == 'true' }}
+        run: make image-check IMAGE=rpg-tracker:ci
+      - if: ${{ steps.decide.outputs.built == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+        run: docker save rpg-tracker:ci -o image.tar
+      - if: ${{ steps.decide.outputs.built == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: image
+          path: image.tar
+          retention-days: 1
+
   ci-success:
     name: CI Success
     # The one check the branch rules require. It runs whatever happened
@@ -470,6 +548,7 @@ jobs:
       - check-renovate
       - contract
       - test-browser
+      - image
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

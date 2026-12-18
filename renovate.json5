@@ -144,7 +144,7 @@
       allowedVersions: '<0.14.0',
     },
     {
-      description: 'The images in the Dockerfile come in a group of their own and wait for a person: no CI job builds the image (docs/design/architecture.md, Image), so CI Success says nothing about them. Run make image-check before merging.',
+      description: 'The images in the Dockerfile come in a group of their own and wait for a person. CI builds and checks the image on their pull request, because it changes the Dockerfile (docs/design/architecture.md, Image).',
       matchManagers: ['dockerfile'],
       groupName: 'Image',
       automerge: false,

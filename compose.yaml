@@ -10,7 +10,8 @@
 services:
   notebook:
     build: .
-    image: rpg-tracker:local
+    # RPG_TRACKER_IMAGE names another image to run, such as the one CI built.
+    image: ${RPG_TRACKER_IMAGE:-rpg-tracker:local}
     expose:
       - "8000"
     environment:
