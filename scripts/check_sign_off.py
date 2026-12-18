@@ -177,11 +177,17 @@ def _check_revisions(
 def _check_message(
     path: str, author: Callable[[], tuple[str, str] | None], git_dir: Callable[[], Path]
 ) -> int:
-    who = author()
-    if who is None:
-        return 0
+    try:
+        who = author()
+        if who is None:
+            return 0
+        inside = git_dir()
+    except (subprocess.CalledProcessError, ValueError) as error:
+        detail = error.stderr if isinstance(error, subprocess.CalledProcessError) else error
+        sys.stderr.write(f"git could not answer the commit-msg check:\n{detail}\n")
+        return 2
     message = Path(path).resolve()
-    if not message.is_relative_to(git_dir()):
+    if not message.is_relative_to(inside):
         sys.stderr.write(f"{path} is not a commit message git gave this hook.\n")
         return 2
     commit = Commit("", who[0], who[1], message.read_text(encoding="utf-8"))

@@ -212,6 +212,25 @@ def test_a_message_outside_the_git_directory_is_not_read(
 
 
 @pytest.mark.small
+@pytest.mark.parametrize(
+    "error",
+    [
+        subprocess.CalledProcessError(128, ["git", "var"], stderr="no ident"),
+        ValueError("no ident"),
+    ],
+    ids=["git-fails", "unreadable-ident"],
+)
+def test_a_message_check_reports_an_author_git_cannot_give(
+    error: Exception, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def author() -> tuple[str, str]:
+        raise error
+
+    assert main(["--message", "COMMIT_EDITMSG"], author=author) == 2
+    assert capsys.readouterr().err == "git could not answer the commit-msg check:\nno ident\n"
+
+
+@pytest.mark.small
 def test_main_wants_one_way_to_run() -> None:
     assert main([], read=lambda _: []) == 2
 
