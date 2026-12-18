@@ -46,15 +46,21 @@ make image        # build rpg-tracker:local
 make image-check  # start the compose example, check it serves the page and the API, and stop it
 ```
 
-[`compose.yaml`](compose.yaml) is the example to run it from (`docker compose up --build --detach`). It publishes no port on purpose: the notebook is meant to sit behind your own reverse proxy, which terminates TLS and, once the notebook has a login, signs people in ([threat model](docs/design/threat-model.md), T10). Put the service on your proxy's network and send the proxy to `http://notebook:8000`. The notebook has no login yet, so do not open it to anyone you would not show your notes to.
+[`compose.yaml`](compose.yaml) is the example to run it from (`docker compose up --build --detach`). It publishes no port on purpose: the notebook is meant to sit behind your own reverse proxy, which terminates TLS and signs people in ([threat model](docs/design/threat-model.md), T10). Put the service on your proxy's network and send the proxy to `http://notebook:8000`.
 
-For a quick look on this machine alone, publish the port to loopback only:
+The notebook has no login of its own: it believes the name your proxy passes in a header, and only from your proxy's address ([Login](docs/design/login.md)). Two settings tell it how:
+
+- `RPG_TRACKER_TRUSTED_PROXIES` (required): the address range your proxy connects from, such as `172.18.0.0/16`. Compose stops until it is set, and the server does not start without it.
+- `RPG_TRACKER_USER_HEADER`: the header your proxy puts the name in; default `Remote-User`. With Traefik's ForwardAuth, list that header in `authResponseHeaders`, so that Traefik removes any value a client sent itself.
+
+Every page and API call then needs a name from the proxy; only `/api/health` answers without one. A browser cannot open the notebook without a proxy until a local mode exists ([#244](https://github.com/pvliesdonk/rpg-tracker/issues/244)). To check on this machine alone that the image starts, publish the port to loopback only:
 
 ```sh
-docker run --rm -p 127.0.0.1:8000:8000 rpg-tracker:local
+docker run --rm -e RPG_TRACKER_TRUSTED_PROXIES=127.0.0.1/32 -p 127.0.0.1:8000:8000 rpg-tracker:local
+curl http://127.0.0.1:8000/api/health
 ```
 
-and open <http://127.0.0.1:8000>. The container runs one server process as an unprivileged user and keeps no data yet. Never start more than one: the notebook will hold live updates in that process's memory ([decision 0003](docs/decisions/0003-single-server-process.md)).
+The container runs one server process as an unprivileged user and keeps no data yet. Never start more than one: the notebook will hold live updates in that process's memory ([decision 0003](docs/decisions/0003-single-server-process.md)).
 
 ## Feedback and contributing
 

@@ -10,11 +10,13 @@ on by default, trusting any request from loopback:
 """
 
 import argparse
+import os
 from typing import TYPE_CHECKING
 
 import uvicorn
 
 from rpg_tracker.api.app import create_app
+from rpg_tracker.api.login import LoginSettingsError, load_login_settings
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -36,9 +38,21 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
 def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.run) -> None:
     """Start the server: one uvicorn process, with proxy headers off.
 
+    The login's settings are read from the environment first; without the
+    proxy's address ranges the server does not start.
+
     Args:
         argv: The command's arguments; the process's own when ``None``.
         run: What serves the application; ``uvicorn.run``, replaced in tests.
+
+    Raises:
+        SystemExit: The login's settings are missing or unusable; the
+            message names the setting.
     """
     arguments = _parse(argv)
-    run(create_app(), host=arguments.host, port=arguments.port, proxy_headers=False)
+    try:
+        login = load_login_settings(os.environ)
+    except LoginSettingsError as error:
+        message = f"rpg-tracker: {error}"
+        raise SystemExit(message) from error
+    run(create_app(login), host=arguments.host, port=arguments.port, proxy_headers=False)
