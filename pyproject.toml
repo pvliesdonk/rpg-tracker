@@ -16,6 +16,10 @@ dependencies = [
     "uvicorn>=0.56.0",
 ]
 
+[project.scripts]
+# The one supported way to start the server (src/rpg_tracker/api/serve.py).
+rpg-tracker = "rpg_tracker.api.serve:main"
+
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14.0"]
 build-backend = "uv_build"

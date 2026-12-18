@@ -36,6 +36,10 @@ frontmatter of every page and of this bundle.
   the size of a change, and the evidence for the limits in the
   `authoring-issues-prs` skill, "Size the change before coding". Read it
   before changing those limits.
+- [uvicorn's proxy headers and the client address an application sees](uvicorn-proxy-headers.md):
+  how `X-Forwarded-For` overwrites `scope["client"]` by default, from
+  loopback, and how the `rpg-tracker` command turns that off. Read it
+  before changing how the server starts or which address the login trusts.
 - [Building, checking and publishing the server's container image](container-image-ci.md):
   Docker Hub pulls and the shared credential on GitHub-hosted runners,
   Docker's documented build-and-test pattern in GitHub Actions, other
