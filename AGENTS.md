@@ -43,7 +43,7 @@ Before you open a PR, and before every later push to its branch, pass every gate
 3. Types: `make types`.
 4. Patch coverage ≥ 90% on the lines the PR adds or changes: `make coverage`, which also holds each side's total floors; the gate is a floor: cover each new or changed behaviour with a test that would fail if the behaviour broke (the `writing-tests` skill).
 5. Docs: `README.md` and `docs/**` reflect every user-facing change in the same commit (Documentation Discipline below).
-6. The rest: `make check` runs every gate above with the boundary, API-contract, client-build, reference, licence and Renovate checks; `make help` lists each target.
+6. The rest: `make check` runs every gate above with the boundary, API-contract, client-build, reference, licence, Renovate and sign-off checks; `make help` lists each target.
 
 A review from another workflow (a plan executor's reviewer, a code-review skill or command) does not replace the `self-reviewing` skill; run the skill as well.
 
@@ -116,7 +116,7 @@ Read `docs/design/roadmap.md` before planning work, and update its argument when
 
 ## Where fixes go
 
-Every fix lands in this repository, including fixes to files ported from `markdown-vault-mcp` and to the `roadmapping` skill copied from the roadmapping plugin; `CONTRIBUTING.md`'s "Where to send fixes" has the routing, the issue and PR discipline, and the uncertainty rule.
+Every fix lands in this repository, including fixes to files ported from `markdown-vault-mcp` and to the `roadmapping` skill copied from the roadmapping plugin; `CONTRIBUTING.md` has the routing ("Where to send fixes"), the issue discipline and the uncertainty rule ("Filing issues"), and the PR discipline ("Pull requests").
 
 
 ## Key Design Decisions
