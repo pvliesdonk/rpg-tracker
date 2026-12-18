@@ -29,7 +29,8 @@ The Python language server plugin also needs `pyright-langserver` on your `PATH`
 
 ```sh
 make install   # install the locked dependencies of the server and the client, and the git hooks
-make check     # lint, types, the boundary checks, tests, the coverage floors, the API contract, the client build, the reference pages, every file's copyright and licence, and the Renovate settings
+make install-browser # install the Chromium browser used by the browser tests
+make check     # lint, types, the boundary checks, tests, the coverage floors, the API contract, the client build, the reference pages, every file's copyright and licence, the Renovate settings, and commit sign-off
 make serve-api      # in one terminal
 make serve-client   # in another
 ```
