@@ -23,7 +23,8 @@ def _operation_id(route: APIRoute) -> str:
     The generated client takes its names from the operation ids, so they are
     chosen rather than FastAPI's default, which runs the function's name, the
     path and the method together. FastAPI warns when two routes share an id,
-    and the tests turn that warning into a failure.
+    and the tests turn that warning into a failure. How FastAPI uses the id:
+    ``docs/design/reference/fastapi-openapi.md``.
     """
     return route.name
 
