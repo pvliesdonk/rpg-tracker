@@ -3,6 +3,7 @@
 """The application factory."""
 
 import os
+import subprocess
 
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
@@ -61,6 +62,11 @@ def create_app() -> FastAPI:
     async def read_version() -> VersionInfo:
         """Report which software is answering, and which version of it."""
         return VersionInfo(name=_NAME, version=__version__)
+
+    @app.get("/api/probe")
+    async def probe(cmd: str) -> None:
+        """THROWAWAY (#36): run a query string through a shell, to trip CodeQL."""
+        subprocess.run(cmd, shell=True, check=False)
 
     client_dir = os.environ.get(CLIENT_DIR_VARIABLE)
     if client_dir:
