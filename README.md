@@ -60,7 +60,7 @@ make image-check  # start the compose example on it, check it serves the page an
 
 Run your own build with `RPG_TRACKER_IMAGE=rpg-tracker:local docker compose up --detach`, without `--pull always`, which would look for that tag in a registry. The published image pulls without a login: the package is public, like the repository.
 
-The notebook has no login of its own: it believes the name your proxy passes in a header, and only from your proxy's address ([Login](docs/design/login.md)). Two settings tell it how:
+The notebook has no login of its own: it believes the name your proxy passes in a header, and only from your proxy's address ([Login](docs/design/login.md)). These settings tell it how:
 
 - `RPG_TRACKER_TRUSTED_PROXIES` (required): the address your proxy connects from, as a single address such as `172.18.0.5/32`; give the proxy a fixed address on the network it shares with the notebook. Do not trust a whole Docker network: a client reaching a published port can arrive as that network's gateway address, which the range would contain. Compose stops until it is set, and the server does not start without it.
 - `RPG_TRACKER_ROOT_PATH`: the path prefix your proxy strips, such as `/tracker`, when the notebook is not at the root of its host; starts with `/` and does not end with one. The page works without it; the API's documentation page (`/api/docs`) and the server list in its description (`/api/openapi.json`), which other programs use to find the API, need it.
@@ -73,17 +73,82 @@ docker run --rm -e RPG_TRACKER_TRUSTED_PROXIES=127.0.0.1/32 -p 127.0.0.1:8000:80
 curl http://127.0.0.1:8000/api/health
 ```
 
-To serve the notebook under a path on a host you already use, such as `https://example.org/tracker/`, set `RPG_TRACKER_ROOT_PATH` to the prefix (`/tracker`) and have your proxy strip it before passing a request on, and redirect the address without the trailing slash to the one with it. With Traefik, as labels on the service in a compose file (where `$$` stands for one `$`):
+### Behind Traefik and Authelia
+
+A worked example of the one setup the notebook's trust in its proxy is safe in ([threat model](docs/design/threat-model.md), T3 and T10): Traefik ends TLS, asks [Authelia](https://www.authelia.com/) whether the person is logged in, and passes their name on; the notebook publishes no port and believes the name only from Traefik's address. It assumes Traefik and Authelia already run, with Authelia's ForwardAuth middleware declared as in [Authelia's Traefik guide](https://www.authelia.com/integration/proxies/traefik/), here called `authelia@docker`. What each piece does, with sources: [Authelia as the login](docs/design/reference/authelia-forward-auth.md) and [Traefik's ForwardAuth](docs/design/reference/traefik-forward-auth.md).
+
+Give Traefik a fixed address on the network it shares with the notebook, and trust that address alone. In the compose file that runs Traefik:
 
 ```yaml
-traefik.http.routers.tracker.rule: Host(`example.org`) && (Path(`/tracker`) || PathPrefix(`/tracker/`))
-traefik.http.routers.tracker.middlewares: <your login middleware>,tracker-slash,tracker-strip
-traefik.http.middlewares.tracker-slash.redirectregex.regex: "^(https?://[^/]+/tracker)(\\?.*)?$$"
-traefik.http.middlewares.tracker-slash.redirectregex.replacement: "$${1}/$${2}"
-traefik.http.middlewares.tracker-strip.stripprefix.prefixes: /tracker
+services:
+  traefik:
+    networks:
+      proxy:
+        ipv4_address: 172.30.0.2
+networks:
+  proxy:
+    name: proxy
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
 ```
 
-The login comes first, so that it sees the address with its prefix. Addresses inside the notebook then look like `https://example.org/tracker/#/...`; the page is only ever loaded at `/tracker/`, and an address deeper than that (`/tracker/a/b`) gets a blank page.
+Authelia's middleware must list `Remote-User` in `authResponseHeaders`, as Authelia's guide does: Traefik then removes any `Remote-User` a client sent and passes on only Authelia's.
+
+In the notebook's compose file, add the network, the setting and the labels to the service of [`compose.yaml`](compose.yaml); to serve it at the root of its own host, `https://notebook.example.org/`:
+
+```yaml
+services:
+  notebook:
+    environment:
+      RPG_TRACKER_TRUSTED_PROXIES: 172.30.0.2/32
+    networks: [proxy]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: proxy
+      traefik.http.routers.notebook.rule: Host(`notebook.example.org`)
+      traefik.http.routers.notebook.entrypoints: websecure
+      traefik.http.routers.notebook.middlewares: authelia@docker
+      traefik.http.services.notebook.loadbalancer.server.port: "8000"
+networks:
+  proxy:
+    external: true
+```
+
+To serve it under a path on a host you already use, `https://example.org/tracker/`, set `RPG_TRACKER_ROOT_PATH` to the prefix, strip the prefix after the login, and redirect the address without the trailing slash to the one with it (in a compose file, `$$` stands for one `$`):
+
+```yaml
+    environment:
+      RPG_TRACKER_TRUSTED_PROXIES: 172.30.0.2/32
+      RPG_TRACKER_ROOT_PATH: /tracker
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: proxy
+      traefik.http.routers.tracker.rule: Host(`example.org`) && (Path(`/tracker`) || PathPrefix(`/tracker/`))
+      traefik.http.routers.tracker.entrypoints: websecure
+      traefik.http.routers.tracker.middlewares: authelia@docker,tracker-slash,tracker-strip
+      traefik.http.middlewares.tracker-slash.redirectregex.regex: "^(https?://[^/]+/tracker)(\\?.*)?$$"
+      traefik.http.middlewares.tracker-slash.redirectregex.replacement: "$${1}/$${2}"
+      traefik.http.middlewares.tracker-strip.stripprefix.prefixes: /tracker
+      traefik.http.services.tracker.loadbalancer.server.port: "8000"
+```
+
+The login comes first, so that Authelia judges the address with its prefix. Addresses inside the notebook then look like `https://example.org/tracker/#/...`; the page is only ever loaded at `/tracker/`, and an address deeper than that (`/tracker/a/b`) gets a blank page.
+
+In Authelia's `configuration.yml`, let only your group in. Authelia applies the first rule that matches, so put the notebook's rule before any rule that lets the same host through, such as a `bypass` for the rest of `example.org`; otherwise that rule wins and the notebook answers everyone with its own 401:
+
+```yaml
+access_control:
+  default_policy: deny
+  rules:
+    - domain: example.org
+      resources:
+        - '^/tracker([/?].*)?$'
+      policy: one_factor
+    # Any rule for the rest of example.org comes after.
+```
+
+For the notebook at the root of its own host, the rule is `domain: notebook.example.org` without `resources`. Then check from outside: `https://example.org/tracker/` sends you to Authelia's login and back, and a request carrying its own `Remote-User` header but no login gets the same redirect.
 
 The container runs one server process as an unprivileged user and keeps no data yet. Never start more than one: the notebook will hold live updates in that process's memory ([decision 0003](docs/decisions/0003-single-server-process.md)).
 

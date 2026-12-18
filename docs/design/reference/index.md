@@ -45,6 +45,11 @@ frontmatter of every page and of this bundle.
   what `AuthenticationMiddleware` does with a backend's answer, an
   anonymous request and each scope type, and how headers and the client
   address read. Read it before changing `src/rpg_tracker/api/login.py`.
+- [Authelia as the login behind Traefik's ForwardAuth](authelia-forward-auth.md):
+  Authelia's endpoint for Traefik, the `Remote-*` headers it answers with,
+  that it judges a request by its full address with any prefix, and how
+  its access-control rules match, first rule first. Read it before
+  changing the README's Traefik and Authelia example.
 - [Traefik's ForwardAuth middleware and the headers it passes on](traefik-forward-auth.md):
   that a header listed in `authResponseHeaders` is removed from the
   client's request and set only from the login service. Read it before

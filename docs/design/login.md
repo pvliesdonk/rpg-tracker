@@ -48,7 +48,7 @@ The API description (`/api/openapi.json`) and `/api/docs` are refused like every
 
 ## What the proxy must do
 
-The server's trust is only as good as the proxy's. With Traefik's ForwardAuth, the name header must be listed in `authResponseHeaders`: Traefik then removes any value of that header the client sent, and sets it only from the login service's answer ([reference](reference/traefik-forward-auth.md)). A header that is not listed passes through from the client. The proxy's side of the deployment example is [#245](https://github.com/pvliesdonk/rpg-tracker/issues/245).
+The server's trust is only as good as the proxy's. With Traefik's ForwardAuth, the name header must be listed in `authResponseHeaders`: Traefik then removes any value of that header the client sent, and sets it only from the login service's answer ([reference](reference/traefik-forward-auth.md)). A header that is not listed passes through from the client. The README's "Behind Traefik and Authelia" shows the proxy's side with Authelia as the login service, which answers with the name in `Remote-User` ([reference](reference/authelia-forward-auth.md)); its access rule must come before any rule that lets the same address through, or the notebook answers everyone with its own 401.
 
 ## Where it runs
 
