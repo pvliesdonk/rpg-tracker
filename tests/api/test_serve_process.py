@@ -53,15 +53,18 @@ def _wait_for_start(server: subprocess.Popen[str]) -> None:
             line = lines.get(timeout=left)
         except queue.Empty:
             break
+        if not line:  # the server ended before it started
+            break
         if STARTED in line:
             return
     pytest.fail(f"rpg-tracker did not start within {START_TIMEOUT} s")
 
 
 def _read_lines(stream: IO[str], lines: queue.Queue[str]) -> None:
-    """Put each line of ``stream`` on ``lines`` until it ends."""
+    """Put each line of ``stream`` on ``lines``, then an empty one when it ends."""
     for line in stream:
         lines.put(line)
+    lines.put("")
 
 
 @pytest.fixture
