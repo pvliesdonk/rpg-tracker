@@ -2,7 +2,15 @@
 # SPDX-License-Identifier: MIT
 """Shapes of what the API sends and receives."""
 
+from typing import Literal
+
 from pydantic import BaseModel
+
+
+class Health(BaseModel):
+    """That the server is up, and nothing else."""
+
+    status: Literal["up"]
 
 
 class VersionInfo(BaseModel):

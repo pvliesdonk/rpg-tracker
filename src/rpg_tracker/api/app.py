@@ -9,7 +9,7 @@ from fastapi.routing import APIRoute
 
 from rpg_tracker import __version__
 from rpg_tracker.api.client_files import FALLBACK_PAGE, ClientCacheControl
-from rpg_tracker.api.schemas import VersionInfo
+from rpg_tracker.api.schemas import Health, VersionInfo
 
 _NAME = "rpg-tracker"
 
@@ -56,6 +56,11 @@ def create_app() -> FastAPI:
         redirect_slashes=False,
         generate_unique_id_function=_operation_id,
     )
+
+    @app.get("/api/health")
+    async def read_health() -> Health:
+        """Say that the server is up, for the image's health check."""
+        return Health(status="up")
 
     @app.get("/api/version")
     async def read_version() -> VersionInfo:
