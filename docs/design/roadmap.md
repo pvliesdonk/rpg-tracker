@@ -78,6 +78,17 @@ Settled at refinement, 18 December 2026:
 - `derived` — Versioned releases, signing and reproducible builds stay with First release; this milestone publishes an image the owner can pull, not a release.
 - `derived` — The spec's `basic` login mode is asked for by nothing in the acceptance. It is an open question on [#244](https://github.com/pvliesdonk/rpg-tracker/issues/244), not a feature.
 
+Settled at a second refinement, 18 December 2026, after the first deployment at `dnd.liesdonk.nl/tracker`:
+
+- `stated` — The deployment example names Traefik with Authelia, at a domain's root and under a path prefix, with no automated proxy check ([#245](https://github.com/pvliesdonk/rpg-tracker/issues/245)). The owner's choice among three options the agent put to them.
+- `stated` — A developer's local run without a proxy ([#244](https://github.com/pvliesdonk/rpg-tracker/issues/244)) stays separate from a default name for an internal network, which is later work ([#265](https://github.com/pvliesdonk/rpg-tracker/issues/265)). Same session.
+- `stated` — The API's description and its interactive page stay served in a deployment, with the page's assets from the CDN ([#42](https://github.com/pvliesdonk/rpg-tracker/issues/42)): "Eventually people will want other ways of interacting with the API, and for that it is good practice to serve the openapi."
+- `stated` — Reading the description without a login waits for the API to get a login of its own, separate from the web login, "token authenticated or something" ([#266](https://github.com/pvliesdonk/rpg-tracker/issues/266)).
+
+New unknown:
+
+- How the web client should authenticate its API calls. Today every call rides on the login service's session cookie through forward-auth, which bears on expiry, forged cross-site requests, long-lived connections and home-screen apps. Resolved by: research issue [#267](https://github.com/pvliesdonk/rpg-tracker/issues/267), appetite up to one day, which blocks the refinement of Capture at the table and Live between devices.
+
 ### Capture at the table
 
 [Milestone 3](https://github.com/pvliesdonk/rpg-tracker/milestone/3) · refinement issue [#3](https://github.com/pvliesdonk/rpg-tracker/issues/3)

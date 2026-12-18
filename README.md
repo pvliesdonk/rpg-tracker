@@ -82,7 +82,7 @@ traefik.http.middlewares.tracker-slash.redirectregex.replacement: "$${1}/$${2}"
 traefik.http.middlewares.tracker-strip.stripprefix.prefixes: /tracker
 ```
 
-The login comes first, so that it sees the address with its prefix. Addresses inside the notebook then look like `https://example.org/tracker/#/...`; the page is only ever loaded at `/tracker/`, and an address deeper than that (`/tracker/a/b`) gets a blank page. Under a prefix, the API's own documentation page (`/api/docs`) does not load, because it asks for `/api/openapi.json` outside the prefix.
+The login comes first, so that it sees the address with its prefix. Addresses inside the notebook then look like `https://example.org/tracker/#/...`; the page is only ever loaded at `/tracker/`, and an address deeper than that (`/tracker/a/b`) gets a blank page.
 
 The container runs one server process as an unprivileged user and keeps no data yet. Never start more than one: the notebook will hold live updates in that process's memory ([decision 0003](docs/decisions/0003-single-server-process.md)).
 

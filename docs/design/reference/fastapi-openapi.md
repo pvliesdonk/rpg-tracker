@@ -29,6 +29,10 @@ sources:
     title: FastAPI 0.168.1 source, fastapi/utils.py (generate_unique_id; read in .venv)
     resource: https://github.com/fastapi/fastapi/blob/0.168.1/fastapi/utils.py
     accessed: 2026-12-18
+  - id: fa-applications-source
+    title: FastAPI 0.168.1 source, fastapi/applications.py (setup, swagger_ui_html; read in .venv)
+    resource: https://github.com/fastapi/fastapi/blob/0.168.1/fastapi/applications.py
+    accessed: 2026-12-18
   - id: fa-routing-source
     title: FastAPI 0.168.1 source, fastapi/routing.py (route set-up, unique_id, response_model; read in .venv)
     resource: https://github.com/fastapi/fastapi/blob/0.168.1/fastapi/routing.py
@@ -114,7 +118,14 @@ How FastAPI turns this project's routes and Pydantic models into the OpenAPI doc
 - Other OpenAPI fixes in recent releases: computed fields with `separate_input_output_schemas=False` (0.123.10), nested computed fields in response models (0.163.1), nullable form unions (0.161.1), form media types (0.158.1). [source: fa-release-notes] Nothing after 0.168.1 up to 0.168.3 touches OpenAPI output. [source: fa-release-notes] (0.168.2, 0.168.3) This sweep was a keyword search of the notes for "OpenAPI", "operation", "ValidationError", "422" and "separate_input", not a full read.
 - Pydantic produces the component schemas, so a Pydantic minor release can change titles, `anyOf` forms, nullable shapes or when `-Input`/`-Output` split, with no FastAPI change. [unverified] Reading Pydantic's changelog for JSON-schema entries between 2.x releases would settle which have.
 
+### The interactive page
+
+- FastAPI's page at `docs_url` asks for the description at `root_path + openapi_url`, an absolute address, where `root_path` is the ASGI scope's. [source: fa-applications-source] (`setup`, `swagger_ui_html`) Behind a proxy that strips a path prefix and sets no `root_path`, the page therefore asks outside the prefix and shows "Failed to load API definition". [observed: the reviewer of #263, headless Chromium, 18 December 2026]
+- `get_swagger_ui_html(openapi_url=...)` writes the given address into the page as Swagger UI's `url` unchanged, so a relative address is resolved by the browser against the page. [source: fa-applications-source] [observed: with `openapi_url="openapi.json"`, the page at `/tracker/api/docs` behind `client/e2e/prefix-proxy.ts` fetched `/tracker/api/openapi.json` (200) and showed the API, 18 December 2026] [pins: tests/api/test_docs_page.py::test_the_docs_page_asks_for_the_description_beside_it]
+
 ## Where this project departs from the subject
+
+- The interactive page is registered by the app (`_docs_page` in `src/rpg_tracker/api/app.py`, with `docs_url=None`), asking for `openapi.json` relative to itself, so it works at the root and under a path prefix (#42).
 
 - Operation ids are `route.name` (`_operation_id` in `src/rpg_tracker/api/app.py`), not FastAPI's default, so the client's names read `read_version`; uniqueness is kept by tests, not by construction.
 - A duplicate id fails the tests only because `pyproject.toml` sets pytest's `filterwarnings = ["error"]` and a test builds the document (`tests/scripts/test_export_openapi.py`); `make contract` alone does not catch it.

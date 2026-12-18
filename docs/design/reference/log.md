@@ -2,6 +2,8 @@
 
 ## 2026-12-18
 
+- Extended [How FastAPI builds the OpenAPI document](fastapi-openapi.md) with
+  how its interactive page finds the description, for #42.
 - Observed the README's prefix labels on the owner's Traefik and Authelia
   ([Traefik's ForwardAuth middleware](traefik-forward-auth.md)): the login sees
   the prefixed address, and the strip and the router's match work as written.
