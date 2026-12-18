@@ -11,9 +11,9 @@
 # pages and Renovate's settings; and the licence check on every commit, since
 # any new file needs a licence. They call the same `make` targets as the CI
 # jobs, so they cannot drift from them; like those targets, they read the
-# working tree, not only what is staged. Tests, coverage, the client build,
-# the browser tests and the secret scan stay in CI and `make check`, which
-# AGENTS.md asks for before every push.
+# working tree, not only what is staged. Tests, coverage and the client build
+# stay in `make check`, which AGENTS.md asks for before every push; the
+# browser tests and the secret scan (`make test-browser`, `make secrets`) in CI.
 #
 # commit-msg: the commit must be signed off by its author, a merge excepted
 # (scripts/check_sign_off.py --message).

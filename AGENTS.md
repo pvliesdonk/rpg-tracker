@@ -50,7 +50,7 @@ A review from another workflow (a plan executor's reviewer, a code-review skill 
 ## Git Hooks
 
 - Install once per clone with `make install`, which installs the hooks of `lefthook.yml`.
-- Before a commit, the hooks fix and re-stage the formatting of the staged files (Ruff, Prettier), then run the fast CI gates whose files the commit stages; tests, coverage, the client build and the secret scan stay in `make check`.
+- Before a commit, the hooks fix and re-stage the formatting of the staged files (Ruff, Prettier), then run the fast CI gates whose files the commit stages; tests, coverage and the client build stay in `make check`, the browser tests and the secret scan in CI.
 - The `commit-msg` hook refuses a commit its author has not signed off, and the `sign-off` pre-push hook refuses a push of one, such as a commit a rebase carried in.
 - The `self-review` hook fails a push whose commit has no review recorded by the `self-reviewing` skill; clear it by running the skill, which records the review as its last step.
 - Fix a failing hook; never bypass it with `--no-verify`, because the same check fails in CI.

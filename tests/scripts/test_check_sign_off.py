@@ -172,7 +172,7 @@ def test_the_hook_passes_a_push_that_only_deletes() -> None:
     assert main(["--hook"], read=read, stdin=stdin) == 0
 
 
-@pytest.mark.small
+@pytest.mark.medium
 @pytest.mark.parametrize(
     ("message", "status"),
     [(SIGNED, 0), ("fix: a\n", 1)],
@@ -189,7 +189,7 @@ def test_a_commit_message_is_held_to_its_authors_sign_off(
         assert f"The commit by {AUTHOR} has no Signed-off-by line." in capsys.readouterr().err
 
 
-@pytest.mark.small
+@pytest.mark.medium
 def test_a_merge_message_needs_no_sign_off(tmp_path: Path) -> None:
     path = tmp_path / "MERGE_MSG"
     path.write_text("Merge branch 'main'\n", encoding="utf-8")
