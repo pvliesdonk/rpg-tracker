@@ -8,7 +8,7 @@ Read from the environment by the `rpg-tracker` command when the server starts (`
 
 | Variable | Meaning |
 |---|---|
-| `RPG_TRACKER_TRUSTED_PROXIES` | Required. The address ranges the proxy connects from, comma-separated (`172.18.0.0/16, 10.0.0.2/32`). |
+| `RPG_TRACKER_TRUSTED_PROXIES` | Required. The address ranges the proxy connects from, comma-separated (`172.18.0.5/32, 10.0.0.2/32`). Prefer the proxy's single address: a whole Docker network also holds its gateway, the address a client reaching a published port can arrive from. |
 | `RPG_TRACKER_USER_HEADER` | The header the proxy puts the name in. Default `Remote-User`. |
 
 The server does not start, and says which setting is wrong, when `RPG_TRACKER_TRUSTED_PROXIES` is unset or empty, is not an address range, has host bits set (`10.0.0.1/8`), or includes a range that would trust every address (`0.0.0.0/0`, `::/0`).
@@ -20,7 +20,7 @@ Starlette's `AuthenticationMiddleware` runs first, with one backend, `ProxyHeade
 - its connection's own peer address lies in one of the trusted ranges, an IPv4-mapped IPv6 address (`::ffff:10.0.0.5`) counting as its IPv4 address; and
 - it carries the name header exactly once, with a value that is not blank.
 
-The person is then a `SimpleUser` whose `display_name` is the header's value, stripped of surrounding spaces. Anything else (another peer, no peer address as behind a Unix socket, no name, a blank name, the header twice) leaves the request anonymous. The header name is matched case-insensitively and exactly: `Remote_User` is a different header.
+The person is then a `SimpleUser` whose `display_name` is the header's value, read as UTF-8 from the raw bytes and stripped of surrounding spaces and tabs only (Starlette's own reading is latin-1, which would garble `Zoë`). Anything else (another peer, no peer address as behind a Unix socket, no name, a blank name, a name that is not UTF-8, the header twice) leaves the request anonymous. The header name is matched case-insensitively and exactly: `Remote_User` is a different header.
 
 The peer address is the connection's own because the server starts only through the `rpg-tracker` command, which runs uvicorn with proxy headers off; otherwise a request from loopback could choose the address with `X-Forwarded-For` ([reference](reference/uvicorn-proxy-headers.md)). The server never reads `X-Forwarded-For`.
 

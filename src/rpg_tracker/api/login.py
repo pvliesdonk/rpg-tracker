@@ -38,6 +38,9 @@ OPEN_PATHS: Final = frozenset({"/api/health"})
 
 NOT_LOGGED_IN: Final = "Not logged in"
 
+_SPACES: Final = " \t"
+"""What may surround a name in its header: HTTP's optional whitespace."""
+
 
 class LoginSettingsError(ValueError):
     """The login's settings are missing or unusable, so the server must not start."""
@@ -107,8 +110,8 @@ def _peer_address(conn: HTTPConnection) -> IPv4Address | IPv6Address | None:
 class ProxyHeaderBackend(AuthenticationBackend):
     """Believes the proxy's name header, and only from the proxy's addresses.
 
-    A request from anywhere else, or with no name, two names or a blank one,
-    stays anonymous; ``RequireLogin`` refuses it.
+    A request from anywhere else, or with no name, two names, a blank one or
+    one that is not UTF-8, stays anonymous; ``RequireLogin`` refuses it.
     """
 
     def __init__(self, settings: LoginSettings) -> None:
@@ -127,15 +130,33 @@ class ProxyHeaderBackend(AuthenticationBackend):
 
         Returns:
             The person, or ``None`` when the request did not come from the
-            proxy with exactly one non-blank name.
+            proxy with exactly one non-blank UTF-8 name.
         """
         peer = _peer_address(conn)
         if peer is None or not any(peer in network for network in self.settings.trusted_proxies):
             return None
-        names = conn.headers.getlist(self.settings.user_header)
-        if len(names) != 1 or not names[0].strip():
+        name = _one_name(conn, self.settings.user_header)
+        if name is None:
             return None
-        return AuthCredentials(["authenticated"]), SimpleUser(names[0].strip())
+        return AuthCredentials(["authenticated"]), SimpleUser(name)
+
+
+def _one_name(conn: HTTPConnection, header: str) -> str | None:
+    """The header's one value as UTF-8, without surrounding spaces and tabs.
+
+    Read from the raw bytes: Starlette decodes headers as latin-1, which
+    turns a UTF-8 name into other characters and lets ``str.strip`` eat a
+    trailing byte that latin-1 reads as a space (A0, 85).
+    """
+    key = header.lower().encode("latin-1")
+    values = [value for name, value in conn.scope["headers"] if name == key]
+    if len(values) != 1:
+        return None
+    try:
+        name = values[0].decode("utf-8").strip(_SPACES)
+    except UnicodeDecodeError:
+        return None
+    return name or None
 
 
 class RequireLogin:
