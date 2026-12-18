@@ -2,6 +2,9 @@
 
 ## 2026-12-18
 
+- Observed the README's prefix labels on the owner's Traefik and Authelia
+  ([Traefik's ForwardAuth middleware](traefik-forward-auth.md)): the login sees
+  the prefixed address, and the strip and the router's match work as written.
 - Extended [A SvelteKit single-page build served by a Python server](sveltekit-spa-served-by-python.md)
   for serving under a path prefix (#262): SvelteKit 3.5.3's router types
   and render source on hash routing, and builds observed with it.
