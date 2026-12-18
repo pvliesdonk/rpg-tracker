@@ -190,14 +190,20 @@ assert b"<html" in page, "No page at /"
 
 image: ## Build the image that serves the API and the client's build (needs Docker; not published)
 	docker build -t rpg-tracker:local .
+# The image image-check runs: empty builds rpg-tracker:local first; a tag
+# (CI passes the one it built) is checked as it is, never built or pulled.
+IMAGE ?=
 # The check asks from inside the container, so the check is the proxy there;
 # every compose command in the recipe reads the variable.
 image-check: export RPG_TRACKER_TRUSTED_PROXIES := 127.0.0.1/32
-image-check: ## Start the compose example, check that it serves the page and the API, and stop it (needs Docker)
+image-check: export RPG_TRACKER_IMAGE = $(or $(IMAGE),rpg-tracker:local)
+image-check: ## Start the compose example on IMAGE (default: build it), check that it serves the page and the API, and stop it (needs Docker)
 	@# compose waits for the image's health check. The example publishes no
 	@# port, so the page is asked for from inside the container, as a
 	@# browser navigation: it must come back as the client's fallback page.
-	docker compose up --build --detach --wait
+	@# --no-build and --pull never: the image checked is exactly the one named.
+	$(if $(IMAGE),,$(MAKE) image)
+	docker compose up --no-build --pull never --detach --wait
 	@status=0; \
 	docker compose exec -T notebook python -c "$$IMAGE_CHECK" || status=1; \
 	docker compose down; \

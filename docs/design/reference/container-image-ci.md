@@ -69,6 +69,18 @@ sources:
     title: Docker Docs, "Test before push with GitHub Actions"
     resource: https://docs.docker.com/build/ci/github-actions/test-before-push/
     accessed: 2026-12-16
+  - id: docker-share-image-jobs
+    title: Docker Docs, "Share built image between jobs with GitHub Actions"
+    resource: https://docs.docker.com/build/ci/github-actions/share-image-jobs/
+    accessed: 2026-12-18
+  - id: docker-save
+    title: Docker Docs, "docker image save"
+    resource: https://docs.docker.com/reference/cli/docker/image/save/
+    accessed: 2026-12-18
+  - id: docker-load
+    title: Docker Docs, "docker image load"
+    resource: https://docs.docker.com/reference/cli/docker/image/load/
+    accessed: 2026-12-18
   - id: build-push-action
     title: docker/build-push-action README (default branch, v7 line)
     resource: https://github.com/docker/build-push-action
@@ -282,6 +294,23 @@ host. Read it before changing `Dockerfile`, `compose.yaml`, the `image` and
   `--output=type=docker`. [source: build-push-action] Loading a
   multi-platform image needs the containerd image store.
   [source: buildx-build-ref]
+- Jobs run on separate runners, so a built image cannot be used by a later
+  job; Docker passes it as an artifact: build with build-push-action's
+  `outputs: type=docker,dest=<file>.tar`, upload it with
+  `actions/upload-artifact`, download it in a job that `needs` the first,
+  and `docker load --input` it. Single-platform images only.
+  [source: docker-share-image-jobs] This project loads the image first,
+  because the check runs on it in the same job, and writes the archive
+  with `docker save -o`, which writes the image's layers and the tags
+  named; `docker load` restores both images and tags.
+  [source: docker-save] [source: docker-load] CI's `image` job is what
+  exercises it; no test in the suite can.
+- `docker compose up` accepts `--pull always|missing|never` and
+  `--no-build` ("Don't build an image, even if it's policy"); the page does
+  not say what `never` does. [source: compose-up] With `--no-build --pull
+  never` and an image that is not local, `up` fails with `No such image`
+  and neither builds nor pulls. [observed: `make image-check
+  IMAGE=rpg-tracker:no-such-tag` on Docker Engine 29, 18 December 2026]
 - build-push-action builds from the Git context of the triggering ref by
   default and ignores changes earlier steps made, `.dockerignore` handling
   included; `context: .` builds the checkout. [source: build-push-action]
@@ -431,13 +460,13 @@ host. Read it before changing `Dockerfile`, `compose.yaml`, the `image` and
 - One uvicorn process, even under a single-server Compose setup where
   FastAPI names several workers as an option: live updates will be held in
   the server's memory ([decision 0003](../../decisions/0003-single-server-process.md)).
-- No CI job builds or checks the image. Docker's documented check builds
-  the image that is then pushed; a build that is never published checks a
-  stand-in, and on 2026-12-16 its base-image pulls failed on a credential
-  the project does not control. How the image is built, checked and
-  delivered is decided with the "Running at home" milestone
-  ([#2](https://github.com/pvliesdonk/rpg-tracker/issues/2)); until then
-  `make image-check` is a local check ([architecture](../architecture.md), Image).
+- CI builds the image only when its recipe changes on a pull request, or
+  what goes into it changes on `main` (`scripts/image_inputs.py`), not on
+  every run: the owner counts an unneeded build as waste, and accepted on
+  #242 that a Docker Hub outage on the shared runner credential (16
+  December 2026) delays such a build. The job loads the image, runs `make
+  image-check` on it as it is, and on `main` saves that same image for the
+  publishing job ([architecture](../architecture.md), Image).
 
 ## Not covered
 

@@ -2,6 +2,10 @@
 
 ## 2026-12-18
 
+- Extended [Building, checking and publishing the server's container image](container-image-ci.md)
+  for the CI image job (#242): Docker's page on sharing an image between
+  jobs, `docker save` and `docker load`, and what `docker compose up
+  --no-build --pull never` does with a missing image, observed locally.
 - Added [Starlette's authentication middleware](starlette-authentication.md)
   and [Traefik's ForwardAuth middleware and the headers it passes on](traefik-forward-auth.md)
   for the login (#241), from Starlette 1.10.0's docs and source and from
