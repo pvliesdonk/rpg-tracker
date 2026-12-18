@@ -4,13 +4,13 @@
 
 import os
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.routing import APIRoute
 
 from rpg_tracker import __version__
 from rpg_tracker.api.client_files import FALLBACK_PAGE, ClientCacheControl
 from rpg_tracker.api.login import LoginSettings, add_login
-from rpg_tracker.api.schemas import Health, VersionInfo
+from rpg_tracker.api.schemas import Health, Person, VersionInfo
 
 _NAME = "rpg-tracker"
 
@@ -67,6 +67,11 @@ def create_app(login: LoginSettings) -> FastAPI:
     async def read_health() -> Health:
         """Say that the server is up, for the image's health check."""
         return Health(status="up")
+
+    @app.get("/api/me")
+    async def read_current_person(request: Request) -> Person:
+        """Name the person asking, as the proxy named them."""
+        return Person(name=request.user.display_name)
 
     @app.get("/api/version")
     async def read_version() -> VersionInfo:
