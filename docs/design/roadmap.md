@@ -49,8 +49,10 @@ Each entry is an idea at direction resolution: an intent, the outcome that would
 
 Unknowns:
 
-- The points the design marks "check first": how a failed SonarQube gate fails a job, which tool checks licence headers across both languages, which tool generates tests from the API description, and how a repository declares the plugins it expects. Resolved by: the foundation's own reference pages, written before the pieces that depend on them.
-- Whether the gold coverage figures hold once real interface code exists. Resolved by: Capture at the table, the first milestone with real components. If they do not hold, that is a change of direction to record here, not a number to lower quietly.
+- The points the design marks "check first": how a failed SonarQube gate fails a job, which tool checks licence headers across both languages, which tool generates tests from the API description, and how a repository declares the plugins it expects. `evidenced` — Three are resolved by reference pages: `docs/design/reference/sonarqube-cloud-ci-analysis.md`, `reuse.md` and `claude-code-project-plugins.md`. The tests generated from the API description moved to Capture at the table ([#22](https://github.com/pvliesdonk/rpg-tracker/issues/22), with fuzzing in [#223](https://github.com/pvliesdonk/rpg-tracker/issues/223)), where the first routes that take input arrive.
+- Whether the gold coverage figures hold once real interface code exists. Resolved by: Capture at the table, the first milestone with real components. If they do not hold, that is a change of direction to record here, not a number to lower quietly. Still open: Foundation's slice held them, but it has one route and one page.
+
+`evidenced` — Closed on 18 December 2026, with its acceptance met: the audit in [#36](https://github.com/pvliesdonk/rpg-tracker/issues/36) recorded each gate failing, a fresh clone passing `make check`, and a fresh session finding its way. One limit stays on record there: the code-scanning rule refusing a merge was seen only together with other failures.
 
 ### Running at home
 
@@ -185,6 +187,8 @@ Unknowns:
 - Whether the image can be built reproducibly. Resolved by: refining this milestone. Cheap to find out; not knowing changes nothing before then.
 - Who performs the security review the practice checklist asks for. Resolved by: refining this milestone.
 
+`stated` — The OpenSSF badge: "We don't care about the badge, that does not mean we don't want it if possible. Just not at any price" (18 December 2026). `evidenced` — Two passing-level MUST criteria, unique version numbers and release notes, need a release (`docs/contribute/openssf-criteria-map.md`, Passing), so registering is [#222](https://github.com/pvliesdonk/rpg-tracker/issues/222), in this milestone.
+
 ### Shared maintenance
 
 [Milestone 12](https://github.com/pvliesdonk/rpg-tracker/milestone/12) · refinement issue [#12](https://github.com/pvliesdonk/rpg-tracker/issues/12)
@@ -199,7 +203,9 @@ Unknowns:
 
 ## The argument for order
 
-`derived` — Foundation comes first for what it teaches as much as for what depends on it. Its thin slice is the cheapest test of the assumptions every later milestone leans on: that two languages can share one set of gates, that the contract between server and client can be enforced, and that the coverage figures are livable. Finding any of those wrong after product code exists costs far more.
+`evidenced` — Foundation is done, and taught what it was ordered first for: the two languages share one set of gates, and `make contract` enforces the contract between server and client ([#36](https://github.com/pvliesdonk/rpg-tracker/issues/36)). Whether the coverage figures stay livable is left to Capture at the table, as above. Running at home is next.
+
+`derived` — Foundation came first for what it teaches as much as for what depends on it. Its thin slice is the cheapest test of the assumptions every later milestone leans on: that two languages can share one set of gates, that the contract between server and client can be enforced, and that the coverage figures are livable. Finding any of those wrong after product code exists costs far more.
 
 `derived` — Running at home comes before any product feature. Deploying an empty app is the cheapest moment to learn how the owner's proxy and login treat it, and two later milestones (Live between devices, and the login-expiry half of Capture at the table) rest on that answer. It also means every later milestone is tried on real phones as it lands.
 
@@ -226,3 +232,4 @@ Unknowns:
 ## History
 
 - 13 December 2026: charted. Compared with the first sketch of eight areas: Running at home moved ahead of Capture at the table; backup moved into Nothing is lost, which moved ahead of Live between devices; "Pictures, loot and purse" split into Pictures and Coin purse (loot is a list like any other); export split from First release; Campaigns and their setup and Shared maintenance added.
+- 18 December 2026: Foundation closed, its acceptance met (#36). The open question on tests generated from the API description moved with #22 to Capture at the table. The owner's position on the OpenSSF badge was recorded under First release, where #222 moved because two passing criteria need a release.
