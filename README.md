@@ -50,7 +50,7 @@ make image-check  # start the compose example, check it serves the page and the 
 
 The notebook has no login of its own: it believes the name your proxy passes in a header, and only from your proxy's address ([Login](docs/design/login.md)). Two settings tell it how:
 
-- `RPG_TRACKER_TRUSTED_PROXIES` (required): the address range your proxy connects from, such as `172.18.0.0/16`. Compose stops until it is set, and the server does not start without it.
+- `RPG_TRACKER_TRUSTED_PROXIES` (required): the address your proxy connects from, as a single address such as `172.18.0.5/32`; give the proxy a fixed address on the network it shares with the notebook. Do not trust a whole Docker network: a client reaching a published port can arrive as that network's gateway address, which the range would contain. Compose stops until it is set, and the server does not start without it.
 - `RPG_TRACKER_USER_HEADER`: the header your proxy puts the name in; default `Remote-User`. With Traefik's ForwardAuth, list that header in `authResponseHeaders`, so that Traefik removes any value a client sent itself.
 
 Every page and API call then needs a name from the proxy; only `/api/health` answers without one. A browser cannot open the notebook without a proxy until a local mode exists ([#244](https://github.com/pvliesdonk/rpg-tracker/issues/244)). To check on this machine alone that the image starts, publish the port to loopback only:

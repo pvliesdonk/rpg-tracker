@@ -36,7 +36,7 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
 
 
 def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.run) -> None:
-    """Start the server: one uvicorn process, with proxy headers off.
+    """Start the server: one uvicorn process, with proxy headers and the Server header off.
 
     The login's settings are read from the environment first; without the
     proxy's address ranges the server does not start.
@@ -55,4 +55,10 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
     except LoginSettingsError as error:
         message = f"rpg-tracker: {error}"
         raise SystemExit(message) from error
-    run(create_app(login), host=arguments.host, port=arguments.port, proxy_headers=False)
+    run(
+        create_app(login),
+        host=arguments.host,
+        port=arguments.port,
+        proxy_headers=False,
+        server_header=False,
+    )

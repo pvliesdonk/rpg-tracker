@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 import httpx2
 import pytest
 from starlette.middleware.authentication import AuthenticationMiddleware
+from starlette.requests import HTTPConnection
 
 from rpg_tracker.api.app import create_app
 from rpg_tracker.api.login import LoginSettings, ProxyHeaderBackend, RequireLogin
@@ -137,3 +138,28 @@ async def test_a_websocket_without_a_login_is_closed() -> None:
     sent = await _call(_login_around(called), scope)
     assert called == []
     assert sent == [{"type": "websocket.close", "code": 1008}]
+
+
+async def _name_from(value: bytes) -> str | None:
+    """The name the backend believes from one raw header value, sent by the proxy."""
+    scope = {"type": "http", "headers": [(b"remote-user", value)], "client": (PROXY, 1)}
+    result = await ProxyHeaderBackend(SETTINGS).authenticate(HTTPConnection(scope))
+    return None if result is None else result[1].display_name
+
+
+@pytest.mark.parametrize(
+    ("value", "name"),
+    [
+        ("Zoë".encode(), "Zoë"),
+        # Its last UTF-8 byte is A0, which latin-1 reads as a no-break space.
+        ("Nicolà".encode(), "Nicolà"),
+        (b"  alice\t", "alice"),
+    ],
+    ids=["utf-8", "utf-8-ending-in-a0", "spaces-around"],
+)
+async def test_the_name_is_read_as_utf8_and_stripped_of_spaces(value: bytes, name: str) -> None:
+    assert await _name_from(value) == name
+
+
+async def test_a_name_that_is_not_utf8_is_refused() -> None:
+    assert await _name_from(b"\xff\xfe") is None
