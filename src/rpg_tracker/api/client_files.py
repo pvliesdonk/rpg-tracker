@@ -9,6 +9,9 @@ Which header each file needs, and why, is in
 
 from typing import TYPE_CHECKING, Final
 
+# Private, and what Starlette's routing and FastAPI's frontend() match on; the
+# same function keeps this check in step with them (docs/design/reference/asgi-root-path.md).
+from starlette._utils import get_route_path
 from starlette.datastructures import MutableHeaders
 from starlette.status import HTTP_200_OK, HTTP_304_NOT_MODIFIED
 
@@ -91,10 +94,10 @@ class ClientCacheControl:
             receive: The ASGI receive channel.
             send: The ASGI send channel.
         """
-        if scope["type"] != "http" or is_api_path(scope["path"]):
+        if scope["type"] != "http" or is_api_path(get_route_path(scope)):
             await self.app(scope, receive, send)
             return
-        path = scope["path"].lstrip("/")
+        path = get_route_path(scope).lstrip("/")
 
         async def send_with_header(message: Message) -> None:
             if message["type"] == "http.response.start":

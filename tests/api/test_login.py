@@ -32,9 +32,12 @@ async def _get(
     peer: str,
     headers: list[tuple[str, str]] | None = None,
     settings: LoginSettings = SETTINGS,
+    root_path: str = "",
 ) -> httpx2.Response:
-    """Send one GET to a fresh application, as if from ``peer``."""
-    transport = httpx2.ASGITransport(app=create_app(settings), client=(peer, 1234))
+    """Send one GET to a fresh application, as if from ``peer``, under ``root_path``."""
+    transport = httpx2.ASGITransport(
+        app=create_app(settings), client=(peer, 1234), root_path=root_path
+    )
     async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as http:
         return await http.get(path, headers=headers or [])
 
@@ -76,6 +79,16 @@ async def test_health_answers_without_a_login() -> None:
     response = await _get("/api/health", STRANGER)
     assert response.status_code == 200
     assert response.json() == {"status": "up"}
+
+
+async def test_under_a_root_path_health_still_answers_and_a_refusal_is_still_json() -> None:
+    # uvicorn puts the root path in front of the request's path
+    # (docs/design/reference/asgi-root-path.md).
+    health = await _get("/tracker/api/health", STRANGER, root_path="/tracker")
+    refused = await _get("/tracker/api/version", STRANGER, root_path="/tracker")
+    assert health.status_code == 200
+    assert refused.status_code == 401
+    assert refused.headers["content-type"] == "application/json"
 
 
 @pytest.mark.parametrize("path", ["/api/openapi.json", "/api/docs"])

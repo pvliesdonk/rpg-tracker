@@ -41,7 +41,8 @@ What address an ASGI application reads as `scope["client"]` when uvicorn
 serves it, and what forwarding headers can do to it. The server's login
 believes a name header only from the proxy's own address, so it depends on
 that address being the connection's peer and nothing a request can claim.
-Not covered: `X-Forwarded-Proto` beyond a note, `--root-path`, and other
+Not covered: `X-Forwarded-Proto` beyond a note, `--root-path` (see
+[asgi-root-path.md](asgi-root-path.md)), and other
 servers than uvicorn.
 
 ## Scope

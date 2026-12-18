@@ -63,6 +63,7 @@ Run your own build with `RPG_TRACKER_IMAGE=rpg-tracker:local docker compose up -
 The notebook has no login of its own: it believes the name your proxy passes in a header, and only from your proxy's address ([Login](docs/design/login.md)). Two settings tell it how:
 
 - `RPG_TRACKER_TRUSTED_PROXIES` (required): the address your proxy connects from, as a single address such as `172.18.0.5/32`; give the proxy a fixed address on the network it shares with the notebook. Do not trust a whole Docker network: a client reaching a published port can arrive as that network's gateway address, which the range would contain. Compose stops until it is set, and the server does not start without it.
+- `RPG_TRACKER_ROOT_PATH`: the path prefix your proxy strips, such as `/tracker`, when the notebook is not at the root of its host; starts with `/` and does not end with one. The page works without it; the API's documentation page (`/api/docs`) and the server list in its description (`/api/openapi.json`), which other programs use to find the API, need it.
 - `RPG_TRACKER_USER_HEADER`: the header your proxy puts the name in; default `Remote-User`. With Traefik's ForwardAuth, list that header in `authResponseHeaders`, so that Traefik removes any value a client sent itself.
 
 Every page and API call then needs a name from the proxy; only `/api/health` answers without one. A browser cannot open the notebook without a proxy until a local mode exists ([#244](https://github.com/pvliesdonk/rpg-tracker/issues/244)). To check on this machine alone that the image starts, publish the port to loopback only:
@@ -72,7 +73,7 @@ docker run --rm -e RPG_TRACKER_TRUSTED_PROXIES=127.0.0.1/32 -p 127.0.0.1:8000:80
 curl http://127.0.0.1:8000/api/health
 ```
 
-To serve the notebook under a path on a host you already use, such as `https://example.org/tracker/`, the same image needs no setting: have your proxy strip the prefix before passing a request on, and redirect the address without the trailing slash to the one with it. With Traefik, as labels on the service in a compose file (where `$$` stands for one `$`):
+To serve the notebook under a path on a host you already use, such as `https://example.org/tracker/`, set `RPG_TRACKER_ROOT_PATH` to the prefix (`/tracker`) and have your proxy strip it before passing a request on, and redirect the address without the trailing slash to the one with it. With Traefik, as labels on the service in a compose file (where `$$` stands for one `$`):
 
 ```yaml
 traefik.http.routers.tracker.rule: Host(`example.org`) && (Path(`/tracker`) || PathPrefix(`/tracker/`))

@@ -3,11 +3,8 @@
 """The application factory."""
 
 import os
-from typing import Final
 
 from fastapi import FastAPI, Request
-from fastapi.openapi.docs import get_swagger_ui_html
-from fastapi.responses import HTMLResponse
 from fastapi.routing import APIRoute
 
 from rpg_tracker import __version__
@@ -16,8 +13,6 @@ from rpg_tracker.api.login import LoginSettings, add_login
 from rpg_tracker.api.schemas import Health, Person, VersionInfo
 
 _NAME = "rpg-tracker"
-DOCS_PATH: Final = "/api/docs"
-"""Where the API's interactive page is served."""
 
 CLIENT_DIR_VARIABLE = "RPG_TRACKER_CLIENT_DIR"
 """Names the client's build to serve; unset, the server answers only /api."""
@@ -33,23 +28,6 @@ def _operation_id(route: APIRoute) -> str:
     ``docs/design/reference/fastapi-openapi.md``.
     """
     return route.name
-
-
-async def _docs_page(_request: Request) -> HTMLResponse:
-    """The API's interactive page (Swagger UI), loading its assets from the CDN.
-
-    It asks for the description as ``openapi.json``, relative to
-    ``/api/docs``, so that behind a proxy that strips a path prefix (#262) it
-    asks under that prefix. FastAPI's own page uses an absolute address,
-    prefixed only with the ASGI ``root_path``, which this server does not set.
-
-    Args:
-        _request: The request; unused.
-
-    Returns:
-        The page.
-    """
-    return get_swagger_ui_html(openapi_url="openapi.json", title=f"{_NAME} - Swagger UI")
 
 
 def create_app(login: LoginSettings) -> FastAPI:
@@ -73,9 +51,7 @@ def create_app(login: LoginSettings) -> FastAPI:
         title=_NAME,
         version=__version__,
         openapi_url="/api/openapi.json",
-        # The interactive page is registered below, so it can ask for the
-        # description by a relative address.
-        docs_url=None,
+        docs_url="/api/docs",
         redoc_url=None,
         # FastAPI would otherwise register this helper page at /docs/…,
         # outside /api; nothing here signs in through the interactive page.
@@ -101,8 +77,6 @@ def create_app(login: LoginSettings) -> FastAPI:
     async def read_version() -> VersionInfo:
         """Report which software is answering, and which version of it."""
         return VersionInfo(name=_NAME, version=__version__)
-
-    app.add_route(DOCS_PATH, _docs_page, include_in_schema=False)
 
     client_dir = os.environ.get(CLIENT_DIR_VARIABLE)
     if client_dir:

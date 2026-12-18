@@ -11,6 +11,9 @@ from dataclasses import dataclass
 from ipaddress import IPv4Address, IPv4Network, IPv6Address, IPv6Network, ip_address, ip_network
 from typing import TYPE_CHECKING, Final
 
+# Private, and what Starlette's routing and FastAPI's frontend() match on; the
+# same function keeps this check in step with them (docs/design/reference/asgi-root-path.md).
+from starlette._utils import get_route_path
 from starlette.authentication import AuthCredentials, AuthenticationBackend, SimpleUser
 from starlette.middleware.authentication import AuthenticationMiddleware
 from starlette.responses import JSONResponse, PlainTextResponse, Response
@@ -185,7 +188,7 @@ class RequireLogin:
             receive: The ASGI receive channel.
             send: The ASGI send channel.
         """
-        if scope["type"] not in {"http", "websocket"} or scope["path"] in self.open_paths:
+        if scope["type"] not in {"http", "websocket"} or get_route_path(scope) in self.open_paths:
             await self.app(scope, receive, send)
             return
         if scope["user"].is_authenticated:
@@ -194,7 +197,7 @@ class RequireLogin:
         if scope["type"] == "websocket":
             await send({"type": "websocket.close", "code": WS_1008_POLICY_VIOLATION})
             return
-        await _refusal(scope["path"])(scope, receive, send)
+        await _refusal(get_route_path(scope))(scope, receive, send)
 
 
 def _refusal(path: str) -> Response:
