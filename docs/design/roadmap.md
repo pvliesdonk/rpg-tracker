@@ -49,7 +49,7 @@ Each entry is an idea at direction resolution: an intent, the outcome that would
 
 Unknowns:
 
-- The points the design marks "check first": how a failed SonarQube gate fails a job, which tool checks licence headers across both languages, which tool generates tests from the API description, and how a repository declares the plugins it expects. `evidenced` — Three are resolved by reference pages: `docs/design/reference/sonarqube-cloud-ci-analysis.md`, `reuse.md` and `claude-code-project-plugins.md`. The tests generated from the API description moved to Capture at the table ([#22](https://github.com/pvliesdonk/rpg-tracker/issues/22), with fuzzing in [#223](https://github.com/pvliesdonk/rpg-tracker/issues/223)), where the first routes that take input arrive.
+- The points the design marks "check first": how a failed SonarQube gate fails a job, which tool checks licence headers across both languages, which tool generates tests from the API description, and how a repository declares the plugins it expects. `evidenced` — Three are resolved by reference pages: `docs/design/reference/sonarqube-cloud-ci-analysis.md`, `reuse.md` and `claude-code-project-plugins.md`. The tests generated from the API description moved to Capture at the table ([#22](https://github.com/pvliesdonk/rpg-tracker/issues/22), with fuzzing in [#223](https://github.com/pvliesdonk/rpg-tracker/issues/223)), where the first routes that take input arrive, and on 19 December 2026 on to Hardening.
 - Whether the gold coverage figures hold once real interface code exists. Resolved by: A look of its own and Capture at the table, the first milestones with real components. If they do not hold, that is a change of direction to record here, not a number to lower quietly. Still open: Foundation's slice held them, but it has one route and one page.
 
 `evidenced` — Closed on 18 December 2026, with its acceptance met: the audit in [#36](https://github.com/pvliesdonk/rpg-tracker/issues/36) recorded each gate failing, a fresh clone passing `make check`, and a fresh session finding its way. One limit stays on record there: the code-scanning rule refusing a merge was seen only together with other failures.
@@ -265,6 +265,19 @@ Unknowns:
 
 - Whether coming back in (re-import) is wanted. The spec calls it optional. Nothing planned resolves this; not knowing changes nothing until someone asks for it.
 
+### Hardening
+
+[Milestone 15](https://github.com/pvliesdonk/rpg-tracker/milestone/15) · refinement issue [#313](https://github.com/pvliesdonk/rpg-tracker/issues/313)
+
+`stated` — The owner, 19 December 2026, of tests generated from the API description ([#22](https://github.com/pvliesdonk/rpg-tracker/issues/22)) and fuzzing the API ([#223](https://github.com/pvliesdonk/rpg-tracker/issues/223)): "They were planned for 'when there is an API to fuzz', but it makes no sense in this milestone" (Capture at the table), "Maybe also an additional milestones on hardening or something". The milestone and its acceptance are the agent's proposal, which the owner chose among options put to them the same day.
+
+**Acceptance.** Every route the API offers is exercised in CI with generated and malformed requests, so a request nobody intended crashes nothing and breaks no contract; and no credential or secret reaches a log.
+
+Unknowns:
+
+- Which tool generates the requests, and whether OpenSSF Scorecard's fuzzing check recognises it. Resolved by: refining this milestone, through a reference page written with the `researching-references` method; not knowing changes nothing before there are routes that take input.
+- Which other open issues belong here, such as the authorization code in the access log ([#295](https://github.com/pvliesdonk/rpg-tracker/issues/295)) and the release token's rights ([#220](https://github.com/pvliesdonk/rpg-tracker/issues/220)). Resolved by: refining this milestone, as the owner's call.
+
 ### First release
 
 [Milestone 11](https://github.com/pvliesdonk/rpg-tracker/milestone/11) · refinement issue [#11](https://github.com/pvliesdonk/rpg-tracker/issues/11)
@@ -316,6 +329,8 @@ Unknowns:
 
 `derived` — Finding it again, Pictures, Coin purse, Campaigns and their setup, and Taking it with you have no argued order among themselves yet. That is deliberate: the first real session decides it.
 
+`derived` — Hardening follows Capture at the table. Before that milestone's first routes that take input, there is nothing to generate requests for, and the tool chosen then would be chosen blind. It is not ordered against the milestones after Capture at the table: each adds routes, which the generated checks then cover as they arrive. No edge encodes this yet; its refinement issue gains one when the first feature that adds such a route exists.
+
 `derived` — First release follows whatever the group needs to rely on the app itself. Shared maintenance has no place in the order; it depends on people, not on work.
 
 ## Not on the roadmap
@@ -336,3 +351,4 @@ Unknowns:
 - 19 December 2026: A login of its own refined into features (#275). The owner decided option B, the server's own login by OAuth and OpenID Connect, and changed the acceptance in two ways before the milestone was refined. "Each member" became "a member": "My group is not interested until ready, and the code is supposed to work for other groups as well anyway". The clause on a program outside the browser left the milestone: its wording, "separate from the web login", misread the owner ("That was because the API did not get any public access (or unprotected), not because it needed to be different"), and such a program can follow the same standards later (#278). The agent's proposal to bring the database in for sessions was rejected: the domain data leads its design, so sessions stay in memory for now (#279).
 - 19 December 2026: A login of its own closed, its acceptance met on the owner's Android phone (#284, with the name line fixed in #297). The two on-device unknowns had been answered on `main` with that fix; installing the notebook on a phone (#296) moved to Capture at the table.
 - 19 December 2026: Capture at the table's refinement began. The owner split the visual foundation into a new milestone, A look of its own (milestone 14, with #296 moved into it), reversing their 18 December placement of the design in Capture at the table; the agent's argument was that it can be built while #13 is researched. Two research issues now block #3 beside #13: the domain model of the whole spec (#310, waiting on #13) and the capture flow (#311).
+- 19 December 2026: tests generated from the API description (#22) and fuzzing (#223) left Capture at the table, where they served nothing in its acceptance, and became the first issues of a new milestone, Hardening (milestone 15).
