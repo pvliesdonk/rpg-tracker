@@ -109,7 +109,7 @@ def test_making_a_session_drops_the_ended_ones() -> None:
     assert len(store) == 1
 
 
-def test_an_ended_session_stays_ended_when_found_again() -> None:
+def test_finding_an_ended_session_drops_it() -> None:
     clock = FakeClock()
     store = _store(clock)
     session_id = store.create(ALICE)
