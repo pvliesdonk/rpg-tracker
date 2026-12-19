@@ -305,6 +305,7 @@ are in the prose.
   form POST, a bodiless POST) skip the preflight; so the BFF SHOULD require a
   custom request header and, when it does, MUST check it on every request
   (§6.1.3.3.2). [source: rfc10017]
+  [pins: tests/api/test_forgery.py::test_an_unsafe_request_without_the_header_is_refused]
 - Serving the frontend from the BFF's own origin means the custom header
   costs no preflight (§6.1.3.3.2). [source: rfc10017]
 - A framework's built-in double-submit cookie is acceptable as a low-effort
@@ -325,6 +326,10 @@ are in the prose.
   allowed only if your threat model trusts sibling subdomains"; fall back to
   Origin/Referer checks when the headers are absent (that fallback is "a
   mandatory requirement"). [source: owasp-csrf]
+  The notebook departs from the fallback: it refuses `same-site` and `none`
+  too, and a request without Fetch Metadata is held by the custom header
+  rather than by Origin ([Login](../login.md), Forged requests).
+  [pins: tests/api/test_forgery.py::test_an_unsafe_request_from_anywhere_else_is_refused_even_with_the_header]
 - OWASP: SameSite is defence in depth; it is "scoped to the registrable
   domain, not the origin", so sibling hosts can issue same-site requests.
   SameSite alone suffices only under listed conditions, the first being that

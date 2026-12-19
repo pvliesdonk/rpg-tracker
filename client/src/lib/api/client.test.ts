@@ -130,3 +130,15 @@ describe('createApi with onLoginEnded', { tags: ['small'] }, () => {
 		expect(calls.count).toBe(0);
 	});
 });
+
+describe('createApi', { tags: ['small'] }, () => {
+	it("marks every call as the notebook's own, which the server asks of a call that changes something", async () => {
+		const server = answering(() => Response.json({ name: 'Zoë' }));
+
+		await readCurrentPerson(createApi({ baseUrl: BASE, fetch: server.fetch }));
+
+		expect(server.requests.map((request) => request.headers.get('X-Requested-With'))).toEqual([
+			'rpg-tracker'
+		]);
+	});
+});

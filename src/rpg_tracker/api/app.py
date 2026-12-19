@@ -9,6 +9,7 @@ from fastapi.routing import APIRoute
 
 from rpg_tracker import __version__
 from rpg_tracker.api.client_files import CLIENT_DIR_VARIABLE, FALLBACK_PAGE, ClientCacheControl
+from rpg_tracker.api.forgery import RefuseForgedRequests
 from rpg_tracker.api.login import Login, add_login
 from rpg_tracker.api.oidc import OidcLogin, add_oidc_login
 from rpg_tracker.api.schemas import Health, Person, VersionInfo
@@ -45,7 +46,9 @@ def create_app(login: AnyLogin) -> FastAPI:
     come from the proxy with a name, except the health answer; a
     developer's ``DevLogin`` names every request instead; and the
     notebook's own ``OidcLogin`` refuses every request without a session,
-    sending a browser's navigation to log in.
+    sending a browser's navigation to log in. Inside the login,
+    ``RefuseForgedRequests`` refuses a request that may change something
+    unless the notebook's page sent it.
 
     Args:
         login: The proxy's address ranges and the name header, a
@@ -91,6 +94,8 @@ def create_app(login: AnyLogin) -> FastAPI:
         app.frontend("/", directory=client_dir, fallback=FALLBACK_PAGE, check_dir=True)
         app.add_middleware(ClientCacheControl)
 
+    # Inside the login, so a request without one is still refused for that.
+    app.add_middleware(RefuseForgedRequests)
     if isinstance(login, OidcLogin):
         add_oidc_login(app, login)
     else:

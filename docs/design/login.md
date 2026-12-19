@@ -50,6 +50,17 @@ A 401 to any call the page makes means its login has ended ([#282](https://githu
 
 The API description (`/api/openapi.json`) and `/api/docs` are refused like everything else. Lifespan events pass through.
 
+## Forged requests
+
+A page on another site can make a logged-in browser send a request to the notebook, and the browser adds the login's cookie (the proxy login's, or the notebook's own session). `RefuseForgedRequests` (`rpg_tracker.api.forgery`), inside the login and outside everything else, refuses such a request when it could change something ([#281](https://github.com/pvliesdonk/rpg-tracker/issues/281)):
+
+- a request whose method is not safe (anything but `GET`, `HEAD`, `OPTIONS` and `TRACE`, RFC 9110 §9.2.1) is refused unless it carries the header `X-Requested-With`, with any value but an empty one;
+- it is refused too when it carries `Sec-Fetch-Site` with any value but `same-origin`: `same-site` included, so the owner's other services on sibling hosts count as foreign, and `none` included;
+- the refusal is 403 with `Cache-Control: no-store`: `{"detail": "Not sent by the notebook's page"}` under `/api`, the same words as plain text elsewhere;
+- a WebSocket and lifespan events pass; a request without a login is refused by the login first, with its 401.
+
+The page's API client sends `X-Requested-With: rpg-tracker` on every call (openapi-fetch's `headers`, [reference](reference/openapi-typescript-client.md)). A page on another origin cannot add that header without the server's consent under CORS, and the server sends no CORS headers; a browser without Fetch Metadata is held by the header alone. This is RFC 10017 §6.1.3.3.2's custom header, with OWASP's Fetch Metadata rule as a second check ([reference](reference/browser-app-oauth-practice.md), CSRF defences); Starlette and FastAPI ship no such defence of their own ([reference](reference/starlette-authentication.md)). Nothing changes data yet; logging out (#286) is the first request it guards.
+
 ## What the proxy must do
 
 The server's trust is only as good as the proxy's. With Traefik's ForwardAuth, the name header must be listed in `authResponseHeaders`: Traefik then removes any value of that header the client sent, and sets it only from the login service's answer ([reference](reference/traefik-forward-auth.md)). A header that is not listed passes through from the client. The README's "Behind Traefik and Authelia" shows the proxy's side with Authelia as the login service, which answers with the name in `Remote-User` ([reference](reference/authelia-forward-auth.md)); its access rule must come before any rule that lets the same address through, or the notebook answers everyone with its own 401.

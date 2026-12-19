@@ -21,6 +21,7 @@ from rpg_tracker.api.client_files import (
     ClientCacheControl,
     cache_control,
 )
+from rpg_tracker.api.forgery import REQUEST_HEADER
 from tests.support.login import AS_LOCAL_PROXY, LOGGED_IN
 
 if TYPE_CHECKING:
@@ -219,7 +220,8 @@ async def test_the_api_clients_unknown_path_is_still_a_json_404(
 @pytest.mark.medium
 @pytest.mark.anyio
 async def test_a_wrong_method_on_an_api_route_is_still_a_405(served: httpx2.AsyncClient) -> None:
-    response = await served.post("/api/version")
+    # Sent as the page would: without the header, the forged-request defence answers first.
+    response = await served.post("/api/version", headers={REQUEST_HEADER: "rpg-tracker"})
     assert response.status_code == 405
 
 
