@@ -3,9 +3,9 @@
 
 // @vitest-environment jsdom
 
-import { render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Answer, Person, VersionInfo } from '#lib/api/client.ts';
 import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
@@ -26,6 +26,9 @@ const answered = Promise.resolve<Answer<VersionInfo>>({
 describe('the page', { tags: ['medium'] }, () => {
 	afterEach(() => {
 		login.ended = false;
+		login.loggedOut = false;
+		vi.unstubAllGlobals();
+		vi.unstubAllEnvs();
 	});
 
 	it('shows its title from the message catalogue', () => {
@@ -107,4 +110,83 @@ describe('the page', { tags: ['medium'] }, () => {
 
 		expect(await screen.findByText(m.me_unknown())).toBeTruthy();
 	});
+
+	it('offers to log out while someone is logged in', async () => {
+		renderWith(answered);
+
+		expect(await screen.findByRole('button', { name: m.log_out() })).toBeTruthy();
+	});
+
+	it('offers no logout once the login has ended', async () => {
+		renderWith(answered);
+		await screen.findByRole('button', { name: m.log_out() });
+
+		login.ended = true;
+		flushSync();
+
+		expect(screen.queryByRole('button', { name: m.log_out() })).toBeNull();
+	});
+
+	it('offers no logout when it does not know who is logged in', async () => {
+		renderWith(answered, Promise.resolve({ ok: false, reason: 'unreachable' }));
+		await screen.findByText(m.me_unknown());
+
+		expect(screen.queryByRole('button', { name: m.log_out() })).toBeNull();
+	});
+
+	it('logs out when asked, and then names nobody', async () => {
+		const asked = answerLogOut(204);
+		renderWith(answered);
+
+		await fireEvent.click(await screen.findByRole('button', { name: m.log_out() }));
+
+		await vi.waitFor(() => {
+			expect(login.loggedOut).toBe(true);
+		});
+		expect(asked).toEqual([['POST', '/api/logout']]);
+		expect(screen.queryByText('Logged in as Zoë')).toBeNull();
+	});
+
+	it('says logging out is not possible when this login has no logout', async () => {
+		answerLogOut(404);
+		renderWith(answered);
+
+		await fireEvent.click(await screen.findByRole('button', { name: m.log_out() }));
+
+		expect((await screen.findByRole('alert')).textContent).toBe(m.log_out_not_possible());
+		expect(login.ended).toBe(false);
+	});
+
+	it('says logging out failed on any other failure', async () => {
+		answerLogOut(500);
+		renderWith(answered);
+
+		await fireEvent.click(await screen.findByRole('button', { name: m.log_out() }));
+
+		expect((await screen.findByRole('alert')).textContent).toBe(m.log_out_failed());
+	});
+
+	it('leaves an ended login to the layout when logging out finds it ended', async () => {
+		answerLogOut(401);
+		renderWith(answered);
+
+		await fireEvent.click(await screen.findByRole('button', { name: m.log_out() }));
+
+		await vi.waitFor(() => {
+			expect(login.ended).toBe(true);
+		});
+		expect(login.loggedOut).toBe(false);
+		expect(screen.queryByRole('alert')).toBeNull();
+	});
 });
+
+/** Answer every call with `status`, keeping each call's method and path. */
+function answerLogOut(status: number): string[][] {
+	vi.stubEnv('VITE_API_BASE_URL', 'http://api.test');
+	const asked: string[][] = [];
+	vi.stubGlobal('fetch', (request: Request) => {
+		asked.push([request.method, new URL(request.url).pathname]);
+		return Promise.resolve(new Response(null, { status }));
+	});
+	return asked;
+}

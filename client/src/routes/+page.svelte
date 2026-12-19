@@ -3,12 +3,27 @@ SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
+	import { createApi, logOut } from '#lib/api/client.ts';
+	import { apiBaseUrl } from '#lib/config.ts';
 	import { purseTotals } from '#lib/domain/purse.ts';
-	import { login } from '#lib/login.svelte.ts';
+	import { endLogin, endLoginByLoggingOut, login } from '#lib/login.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+
+	/** What went wrong with logging out, said beside the button. */
+	let logOutProblem: string | undefined = $state();
+
+	// Under the proxy login or a developer's fixed name the server has no
+	// logout, and answers 404; a 401 is said by the layout, as everywhere.
+	async function onLogOut() {
+		const answer = await logOut(createApi({ baseUrl: apiBaseUrl(), onLoginEnded: endLogin }));
+		if (answer.ok) endLoginByLoggingOut();
+		else if (answer.reason === 'status' && answer.status === 404)
+			logOutProblem = m.log_out_not_possible();
+		else if (answer.reason !== 'login-ended') logOutProblem = m.log_out_failed();
+	}
 
 	// A fixed example: the page has no purse of its own yet (#8).
 	const totals = purseTotals([
@@ -33,6 +48,14 @@ SPDX-License-Identifier: MIT
 			{/if}
 		{/await}
 	</p>
+	{#await data.me then answer}
+		{#if answer.ok && !login.ended}
+			<button type="button" onclick={onLogOut}>{m.log_out()}</button>
+			{#if logOutProblem}
+				<p role="alert">{logOutProblem}</p>
+			{/if}
+		{/if}
+	{/await}
 	<p role="status">
 		{#await data.version}
 			{m.server_asking()}

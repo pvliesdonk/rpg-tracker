@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
-import { createApi, readCurrentPerson, readVersion } from './client.ts';
+import { createApi, logOut, readCurrentPerson, readVersion } from './client.ts';
 
 const BASE = 'http://api.test';
 
@@ -140,5 +140,46 @@ describe('createApi', { tags: ['small'] }, () => {
 		expect(server.requests.map((request) => request.headers.get('X-Requested-With'))).toEqual([
 			'rpg-tracker'
 		]);
+	});
+});
+
+describe('logOut', { tags: ['small'] }, () => {
+	it('asks the server to end the session, as the page', async () => {
+		const server = answering(() => new Response(null, { status: 204 }));
+
+		const answer = await logOut(createApi({ baseUrl: BASE, fetch: server.fetch }));
+
+		expect(answer).toEqual({ ok: true, value: null });
+		expect(
+			server.requests.map((request) => [
+				request.method,
+				request.url,
+				request.headers.get('X-Requested-With')
+			])
+		).toEqual([['POST', 'http://api.test/api/logout', 'rpg-tracker']]);
+	});
+
+	it('names the status when this login has no logout', async () => {
+		const server = answering(() => Response.json({ detail: 'x' }, { status: 404 }));
+
+		const answer = await logOut(createApi({ baseUrl: BASE, fetch: server.fetch }));
+
+		expect(answer).toEqual({ ok: false, reason: 'status', status: 404 });
+	});
+
+	it('says the login has ended on a 401', async () => {
+		const server = answering(() => Response.json({ detail: 'x' }, { status: 401 }));
+
+		const answer = await logOut(createApi({ baseUrl: BASE, fetch: server.fetch }));
+
+		expect(answer).toEqual({ ok: false, reason: 'login-ended' });
+	});
+
+	it('says the server was unreachable when the request fails', async () => {
+		const fetch = () => Promise.reject(new TypeError('Failed to fetch'));
+
+		const answer = await logOut(createApi({ baseUrl: BASE, fetch }));
+
+		expect(answer).toEqual({ ok: false, reason: 'unreachable' });
 	});
 });

@@ -18,6 +18,7 @@ describe('the layout', { tags: ['medium'] }, () => {
 
 	afterEach(() => {
 		login.ended = false;
+		login.loggedOut = false;
 		vi.unstubAllGlobals();
 		vi.unstubAllEnvs();
 		vi.restoreAllMocks();
@@ -54,6 +55,18 @@ describe('the layout', { tags: ['medium'] }, () => {
 		const again = screen.getByRole('link', { name: m.login_again() });
 		expect(again.getAttribute('href')).toBe('./');
 		expect(again.hasAttribute('data-sveltekit-reload')).toBe(true);
+	});
+
+	it('says the person has logged out, and offers to log in again, after logging out', () => {
+		render(Layout, { data: {}, params: {}, children });
+
+		login.ended = true;
+		login.loggedOut = true;
+		flushSync();
+
+		expect(screen.getByRole('alert').textContent).toContain(m.logged_out());
+		expect(screen.getByRole('alert').textContent).not.toContain(m.login_ended());
+		expect(screen.getByRole('link', { name: m.login_again() })).toBeTruthy();
 	});
 
 	it('asks who is logged in when the page is shown again, and says so when the login ended', async () => {

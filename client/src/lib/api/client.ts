@@ -67,12 +67,19 @@ export function createApi({ onLoginEnded, ...options }: ApiOptions) {
 
 export type Api = ReturnType<typeof createApi>;
 
+/** Why an answer is a failure, by its status; `undefined` for a success. */
+function failureOf(response: Response): Failure | undefined {
+	if (response.status === LOGIN_ENDED) return { reason: 'login-ended' };
+	if (!response.ok) return { reason: 'status', status: response.status };
+	return undefined;
+}
+
 /** Turn one openapi-fetch call into an Answer, telling its failures apart. */
 async function answerOf<T>(call: Promise<{ data?: T; response: Response }>): Promise<Answer<T>> {
 	try {
 		const { data, response } = await call;
-		if (response.status === LOGIN_ENDED) return { ok: false, reason: 'login-ended' };
-		if (!response.ok) return { ok: false, reason: 'status', status: response.status };
+		const failure = failureOf(response);
+		if (failure) return { ok: false, ...failure };
 		return data === undefined ? { ok: false, reason: 'unreadable' } : { ok: true, value: data };
 	} catch (error) {
 		// openapi-fetch throws a SyntaxError for a success whose body is not
@@ -89,4 +96,19 @@ export function readVersion(api: Api): Promise<Answer<VersionInfo>> {
 /** Ask the server who is logged in; a 401 means the login has ended. */
 export function readCurrentPerson(api: Api): Promise<Answer<Person>> {
 	return answerOf(api.GET('/api/me'));
+}
+
+/**
+ * Ask the server to end this person's session; the login service's own
+ * session stays. A 404 means this login has no logout (the proxy's, or a
+ * developer's fixed name). The answer has no body, so success is `null`.
+ */
+export async function logOut(api: Api): Promise<Answer<null>> {
+	try {
+		const { response } = await api.POST('/api/logout');
+		const failure = failureOf(response);
+		return failure ? { ok: false, ...failure } : { ok: true, value: null };
+	} catch {
+		return { ok: false, reason: 'unreachable' };
+	}
 }

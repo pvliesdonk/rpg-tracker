@@ -6,12 +6,22 @@
 // Svelte and browser-only APIs. How each case looks to the page:
 // docs/design/login.md, "Telling the client".
 
-/** Read by the layout, which says so once the login has ended. */
-export const login = $state({ ended: false });
+/**
+ * Read by the layout, which says so once the login has ended, and by the
+ * page, which then names nobody. `loggedOut` tells a login the person ended
+ * themselves from one that ended on its own.
+ */
+export const login = $state({ ended: false, loggedOut: false });
 
 /** Note that the server answered a call with 401. */
 export function endLogin(): void {
 	login.ended = true;
+}
+
+/** Note that the person logged out: their login has ended, by their own choice. */
+export function endLoginByLoggingOut(): void {
+	login.ended = true;
+	login.loggedOut = true;
 }
 
 /**
