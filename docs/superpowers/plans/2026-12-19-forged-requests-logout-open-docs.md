@@ -23,7 +23,7 @@ Branch `feat/log-out-server`, base `feat/forged-requests`. Refs #286. #286 touch
 - Under the proxy login and the developer's run it answers 404, `{"detail": "This login has no logout"}` (owner: the button is always shown, until #283).
 - Docs: `docs/design/login.md` (Logging out), threat model T15.
 
-Done: not yet.
+Done: #299.
 
 ## 3. `feat(client): offer a logged-in person a way to log out`
 

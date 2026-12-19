@@ -10,5 +10,9 @@
 	"me_logged_in": "Logged in as {name}",
 	"me_unknown": "The server did not say who is logged in.",
 	"login_ended": "Your login has ended.",
-	"login_again": "Log in again"
+	"login_again": "Log in again",
+	"log_out": "Log out",
+	"logged_out": "You have logged out.",
+	"log_out_not_possible": "Logging out is not possible with this login.",
+	"log_out_failed": "Logging out failed."
 }

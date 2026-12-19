@@ -36,7 +36,7 @@ SPDX-License-Identifier: MIT
 
 {#if login.ended}
 	<div role="alert">
-		<p>{m.login_ended()}</p>
+		<p>{login.loggedOut ? m.logged_out() : m.login_ended()}</p>
 		<!-- A full page load, not the client's router: the server sends a
 		     navigation without a login on to the login service. -->
 		<!-- eslint-disable svelte/no-navigation-without-resolve -- the page's own base, loaded afresh; resolve() gives a route inside the client's router -->

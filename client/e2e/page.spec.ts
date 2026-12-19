@@ -138,3 +138,36 @@ test(
 		await expect(name).toHaveCount(0);
 	}
 );
+
+test(
+	'under the proxy login the server takes the page’s logout past the forged-request defence and says it has none',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.goto('/');
+
+		await page.getByRole('button', { name: m.log_out() }).click();
+
+		// A 404 from the logout route, not the defence's 403: the page's header came through.
+		await expect(page.getByRole('alert')).toHaveText(m.log_out_not_possible());
+		await expect(page.getByText(m.me_logged_in({ name: 'browser-test' }))).toBeVisible();
+	}
+);
+
+test(
+	'a person who logs out is told so, offered to log in again, and named nowhere; the notice passes the accessibility check',
+	{ tag: '@large' },
+	async ({ page }) => {
+		// What the notebook's own login answers; the browser tests run the proxy login.
+		await page.route('**/api/logout', (route) => route.fulfill({ status: 204 }));
+		await page.goto('/');
+
+		await page.getByRole('button', { name: m.log_out() }).click();
+
+		await expect(page.getByRole('alert')).toContainText(m.logged_out());
+		await expect(page.getByRole('link', { name: m.login_again() })).toBeVisible();
+		await expect(page.getByText(m.me_logged_in({ name: 'browser-test' }))).toHaveCount(0);
+		await expect(page.getByRole('button', { name: m.log_out() })).toHaveCount(0);
+		const { violations } = await new AxeBuilder({ page }).withTags(WCAG_AA).analyze();
+		expect(violations.map(({ id }) => id)).toEqual([]);
+	}
+);
