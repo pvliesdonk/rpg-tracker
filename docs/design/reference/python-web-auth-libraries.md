@@ -11,6 +11,8 @@ stale_after: 2027-06-18T00:00:00+00:00
 verified:
   - by: process:researching-references
     at: 2026-12-18T23:00:00+00:00
+  - by: process:researching-references
+    at: 2026-12-19T12:00:00+00:00
 status: stable
 sources:
   - id: fa-security

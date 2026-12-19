@@ -1,5 +1,21 @@
 # Reference research log
 
+## 2026-12-19
+
+- For the notebook's own login (#280), extended
+  [Python building blocks](python-web-auth-libraries.md) on Authlib 1.9.12's
+  Starlette client: its transport seam, the errors `authorize_access_token`
+  raises, the claims it checks by default (issuer from discovery, audience
+  only through `azp`) and the `types-Authlib` stubs; corrected the claim that
+  a new login deletes older state entries (it does not); each claim the code
+  depends on is pinned by a test in `tests/api/test_oidc_login.py`.
+- Added to [current best practice](browser-app-oauth-practice.md) what
+  `Sec-Fetch-Mode` carries (Fetch Metadata WD 2026-09-21, §1.1, §2.2, §3);
+  the mode of a script or `fetch()` is left `[unverified]`.
+- Added to [Authelia 4.39](authelia.md) how a client secret is stored as a
+  digest and generated, from the live documentation site (no version
+  stated), marked for re-checking against the tagged docs.
+
 ## 2026-12-18
 
 - Added five pages for research issue #267, on how a browser app should

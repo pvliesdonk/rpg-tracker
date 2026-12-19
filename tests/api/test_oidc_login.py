@@ -7,6 +7,7 @@ provider by hand (``FakeOidcProvider.authorize``), then comes back to the
 callback with the code, carrying the cookies the notebook set.
 """
 
+import logging
 from dataclasses import replace
 from typing import TYPE_CHECKING
 from urllib.parse import parse_qsl, urlsplit
@@ -421,6 +422,30 @@ async def test_an_unknown_error_text_is_not_shown(browser: Browser) -> None:
     assert answer.status_code == 400
     assert "555" not in answer.text
     assert "Logging in failed." in answer.text
+
+
+async def test_a_failed_login_keeps_the_services_words_in_the_log(
+    browser: Browser, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.WARNING, logger="rpg_tracker.api.oidc")
+
+    await browser.http.get(CALLBACK_PATH, params={"error": "temporarily_unavailable"})
+
+    [record] = caplog.records
+    assert record.exc_info is not None
+    assert "temporarily_unavailable" in str(record.exc_info[1])
+
+
+async def test_a_stopped_login_loop_is_logged(
+    browser: Browser, clock: FakeClock, caplog: pytest.LogCaptureFixture
+) -> None:
+    await browser.log_in()
+    clock.advance(30)
+    caplog.set_level(logging.WARNING, logger="rpg_tracker.api.oidc")
+
+    await browser.start()
+
+    assert "loop" in caplog.text
 
 
 async def test_a_discovery_document_that_is_not_json_says_so(

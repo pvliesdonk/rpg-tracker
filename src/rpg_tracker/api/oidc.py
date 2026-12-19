@@ -11,6 +11,7 @@ do: ``docs/design/reference/python-web-auth-libraries.md``,
 """
 
 import html
+import logging
 import secrets
 import time
 from collections.abc import Mapping
@@ -53,6 +54,8 @@ if TYPE_CHECKING:
 
     from authlib.integrations.starlette_client import StarletteOAuth2App
     from fastapi import FastAPI
+
+_LOG: Final = logging.getLogger(__name__)
 
 ISSUER_VARIABLE: Final = "RPG_TRACKER_OIDC_ISSUER"
 """Names the login service's issuer; set, it selects this login."""
@@ -235,6 +238,15 @@ class OidcRoutes:
         """A failed login's page, with a link to start a new one."""
         return _page(status, text, self.login.public_url + LOGIN_PATH, "Log in again")
 
+    def _failed(self, status: int, text: str) -> Response:
+        """Log the exception being handled, then answer a failed login's page.
+
+        The page tells the person only what they can act on; the log keeps
+        the login service's own words for the operator.
+        """
+        _LOG.warning("Login failed (%d): %s", status, text, exc_info=True)
+        return self._start_again(status, text)
+
     async def start_login(self, request: Request) -> Response:
         """Send the person to the login service, unless a login just completed.
 
@@ -251,6 +263,7 @@ class OidcRoutes:
         # stay in the cookie for an hour, and a few would pass 4 KB.
         request.session.clear()
         if isinstance(completed, float) and self.login.clock() - completed < LOOP_SECONDS:
+            _LOG.warning("Login loop stopped: the session cookie did not come back.")
             return self._start_again(
                 HTTP_409_CONFLICT,
                 "You logged in, but this browser did not keep the notebook's login cookie.",
@@ -258,9 +271,9 @@ class OidcRoutes:
         try:
             return await self.provider.authorize_redirect(request, self.login.redirect_uri)
         except httpx2.HTTPError:
-            return self._start_again(HTTP_502_BAD_GATEWAY, UNREACHABLE)
+            return self._failed(HTTP_502_BAD_GATEWAY, UNREACHABLE)
         except _UNREADABLE:
-            return self._start_again(HTTP_502_BAD_GATEWAY, UNREADABLE)
+            return self._failed(HTTP_502_BAD_GATEWAY, UNREADABLE)
 
     async def finish_login(self, request: Request) -> Response:
         """Check the login service's answer and begin a session.
@@ -275,15 +288,15 @@ class OidcRoutes:
         try:
             identity = await self._identity(request)
         except (OAuthError, OAuth2Error) as error:
-            return self._start_again(HTTP_400_BAD_REQUEST, _failure(error.error))
+            return self._failed(HTTP_400_BAD_REQUEST, _failure(error.error))
         except JoseError:
-            return self._start_again(HTTP_400_BAD_REQUEST, "The login service's answer is invalid.")
+            return self._failed(HTTP_400_BAD_REQUEST, "The login service's answer is invalid.")
         except httpx2.HTTPError:
-            return self._start_again(HTTP_502_BAD_GATEWAY, UNREACHABLE)
+            return self._failed(HTTP_502_BAD_GATEWAY, UNREACHABLE)
         except _RefusedError as error:
-            return self._start_again(HTTP_400_BAD_REQUEST, str(error))
+            return self._failed(HTTP_400_BAD_REQUEST, str(error))
         except _UNREADABLE:
-            return self._start_again(HTTP_502_BAD_GATEWAY, UNREADABLE)
+            return self._failed(HTTP_502_BAD_GATEWAY, UNREADABLE)
         session_id = self.store.create(identity)
         request.session[_COMPLETED] = self.login.clock()
         # A page rather than a redirect: a navigation the notebook's own page

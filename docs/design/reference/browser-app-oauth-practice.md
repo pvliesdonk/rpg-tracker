@@ -11,6 +11,8 @@ stale_after: 2027-06-18T00:00:00+00:00
 verified:
   - by: process:researching-references
     at: 2026-12-18T23:15:00+00:00
+  - by: process:researching-references
+    at: 2026-12-19T12:00:00+00:00
 status: stable
 sources:
   - id: rfc10017
@@ -44,7 +46,7 @@ sources:
   - id: fetch-metadata
     title: "Fetch Metadata Request Headers, W3C Working Draft, 21 September 2026"
     resource: https://w3c.github.io/webappsec-fetch-metadata/
-    accessed: 2026-12-18
+    accessed: 2026-12-19
   - id: rfc6750
     title: "RFC 6750, The OAuth 2.0 Authorization Framework: Bearer Token Usage"
     resource: https://www.rfc-editor.org/rfc/rfc6750.txt
@@ -347,6 +349,18 @@ are in the prose.
   asserts it, §2.3). [source: fetch-metadata]
 - `same-site` covers a different subdomain of the same registrable domain
   (the §4.1 example: example.com to subdomain.example.com). [source: fetch-metadata]
+- `Sec-Fetch-Mode` carries the request's mode; its values include `cors`,
+  `navigate`, `no-cors`, `same-origin` and `websocket` (§2.2). The spec's
+  example of a click on a link shows `Sec-Fetch-Mode: navigate` with
+  `Sec-Fetch-Dest: document`, and an image shows `no-cors` (§1.1).
+  [source: fetch-metadata] [pins: tests/api/test_login.py::test_with_a_login_url_only_a_page_navigation_is_sent_to_log_in]
+- Which mode a script or a `fetch()` call gets is defined in the Fetch
+  Standard's request modes, not read on 19 December 2026. [unverified]: the
+  notebook redirects only on `navigate`, so any other mode is refused, which
+  is the safe side; reading Fetch §2.2.5 would settle it.
+- The headers are appended in Fetch's HTTP-network-or-cache fetch and only
+  when the URL is potentially trustworthy (§3), so a request over plain
+  `http` to a non-local host carries none. [source: fetch-metadata]
 
 ### Tokens in the browser (RFC 10017 §8, OWASP)
 
