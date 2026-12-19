@@ -119,6 +119,25 @@ def test_finding_an_ended_session_drops_it() -> None:
     assert len(store) == 0
 
 
+def test_an_ended_session_is_no_longer_found() -> None:
+    store = _store(FakeClock())
+    session_id = store.create(ALICE)
+
+    store.end(session_id)
+
+    assert store.find(session_id) is None
+    assert len(store) == 0
+
+
+def test_ending_an_unknown_session_does_nothing() -> None:
+    store = _store(FakeClock())
+    store.create(ALICE)
+
+    store.end("not-a-session")
+
+    assert len(store) == 1
+
+
 def test_the_store_reads_the_monotonic_clock_by_default() -> None:
     store = SessionStore(TIMEOUTS)
 

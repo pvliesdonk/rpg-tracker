@@ -16,6 +16,7 @@ import httpx2
 import pytest
 
 from rpg_tracker.api.app import CLIENT_DIR_VARIABLE, create_app
+from rpg_tracker.api.forgery import REQUEST_HEADER
 from rpg_tracker.api.oidc import CALLBACK_PATH, LOGIN_COOKIE, LOGIN_PATH, OidcLogin
 from rpg_tracker.api.sessions import SESSION_COOKIE
 from tests.fakes.clock import FakeClock
@@ -28,6 +29,7 @@ pytestmark = [pytest.mark.small, pytest.mark.anyio]
 
 PUBLIC_URL = "https://dnd.example.org"
 NAVIGATION = {"sec-fetch-mode": "navigate", "accept": "text/html"}
+FROM_PAGE = {REQUEST_HEADER: "rpg-tracker", "sec-fetch-site": "same-origin"}
 
 
 class Browser:
@@ -512,3 +514,66 @@ async def test_only_the_latest_login_in_progress_can_finish(browser: Browser) ->
 
     assert answer.status_code == 400
     assert "mismatching_state" in answer.text
+
+
+async def test_logging_out_ends_the_session_in_the_server(browser: Browser) -> None:
+    await browser.log_in()
+    session_id = browser.http.cookies[SESSION_COOKIE]
+
+    answer = await browser.http.post("/api/logout", headers=FROM_PAGE)
+
+    assert answer.status_code == 204
+    assert answer.headers["cache-control"] == "no-store"
+    # The old id is refused even when a browser sends it again.
+    browser.http.cookies.set(SESSION_COOKIE, session_id)
+    assert (await browser.http.get("/api/me")).status_code == 401
+
+
+async def test_logging_out_clears_the_session_cookie(browser: Browser) -> None:
+    await browser.log_in()
+
+    answer = await browser.http.post("/api/logout", headers=FROM_PAGE)
+
+    cookie = next(
+        value for value in answer.headers.get_list("set-cookie") if value.startswith(SESSION_COOKIE)
+    )
+    assert "Max-Age=0" in cookie
+    assert "Path=/;" in cookie
+    assert "Secure" in cookie
+    assert SESSION_COOKIE not in browser.http.cookies
+
+
+async def test_logging_in_again_right_after_logging_out_is_no_loop(
+    browser: Browser, clock: FakeClock
+) -> None:
+    await browser.log_in()
+    clock.advance(10)
+    await browser.http.post("/api/logout", headers=FROM_PAGE)
+
+    assert (await browser.start()).status_code == 302
+
+
+async def test_logging_out_leaves_the_login_services_session_alone(
+    browser: Browser, provider: FakeOidcProvider
+) -> None:
+    await browser.log_in()
+    requests_before = len(provider.requests)
+
+    await browser.http.post("/api/logout", headers=FROM_PAGE)
+
+    assert len(provider.requests) == requests_before
+
+
+async def test_logging_out_without_a_session_is_refused_as_not_logged_in(browser: Browser) -> None:
+    answer = await browser.http.post("/api/logout", headers=FROM_PAGE)
+
+    assert answer.status_code == 401
+
+
+async def test_a_forged_log_out_is_refused(browser: Browser) -> None:
+    await browser.log_in()
+
+    answer = await browser.http.post("/api/logout", headers={"sec-fetch-site": "cross-site"})
+
+    assert answer.status_code == 403
+    assert (await browser.http.get("/api/me")).status_code == 200

@@ -3,9 +3,13 @@
 """The application factory."""
 
 import os
+from collections.abc import Awaitable, Callable
+from typing import Final
 
 from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse, Response
 from fastapi.routing import APIRoute
+from starlette.status import HTTP_204_NO_CONTENT, HTTP_404_NOT_FOUND
 
 from rpg_tracker import __version__
 from rpg_tracker.api.client_files import CLIENT_DIR_VARIABLE, FALLBACK_PAGE, ClientCacheControl
@@ -15,6 +19,8 @@ from rpg_tracker.api.oidc import OidcLogin, add_oidc_login
 from rpg_tracker.api.schemas import Health, Person, VersionInfo
 
 _NAME = "rpg-tracker"
+
+NO_LOGOUT: Final = "This login has no logout"
 
 __all__ = ["CLIENT_DIR_VARIABLE", "AnyLogin", "create_app"]
 
@@ -48,7 +54,8 @@ def create_app(login: AnyLogin) -> FastAPI:
     notebook's own ``OidcLogin`` refuses every request without a session,
     sending a browser's navigation to log in. Inside the login,
     ``RefuseForgedRequests`` refuses a request that may change something
-    unless the notebook's page sent it.
+    unless the notebook's page sent it. ``/api/logout`` ends the session
+    under the notebook's own login, and answers 404 under any other.
 
     Args:
         login: The proxy's address ranges and the name header, a
@@ -96,8 +103,28 @@ def create_app(login: AnyLogin) -> FastAPI:
 
     # Inside the login, so a request without one is still refused for that.
     app.add_middleware(RefuseForgedRequests)
+    end_session: Callable[[Request], Awaitable[Response]] = _no_log_out
     if isinstance(login, OidcLogin):
-        add_oidc_login(app, login)
+        end_session = add_oidc_login(app, login)
     else:
         add_login(app, login)
+
+    @app.post(
+        "/api/logout",
+        status_code=HTTP_204_NO_CONTENT,
+        responses={HTTP_404_NOT_FOUND: {"description": "This login has no logout"}},
+    )
+    async def log_out(request: Request) -> Response:
+        """Log the person out: end their session in the notebook.
+
+        The login service's own session stays. Only the notebook's own login
+        has a session to end; under any other login the answer is 404.
+        """
+        return await end_session(request)
+
     return app
+
+
+async def _no_log_out(_request: Request) -> Response:
+    """Logging out under the proxy login or a developer's fixed name: not possible."""
+    return JSONResponse({"detail": NO_LOGOUT}, status_code=HTTP_404_NOT_FOUND)
