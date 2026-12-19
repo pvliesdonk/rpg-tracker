@@ -20,4 +20,4 @@ Branch `feat/remove-proxy-login`, base `refactor/launches-off-proxy-login`. Clos
 - Gone: `ProxyHeaderBackend`, `LoginSettings`, `load_login_settings`, `RPG_TRACKER_TRUSTED_PROXIES`, `RPG_TRACKER_USER_HEADER`, and their tests. A server with neither the notebook's own login nor a fixed name does not start. The removed settings were never released, so they are simply no longer read (owner).
 - The compose example, the README (Behind Traefik and Authelia), `docs/design/` and the threat model (T3, T10 and the rest) describe one login.
 
-Done: not yet.
+Done: pushed as #304.
