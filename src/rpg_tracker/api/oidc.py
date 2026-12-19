@@ -56,6 +56,7 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
 
 _LOG: Final = logging.getLogger(__name__)
+_LOGGED_CHARACTERS: Final = 200
 
 ISSUER_VARIABLE: Final = "RPG_TRACKER_OIDC_ISSUER"
 """Names the login service's issuer; set, it selects this login."""
@@ -288,7 +289,14 @@ class OidcRoutes:
         try:
             identity = await self._identity(request)
         except (OAuthError, OAuth2Error) as error:
-            return self._failed(HTTP_400_BAD_REQUEST, _failure(error.error))
+            # Not the traceback: anyone can send the callback an error, so its
+            # words go to the log quoted and cut short, never raw.
+            _LOG.warning(
+                "Login failed: error=%r description=%r",
+                str(error.error)[:_LOGGED_CHARACTERS],
+                str(error.description)[:_LOGGED_CHARACTERS],
+            )
+            return self._start_again(HTTP_400_BAD_REQUEST, _failure(error.error))
         except JoseError:
             return self._failed(HTTP_400_BAD_REQUEST, "The login service's answer is invalid.")
         except httpx2.HTTPError:

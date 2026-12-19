@@ -431,9 +431,33 @@ async def test_a_failed_login_keeps_the_services_words_in_the_log(
 
     await browser.http.get(CALLBACK_PATH, params={"error": "temporarily_unavailable"})
 
+    assert "temporarily_unavailable" in caplog.text
+
+
+async def test_an_error_a_return_carries_cannot_forge_a_log_line(
+    browser: Browser, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.WARNING, logger="rpg_tracker.api.oidc")
+
+    await browser.http.get(CALLBACK_PATH, params={"error": "x\nCRITICAL forged " + "y" * 1000})
+
+    [record] = caplog.records
+    assert "\n" not in record.getMessage()
+    assert len(record.getMessage()) < 600
+    assert record.exc_info is None
+
+
+async def test_a_failure_in_the_service_answer_is_logged_with_its_exception(
+    browser: Browser, provider: FakeOidcProvider, caplog: pytest.LogCaptureFixture
+) -> None:
+    start = await browser.start()
+    provider.reachable = False
+    caplog.set_level(logging.WARNING, logger="rpg_tracker.api.oidc")
+
+    await browser.come_back(start)
+
     [record] = caplog.records
     assert record.exc_info is not None
-    assert "temporarily_unavailable" in str(record.exc_info[1])
 
 
 async def test_a_stopped_login_loop_is_logged(
