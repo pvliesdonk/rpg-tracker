@@ -42,6 +42,12 @@ frontmatter of every page and of this bundle.
   event sourcing, the transactional outbox, audit logging, Replicache, Rails
   broadcasts, Electric and django-simple-history. Read it before designing
   how a write is recorded or how a device catches up.
+- [Keeping every earlier version of a row: temporal tables, history tables and version logs](keeping-earlier-versions.md):
+  valid time and transaction time, the named layouts and what each stores
+  twice, what SQLite, Python's `sqlite3` and PostgreSQL ship, how Envers,
+  django-reversion, Continuum, Datomic and PaperTrail group one
+  transaction's versions, schema change with history, and reading changes
+  in commit order. Read it before designing how domain data is stored.
 - [claude-code-action's subprocess isolation, its commits, and Claude Code's sandbox](claude-code-action.md):
   when the action installs bubblewrap and socat, what the env scrub does,
   and how a command fails when the sandbox cannot start. The workflows use
