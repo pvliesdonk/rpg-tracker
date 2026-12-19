@@ -2,7 +2,7 @@
 
 This page describes the system as it is built on `main`: the thin slice of the foundation milestone. It says what exists, not what is planned; a planned piece appears only as a gap, with the issue that fills it. When the code and this page disagree, one of them is fixed in the same pull request. Each part of the product gets a page of its own in `docs/design/`, linked from the overview below, with the pull request that builds its first feature; the product spec (`../superpowers/specs/2026-12-12-party-notebook-design.md`) stays the plan for the rest.
 
-The reasons behind the shape are in the decision records: [the stack](../decisions/0001-stack.md), [the repository layout](../decisions/0002-repository-layout.md) and [one server process](../decisions/0003-single-server-process.md). What can go wrong, and what a user can expect, is in the [threat model](threat-model.md).
+The reasons behind the shape are in the decision records: [the stack](../decisions/0001-stack.md), [the repository layout](../decisions/0002-repository-layout.md) and [one server process](../decisions/0003-single-server-process.md). What can go wrong, and what a user can expect, is in the [threat model](threat-model.md). The words of the domain are defined in the [ontology](ontology.md), which runs ahead of this page: none of its concepts is built yet.
 
 ## Overview
 
