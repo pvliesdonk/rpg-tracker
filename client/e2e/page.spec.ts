@@ -21,7 +21,7 @@ test(
 		await page.goto('/');
 
 		await expect(page.getByRole('status')).toHaveText(m.server_version(answer));
-		// The name Playwright sends as the proxy would (playwright.config.ts).
+		// The developer's fixed name the server runs with (playwright.config.ts).
 		await expect(page.getByText(m.me_logged_in({ name: 'browser-test' }))).toBeVisible();
 		// Nothing is wider than the phone. Measured against the emulated
 		// viewport, not window.innerWidth: a phone widens its layout to fit the
@@ -67,8 +67,8 @@ test(
 	'a page whose login has ended says so, offers to log in again, and passes the accessibility check',
 	{ tag: '@large' },
 	async ({ page }) => {
-		// The server's answer to a call without a live login, which the proxy
-		// login of the browser tests cannot produce on its own.
+		// The server's answer to a call without a live login, which the fixed
+		// name of the browser tests cannot produce on its own.
 		await page.route('**/api/me', (route) => route.fulfill({ status: 401 }));
 
 		await page.goto('/');
@@ -140,7 +140,7 @@ test(
 );
 
 test(
-	'under the proxy login the server takes the page’s logout past the forged-request defence and says it has none',
+	'under the developer’s fixed name the server takes the page’s logout past the forged-request defence and says it has none',
 	{ tag: '@large' },
 	async ({ page }) => {
 		await page.goto('/');
@@ -157,7 +157,7 @@ test(
 	'a person who logs out is told so, offered to log in again, and named nowhere; the notice passes the accessibility check',
 	{ tag: '@large' },
 	async ({ page }) => {
-		// What the notebook's own login answers; the browser tests run the proxy login.
+		// What the notebook's own login answers; the browser tests run the developer's fixed name.
 		await page.route('**/api/logout', (route) => route.fulfill({ status: 204 }));
 		await page.goto('/');
 

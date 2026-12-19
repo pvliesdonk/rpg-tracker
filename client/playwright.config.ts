@@ -25,9 +25,6 @@ export default defineConfig({
 	reporter: process.env['CI'] ? [['list'], ['github']] : 'list',
 	use: {
 		baseURL: PAGE_URL,
-		// What the owner's proxy adds to every request it passes on; the server
-		// trusts it from 127.0.0.1, where Vite's preview passes /api on from.
-		extraHTTPHeaders: { 'Remote-User': 'browser-test' },
 		trace: 'retain-on-failure'
 	},
 	projects: [{ name: 'phone', use: { ...devices['Pixel 7'] } }],
@@ -35,7 +32,8 @@ export default defineConfig({
 		{
 			command: 'uv run rpg-tracker --port 8790',
 			cwd: '..',
-			env: { RPG_TRACKER_TRUSTED_PROXIES: '127.0.0.1/32' },
+			// Every request is from browser-test: the developer's fixed name, on loopback.
+			env: { RPG_TRACKER_DEV_USER: 'browser-test' },
 			// A path that answers without a login.
 			url: `${API_URL}/api/health`,
 			reuseExistingServer: false,
@@ -55,7 +53,7 @@ export default defineConfig({
 			// so it would not show the files the image ships (#262).
 			command: 'uv run rpg-tracker --port 8791',
 			cwd: '..',
-			env: { RPG_TRACKER_TRUSTED_PROXIES: '127.0.0.1/32', RPG_TRACKER_CLIENT_DIR: 'client/build' },
+			env: { RPG_TRACKER_DEV_USER: 'browser-test', RPG_TRACKER_CLIENT_DIR: 'client/build' },
 			url: `${IMAGE_LIKE_URL}/api/health`,
 			reuseExistingServer: false,
 			timeout: 60_000

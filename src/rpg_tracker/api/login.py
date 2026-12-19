@@ -20,7 +20,7 @@ from starlette.middleware.authentication import AuthenticationMiddleware
 from starlette.responses import JSONResponse, PlainTextResponse, RedirectResponse, Response
 from starlette.status import HTTP_303_SEE_OTHER, HTTP_401_UNAUTHORIZED, WS_1008_POLICY_VIOLATION
 
-from rpg_tracker.api.client_files import CLIENT_DIR_VARIABLE, is_api_path
+from rpg_tracker.api.client_files import is_api_path
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -129,8 +129,10 @@ type Login = LoginSettings | DevLogin
 def load_dev_login(environ: Mapping[str, str]) -> DevLogin | None:
     """Read a developer's fixed name, the switch for a run without a proxy.
 
-    It cannot be combined with what a deployment sets: the client's build,
-    which the image always serves, or a proxy range.
+    It cannot be combined with a proxy range. It may serve the client's
+    build; the command then still listens on loopback only
+    (``rpg_tracker.api.serve.check_listening_address``), which the image,
+    listening beyond it, never does.
 
     Args:
         environ: The environment, such as ``os.environ``.
@@ -139,18 +141,17 @@ def load_dev_login(environ: Mapping[str, str]) -> DevLogin | None:
         The fixed name, stripped, or ``None`` when the setting is unset or blank.
 
     Raises:
-        LoginSettingsError: The name is set beside the client's build or a
-            proxy range.
+        LoginSettingsError: The name is set beside a proxy range.
     """
     name = environ.get(DEV_USER_VARIABLE, "").strip()
     if not name:
         return None
-    for other in (CLIENT_DIR_VARIABLE, TRUSTED_PROXIES_VARIABLE):
-        if environ.get(other):
-            message = (
-                f"{DEV_USER_VARIABLE} is for a run without a proxy; it cannot be set with {other}"
-            )
-            raise LoginSettingsError(message)
+    if environ.get(TRUSTED_PROXIES_VARIABLE):
+        message = (
+            f"{DEV_USER_VARIABLE} is for a run without a proxy; "
+            f"it cannot be set with {TRUSTED_PROXIES_VARIABLE}"
+        )
+        raise LoginSettingsError(message)
     return DevLogin(name=name)
 
 
