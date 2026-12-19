@@ -118,6 +118,7 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 
 - Belongs to: one roster.
 - May be linked to one user; a user has at most one member in a campaign.
+- A user has a member in a campaign before their first write there, so that every write has a member's name. Anyone can become one, and reading needs none.
 - The same one: it stays itself through a rename.
 - Avoid: player (a member may run the game), roster member.
 
