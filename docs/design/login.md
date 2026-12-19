@@ -43,7 +43,7 @@ The peer address is the connection's own because the server starts only through 
 
 - under `/api`: 401, `{"detail": "Not logged in"}`, JSON;
 - outside `/api` (the client's page and files): 401, `Not logged in`, plain text;
-- both with `Cache-Control: no-store`, and never a redirect: under `/api` a redirect is reserved for what an expired login looks like to the client;
+- both with `Cache-Control: no-store`, and never a redirect, so that the client tells a missing or ended login by its 401; under the notebook's own login a browser's page opening is the one exception (Without a session, below);
 - a WebSocket is closed with code 1008.
 
 The API description (`/api/openapi.json`) and `/api/docs` are refused like everything else. Lifespan events pass through.

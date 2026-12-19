@@ -64,8 +64,8 @@ def create_app(login: AnyLogin) -> FastAPI:
         # outside /api; nothing here signs in through the interactive page.
         swagger_ui_oauth2_redirect_url=None,
         # A path that differs only by a trailing slash is unknown, not
-        # redirected: a redirect under /api is how an expired login will
-        # look to the client.
+        # redirected: a client's call under /api never meets a redirect,
+        # so that an ended login stays a plain 401 to it.
         redirect_slashes=False,
         generate_unique_id_function=_operation_id,
     )
