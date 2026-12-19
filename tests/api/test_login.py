@@ -94,9 +94,16 @@ async def test_under_a_root_path_health_still_answers_and_a_refusal_is_still_jso
 
 
 @pytest.mark.parametrize("path", ["/api/openapi.json", "/api/docs"])
-async def test_the_api_description_and_docs_are_refused_without_a_login(path: str) -> None:
+async def test_the_api_description_and_docs_answer_without_a_login(path: str) -> None:
     response = await _get(path, STRANGER)
-    assert response.status_code == 401
+    assert response.status_code == 200
+
+
+async def test_a_route_the_description_lists_is_still_refused_without_a_login() -> None:
+    description = (await _get("/api/openapi.json", STRANGER)).json()
+    assert "/api/me" in description["paths"]
+
+    assert (await _get("/api/me", STRANGER)).status_code == 401
 
 
 async def test_a_configured_header_name_is_the_one_believed() -> None:

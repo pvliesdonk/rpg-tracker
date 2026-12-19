@@ -577,3 +577,12 @@ async def test_a_forged_log_out_is_refused(browser: Browser) -> None:
 
     assert answer.status_code == 403
     assert (await browser.http.get("/api/me")).status_code == 200
+
+
+@pytest.mark.parametrize("path", ["/api/openapi.json", "/api/docs"])
+async def test_the_api_description_and_docs_answer_without_a_session(
+    browser: Browser, path: str
+) -> None:
+    answer = await browser.http.get(path)
+
+    assert answer.status_code == 200

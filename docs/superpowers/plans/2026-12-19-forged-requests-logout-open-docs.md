@@ -33,7 +33,7 @@ Branch `feat/log-out-page`, base `feat/log-out-server`. Closes #286.
 - A 404 makes the page say that logging out is not possible with this login.
 - Docs: `docs/design/login.md`, `architecture.md`'s Client table if it changes.
 
-Done: not yet.
+Done: #301.
 
 ## 4. `feat(server): open the API description without a login`
 
