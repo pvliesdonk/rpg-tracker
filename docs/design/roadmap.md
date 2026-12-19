@@ -125,8 +125,8 @@ Settled at refinement, 19 December 2026. Each is `stated` by the owner's agreeme
 
 Unknowns:
 
-- Whether a cookie set only by the notebook, with the strictest same-site setting, survives the return from the login service's page on a sibling host. Resolved by: [#280](https://github.com/pvliesdonk/rpg-tracker/issues/280) in use on the owner's deployment, recorded on [#284](https://github.com/pvliesdonk/rpg-tracker/issues/284); `stated` — if it does not, the cookie falls back to `Lax` with the reason recorded.
-- Whether a login completed in a phone's in-app browser carries back to the app on the home screen. Resolved by: [#284](https://github.com/pvliesdonk/rpg-tracker/issues/284), for the kind of phone used; for the other kind nothing planned resolves it, and not knowing does not block closing.
+- Whether a cookie set only by the notebook, with the strictest same-site setting, survives the return from the login service's page on a sibling host. Answered on [#284](https://github.com/pvliesdonk/rpg-tracker/issues/284): it does, in Chrome on Android, so the cookie stays `Strict`; `evidenced` — the owner's phone, recorded on #284. Safari on iOS is not tried, and nothing planned tries it.
+- Whether a login completed in a phone's in-app browser carries back to the app on the home screen. Answered on [#284](https://github.com/pvliesdonk/rpg-tracker/issues/284) for Android: the in-app browser (a Chrome Custom Tab) and a home-screen shortcut both share Chrome's cookies, so one login serves all three; `evidenced` — the owner's phone. The notebook cannot be installed as an app yet, only bookmarked to the home screen ([#296](https://github.com/pvliesdonk/rpg-tracker/issues/296)); iOS stays open, and not knowing does not block closing.
 - Whether the session's lifetimes suit an evening at the table. Resolved by: first use; the defaults are chosen in [#280](https://github.com/pvliesdonk/rpg-tracker/issues/280), and not knowing changes nothing before then.
 
 ### Capture at the table
