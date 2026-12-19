@@ -1,6 +1,6 @@
 # 0003. The notebook runs as one server process
 
-- Status: Accepted
+- Status: Accepted. Decision [0007](0007-sqlite.md) says how its line on one group and its revisit clause are read from 19 December 2026
 - Date: 13 December 2026
 - Decided by: the owner, in approving the foundation design (`docs/superpowers/specs/2026-12-13-repo-foundation-design.md`), whose section 13 asks for this constraint "to be recorded as a decision rather than left as an accident"
 
