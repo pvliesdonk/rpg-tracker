@@ -2,6 +2,15 @@
 
 ## 2026-12-19
 
+- For research issue #13 (are change history and the live-update stream one
+  mechanism or two?): added [resuming a server-sent event stream](server-sent-events-resume.md),
+  from HTML §9.2 and FastAPI 0.168.1's docs and source, with one
+  `TestClient` observation; [commit order and sequence numbers](database-commit-order.md),
+  from the SQLite and PostgreSQL documentation, with two observations on
+  SQLite 3.53.1; and [recording changes and sending them live](change-history-and-live-update-patterns.md),
+  from Fowler, microservices.io, Replicache, Rails, Turbo, Electric and
+  django-simple-history. Every quote was re-found in the fetched page after
+  the first reading; Electric's 409 stays `[unverified]`.
 - With the proxy login removed (#283): repointed or dropped the pins of
   [Starlette's authentication middleware](starlette-authentication.md),
   [the ASGI root path](asgi-root-path.md) and
