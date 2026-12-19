@@ -60,7 +60,7 @@ make image-check  # start the compose example on it, check its API, its login an
 
 Run your own build with `RPG_TRACKER_IMAGE=rpg-tracker:local docker compose up --detach`, without `--pull always`, which would look for that tag in a registry. The published image pulls without a login: the package is public, like the repository.
 
-The notebook logs people in itself: it sends them to your OpenID Connect login service, such as Authelia, and keeps a session of its own ([Login](docs/design/login.md)); the server does not start without it. A first run against Authelia, on a phone, is [#284](https://github.com/pvliesdonk/rpg-tracker/issues/284). Register the notebook there as a confidential client, with the redirect address `<public address>/api/login/callback`, and set:
+The notebook logs people in itself: it sends them to your OpenID Connect login service, such as Authelia, and keeps a session of its own ([Login](docs/design/login.md)); the server does not start without it. It has been run against Authelia, on the owner's deployment and phone ([#284](https://github.com/pvliesdonk/rpg-tracker/issues/284)). Register the notebook there as a confidential client, with the redirect address `<public address>/api/login/callback`, and set:
 
 - `RPG_TRACKER_OIDC_ISSUER`: the login service's issuer, exactly as its tokens carry it, such as `https://auth.example.org`.
 - `RPG_TRACKER_OIDC_CLIENT_ID` and `RPG_TRACKER_OIDC_CLIENT_SECRET`: the client id and secret you registered. Keep the secret out of the compose file, in an `.env` file beside it that only you can read.

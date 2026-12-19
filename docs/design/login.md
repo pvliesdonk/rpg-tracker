@@ -2,7 +2,7 @@
 
 The server learns who is asking in one of two ways, chosen by its settings when it starts (`rpg_tracker.api.serve.load_login`): the notebook's own login, when `RPG_TRACKER_OIDC_ISSUER` is set (The notebook's own login, below); else a developer's fixed name, when `RPG_TRACKER_DEV_USER` is set (Developer's run). The server does not start with neither, nor with both, and says which settings it needs.
 
-A third, the proxy's name header (built for [#241](https://github.com/pvliesdonk/rpg-tracker/issues/241), milestone Running at home), was removed in [#283](https://github.com/pvliesdonk/rpg-tracker/issues/283) once the notebook's own login worked on the owner's deployment. It was never in a release, so its settings, `RPG_TRACKER_TRUSTED_PROXIES` and `RPG_TRACKER_USER_HEADER`, are simply no longer read (owner, #283).
+A third, the proxy's name header (built for [#241](https://github.com/pvliesdonk/rpg-tracker/issues/241), milestone Running at home), was removed in [#283](https://github.com/pvliesdonk/rpg-tracker/issues/283), after the notebook's own login had been run on the owner's deployment and phone ([#284](https://github.com/pvliesdonk/rpg-tracker/issues/284), closed 19 December 2026), the order the roadmap set. It was never in a release, so its settings, `RPG_TRACKER_TRUSTED_PROXIES` and `RPG_TRACKER_USER_HEADER`, are simply no longer read (owner, #283).
 
 ## Developer's run
 
@@ -46,7 +46,7 @@ The page's API client sends `X-Requested-With: rpg-tracker` on every call (opena
 
 ## The notebook's own login
 
-The server logs people in itself with OpenID Connect, against any login service that follows it, and keeps a session of its own: decision [0005](../decisions/0005-own-login.md), design `docs/superpowers/specs/2026-12-19-own-login-design.md`, built for [#280](https://github.com/pvliesdonk/rpg-tracker/issues/280) (`rpg_tracker.api.oidc`, `rpg_tracker.api.sessions`). Authelia is the login service documented; a first run against it, on the owner's deployment and phone, is [#284](https://github.com/pvliesdonk/rpg-tracker/issues/284).
+The server logs people in itself with OpenID Connect, against any login service that follows it, and keeps a session of its own: decision [0005](../decisions/0005-own-login.md), design `docs/superpowers/specs/2026-12-19-own-login-design.md`, built for [#280](https://github.com/pvliesdonk/rpg-tracker/issues/280) (`rpg_tracker.api.oidc`, `rpg_tracker.api.sessions`). Authelia is the login service documented; it was first run against it on the owner's deployment and phone in [#284](https://github.com/pvliesdonk/rpg-tracker/issues/284).
 
 ### Its settings
 
