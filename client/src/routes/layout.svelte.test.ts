@@ -6,9 +6,12 @@
 import { render, screen } from '@testing-library/svelte';
 import { createRawSnippet, flushSync } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { goto } from '$app/navigation';
 import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
 import Layout from './+layout.svelte';
+
+vi.mock('$app/navigation', () => ({ goto: vi.fn(() => Promise.resolve()) }));
 
 describe('the layout', { tags: ['medium'] }, () => {
 	const children = createRawSnippet(() => ({ render: () => '<p>the page</p>' }));
@@ -18,6 +21,9 @@ describe('the layout', { tags: ['medium'] }, () => {
 		vi.unstubAllGlobals();
 		vi.unstubAllEnvs();
 		vi.restoreAllMocks();
+		vi.mocked(goto).mockClear();
+		sessionStorage.clear();
+		location.hash = '';
 	});
 
 	it('renders the page inside it', () => {
@@ -79,5 +85,44 @@ describe('the layout', { tags: ['medium'] }, () => {
 		document.dispatchEvent(new Event('visibilitychange'));
 
 		expect(asked).toEqual([]);
+	});
+
+	it('keeps the page’s place when the person goes to log in again', () => {
+		location.hash = '#/campaigns/3';
+		render(Layout, { data: {}, params: {}, children });
+		login.ended = true;
+		flushSync();
+		const again = screen.getByRole('link', { name: m.login_again() });
+		// The full page load itself is the browser's; only the click's handler runs.
+		again.addEventListener('click', (event) => {
+			event.preventDefault();
+		});
+
+		again.click();
+
+		expect(sessionStorage.getItem('rpg-tracker.place-before-login')).toBe('#/campaigns/3');
+	});
+
+	it('goes back to the kept place after the login, replacing the front page', () => {
+		sessionStorage.setItem('rpg-tracker.place-before-login', '#/campaigns/3');
+
+		render(Layout, { data: {}, params: {}, children });
+
+		expect(vi.mocked(goto).mock.calls).toEqual([['#/campaigns/3', { replace: true }]]);
+	});
+
+	it('goes nowhere when no place was kept', () => {
+		render(Layout, { data: {}, params: {}, children });
+
+		expect(vi.mocked(goto)).not.toHaveBeenCalled();
+	});
+
+	it('goes nowhere when the page is already at the kept place', () => {
+		location.hash = '#/campaigns/3';
+		sessionStorage.setItem('rpg-tracker.place-before-login', '#/campaigns/3');
+
+		render(Layout, { data: {}, params: {}, children });
+
+		expect(vi.mocked(goto)).not.toHaveBeenCalled();
 	});
 });

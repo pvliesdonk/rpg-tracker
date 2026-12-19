@@ -12,10 +12,10 @@ Branch `feat/ended-login`, base `main`. `Refs #282`.
 - [x] Unit and browser tests; `login.md`, `architecture.md`, the roadmap's settled list, the two references.
 - [x] Gates, `self-reviewing` against `main`, push, draft PR.
 
-## PR 2 — `feat(client): bring a person back to where they were after logging in again`
+## PR 2 — `feat(client): bring a person back to where they were after logging in again` (done)
 
 Branch `feat/ended-login-return`, base `feat/ended-login`. `Closes #282`.
 
-- [ ] Before the link leaves, the page keeps its `#/...` address in the tab's session storage; after the login it goes back to it once, only if it starts with `#/`, and forgets it.
-- [ ] Tests; `login.md`; the threat model's line for what the tab keeps.
-- [ ] Gates, `self-reviewing` against `feat/ended-login`, push, draft PR.
+- [x] Before the link leaves, the page keeps its `#/...` address in the tab's session storage; after the login it goes back to it once, only if it starts with `#/`, and forgets it.
+- [x] Tests; `login.md`; the threat model's line for what the tab keeps.
+- [x] Gates, `self-reviewing` against `feat/ended-login`, push, draft PR.
