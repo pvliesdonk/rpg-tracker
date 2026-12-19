@@ -5,6 +5,20 @@
 from typing import Final
 
 from rpg_tracker.api.login import DevLogin
+from rpg_tracker.api.oidc import OidcLogin
+from tests.fakes.oidc_provider import CLIENT_ID, CLIENT_SECRET, ISSUER
 
 AS_DEVELOPER: Final = DevLogin(name="alice")
 """Every request is from alice, as in a developer's run."""
+
+NOTEBOOK_URL: Final = "https://notebook.example.org"
+"""Where the notebook of ``WITHOUT_A_SESSION`` is reached."""
+
+WITHOUT_A_SESSION: Final = OidcLogin(
+    issuer=ISSUER, client_id=CLIENT_ID, client_secret=CLIENT_SECRET, public_url=NOTEBOOK_URL
+)
+"""The notebook's own login, for requests that carry no session.
+
+Nothing reaches the login service until someone logs in, so a test that
+logs nobody in needs no fake of it.
+"""

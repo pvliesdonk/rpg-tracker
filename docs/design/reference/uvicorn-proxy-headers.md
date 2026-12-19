@@ -38,9 +38,9 @@ sources:
 # uvicorn's proxy headers and the client address an application sees
 
 What address an ASGI application reads as `scope["client"]` when uvicorn
-serves it, and what forwarding headers can do to it. The server's login
-believes a name header only from the proxy's own address, so it depends on
-that address being the connection's peer and nothing a request can claim.
+serves it, and what forwarding headers can do to it. Nothing in the server
+reads the client address since the proxy login was removed (#283); the
+command still turns the rewrite off, so that no request can set it.
 Not covered: `X-Forwarded-Proto` beyond a note, `--root-path` (see
 [asgi-root-path.md](asgi-root-path.md)), and other
 servers than uvicorn.
@@ -111,8 +111,7 @@ servers than uvicorn.
   connection's peer whatever headers the request carries.
   [source: uv-config-src] [observed: the same app and request with
   `--no-proxy-headers` answered `('127.0.0.1', 39610)`]
-  [pins: tests/api/test_serve.py::test_the_command_starts_uvicorn_with_proxy_headers_and_server_header_off,
-  tests/api/test_serve_process.py::test_a_forwarding_header_cannot_claim_the_proxys_address]
+  [pins: tests/api/test_serve.py::test_the_command_starts_uvicorn_with_proxy_headers_and_server_header_off]
 - The project starts uvicorn only through its own command, which passes
   `proxy_headers=False`, so that no launch can leave the rewrite on
   (`docs/superpowers/specs/2026-12-18-proxy-login-design.md`, "What is

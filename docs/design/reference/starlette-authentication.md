@@ -61,7 +61,7 @@ note (the login refuses in a layer of its own, not per route), sessions.
   `scope["auth"]` becomes `AuthCredentials()` and `scope["user"]`
   `UnauthenticatedUser()`, and the request goes on to the application. The
   middleware refuses nothing by itself. [source: st-auth-mw]
-  [pins: tests/api/test_login.py::test_a_request_is_refused_unless_it_comes_from_the_proxy_with_one_name]
+  [pins: tests/api/test_oidc_login.py::test_the_api_without_a_session_is_refused_never_redirected]
 - A backend that raises `AuthenticationError` gets the `on_error` answer
   instead; the default is a plain-text 400 with the error's text, and a
   WebSocket is closed with code 1000. [source: st-auth-mw]
@@ -90,8 +90,8 @@ note (the login refuses in a layer of its own, not per route), sessions.
 - `conn.client` is `None` when the scope has no client (a Unix socket),
   otherwise `(host, port)` from `scope["client"]`, which the server sets;
   see [uvicorn's proxy headers](uvicorn-proxy-headers.md) for what can
-  change it. [source: st-requests-src]
-  [pins: tests/api/test_login.py::test_a_peer_without_an_address_is_refused]
+  change it. [source: st-requests-src] Nothing in the project reads the
+  client address since the proxy login was removed (#283).
 
 ### Forged requests
 

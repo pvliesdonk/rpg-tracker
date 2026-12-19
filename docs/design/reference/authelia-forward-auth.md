@@ -47,8 +47,8 @@ those are in [Authelia 4.39](authelia.md) and
 - Covers: the forward-auth endpoint and the middleware labels Authelia
   documents for Traefik; the `Remote-*` headers; which address a rule is
   matched against; rule order, `resources`, policies and the default.
-- Depended on by: `README.md`, "Behind Traefik and Authelia";
-  `docs/design/login.md`, What the proxy must do; threat model T3 and T10.
+- Depended on by: nothing since the proxy login was removed (#283); kept
+  as the record of what that login relied on.
 
 ## Claims
 

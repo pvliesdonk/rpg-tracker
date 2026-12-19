@@ -4,9 +4,9 @@
 # An example of running the notebook: `docker compose up --detach`.
 # It publishes no port. The notebook is meant to be reached only through the
 # operator's reverse proxy, which terminates TLS, on a network the two share
-# (docs/design/threat-model.md, T10). Choose one login below: the notebook's
-# own (RPG_TRACKER_OIDC_*), or the proxy's name header
-# (RPG_TRACKER_TRUSTED_PROXIES). The server does not start with neither or both. Join that network
+# (docs/design/threat-model.md, T10). The notebook logs people in itself,
+# through your OpenID Connect login service (RPG_TRACKER_OIDC_*); it does not
+# start without it. Join that network
 # here; the proxy then reaches the notebook at http://notebook:8000. For a
 # quick look on this machine alone, see README.md, "Running the image".
 services:
@@ -20,7 +20,7 @@ services:
       - "8000"
     environment:
       # The notebook's own login, through your OpenID Connect login service
-      # (README.md, "With the notebook's own login"). The issuer selects it.
+      # (README.md, "With the notebook's own login").
       RPG_TRACKER_OIDC_ISSUER: ${RPG_TRACKER_OIDC_ISSUER:-}
       RPG_TRACKER_OIDC_CLIENT_ID: ${RPG_TRACKER_OIDC_CLIENT_ID:-}
       RPG_TRACKER_OIDC_CLIENT_SECRET: ${RPG_TRACKER_OIDC_CLIENT_SECRET:-}
@@ -30,11 +30,6 @@ services:
       # When a session ends: hours without a request, hours after the login.
       RPG_TRACKER_SESSION_IDLE_HOURS: ${RPG_TRACKER_SESSION_IDLE_HOURS:-168}
       RPG_TRACKER_SESSION_MAX_HOURS: ${RPG_TRACKER_SESSION_MAX_HOURS:-720}
-      # Or the proxy's login: the address range your reverse proxy reaches the
-      # notebook from. The server believes the logged-in name only from there.
-      RPG_TRACKER_TRUSTED_PROXIES: ${RPG_TRACKER_TRUSTED_PROXIES:-}
-      # The header your proxy puts the logged-in name in.
-      RPG_TRACKER_USER_HEADER: ${RPG_TRACKER_USER_HEADER:-Remote-User}
       # The path prefix your proxy strips, such as /tracker; empty at the root.
       RPG_TRACKER_ROOT_PATH: ${RPG_TRACKER_ROOT_PATH:-}
     restart: unless-stopped

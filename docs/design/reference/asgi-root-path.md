@@ -119,7 +119,7 @@ mounted sub-applications beyond a note, Gunicorn and other servers.
   prefixed; one that compares `scope["path"]` with an unprefixed path
   disagrees with routing whenever a root path is set. [observed: same run as above, before the fix: `/api/health` without a name 401, refusals under /api `text/plain`]
   The login and `ClientCacheControl` therefore read the path through
-  `get_route_path`, so they match exactly what routing matches. [observed: `RPG_TRACKER_ROOT_PATH=/tracker rpg-tracker`, curl to 127.0.0.1, 18 December 2026: `/api/health` without a name 200, `/api/version` without one 401 `application/json`] [pins: tests/api/test_login.py::test_under_a_root_path_health_still_answers_and_a_refusal_is_still_json, tests/api/test_client_files.py::test_under_a_root_path_the_api_is_still_told_apart_from_the_build]
+  `get_route_path`, so they match exactly what routing matches. [observed: `RPG_TRACKER_ROOT_PATH=/tracker rpg-tracker`, curl to 127.0.0.1, 18 December 2026: `/api/health` without a name 200, `/api/version` without one 401 `application/json`] [pins: tests/api/test_login.py::test_under_a_root_path_an_open_path_is_still_open_and_a_refusal_still_json, tests/api/test_client_files.py::test_under_a_root_path_the_api_is_still_told_apart_from_the_build]
 
 ### FastAPI
 

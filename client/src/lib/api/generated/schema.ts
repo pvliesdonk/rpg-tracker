@@ -81,7 +81,7 @@ export interface paths {
          * @description Log the person out: end their session in the notebook.
          *
          *     The login service's own session stays. Only the notebook's own login
-         *     has a session to end; under any other login the answer is 404.
+         *     has a session to end; under a developer's fixed name the answer is 404.
          */
         post: operations["log_out"];
         delete?: never;
@@ -107,7 +107,7 @@ export interface components {
         };
         /**
          * Person
-         * @description The person asking, named as the owner's proxy names them.
+         * @description The person asking, named as the login names them.
          */
         Person: {
             /** Name */

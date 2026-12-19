@@ -3,8 +3,10 @@
 """Tests of the ``rpg-tracker`` command as a running process.
 
 The in-process tests never pass through uvicorn, so only a real server can
-show that a request's ``X-Forwarded-For`` cannot choose the address the
-login checks (docs/design/reference/uvicorn-proxy-headers.md).
+show what uvicorn itself adds to an answer. That proxy headers are off is
+pinned by ``test_serve.py``, from the arguments the command passes to
+uvicorn: nothing reads the client address a forwarding header could set
+(docs/design/reference/uvicorn-proxy-headers.md).
 """
 
 import os
@@ -69,12 +71,12 @@ def _read_lines(stream: IO[str], lines: queue.Queue[str]) -> None:
 
 @pytest.fixture
 def server_url() -> Iterator[str]:
-    """A running ``rpg-tracker`` that trusts only 10.0.0.0/8 as its proxy."""
+    """A running ``rpg-tracker`` on loopback, with a developer's fixed name."""
     port = _free_port()
     command = Path(sys.executable).parent / "rpg-tracker"
-    # Only what the command needs: an inherited RPG_TRACKER_USER_HEADER,
+    # Only what the command needs: an inherited RPG_TRACKER_OIDC_ISSUER,
     # FORWARDED_ALLOW_IPS or UVICORN_* would change what the test checks.
-    environment = {"PATH": os.environ["PATH"], "RPG_TRACKER_TRUSTED_PROXIES": "10.0.0.0/8"}
+    environment = {"PATH": os.environ["PATH"], "RPG_TRACKER_DEV_USER": "process-test"}
     with subprocess.Popen(  # noqa: S603 -- the project's own command, with fixed arguments
         [str(command), "--port", str(port)],
         env=environment,
@@ -87,15 +89,6 @@ def server_url() -> Iterator[str]:
         finally:
             server.terminate()
             server.wait(timeout=START_TIMEOUT)
-
-
-def test_a_forwarding_header_cannot_claim_the_proxys_address(server_url: str) -> None:
-    claim = {"Remote-User": "alice", "X-Forwarded-For": "10.0.0.5"}
-    with httpx2.Client(base_url=server_url) as http:
-        refused = http.get("/api/version", headers=claim)
-        health = http.get("/api/health")
-    assert refused.status_code == 401
-    assert health.status_code == 200
 
 
 def test_the_health_answer_does_not_name_the_server_software(server_url: str) -> None:
