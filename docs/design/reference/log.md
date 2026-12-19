@@ -12,7 +12,10 @@
   after the first reading. Ten claims stay `[unverified]`, among them what
   the book by Date, Darwen and Lorentzos says (only the slides were read),
   what the SQL standard says on ALTER TABLE, and whether Envers revision
-  numbers follow commit order.
+  numbers follow commit order. With decision 0007, two lines of
+  [commit order and sequence numbers](database-commit-order.md) that said
+  the database was not chosen now say it is SQLite; no claim was
+  re-researched.
 - For research issue #13 (are change history and the live-update stream one
   mechanism or two?): added [resuming a server-sent event stream](server-sent-events-resume.md),
   from HTML §9.2 and FastAPI 0.168.1's docs and source, with one

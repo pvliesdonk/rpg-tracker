@@ -7,7 +7,7 @@ valid_for: "SQLite 3.x; PostgreSQL 19; Hibernate ORM 7.x; django-reversion 6.x; 
 generated:
   by: process:researching-references
   at: 2026-12-19T20:15:00+01:00
-stale_after: 2027-12-19T00:00:00+00:00
+stale_after: 2027-06-19T00:00:00+00:00
 verified:
   - by: process:researching-references
     at: 2026-12-19T20:25:00+01:00
