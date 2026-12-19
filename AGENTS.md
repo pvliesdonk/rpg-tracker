@@ -8,8 +8,8 @@ A self-hosted, shared notebook for a tabletop roleplaying group
 
 - A pull request that builds part of the product spec (`docs/superpowers/specs/2026-12-12-party-notebook-design.md`) describes what it built, as built, in `docs/design/` in the same pull request. The spec stays the plan for what is not built yet.
 - A pull request that adds a trust boundary or stores something new extends [`docs/design/threat-model.md`](docs/design/threat-model.md) in the same pull request.
-- [`docs/design/ontology.md`](docs/design/ontology.md) defines the domain's terms (entity, journal, entry, member, mark). In domain code, API shapes, interface text and documents, use each term with only the meaning given there, and no other word for its concept. Read a page written before a term changed with that page's "Words no longer used" table.
-- When a development concept shares a word with a domain term, qualify the development concept ("the database's journal", "a log entry") and leave the domain term bare.
+- [`docs/design/ontology.md`](docs/design/ontology.md) defines the domain's terms (entity, journal, entry, session, user). In domain code, API shapes, interface text and documents, use each term with only the meaning given there, and no other word for its concept. Read a page written before a term changed with that page's "Words no longer used" table.
+- Where a text uses domain terms and a development concept shares a word with one, qualify the development concept ("the login session", "the database's journal", "a log entry") and leave the domain term bare.
 - Before proposing a new or changed domain term, read that page's "Choosing or changing a term"; the owner decides each term.
 <!-- DOMAIN-END -->
 
