@@ -1,0 +1,344 @@
+# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+# SPDX-License-Identifier: MIT
+"""The notebook's own login: OpenID Connect against the operator's login service.
+
+The server is a confidential client running the code flow with PKCE
+(Authlib's Starlette client), and keeps a session of its own once the
+person is back (``rpg_tracker.api.sessions``). How the parts behave:
+``docs/design/login.md``; why: decision record 0005. What the outside pieces
+do: ``docs/design/reference/python-web-auth-libraries.md``,
+``authelia.md`` and ``browser-app-oauth-practice.md``.
+"""
+
+import html
+import secrets
+import time
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from datetime import timedelta
+from typing import TYPE_CHECKING, Any, Final
+from urllib.parse import urlsplit
+
+import httpx2
+from authlib.integrations.starlette_client import OAuth, OAuthError
+from joserfc.errors import JoseError
+from starlette.middleware.authentication import AuthenticationMiddleware
+from starlette.middleware.sessions import SessionMiddleware
+from starlette.requests import Request
+from starlette.responses import HTMLResponse, Response
+from starlette.status import (
+    HTTP_400_BAD_REQUEST,
+    HTTP_409_CONFLICT,
+    HTTP_502_BAD_GATEWAY,
+)
+
+from rpg_tracker.api.login import (
+    DEV_USER_VARIABLE,
+    OPEN_PATHS,
+    TRUSTED_PROXIES_VARIABLE,
+    LoginSettingsError,
+    RequireLogin,
+)
+from rpg_tracker.api.sessions import (
+    Identity,
+    SessionBackend,
+    SessionStore,
+    SessionTimeouts,
+    set_session_cookie,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from authlib.integrations.starlette_client import StarletteOAuth2App
+    from fastapi import FastAPI
+
+ISSUER_VARIABLE: Final = "RPG_TRACKER_OIDC_ISSUER"
+"""Names the login service's issuer; set, it selects this login."""
+
+CLIENT_ID_VARIABLE: Final = "RPG_TRACKER_OIDC_CLIENT_ID"
+CLIENT_SECRET_VARIABLE: Final = "RPG_TRACKER_OIDC_CLIENT_SECRET"  # noqa: S105 -- the variable's name, not a secret
+
+PUBLIC_URL_VARIABLE: Final = "RPG_TRACKER_PUBLIC_URL"
+"""Names the address people open, path prefix included; the redirect URI is built from it."""
+
+IDLE_HOURS_VARIABLE: Final = "RPG_TRACKER_SESSION_IDLE_HOURS"
+MAX_HOURS_VARIABLE: Final = "RPG_TRACKER_SESSION_MAX_HOURS"
+
+LOGIN_PATH: Final = "/api/login"
+CALLBACK_PATH: Final = "/api/login/callback"
+
+LOGIN_COOKIE: Final = "__Host-rpg-tracker-login"
+"""The cookie of a login in progress: Authlib's state, PKCE verifier and nonce, signed."""
+
+LOGIN_COOKIE_SECONDS: Final = 600
+"""How long a login in progress may take, at the login service's page included."""
+
+LOOP_SECONDS: Final = 60.0
+"""A new login this soon after one completed means the session cookie did not come back.
+
+Read on a monotonic clock: the login-in-progress cookie that holds the time
+is signed with a key of this process, so it is unreadable after a restart.
+"""
+
+SCOPE: Final = "openid profile"
+_COMPLETED: Final = "completed_at"
+_NO_STORE: Final = {"cache-control": "no-store"}
+
+
+@dataclass(frozen=True)
+class OidcLogin:
+    """The notebook's own login: which login service, as which client, at which address.
+
+    Attributes:
+        issuer: The login service's issuer URL, without a trailing slash.
+        client_id: The client id registered with it.
+        client_secret: The client's secret.
+        public_url: The address people open, path prefix included, without
+            a trailing slash.
+        timeouts: When a session ends.
+        transport: How to reach the login service; httpx2's own when
+            ``None``, a fake one in tests.
+        clock: Seconds from any fixed point, for the sessions' timeouts and
+            the loop guard; ``time.monotonic``, replaced in tests.
+    """
+
+    issuer: str
+    client_id: str
+    client_secret: str = field(repr=False)
+    public_url: str
+    timeouts: SessionTimeouts = field(default_factory=SessionTimeouts)
+    transport: httpx2.AsyncBaseTransport | None = field(default=None, compare=False, repr=False)
+    clock: Callable[[], float] = field(default=time.monotonic, compare=False, repr=False)
+
+    @property
+    def redirect_uri(self) -> str:
+        """Where the login service sends the person back to."""
+        return self.public_url + CALLBACK_PATH
+
+
+def _https_url(environ: Mapping[str, str], variable: str) -> str:
+    """Read a required https address, without a trailing slash."""
+    value = environ.get(variable, "").strip().rstrip("/")
+    if not value:
+        message = f"{variable} is not set; the notebook's own login needs it"
+        raise LoginSettingsError(message)
+    parts = urlsplit(value)
+    if parts.scheme != "https" or not parts.hostname or parts.query or parts.fragment:
+        message = f"{variable} must be an https address with no query or fragment; it is {value!r}"
+        raise LoginSettingsError(message)
+    return value
+
+
+def _required(environ: Mapping[str, str], variable: str) -> str:
+    """Read a required setting that may not be blank."""
+    value = environ.get(variable, "").strip()
+    if not value:
+        message = f"{variable} is not set; the notebook's own login needs it"
+        raise LoginSettingsError(message)
+    return value
+
+
+def _hours(environ: Mapping[str, str], variable: str, default: timedelta) -> timedelta:
+    """Read a whole, positive number of hours, or the default when unset."""
+    text = environ.get(variable, "").strip()
+    if not text:
+        return default
+    if not text.isdecimal() or int(text) == 0:
+        message = f"{variable} must be a whole number of hours above 0; it is {text!r}"
+        raise LoginSettingsError(message)
+    return timedelta(hours=int(text))
+
+
+def load_oidc_login(environ: Mapping[str, str]) -> OidcLogin | None:
+    """Read the notebook's own login from the environment.
+
+    It cannot be combined with the proxy login's ranges or a developer's
+    fixed name: one deployment has one login.
+
+    Args:
+        environ: The environment, such as ``os.environ``.
+
+    Returns:
+        The login, or ``None`` when ``RPG_TRACKER_OIDC_ISSUER`` is unset or blank.
+
+    Raises:
+        LoginSettingsError: The issuer is set beside a proxy range or a fixed
+            name, or another setting is missing or unusable.
+    """
+    if not environ.get(ISSUER_VARIABLE, "").strip():
+        return None
+    for other in (TRUSTED_PROXIES_VARIABLE, DEV_USER_VARIABLE):
+        if environ.get(other, "").strip():
+            message = (
+                f"{ISSUER_VARIABLE} selects the notebook's own login; it cannot be set with {other}"
+            )
+            raise LoginSettingsError(message)
+    defaults = SessionTimeouts()
+    return OidcLogin(
+        issuer=_https_url(environ, ISSUER_VARIABLE),
+        client_id=_required(environ, CLIENT_ID_VARIABLE),
+        client_secret=_required(environ, CLIENT_SECRET_VARIABLE),
+        public_url=_https_url(environ, PUBLIC_URL_VARIABLE),
+        timeouts=SessionTimeouts(
+            idle=_hours(environ, IDLE_HOURS_VARIABLE, defaults.idle),
+            absolute=_hours(environ, MAX_HOURS_VARIABLE, defaults.absolute),
+        ),
+    )
+
+
+def _page(status: int, text: str, link: str, link_text: str, *, refresh: bool = False) -> Response:
+    """A small page that says what happened and links on; never cached."""
+    target = html.escape(link, quote=True)
+    head = f'<meta http-equiv="refresh" content="0; url={target}">' if refresh else ""
+    body = (
+        f'<!doctype html><html><head><meta charset="utf-8">{head}<title>rpg-tracker</title>'
+        f'</head><body><p>{html.escape(text)}</p><p><a href="{target}">{html.escape(link_text)}</a>'
+        "</p></body></html>"
+    )
+    return HTMLResponse(body, status_code=status, headers=_NO_STORE)
+
+
+class OidcRoutes:
+    """The two steps of a browser's login: start it, and take the person back."""
+
+    def __init__(self, login: OidcLogin, store: SessionStore) -> None:
+        """Register the login service as an Authlib client.
+
+        Args:
+            login: The login's settings.
+            store: Where sessions are kept.
+        """
+        self.login = login
+        self.store = store
+        client_kwargs: dict[str, Any] = {"scope": SCOPE, "code_challenge_method": "S256"}
+        if login.transport is not None:
+            client_kwargs["transport"] = login.transport
+        oauth = OAuth()
+        self.provider: StarletteOAuth2App = oauth.register(
+            "provider",
+            client_id=login.client_id,
+            client_secret=login.client_secret,
+            server_metadata_url=login.issuer + "/.well-known/openid-configuration",
+            client_kwargs=client_kwargs,
+        )
+
+    def _start_again(self, status: int, text: str) -> Response:
+        """A failed login's page, with a link to start a new one."""
+        return _page(status, text, self.login.public_url + LOGIN_PATH, "Log in again")
+
+    async def start_login(self, request: Request) -> Response:
+        """Send the person to the login service, unless a login just completed.
+
+        Args:
+            request: The navigation that starts the login.
+
+        Returns:
+            A redirect to the login service; or, when a login completed in
+            this browser under a minute ago and the session cookie did not
+            come back, a page that says so instead of going round again.
+        """
+        completed = request.session.pop(_COMPLETED, None)
+        if isinstance(completed, float) and self.login.clock() - completed < LOOP_SECONDS:
+            return self._start_again(
+                HTTP_409_CONFLICT,
+                "You logged in, but this browser did not keep the notebook's login cookie.",
+            )
+        try:
+            return await self.provider.authorize_redirect(request, self.login.redirect_uri)
+        except httpx2.HTTPError:
+            return self._start_again(HTTP_502_BAD_GATEWAY, "The login service cannot be reached.")
+
+    async def finish_login(self, request: Request) -> Response:
+        """Check the login service's answer and begin a session.
+
+        Args:
+            request: The login service's redirect back, with its code and state.
+
+        Returns:
+            A page that moves on to the notebook with the session cookie set,
+            or a page that says what failed.
+        """
+        try:
+            identity = await self._identity(request)
+        except OAuthError as error:
+            return self._start_again(HTTP_400_BAD_REQUEST, f"Logging in failed: {error.error}.")
+        except JoseError:
+            return self._start_again(HTTP_400_BAD_REQUEST, "The login service's answer is invalid.")
+        except httpx2.HTTPError:
+            return self._start_again(HTTP_502_BAD_GATEWAY, "The login service cannot be reached.")
+        except _RefusedError as error:
+            return self._start_again(HTTP_400_BAD_REQUEST, str(error))
+        session_id = self.store.create(identity)
+        request.session[_COMPLETED] = self.login.clock()
+        # A page rather than a redirect: a navigation the notebook's own page
+        # starts is same-site, so the Strict cookie comes with it even when
+        # the login began with a link on another site.
+        response = _page(
+            200, "Logged in.", self.login.public_url + "/", "Open the notebook", refresh=True
+        )
+        set_session_cookie(response, session_id, self.login.timeouts)
+        return response
+
+    async def _identity(self, request: Request) -> Identity:
+        """Exchange the code, check the ID token and read who logged in."""
+        token = await self.provider.authorize_access_token(request)
+        claims = token.get("userinfo")
+        if not isinstance(claims, Mapping):
+            message = "The login service sent no ID token."
+            raise _RefusedError(message)
+        info = await self.provider.userinfo(token=token)
+        if info.get("sub") != claims["sub"]:
+            message = "The login service named two different people."
+            raise _RefusedError(message)
+        name = _name(info) or _name(claims)
+        if not name:
+            message = "The login service sent no name for you."
+            raise _RefusedError(message)
+        return Identity(issuer=str(claims["iss"]), subject=str(claims["sub"]), name=name)
+
+
+class _RefusedError(Exception):
+    """The login service's answer was valid, but is not one to log in with."""
+
+
+def _name(claims: Mapping[str, object]) -> str | None:
+    """The name shown: ``name``, else ``preferred_username``, when not blank."""
+    for key in ("name", "preferred_username"):
+        value = claims.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return None
+
+
+def add_oidc_login(app: FastAPI, login: OidcLogin) -> None:
+    """Put the notebook's own login in front of everything the application answers.
+
+    Call it after every other middleware is added, so that the login is the
+    outermost layer. A navigation without a session is sent to log in;
+    every other request without one is refused as under the proxy login.
+
+    Args:
+        app: The application.
+        login: The login's settings.
+    """
+    store = SessionStore(login.timeouts, clock=login.clock)
+    routes = OidcRoutes(login, store)
+    app.add_api_route(LOGIN_PATH, routes.start_login, methods=["GET"], include_in_schema=False)
+    app.add_api_route(CALLBACK_PATH, routes.finish_login, methods=["GET"], include_in_schema=False)
+    app.add_middleware(
+        RequireLogin,
+        open_paths=OPEN_PATHS | {LOGIN_PATH, CALLBACK_PATH},
+        login_url=login.public_url + LOGIN_PATH,
+    )
+    app.add_middleware(AuthenticationMiddleware, backend=SessionBackend(store))
+    # Its key is the process's own: a login in progress need not outlive a restart.
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=secrets.token_urlsafe(32),
+        session_cookie=LOGIN_COOKIE,
+        max_age=LOGIN_COOKIE_SECONDS,
+        path="/",
+        same_site="lax",
+        https_only=True,
+    )

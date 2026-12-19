@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 import httpx2
 import pytest
+from starlette.authentication import UnauthenticatedUser
 from starlette.middleware.authentication import AuthenticationMiddleware
 from starlette.requests import HTTPConnection
 
@@ -184,3 +185,56 @@ async def test_with_a_dev_login_every_request_is_the_fixed_name() -> None:
     async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as http:
         response = await http.get("/api/me")
     assert response.json() == {"name": "dev"}
+
+
+LOGIN_URL = "https://dnd.example.org/api/login"
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "headers", "status"),
+    [
+        ("GET", "/", [("sec-fetch-mode", "navigate")], 303),
+        ("GET", "/", [("accept", "text/html,application/xhtml+xml")], 303),
+        ("GET", "/", [("sec-fetch-mode", "no-cors"), ("accept", "text/html")], 401),
+        ("GET", "/_app/start.js", [("accept", "*/*")], 401),
+        ("POST", "/", [("sec-fetch-mode", "navigate")], 401),
+        ("GET", "/api/me", [("sec-fetch-mode", "navigate")], 401),
+    ],
+    ids=[
+        "navigation",
+        "navigation-without-fetch-metadata",
+        "asset-asking-for-html",
+        "script-without-fetch-metadata",
+        "form-post",
+        "navigation-to-the-api",
+    ],
+)
+async def test_with_a_login_url_only_a_page_navigation_is_sent_to_log_in(
+    method: str, path: str, headers: list[tuple[str, str]], status: int
+) -> None:
+    async def app(_scope: Scope, _receive: Receive, _send: Send) -> None:
+        raise AssertionError
+
+    guarded = RequireLogin(app, open_paths=frozenset(), login_url=LOGIN_URL)
+    scope: Scope = {
+        "type": "http",
+        "method": method,
+        "path": path,
+        "raw_path": path.encode(),
+        "root_path": "",
+        "query_string": b"",
+        "headers": [(name.encode(), value.encode()) for name, value in headers],
+        "user": UnauthenticatedUser(),
+    }
+    sent: list[Message] = []
+
+    async def receive() -> Message:
+        return {"type": "http.request"}
+
+    async def send(message: Message) -> None:
+        sent.append(message)
+
+    await guarded(scope, receive, send)
+    assert sent[0]["status"] == status
+    if status == 303:
+        assert (b"location", LOGIN_URL.encode()) in sent[0]["headers"]

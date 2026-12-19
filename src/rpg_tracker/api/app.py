@@ -10,11 +10,15 @@ from fastapi.routing import APIRoute
 from rpg_tracker import __version__
 from rpg_tracker.api.client_files import CLIENT_DIR_VARIABLE, FALLBACK_PAGE, ClientCacheControl
 from rpg_tracker.api.login import Login, add_login
+from rpg_tracker.api.oidc import OidcLogin, add_oidc_login
 from rpg_tracker.api.schemas import Health, Person, VersionInfo
 
 _NAME = "rpg-tracker"
 
-__all__ = ["CLIENT_DIR_VARIABLE", "create_app"]
+__all__ = ["CLIENT_DIR_VARIABLE", "AnyLogin", "create_app"]
+
+type AnyLogin = Login | OidcLogin
+"""How the server learns who is asking: the proxy, a fixed name, or its own login."""
 
 
 def _operation_id(route: APIRoute) -> str:
@@ -29,7 +33,7 @@ def _operation_id(route: APIRoute) -> str:
     return route.name
 
 
-def create_app(login: Login) -> FastAPI:
+def create_app(login: AnyLogin) -> FastAPI:
     """Build the application.
 
     The API description and its interactive page are served under /api as
@@ -39,11 +43,13 @@ def create_app(login: Login) -> FastAPI:
     ``ClientCacheControl`` says how long a browser may keep each answer.
     In front of everything, the login refuses every request that did not
     come from the proxy with a name, except the health answer; a
-    developer's ``DevLogin`` names every request instead.
+    developer's ``DevLogin`` names every request instead; and the
+    notebook's own ``OidcLogin`` refuses every request without a session,
+    sending a browser's navigation to log in.
 
     Args:
-        login: The proxy's address ranges and the name header, or a
-            developer's fixed name.
+        login: The proxy's address ranges and the name header, a
+            developer's fixed name, or the notebook's own login.
 
     Returns:
         A new application with every route registered.
@@ -71,7 +77,7 @@ def create_app(login: Login) -> FastAPI:
 
     @app.get("/api/me")
     async def read_current_person(request: Request) -> Person:
-        """Name the person asking, as the proxy named them."""
+        """Name the person asking, as the login named them."""
         return Person(name=request.user.display_name)
 
     @app.get("/api/version")
@@ -85,5 +91,8 @@ def create_app(login: Login) -> FastAPI:
         app.frontend("/", directory=client_dir, fallback=FALLBACK_PAGE, check_dir=True)
         app.add_middleware(ClientCacheControl)
 
-    add_login(app, login)
+    if isinstance(login, OidcLogin):
+        add_oidc_login(app, login)
+    else:
+        add_login(app, login)
     return app

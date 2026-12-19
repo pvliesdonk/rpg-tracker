@@ -1,6 +1,8 @@
 # Login
 
-The notebook has no login of its own. The owner's reverse proxy logs people in and passes the logged-in person's name on in a request header; the server believes that header only when the request arrived directly from the proxy, and refuses everything else but a bare health answer. Nothing about the person is stored: the name is the proxy's. Built for [#241](https://github.com/pvliesdonk/rpg-tracker/issues/241), milestone Running at home; the design it follows is `docs/superpowers/specs/2026-12-18-proxy-login-design.md`.
+The server learns who is asking in one of three ways, chosen by its settings when it starts (`rpg_tracker.api.serve.main`): the notebook's own login, when `RPG_TRACKER_OIDC_ISSUER` is set (The notebook's own login, below); else a developer's fixed name, when `RPG_TRACKER_DEV_USER` is set (Developer's run); else the proxy's name header, described first. The server does not start with the issuer beside a proxy range or a fixed name.
+
+Under the proxy login, the notebook has no login of its own. The owner's reverse proxy logs people in and passes the logged-in person's name on in a request header; the server believes that header only when the request arrived directly from the proxy, and refuses everything else but a bare health answer. Nothing about the person is stored: the name is the proxy's. Built for [#241](https://github.com/pvliesdonk/rpg-tracker/issues/241), milestone Running at home; the design it follows is `docs/superpowers/specs/2026-12-18-proxy-login-design.md`.
 
 ## Settings
 
@@ -33,7 +35,7 @@ The peer address is the connection's own because the server starts only through 
 
 ## Telling the client
 
-`GET /api/me` answers `{"name": "<name>"}`, the `display_name` the backend set: what the proxy passed, stripped. The page shows it as "Logged in as" the name, and says the person is not logged in when this answers 401 ([#243](https://github.com/pvliesdonk/rpg-tracker/issues/243); architecture, Client).
+`GET /api/me` answers `{"name": "<name>"}`, the `display_name` the backend set: what the proxy passed, stripped; the fixed name; or, under the notebook's own login, the name its session holds. The page shows it as "Logged in as" the name, and says the person is not logged in when this answers 401 ([#243](https://github.com/pvliesdonk/rpg-tracker/issues/243); architecture, Client).
 
 ## What is refused
 
@@ -50,13 +52,44 @@ The API description (`/api/openapi.json`) and `/api/docs` are refused like every
 
 The server's trust is only as good as the proxy's. With Traefik's ForwardAuth, the name header must be listed in `authResponseHeaders`: Traefik then removes any value of that header the client sent, and sets it only from the login service's answer ([reference](reference/traefik-forward-auth.md)). A header that is not listed passes through from the client. The README's "Behind Traefik and Authelia" shows the proxy's side with Authelia as the login service, which answers with the name in `Remote-User` ([reference](reference/authelia-forward-auth.md)); its access rule must come before any rule that lets the same address through, or the notebook answers everyone with its own 401.
 
-## Sessions (not yet in use)
+## The notebook's own login
 
-The notebook is getting a login of its own, with OpenID Connect and a session the server keeps, by decision [0005](../decisions/0005-own-login.md); the design is `docs/superpowers/specs/2026-12-19-own-login-design.md`, built for [#280](https://github.com/pvliesdonk/rpg-tracker/issues/280) in steps. The first step, `rpg_tracker.api.sessions`, keeps the sessions; nothing makes one yet, so the login above is unchanged.
+The server logs people in itself with OpenID Connect, against any login service that follows it, and keeps a session of its own: decision [0005](../decisions/0005-own-login.md), design `docs/superpowers/specs/2026-12-19-own-login-design.md`, built for [#280](https://github.com/pvliesdonk/rpg-tracker/issues/280) (`rpg_tracker.api.oidc`, `rpg_tracker.api.sessions`). Authelia is the login service documented and tried. The proxy login stays selectable beside it until [#283](https://github.com/pvliesdonk/rpg-tracker/issues/283).
+
+### Its settings
+
+Read by `rpg_tracker.api.oidc.load_oidc_login`:
+
+| Variable | Meaning |
+|---|---|
+| `RPG_TRACKER_OIDC_ISSUER` | Selects this login. The login service's issuer, an `https` address; its discovery document is read from `<issuer>/.well-known/openid-configuration` on first use |
+| `RPG_TRACKER_OIDC_CLIENT_ID` | Required. The client id registered with the login service |
+| `RPG_TRACKER_OIDC_CLIENT_SECRET` | Required. The client's secret: the notebook is a confidential client |
+| `RPG_TRACKER_PUBLIC_URL` | Required. The `https` address people open, path prefix included (`https://dnd.example.org/tracker`). The redirect address registered with the login service is this followed by `/api/login/callback`. It is a setting because the server runs with proxy headers off and sees `http` behind a TLS-ending proxy ([reference](reference/python-web-auth-libraries.md), Authlib's Starlette OAuth client) |
+| `RPG_TRACKER_SESSION_IDLE_HOURS` | Whole hours without a request after which a session ends. Default 168 (7 days) |
+| `RPG_TRACKER_SESSION_MAX_HOURS` | Whole hours after the login after which a session ends, used or not. Default 720 (30 days) |
+
+The server does not start, and names the setting, when a required one is missing, an address is not plain `https` (another scheme, no host, a query or a fragment), or a timeout is not a whole number of hours above 0. Trailing slashes are dropped. The defaults are long because a phone should meet the login service's page rarely; 30 days is NIST SP 800-63B's re-authentication bound at AAL1. They are revisited after first use.
+
+### Logging in
+
+- **`GET /api/login`** starts the code flow, through Authlib's Starlette client: PKCE with S256, a `state` and a `nonce`, scope `openid profile`, and redirects (302) to the login service's authorization address.
+- **`GET /api/login/callback`** takes the person back. It exchanges the code, authenticating with the client secret (HTTP basic) and sending the PKCE verifier, and Authlib checks the ID token: its signature against the service's published keys, its issuer, its audience, its expiry and its nonce. It then asks the userinfo address for the same person. On success it begins a session (Sessions, below) and answers 200 with a small page that moves on to `<public URL>/` (`<meta http-equiv="refresh">` and a link), not a redirect: a navigation the notebook's own page starts is same-site, so the `SameSite=Strict` session cookie comes with it even when the login began with a link on another site. Whether that holds in the browsers used is `[unverified]`, settled by [#284](https://github.com/pvliesdonk/rpg-tracker/issues/284).
+- **The login in progress** lives in Starlette's `SessionMiddleware`, where Authlib keeps the state, the verifier and the nonce: cookie `__Host-rpg-tracker-login`, `Secure`, `HttpOnly`, `SameSite=Lax` (it must come back on the return from the login service), `Path=/`, 10 minutes. It is signed with a key the process makes at start, so it holds nothing that outlives a restart and the operator keeps no second secret. The session itself is never kept there.
+- **The name shown** is the userinfo's `name`, else its `preferred_username`, else the same claims of the ID token; Authelia sends them at the userinfo address, not in the ID token ([reference](reference/authelia.md), Claims and the subject). The person is identified by the ID token's issuer and subject, never by the name.
+- **When it fails**, the callback answers a page that says what failed and links to `/api/login` to start again, with no retry of its own and no session: 400 for an error the login service sends back (such as `access_denied`, a refused consent), a `state` that matches no login in progress (`mismatching_state`), an ID token that fails a check, no ID token, a userinfo for another subject, or no name at all; 502 when the login service cannot be reached, at the start too.
+- **A loop is stopped.** The callback records when a login completed in the login in progress; a new `GET /api/login` less than a minute later answers 409, saying the browser did not keep the notebook's login cookie, instead of redirecting again. The next one goes ahead.
+- **The two routes** are open without a login, answer navigations only, and are left out of the API description: they are steps of a browser's login, not calls the client makes.
+
+### Without a session
+
+`RequireLogin` refuses as described above (What is refused), with one difference: a browser opening a page outside `/api` without a live session is sent to log in, `303` to `<public URL>/api/login`, with `Cache-Control: no-store`. A page opening is a `GET` with `Sec-Fetch-Mode: navigate`, or, from a browser that sends no Fetch Metadata, with an `Accept` naming `text/html`. Anything else, every request under `/api` included, is refused with 401 as before, so a script's or an asset's request never starts a login and the client tells an ended login by its 401 ([#282](https://github.com/pvliesdonk/rpg-tracker/issues/282)). The proxy login and the developer's run never redirect.
+
+## Sessions
 
 - **Temporary on purpose.** Sessions live in the server's memory only and end when it restarts. Nothing about a person is stored: the domain's data will decide that, not the login.
 - **A session** belongs to an `Identity`: the login service's issuer and subject, which identify the person, and the name shown. It is found by an id of 256 random bits (`secrets.token_urlsafe(32)`), a fresh one for every login, so an id chosen before a login is never the one after it.
-- **When it ends.** `SessionTimeouts` gives an idle timeout, counted from the session's last request, and an absolute one, counted from its login, used or not; by default 7 and 30 days. Looking a session up counts as a use of it. A session past either is gone: looking it up fails and drops it, and making a session drops every ended one. The clock is `time.monotonic`, a parameter for tests.
+- **When it ends.** `SessionTimeouts` gives an idle timeout, counted from the session's last request, and an absolute one, counted from its login, used or not; the two settings above give them. Looking a session up counts as a use of it. A session past either is gone: looking it up fails and drops it, and making a session drops every ended one. The clock is `time.monotonic`, a parameter for tests.
 - **The cookie.** `set_session_cookie` puts the id in `__Host-rpg-tracker-session`: `Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/` and no `Domain`, so it covers the whole host and only it, and `Max-Age` the absolute timeout, so that closing a home-screen app does not end the login ([reference](reference/browser-app-oauth-practice.md), Session cookies).
 - **Who is asking.** `SessionBackend`, a Starlette authentication backend, names the person whose live session the request's cookie holds, as a `LoggedInPerson` whose `display_name` is the name and whose `person` is the whole `Identity`; a request without the cookie, with an id the store does not know, or with an ended session stays anonymous.
 

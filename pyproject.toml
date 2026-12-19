@@ -11,7 +11,10 @@ license-files = ["LICENSE"]
 authors = [{ name = "Peter van Liesdonk" }]
 requires-python = ">=3.14"
 dependencies = [
+    "authlib>=1.9.12",
     "fastapi>=0.168.0",
+    "httpx2>=2.18.1",
+    "itsdangerous>=2.2.0",
     "pydantic>=2.14.4",
     "uvicorn>=0.56.0",
 ]
@@ -85,7 +88,6 @@ exclude_gitignore = true
 dev = [
     "anyio>=4.16.0",
     "diff-cover>=12.0.0",
-    "httpx2>=2.18.1",
     "lefthook>=2.3.2",
     "library-skills>=0.0.22",
     "markdown-it-py>=3,<5",
@@ -98,6 +100,7 @@ dev = [
     "reuse>=6.3.0",
     "ruff>=0.17.7",
     "starlette>=1.10.0",
+    "types-authlib>=1.9.12.20261218",
     "types-pyyaml>=6.0.12.20261206",
 ]
 

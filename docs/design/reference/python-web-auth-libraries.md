@@ -133,6 +133,10 @@ sources:
     title: PyPI JSON, starlette-oauth2-api
     resource: https://pypi.org/pypi/starlette-oauth2-api/json
     accessed: 2026-12-18
+  - id: pypi-types-authlib
+    title: PyPI JSON, types-Authlib
+    resource: https://pypi.org/pypi/types-Authlib/json
+    accessed: 2026-12-19
   - id: rfc6265
     title: RFC 6265, HTTP State Management Mechanism, §6.1 Limits
     resource: https://www.rfc-editor.org/rfc/rfc6265#section-6.1
@@ -167,8 +171,10 @@ behaviour, not this project's choice between them.
 - Does not cover: the identity provider's side (Authelia's client
   registration, token formats), CSRF protection for cookie sessions, refresh
   tokens, logout beyond a note, `python-jose`.
-- Depended on by: nothing yet; it informs the authentication decision of
-  issue #267. Related pages: [the ASGI root path](asgi-root-path.md),
+- Depended on by: `src/rpg_tracker/api/oidc.py` and
+  `src/rpg_tracker/api/sessions.py` (the notebook's own login, #280), and
+  `docs/design/login.md`; it informed the authentication decision of issue
+  #267. Related pages: [the ASGI root path](asgi-root-path.md),
   [uvicorn's proxy headers](uvicorn-proxy-headers.md),
   [Traefik's ForwardAuth](traefik-forward-auth.md),
   [Starlette's authentication middleware](starlette-authentication.md).
@@ -352,6 +358,34 @@ behaviour, not this project's choice between them.
 - Whether a given provider rejects the `http` redirect URI depends on its
   client registration. [unverified] Authelia's client-registration docs
   would settle it for Authelia.
+- The HTTP client Authlib makes for discovery, the key set, the token
+  endpoint and userinfo is built from `client_kwargs`; the httpx2 client
+  arguments among them, `transport` included, reach `httpx2.AsyncClient`, so
+  a caller can pass a transport of its own, such as an in-memory one.
+  [source: authlib-src] (`base_client/sync_app.py` `_get_session`,
+  `_get_oauth_client`; `httpx_client/utils.py` `HTTPX_CLIENT_KWARGS`)
+  [pins: tests/api/test_oidc_login.py::test_a_person_who_logs_in_is_recognised_by_name]
+- `authorize_access_token` raises `OAuthError` with the callback's `error`
+  and `error_description` when the redirect back carries `error`, before
+  any token request; a `state` with no stored flow data raises
+  `MismatchingStateError` (`error` is `mismatching_state`), and the stored
+  data is cleared either way. [source: authlib-src]
+  (`starlette_client/apps.py` `authorize_access_token`)
+  [pins: tests/api/test_oidc_login.py::test_a_state_that_matches_no_login_in_progress_logs_nobody_in]
+- A token response without `id_token` comes back with no `userinfo` key and
+  no error: the caller has to refuse it. [source: authlib-src]
+  [pins: tests/api/test_oidc_login.py::test_an_answer_without_an_id_token_logs_nobody_in]
+- A failed ID-token check raises a joserfc error (`joserfc.errors.JoseError`
+  and its subclasses, such as `InvalidClaimError` and `ExpiredTokenError`).
+  [source: authlib-src] [source: joserfc-src]
+  [pins: tests/api/test_oidc_login.py::test_a_wrong_id_token_logs_nobody_in]
+- `userinfo(token=...)` GETs the metadata's `userinfo_endpoint` with the
+  access token as a bearer and returns its JSON as a `UserInfo`; it does not
+  compare the answer's `sub` with the ID token's. [source: authlib-src]
+  (`base_client/async_openid.py` `userinfo`)
+- `types-Authlib` (typeshed, `1.9.12.20261218`) types the package for mypy;
+  Authlib itself ships no `py.typed`. [source: pypi-types-authlib]
+  [observed: `uv run mypy` on `src/rpg_tracker/api/oidc.py` without the stubs reported a missing-stubs error for `authlib.integrations.starlette_client`, 19 December 2026]
 - `logout_redirect` and `validate_logout_response` implement RP-initiated
   logout against `end_session_endpoint`. [source: authlib-src]
   [source: authlib-doc-starlette]
@@ -429,11 +463,15 @@ behaviour, not this project's choice between them.
 
 ## Where this project departs from the subject
 
-None yet. The server currently trusts identity headers from a
-forward-auth proxy ([traefik-forward-auth.md](traefik-forward-auth.md));
-`src/` imports none of the libraries above [observed: grep of `src/` for
-`authlib`, `import jwt`, `joserfc`, `SessionMiddleware`, `fastapi.security`
-and `itsdangerous` on 2026-12-18 found nothing].
+- The notebook keeps only the login in progress in `SessionMiddleware`
+  (its own cookie name, `https_only`, `SameSite=Lax`, 10 minutes, a
+  per-process key), and keeps the session after login in its own store
+  behind an id, because a signed cookie session cannot be ended from the
+  server (above).
+- It passes `redirect_uri` from a setting, not `request.url_for`, because it
+  runs with proxy headers off and would build an `http` address.
+- It compares the userinfo's `sub` with the ID token's itself (OpenID
+  Connect Core §5.3.2), and refuses a token response without an ID token.
 
 ## Not covered
 
