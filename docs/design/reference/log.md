@@ -9,8 +9,9 @@
   from the SQLite and PostgreSQL documentation, with two observations on
   SQLite 3.53.1; and [recording changes and sending them live](change-history-and-live-update-patterns.md),
   from Fowler, microservices.io, Replicache, Rails, Turbo, Electric and
-  django-simple-history. Every quote was re-found in the fetched page after
-  the first reading; Electric's 409 stays `[unverified]`.
+  django-simple-history. Every quote cited as a source was re-found in the
+  fetched page after the first reading; Electric's 409 and MDN's connection
+  numbers were not, and stay `[unverified]`.
 - With the proxy login removed (#283): repointed or dropped the pins of
   [Starlette's authentication middleware](starlette-authentication.md),
   [the ASGI root path](asgi-root-path.md) and

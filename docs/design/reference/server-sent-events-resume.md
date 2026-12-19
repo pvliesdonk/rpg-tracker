@@ -118,9 +118,10 @@ and is not repeated here.
   opening multiple pages from a site if each page has an EventSource to the
   same domain"; the spec names no number. [source: html-sse] (§9.2.7)
 - MDN gives the HTTP/1.1 limit as six per browser and domain, and says
-  HTTP/2 negotiates the number of streams (default 100). [source:
-  mdn-eventsource] A secondary source; the HTTP specifications would confirm
-  the HTTP/2 default.
+  HTTP/2 negotiates the number of streams (default 100). [unverified] Read
+  once on MDN by a research agent and not re-found in the fetched page; MDN
+  is a secondary source in any case, and the HTTP specifications would
+  confirm both numbers.
 
 ### FastAPI's event streams
 
@@ -145,9 +146,12 @@ and is not repeated here.
   `text/event-stream; charset=utf-8`. [observed: a 15-line app with
   `fastapi.testclient.TestClient` on 19 December 2026, Python 3.15.2; the
   script is in the working notes on issue #13]
-- Client disconnects are not described in the docs. In the installed source,
-  the generator runs in a task group that is cancelled when the response
-  ends. [source: fastapi-sse-src] (`fastapi/routing.py`)
+- Client disconnects are not described in the docs. In the installed
+  0.168.1 source, the generator runs in a producer task inside a task group
+  entered on the request's exit stack, and that task group is cancelled once
+  the streaming response completes, so the generator is cancelled rather than
+  sent `GeneratorExit`. [source: fastapi-sse-src] (`fastapi/routing.py`,
+  `_sse_producer_cm`)
 
 ## Where this project departs from the subject
 
