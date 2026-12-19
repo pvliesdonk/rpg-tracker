@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // Whether this page's login has ended, as its calls to the server found out,
-// and when to ask again. Kept apart from the API client, which stays free of
+// when to ask again, and the place the page keeps while it logs in again. Kept apart from the API client, which stays free of
 // Svelte and browser-only APIs. How each case looks to the page:
 // docs/design/login.md, "Telling the client".
 
@@ -29,4 +29,27 @@ export function onShownAgain(document: Document, check: () => void): () => void 
 	return () => {
 		document.removeEventListener('visibilitychange', listener);
 	};
+}
+
+/** Where the tab keeps the page's place while it is away logging in again. */
+const PLACE_KEY = 'rpg-tracker.place-before-login';
+
+/**
+ * Keep the page's place in the tab before it leaves to log in again: its
+ * `#/...` address only, so the server is never given an address to return
+ * to. Anything else forgets an older place.
+ */
+export function keepPlace(storage: Storage, hash: string): void {
+	if (hash.startsWith('#/')) storage.setItem(PLACE_KEY, hash);
+	else storage.removeItem(PLACE_KEY);
+}
+
+/**
+ * The place kept before the last login, given once and then forgotten.
+ * Only an address inside the client's router (`#/...`) is given back.
+ */
+export function takePlace(storage: Storage): string | undefined {
+	const place = storage.getItem(PLACE_KEY);
+	storage.removeItem(PLACE_KEY);
+	return place?.startsWith('#/') ? place : undefined;
 }

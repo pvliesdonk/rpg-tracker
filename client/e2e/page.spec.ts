@@ -95,3 +95,27 @@ test(
 		await expect(page.getByRole('alert')).toHaveCount(0);
 	}
 );
+
+test(
+	'after logging in again the page goes back to the place it kept',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.goto('/');
+		// Started, so that this load's own start cannot take the place first.
+		await expect(page.getByText(m.me_logged_in({ name: 'browser-test' }))).toBeVisible();
+		// What the "Log in again" link keeps before the page leaves; the only
+		// route there is, with a query to tell the place from the front page.
+		await page.evaluate(() => {
+			sessionStorage.setItem('rpg-tracker.place-before-login', '#/?kept=1');
+		});
+
+		await page.reload();
+
+		await expect(page).toHaveURL(/#\/\?kept=1$/);
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText(m.app_title());
+		// Forgotten once used; SvelteKit keeps entries of its own beside it.
+		expect(
+			await page.evaluate(() => sessionStorage.getItem('rpg-tracker.place-before-login'))
+		).toBeNull();
+	}
+);
