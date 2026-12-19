@@ -11,3 +11,4 @@ Each record has the same sections: status, context, the options that were consid
 | [0003](0003-single-server-process.md) | The notebook runs as one server process | Accepted |
 | [0004](0004-claude-commands-unisolated.md) | Claude's commands in CI run without the env scrub or the sandbox | Accepted |
 | [0005](0005-own-login.md) | The notebook logs people in itself, with OpenID Connect, and keeps its own session | Accepted |
+| [0006](0006-one-change-log.md) | Every write is recorded once, in a change log the live-update stream tails | Accepted |
