@@ -214,6 +214,30 @@ assert status == 401, f'/api/version without a login answered {status}'
 status, headers, _ = ask('/', **{'Accept': 'text/html', 'Sec-Fetch-Mode': 'navigate'})
 login = 'https://notebook.example.invalid/api/login'
 assert (status, headers['location']) == (303, login), f'/ answered {status}, not a 303 to {login}'
+
+
+# Behind the login, the page is the image's own build: asked of the
+# application in the image, in process, with a developer's fixed name.
+import asyncio
+import os
+
+import httpx2
+
+from rpg_tracker.api.app import create_app
+from rpg_tracker.api.login import DevLogin
+
+
+async def page():
+    transport = httpx2.ASGITransport(app=create_app(DevLogin(name='image-check')))
+    async with httpx2.AsyncClient(transport=transport, base_url='http://image-check') as http:
+        return await http.get('/', headers={'Sec-Fetch-Mode': 'navigate'})
+
+
+answer = asyncio.run(page())
+with open(os.path.join(os.environ['RPG_TRACKER_CLIENT_DIR'], 'index.html'), 'rb') as built:
+    assert (answer.status_code, answer.content) == (200, built.read()), (
+        f'/ behind the login answered {answer.status_code}, not the build\'s index.html'
+    )
 endef
 export IMAGE_CHECK
 
@@ -230,16 +254,20 @@ image-check: export RPG_TRACKER_OIDC_CLIENT_ID := image-check
 image-check: export RPG_TRACKER_OIDC_CLIENT_SECRET := image-check-not-a-secret
 image-check: export RPG_TRACKER_PUBLIC_URL := https://notebook.example.invalid
 image-check: export RPG_TRACKER_IMAGE = $(or $(IMAGE),rpg-tracker:local)
-image-check: ## Start the compose example on IMAGE (default: build it), check that it serves the API and sends a page opening to log in, and stop it (needs Docker)
+image-check: ## Start the compose example on IMAGE (default: build it), check that it serves the API, sends a page opening to log in, serves its build behind the login and refuses a fixed name, and stop it (needs Docker)
 	@# compose waits for the image's health check. The example publishes no
 	@# port, so the page is asked for from inside the container, as a
-	@# browser navigation: it must come back as the client's fallback page.
+	@# browser navigation: without a login it must be a 303 to log in, and
+	@# behind the login the build's index.html. Then the image, started with
+	@# a developer's fixed name, must refuse it: it listens beyond loopback.
 	@# --no-build and --pull never: the image checked is exactly the one named.
 	$(if $(IMAGE),,$(MAKE) image)
 	docker compose up --no-build --pull never --detach --wait
 	@status=0; \
 	docker compose exec -T notebook python -c "$$IMAGE_CHECK" || status=1; \
 	docker compose down; \
+	if docker run --rm --network none -e RPG_TRACKER_DEV_USER=image-check "$$RPG_TRACKER_IMAGE" 2>&1 \
+		| grep -q 'loopback'; then :; else echo 'the image did not refuse a fixed name' >&2; status=1; fi; \
 	exit $$status
 
 .PHONY: secrets

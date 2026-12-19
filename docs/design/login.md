@@ -115,7 +115,7 @@ The server does not start, and names the setting, when a required one is missing
 | Launch | Trusted range | Name |
 |---|---|---|
 | The image, through `compose.yaml` | `RPG_TRACKER_TRUSTED_PROXIES` from the operator's environment, or none under the notebook's own login (`RPG_TRACKER_OIDC_*`); the server does not start with neither or both | from the proxy, or the notebook's own session |
-| `make image-check` | none: the notebook's own login, with a stand-in login service under a reserved name that starting never reaches | none: it checks that a call without a login is refused and a page opening is sent to log in |
+| `make image-check` | none: the notebook's own login, with a stand-in login service under a reserved name that starting never reaches | none: it checks that a call without a login is refused and a page opening is sent to log in; then, in process inside the container, that the page behind a fixed name is the build's `index.html`; and that the image started with `RPG_TRACKER_DEV_USER` refuses to start |
 | `make serve-api` | none | `RPG_TRACKER_DEV_USER=dev` (`DEV_USER=...` picks another): every request, the client's dev server's included |
 | Browser tests | none | `RPG_TRACKER_DEV_USER=browser-test`, on loopback, for both servers, the one serving the client's build included |
 | In-process tests | none (`tests/support/login.py`), except the tests of the proxy login itself | `DevLogin(name="alice")` |

@@ -55,7 +55,7 @@ To build and check the image from a checkout instead:
 
 ```sh
 make image        # build rpg-tracker:local
-make image-check  # start the compose example on it, check it serves the page and the API, and stop it
+make image-check  # start the compose example on it, check its API, its login and its page, and stop it
 ```
 
 Run your own build with `RPG_TRACKER_IMAGE=rpg-tracker:local docker compose up --detach`, without `--pull always`, which would look for that tag in a registry. The published image pulls without a login: the package is public, like the repository.
