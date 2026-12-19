@@ -8,7 +8,7 @@ This is agent-authored synthesis, not a record of decisions. Every item is tagge
 - Milestones: GitHub milestones in `pvliesdonk/rpg-tracker`. A milestone is an epic. Each has an acceptance outcome and a refinement issue (label `refinement`); research issues carry the label `research` and an appetite.
 - GitHub holds all state. This file holds none.
 - `AGENTS.md` points at this file and says what GitHub and this file each hold; none of the argument is there.
-- Order between executable issues lives in GitHub's issue dependencies. At charting, [#13](https://github.com/pvliesdonk/rpg-tracker/issues/13) blocks the refinement issues of Capture at the table, Nothing is lost and Live between devices. Running at home's first deployment ([#246](https://github.com/pvliesdonk/rpg-tracker/issues/246)) blocked the refinement issues of Capture at the table and Live between devices until it closed. Since 18 December 2026, the refinement issue of A login of its own ([#275](https://github.com/pvliesdonk/rpg-tracker/issues/275)).
+- Order between executable issues lives in GitHub's issue dependencies. At charting, [#13](https://github.com/pvliesdonk/rpg-tracker/issues/13) blocks the refinement issues of Capture at the table, Nothing is lost and Live between devices. Running at home's first deployment ([#246](https://github.com/pvliesdonk/rpg-tracker/issues/246)) blocked the refinement issues of Capture at the table and Live between devices until it closed. From 18 December 2026 the refinement issue of A login of its own ([#275](https://github.com/pvliesdonk/rpg-tracker/issues/275)) blocked them until that milestone was refined on 19 December 2026. Within A login of its own, the login itself ([#280](https://github.com/pvliesdonk/rpg-tracker/issues/280)) blocks every other feature, and the removal of the proxy's login ([#283](https://github.com/pvliesdonk/rpg-tracker/issues/283)) waits on the features that complete the new one.
 
 ## Direction and constraints
 
@@ -83,7 +83,7 @@ Settled at a second refinement, 18 December 2026, after the first deployment at 
 - `stated` — The deployment example names Traefik with Authelia, at a domain's root and under a path prefix, with no automated proxy check ([#245](https://github.com/pvliesdonk/rpg-tracker/issues/245)). The owner's choice among three options the agent put to them.
 - `stated` — A developer's local run without a proxy ([#244](https://github.com/pvliesdonk/rpg-tracker/issues/244)) stays separate from a default name for an internal network, which is later work ([#265](https://github.com/pvliesdonk/rpg-tracker/issues/265)). Same session.
 - `stated` — The API's description and its interactive page stay served in a deployment, with the page's assets from the CDN ([#42](https://github.com/pvliesdonk/rpg-tracker/issues/42)): "Eventually people will want other ways of interacting with the API, and for that it is good practice to serve the openapi."
-- `stated` — Reading the description without a login waits for the API to get a login of its own, separate from the web login, "token authenticated or something" ([#266](https://github.com/pvliesdonk/rpg-tracker/issues/266)).
+- `stated` — Reading the description without a login waits for the API to get a login of its own, separate from the web login, "token authenticated or something" ([#266](https://github.com/pvliesdonk/rpg-tracker/issues/266)). Corrected on 19 December 2026: "separate" misread the owner; see A login of its own.
 
 Resolved since:
 
@@ -96,21 +96,37 @@ Closed, 18 December 2026:
 
 ### A login of its own
 
-[Milestone 13](https://github.com/pvliesdonk/rpg-tracker/milestone/13) · refinement issue [#275](https://github.com/pvliesdonk/rpg-tracker/issues/275)
+[Milestone 13](https://github.com/pvliesdonk/rpg-tracker/milestone/13) · refined on 19 December 2026 ([#275](https://github.com/pvliesdonk/rpg-tracker/issues/275))
 
-`stated` — The owner leans to the server logging people in itself by OpenID Connect against the owner's login service, keeping its own session, rather than trusting the proxy's name header (18 December 2026, on the options of [#267](https://github.com/pvliesdonk/rpg-tracker/issues/267)). "We can add a new milestone inbetween" (same day).
+`stated` — "What we wanted is a standards compliant best practices approach" (19 December 2026). The server logs people in itself with OAuth and OpenID Connect against the owner's login service and keeps its own session, option B of the [options paper](../superpowers/specs/2026-12-18-web-api-auth-options.md): "This design is: API does oauth", where the "Previous design is: API hijacks on a cookie set by a proprietary solution" (same day). On 18 December this was a lean; it is now decided, and the login's first feature records it as a decision record.
 
-`derived` — The notebook stops depending on the login service's cookie and lifetimes: its session is its own, so it decides when a login ends, can end a live-update stream with it, and is not logged out by the login service's short inactivity timer while someone only reads. Clients outside a browser get a login of their own on the same footing ([#266](https://github.com/pvliesdonk/rpg-tracker/issues/266), moved here).
+`stated` — "the code is supposed to work for other groups as well" (19 December 2026). `derived` — So the login is written against the standards, for any login service that follows them, with Authelia as the one documented and tried.
 
-**Acceptance.** Each member of the group logs in to the notebook itself, through the owner's login service, on their own phone and is recognised by name; a page whose login has ended says so instead of looking connected; and a program outside the browser reaches the API with a login of its own, separate from the web login.
+`derived` — The notebook stops depending on the login service's cookie and lifetimes: its session is its own, so it decides when a login ends, can end a live-update stream with it, and is not logged out by the login service's short inactivity timer while someone only reads.
+
+**Acceptance.** A member of the group logs in to the notebook itself, through the owner's login service, on their own phone and is recognised by name; and a page whose login has ended says so instead of looking connected.
+
+`stated` — The acceptance was changed by the owner on 19 December 2026, before any feature existed (History, below). At charting it asked for each member, and for a program outside the browser with "a login of its own, separate from the web login".
+
+Settled at refinement, 19 December 2026. Each is `stated` by the owner's agreement to a proposal the agent put to them, unless quoted:
+
+- What identifies a person is the login service's issuer and subject, never a username. `evidenced` — Authelia keeps the subject in its own database, and it changes if that is lost unexported (reference `authelia.md`, "Claims and the subject"). The name shown is the `name` claim, falling back to `preferred_username`. This milestone stores nothing about a person; the first stored record of one is designed with the domain data in Capture at the table.
+- Sessions live only in the server's memory, documented as temporary, and no database arrives here: "I want the actual (domain) data to lead it's design, not a security feature", and going ahead is fine "only if it is really clear that we are building a temporary solution that does not fix anything for the domain". A restart therefore logs everyone out until [#279](https://github.com/pvliesdonk/rpg-tracker/issues/279), which has no milestone and waits for the domain database.
+- An ended or missing login is a 401 from the API and never a redirect; the page then says the login has ended and offers to log in again; only a failed connection is shown as the server being unreachable ([#282](https://github.com/pvliesdonk/rpg-tracker/issues/282)).
+- Forged cross-site requests are refused from this milestone on, so Capture at the table's first write inherits the defence; logging out ends the notebook's session only ([#281](https://github.com/pvliesdonk/rpg-tracker/issues/281)).
+- Every session has an idle and an absolute timeout, both operator settings. The cookie starts at the strictest same-site setting and covers the whole host ([#280](https://github.com/pvliesdonk/rpg-tracker/issues/280)).
+- The proxy's login is removed once the new one works on the owner's deployment ([#283](https://github.com/pvliesdonk/rpg-tracker/issues/283)); the deployment switches in one step, with no period on both.
+- The API's description and its interactive page open without a login ([#266](https://github.com/pvliesdonk/rpg-tracker/issues/266)).
+- A program outside the browser authenticates later with a token from the login service, by the same standards; which grant and when "is fine, we *know* that can be handled in the future from following standards" ([#278](https://github.com/pvliesdonk/rpg-tracker/issues/278), no milestone).
+- The milestone closes on one member's phone, and the owner's own counts ([#284](https://github.com/pvliesdonk/rpg-tracker/issues/284)).
+
+`derived` — The login ([#280](https://github.com/pvliesdonk/rpg-tracker/issues/280)) comes first because it can be brought into use on the owner's deployment on its own, and the two on-device unknowns below can then be tried while the features that depend on their answers are still unbuilt.
 
 Unknowns:
 
-- `derived` — What identifies a person in the stored data. The options paper proposes a login record of its own keyed on the login service's issuer and subject, with authorship on roster members, in place of the spec's "login username"; the subject lives in the login service's database and changes if that is lost unexported. Resolved by: refining this milestone, which blocks the refinement of Capture at the table.
-- `derived` — The client's contract for an ended login (a 401 or a blocked redirect means the login ended; a network error means the server is unreachable), and the defence against forged cross-site writes (a required header on writes, the browser's fetch-site header checked when present, no cross-origin access). Resolved by: refining this milestone; Capture at the table and Live between devices build on both.
-- Whether a login completed in a phone's in-app browser carries back to the app on the home screen. The login still passes through the login service's page on another host. Resolved by: the first feature of this milestone, on an iPhone and an Android phone, opened from the home screen after a login has ended.
-- Whether a cookie set only by the notebook, with the strictest same-site setting, survives the return from the login service's page on a sibling host. Resolved by: the first feature of this milestone, tried on the owner's deployment.
-- Whether the login service's lifetimes (session and refresh) suit an evening at the table. Resolved by: first use; not knowing changes nothing before then.
+- Whether a cookie set only by the notebook, with the strictest same-site setting, survives the return from the login service's page on a sibling host. Resolved by: [#280](https://github.com/pvliesdonk/rpg-tracker/issues/280) in use on the owner's deployment, recorded on [#284](https://github.com/pvliesdonk/rpg-tracker/issues/284); `stated` — if it does not, the cookie falls back to `Lax` with the reason recorded.
+- Whether a login completed in a phone's in-app browser carries back to the app on the home screen. Resolved by: [#284](https://github.com/pvliesdonk/rpg-tracker/issues/284), for the kind of phone used; for the other kind nothing planned resolves it, and not knowing does not block closing.
+- Whether the session's lifetimes suit an evening at the table. Resolved by: first use; the defaults are chosen in [#280](https://github.com/pvliesdonk/rpg-tracker/issues/280), and not knowing changes nothing before then.
 
 ### Capture at the table
 
@@ -126,7 +142,7 @@ Unknowns:
 - Whether capture really is as fast as paper. Resolved by: the group using it at the table once this milestone, Running at home and Nothing is lost are real.
 - How much of the `@` mention belongs here (typing a new name must not interrupt capture) and how much in Finding it again. Resolved by: refining this milestone.
 - Whether the session-start question the spec describes is what the note-taker wants. Resolved by: first real use.
-- How a login (A login of its own) becomes a roster member with a display name. Running at home stores nothing, so the first note that "carries who wrote it" is where this lands. Resolved by: refining this milestone, once A login of its own has settled what identifies a person.
+- How a login (A login of its own) becomes a roster member with a display name. `stated` — A login of its own settled that a person is identified by the login service's issuer and subject, and stores nothing about them (19 December 2026); so the first note that "carries who wrote it" is where the first stored record of a person lands, designed with the domain data. Resolved by: refining this milestone.
 
 ### Nothing is lost
 
@@ -154,7 +170,7 @@ Unknowns:
 Unknowns:
 
 - What the proxy does to a long-lived connection. Resolved by: this milestone's first stream, measured through the owner's Traefik.
-- What an ended login looks like from the client, and how a stream learns of it. `evidenced` — Answered in principle by [#267](https://github.com/pvliesdonk/rpg-tracker/issues/267) (reference `browser-login-failure-modes.md`: prefer server-sent events, since a refused WebSocket cannot be told from a lost network); settled for this notebook by A login of its own, whose refinement blocks this milestone's.
+- What an ended login looks like from the client, and how a stream learns of it. `evidenced` — Answered in principle by [#267](https://github.com/pvliesdonk/rpg-tracker/issues/267) (reference `browser-login-failure-modes.md`: prefer server-sent events, since a refused WebSocket cannot be told from a lost network); settled for this notebook by A login of its own on 19 December 2026: an ended login is a 401 and never a redirect, and the server holds the session, so it can end a stream with it ([#282](https://github.com/pvliesdonk/rpg-tracker/issues/282)). How the stream itself learns of it is this milestone's to refine.
 - How a device catches up after a gap. Resolved by: [#13](https://github.com/pvliesdonk/rpg-tracker/issues/13), which blocks this milestone's refinement, then by refining it.
 - Live updates held in the server's memory mean one server process. Recorded as a decision in the foundation ([0003](../decisions/0003-single-server-process.md)); not knowing more changes nothing now.
 
@@ -285,3 +301,4 @@ Unknowns:
 - 18 December 2026: Running at home refined into features. The owner settled two of its unknowns: the name is the proxy's and nothing is stored, and CI publishes the image. The roster question moved to Capture at the table. The first deployment (#246) now blocks the refinement of Capture at the table and Live between devices, as the argument for order already said.
 - 18 December 2026: research issue #267 answered how the web client should authenticate its API calls; the owner leans to the server's own OpenID Connect login. A login of its own was added between Running at home and Capture at the table, with #266 moved into it; its refinement issue (#275) blocks the refinement of Capture at the table and Live between devices. The spec's default `header` login, its goal of sitting behind forward-auth, and its reason for OIDC (home-screen redirects, which the research does not support) give way to it once that milestone is built.
 - 18 December 2026: Running at home closed on the owner's phone (#246). Its open questions on the home-screen login and long-lived connections moved to A login of its own and Live between devices.
+- 19 December 2026: A login of its own refined into features (#275). The owner decided option B, the server's own login by OAuth and OpenID Connect, and changed the acceptance in two ways before any feature existed. "Each member" became "a member": "My group is not interested until ready, and the code is supposed to work for other groups as well anyway". The clause on a program outside the browser left the milestone: its wording, "separate from the web login", misread the owner ("That was because the API did not get any public access (or unprotected), not because it needed to be different"), and such a program can follow the same standards later (#278). The agent's proposal to bring the database in for sessions was rejected: the domain data leads its design, so sessions stay in memory for now (#279).
