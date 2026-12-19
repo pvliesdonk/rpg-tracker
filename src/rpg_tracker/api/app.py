@@ -51,12 +51,12 @@ def create_app(login: AnyLogin) -> FastAPI:
     In front of everything, the login refuses every request that did not
     come from the proxy with a name, except the health answer and the API
     description and its page; a developer's ``DevLogin`` names every
-    request instead; and the
-    notebook's own ``OidcLogin`` refuses every request without a session,
-    sending a browser's navigation to log in. Inside the login,
-    ``RefuseForgedRequests`` refuses a request that may change something
-    unless the notebook's page sent it. ``/api/logout`` ends the session
-    under the notebook's own login, and answers 404 under any other.
+    request instead; and the notebook's own ``OidcLogin`` refuses every
+    request without a session, sending a browser's navigation to log in.
+    Inside the login, ``RefuseForgedRequests`` refuses a request that may
+    change something unless the notebook's page sent it. ``/api/logout``
+    ends the session under the notebook's own login, and answers 404 under
+    any other.
 
     Args:
         login: The proxy's address ranges and the name header, a

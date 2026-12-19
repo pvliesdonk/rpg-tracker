@@ -41,7 +41,10 @@ DEV_USER_VARIABLE: Final = "RPG_TRACKER_DEV_USER"
 """Names the one person every request is from, for a developer's run without a proxy."""
 
 API_DESCRIPTION_PATH: Final = "/api/openapi.json"
+"""Where FastAPI serves the API's description, which the client is generated from."""
+
 API_DOCS_PATH: Final = "/api/docs"
+"""Where FastAPI serves the API's interactive page."""
 
 OPEN_PATHS: Final = frozenset({"/api/health", API_DESCRIPTION_PATH, API_DOCS_PATH})
 """The only paths answered without a login: the bare health answer, and the

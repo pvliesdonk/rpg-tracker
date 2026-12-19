@@ -6,7 +6,7 @@ Where this page describes the notebook as it is meant to run, it quotes the prod
 
 ## What users can and cannot expect
 
-**Today.** Nothing is released and there is nothing to use. The server stores nothing. It answers only requests that come from the address ranges you configure as your reverse proxy's and carry the logged-in person's name in a header; anyone else gets a bare health answer and nothing more ([Login](login.md)). That is only as safe as your proxy: it must log people in and must not pass on a name header a client wrote itself. Instead, you can let the notebook log people in itself, through your OpenID Connect login service, with a session it keeps in memory and ends after the timeouts you set; a restart logs everyone out ([Login](login.md), The notebook's own login).
+**Today.** Nothing is released and there is nothing to use. The server stores nothing. It answers only requests that come from the address ranges you configure as your reverse proxy's and carry the logged-in person's name in a header; anyone else gets a bare health answer and the API's description and its page, which list routes and no campaign data, and nothing more ([Login](login.md), T1). That is only as safe as your proxy: it must log people in and must not pass on a name header a client wrote itself. Instead, you can let the notebook log people in itself, through your OpenID Connect login service, with a session it keeps in memory and ends after the timeouts you set; a restart logs everyone out ([Login](login.md), The notebook's own login).
 
 **Intended, once the group uses it** (product spec, sections 3, 6, 7, 10 and 11):
 
