@@ -22,7 +22,9 @@ from rpg_tracker.api.client_files import (
     cache_control,
 )
 from rpg_tracker.api.forgery import REQUEST_HEADER
-from tests.support.login import AS_LOCAL_PROXY, LOGGED_IN
+from rpg_tracker.api.oidc import OidcLogin
+from tests.fakes.oidc_provider import CLIENT_ID, CLIENT_SECRET, ISSUER
+from tests.support.login import AS_DEVELOPER
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -36,6 +38,7 @@ NAVIGATION = {"accept": "text/html,application/xhtml+xml,*/*;q=0.8"}
 SCRIPT = {"accept": "*/*"}
 
 PAGE = "<!doctype html><title>page</title>"
+PUBLIC_URL = "https://notebook.example.org"
 CHUNK = "export {};"
 SCRIPT_TYPE = "text/javascript; charset=utf-8"
 PAGE_TYPE = "text/html; charset=utf-8"
@@ -161,10 +164,8 @@ def build(tmp_path: Path) -> Path:
 async def served(build: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[httpx2.AsyncClient]:
     """A client of the application configured to serve ``build``."""
     monkeypatch.setenv(CLIENT_DIR_VARIABLE, str(build))
-    transport = httpx2.ASGITransport(app=create_app(AS_LOCAL_PROXY))
-    async with httpx2.AsyncClient(
-        transport=transport, base_url="http://testserver", headers=LOGGED_IN
-    ) as http:
+    transport = httpx2.ASGITransport(app=create_app(AS_DEVELOPER))
+    async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as http:
         yield http
 
 
@@ -238,7 +239,7 @@ def test_a_missing_build_stops_the_server_from_starting(
 ) -> None:
     monkeypatch.setenv(CLIENT_DIR_VARIABLE, str(tmp_path / "absent"))
     with pytest.raises(RuntimeError, match="does not exist"):
-        create_app(AS_LOCAL_PROXY)
+        create_app(AS_DEVELOPER)
 
 
 @pytest.mark.medium
@@ -247,18 +248,22 @@ def test_a_build_without_its_fallback_page_stops_the_server_from_starting(
 ) -> None:
     monkeypatch.setenv(CLIENT_DIR_VARIABLE, str(tmp_path))
     with pytest.raises(RuntimeError, match=FALLBACK_PAGE):
-        create_app(AS_LOCAL_PROXY)
+        create_app(AS_DEVELOPER)
 
 
 @pytest.mark.medium
 @pytest.mark.anyio
-async def test_the_page_is_refused_without_a_login(
+async def test_the_page_is_not_served_without_a_login(
     build: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv(CLIENT_DIR_VARIABLE, str(build))
-    transport = httpx2.ASGITransport(app=create_app(AS_LOCAL_PROXY))
-    async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as http:
+    # The notebook's own login; the login service is never reached.
+    login = OidcLogin(
+        issuer=ISSUER, client_id=CLIENT_ID, client_secret=CLIENT_SECRET, public_url=PUBLIC_URL
+    )
+    transport = httpx2.ASGITransport(app=create_app(login))
+    async with httpx2.AsyncClient(transport=transport, base_url=PUBLIC_URL) as http:
         response = await http.get("/", headers=NAVIGATION)
-    assert response.status_code == 401
-    assert response.headers["content-type"].startswith("text/plain")
+    assert response.status_code == 303
+    assert response.headers["location"] == PUBLIC_URL + "/api/login"
     assert PAGE not in response.text

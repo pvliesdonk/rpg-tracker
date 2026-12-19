@@ -20,7 +20,7 @@ The server does not start, and says which setting is wrong, when `RPG_TRACKER_TR
 
 With `RPG_TRACKER_DEV_USER` set to a name that is not blank (`rpg_tracker.api.login.load_dev_login`), the server needs no proxy and no proxy range: `FixedNameBackend` names every request as that person, from any peer and whatever headers it carries, so `GET /api/me` answers that name and nothing is refused. Built for [#244](https://github.com/pvliesdonk/rpg-tracker/issues/244).
 
-It cannot be switched on in a deployment by accident: the server does not start when the name is set together with `RPG_TRACKER_CLIENT_DIR`, which the image always sets, or with `RPG_TRACKER_TRUSTED_PROXIES`, and says which. Nor does it start on an address beyond this machine: with the name set, `--host` must be `localhost` or a loopback IP address (`rpg_tracker.api.serve.check_listening_address`), since anyone who reached the server would be that person. A blank or unset name leaves the proxy login in force.
+It cannot be switched on in a deployment by accident: the server does not start when the name is set together with `RPG_TRACKER_TRUSTED_PROXIES`, and says so; nor on an address beyond this machine, so never in the image, which listens on `0.0.0.0`: with the name set, `--host` must be `localhost` or a loopback IP address (`rpg_tracker.api.serve.check_listening_address`), since anyone who reached the server would be that person. It may serve the client's build (`RPG_TRACKER_CLIENT_DIR`), on loopback: the browser tests serve the build that way, as the image does (owner, #283). A blank or unset name leaves the proxy login in force.
 
 ## Who is asking
 
@@ -115,7 +115,7 @@ The server does not start, and names the setting, when a required one is missing
 | Launch | Trusted range | Name |
 |---|---|---|
 | The image, through `compose.yaml` | `RPG_TRACKER_TRUSTED_PROXIES` from the operator's environment, or none under the notebook's own login (`RPG_TRACKER_OIDC_*`); the server does not start with neither or both | from the proxy, or the notebook's own session |
-| `make image-check` | `127.0.0.1/32`: it asks from inside the container | `Remote-User: image-check` |
+| `make image-check` | none: the notebook's own login, with a stand-in login service under a reserved name that starting never reaches | none: it checks that a call without a login is refused and a page opening is sent to log in |
 | `make serve-api` | none | `RPG_TRACKER_DEV_USER=dev` (`DEV_USER=...` picks another): every request, the client's dev server's included |
-| Browser tests | `127.0.0.1/32`, where Vite's preview passes `/api` on from | `Remote-User: browser-test`, added by Playwright |
-| In-process tests | `127.0.0.1/32` (`tests/support/login.py`) | `Remote-User: alice` |
+| Browser tests | none | `RPG_TRACKER_DEV_USER=browser-test`, on loopback, for both servers, the one serving the client's build included |
+| In-process tests | none (`tests/support/login.py`), except the tests of the proxy login itself | `DevLogin(name="alice")` |

@@ -181,24 +181,56 @@ SECRETS_RANGE ?= $(shell git rev-parse --verify -q origin/main >/dev/null && ech
 GITLEAKS_IMAGE := ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
 
 .PHONY: image image-check
-# What image-check runs inside the container: the API answers, and a
-# navigation to / gets the page.
-export IMAGE_CHECK := import urllib.request as r; \
-login = {"Remote-User": "image-check"}; \
-print(r.urlopen(r.Request("http://127.0.0.1:8000/api/version", headers=login)).read().decode()); \
-page = r.urlopen(r.Request("http://127.0.0.1:8000/", headers={"Accept": "text/html", **login})).read(); \
-assert b"<html" in page, "No page at /"
+# What image-check runs inside the container, under the notebook's own login
+# with a stand-in login service it never reaches: the API's description
+# answers, a call without a login is refused, and a navigation to / is sent
+# to log in. That the client's build is there shows in the start itself:
+# the server does not start without it.
+define IMAGE_CHECK
+import json
+import urllib.error
+import urllib.request
+
+
+class Stay(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *_args):
+        return None
+
+
+def ask(path, **headers):
+    request = urllib.request.Request('http://127.0.0.1:8000' + path, headers=headers)
+    try:
+        with urllib.request.build_opener(Stay).open(request) as answer:
+            return answer.status, answer.headers, answer.read()
+    except urllib.error.HTTPError as error:
+        return error.code, error.headers, error.read()
+
+
+status, _, body = ask('/api/openapi.json')
+assert status == 200, f'/api/openapi.json answered {status}'
+print(json.loads(body)['info'])
+status, _, _ = ask('/api/version')
+assert status == 401, f'/api/version without a login answered {status}'
+status, headers, _ = ask('/', **{'Accept': 'text/html', 'Sec-Fetch-Mode': 'navigate'})
+login = 'https://notebook.example.invalid/api/login'
+assert (status, headers['location']) == (303, login), f'/ answered {status}, not a 303 to {login}'
+endef
+export IMAGE_CHECK
 
 image: ## Build the image that serves the API and the client's build (needs Docker; not published)
 	docker build -t rpg-tracker:local .
 # The image image-check runs: empty builds rpg-tracker:local first; a tag
 # (CI passes the one it built) is checked as it is, never built or pulled.
 IMAGE ?=
-# The check asks from inside the container, so the check is the proxy there;
-# every compose command in the recipe reads the variable.
-image-check: export RPG_TRACKER_TRUSTED_PROXIES := 127.0.0.1/32
+# The notebook's own login, with a stand-in login service under a reserved
+# name (RFC 2606): starting does not reach it. Every compose command in the
+# recipe reads the variables.
+image-check: export RPG_TRACKER_OIDC_ISSUER := https://login.example.invalid
+image-check: export RPG_TRACKER_OIDC_CLIENT_ID := image-check
+image-check: export RPG_TRACKER_OIDC_CLIENT_SECRET := image-check-not-a-secret
+image-check: export RPG_TRACKER_PUBLIC_URL := https://notebook.example.invalid
 image-check: export RPG_TRACKER_IMAGE = $(or $(IMAGE),rpg-tracker:local)
-image-check: ## Start the compose example on IMAGE (default: build it), check that it serves the page and the API, and stop it (needs Docker)
+image-check: ## Start the compose example on IMAGE (default: build it), check that it serves the API and sends a page opening to log in, and stop it (needs Docker)
 	@# compose waits for the image's health check. The example publishes no
 	@# port, so the page is asked for from inside the container, as a
 	@# browser navigation: it must come back as the client's fallback page.

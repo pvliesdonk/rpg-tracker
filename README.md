@@ -78,7 +78,7 @@ Sessions live in the server's memory: restarting the container, as an update doe
 
 With either login, `RPG_TRACKER_ROOT_PATH` names the path prefix your proxy strips, such as `/tracker`, when the notebook is not at the root of its host; it starts with `/` and does not end with one. The page works without it; the API's documentation page (`/api/docs`) and the server list in its description (`/api/openapi.json`), which other programs use to find the API, need it.
 
-Every page and API call then needs a login; only `/api/health`, the API's description (`/api/openapi.json`) and its page (`/api/docs`) answer without one. The description lists routes and shapes, no campaign data. The image refuses the developer's fixed name (`RPG_TRACKER_DEV_USER`, used by `make serve-api`): the server does not start with it beside the client's build, which the image always serves, nor on an address other than loopback. To check on this machine alone that the image starts, publish the port to loopback only:
+Every page and API call then needs a login; only `/api/health`, the API's description (`/api/openapi.json`) and its page (`/api/docs`) answer without one. The description lists routes and shapes, no campaign data. The image refuses the developer's fixed name (`RPG_TRACKER_DEV_USER`, used by `make serve-api`): the server does not start with it on an address other than loopback, and the image listens on `0.0.0.0`. To check on this machine alone that the image starts, publish the port to loopback only:
 
 ```sh
 docker run --rm -e RPG_TRACKER_TRUSTED_PROXIES=127.0.0.1/32 -p 127.0.0.1:8000:8000 ghcr.io/pvliesdonk/rpg-tracker:edge

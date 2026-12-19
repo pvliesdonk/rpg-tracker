@@ -8,13 +8,13 @@ import pytest
 
 from rpg_tracker.api.app import create_app
 from scripts.export_openapi import main, render
-from tests.support.login import AS_LOCAL_PROXY
+from tests.support.login import AS_DEVELOPER
 
 pytestmark = pytest.mark.small
 
 
 def test_render_is_the_description_the_application_serves() -> None:
-    assert json.loads(render()) == create_app(AS_LOCAL_PROXY).openapi()
+    assert json.loads(render()) == create_app(AS_DEVELOPER).openapi()
 
 
 def test_render_is_indented_and_ends_with_a_newline() -> None:

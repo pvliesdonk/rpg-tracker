@@ -46,14 +46,16 @@ def test_without_a_dev_name_the_proxy_login_applies(value: str | None) -> None:
     assert load_dev_login(environ) is None
 
 
-@pytest.mark.parametrize(
-    "other",
-    ["RPG_TRACKER_CLIENT_DIR", "RPG_TRACKER_TRUSTED_PROXIES"],
-    ids=["serves-the-client-build-as-the-image-does", "also-names-a-proxy"],
-)
-def test_a_dev_name_beside_a_deployment_setting_stops_the_start(other: str) -> None:
-    # The image always serves the client's build, so it can never start
-    # with a fixed name; with a proxy range too, which login applies is unclear.
-    environ = {"RPG_TRACKER_DEV_USER": "dev", other: "x"}
-    with pytest.raises(LoginSettingsError, match=f"RPG_TRACKER_DEV_USER.*{other}"):
+def test_a_dev_name_beside_a_proxy_range_stops_the_start() -> None:
+    # Which login applies would be unclear.
+    environ = {"RPG_TRACKER_DEV_USER": "dev", "RPG_TRACKER_TRUSTED_PROXIES": "10.0.0.0/8"}
+    with pytest.raises(LoginSettingsError, match=r"DEV_USER.*TRUSTED_PROXIES"):
         load_dev_login(environ)
+
+
+def test_a_dev_name_may_serve_the_client_build() -> None:
+    # The browser tests serve the build as the image does, on loopback; the
+    # image itself listens beyond loopback, which still refuses the name
+    # (rpg_tracker.api.serve.check_listening_address).
+    environ = {"RPG_TRACKER_DEV_USER": "dev", "RPG_TRACKER_CLIENT_DIR": "client/build"}
+    assert load_dev_login(environ) == DevLogin(name="dev")
