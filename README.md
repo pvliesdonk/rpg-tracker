@@ -110,9 +110,9 @@ identity_providers:
         require_pkce: true
         pkce_challenge_method: S256
         authorization_policy: one_factor
-        # Asks for consent once a week rather than at every login.
+        # Remembers consent for a week (pre_configured_consent_duration's
+        # default) rather than asking at every login.
         consent_mode: pre-configured
-        pre_configured_consent_duration: 1w
 ```
 
 Authelia matches the redirect address exactly, letter case included. The notebook identifies people by Authelia's issuer and subject, a random identifier Authelia keeps in its database: if that database is lost, everyone is a new person to the notebook, unless its identifiers were exported (`authelia storage user identifiers export`).
