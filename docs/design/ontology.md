@@ -29,7 +29,7 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 **Campaign**: one game the group plays over many sessions.
 
 - Belongs to: the notebook.
-- Holds: lists, sessions, a roster, marks, one journal of its own and its own history. Each belongs to exactly one campaign, and nothing in one campaign points into another: campaigns share users and nothing else.
+- Holds: lists, sessions, a roster, marks, coin kinds, one purse, one journal of its own and its own history. Each belongs to exactly one campaign, and nothing in one campaign points into another: campaigns share users and nothing else.
 - The same one: it stays itself through a rename.
 
 **List**: a named group of entities, as the group sorts them (Quests, Places). A campaign's lists are the group's own; the code knows no particular list.
@@ -68,8 +68,9 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 **Entry**: what a journal says for one session: freeform text on what happened to the journal's entity, or was learned about it, in that session. In the campaign's own journal it is about the session as a whole.
 
 - Belongs to: one journal and one session. A journal has at most one entry for a session.
+- Holds: zero or more pictures.
 - The session is part of what an entry is. Text for another session goes in that session's entry; moving text there is copying it, never giving the entry another session.
-- An entry with no text does not exist. Emptying an entry removes it from the journal, and writing there again continues it.
+- An entry with no text and no picture does not exist. Emptying an entry removes it from the journal, and writing there again continues it.
 - Several users may write one entry; it has no single author.
 - An entry may be corrected later, for a spelling mistake or a mistake of fact. A later development in the story goes in a later session's entry. That is the group's convention: the notebook allows any edit to any entry and keeps every earlier version.
 - The same one: the same journal and the same session.
@@ -77,9 +78,33 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 
 **Mention**: a place in a text that points at an entity. It points at the entity itself and not at its title, so it follows a rename.
 
-- Sits in: an entry, or an entity's summary.
+- Sits in: an entry, an entity's summary, or a transaction's text.
 - Points at: an entity, and nothing else.
 - Avoid: link, reference, tag.
+
+**Picture**: an image in an entry.
+
+- Belongs to: one entry, in an order among that entry's pictures. No picture belongs straight to an entity: a portrait or a handout sits in the entry for the session in which the group got it, and a changed appearance in a later one.
+- Avoid: image, photo, attachment.
+
+## The purse
+
+**Purse**: the party's shared coins.
+
+- Belongs to: one campaign, which has exactly one. It is not an entity and belongs to no list.
+- Holds: transactions. Its totals are worked out from them, and no coin kind may go below nothing.
+- Avoid: coin purse.
+
+**Coin kind**: a kind of coin a campaign counts, such as gp or sp. A campaign's coin kinds are its own.
+
+- Belongs to: one campaign.
+- Avoid: denomination, currency.
+
+**Transaction**: one movement of coins into or out of the purse, in any of the campaign's coin kinds at once, so changing 1 gp into 10 sp is one transaction.
+
+- Belongs to: one purse and one session; the session can be corrected.
+- Has a short text of its own, which may hold mentions.
+- Avoid: purse change, and change, which is a concept of the history (below).
 
 ## The group
 
@@ -135,7 +160,7 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 
 ## States
 
-**Done**: said of an entity in a list that has a checkbox. Done names the session in which it was done, which can be corrected; reopening the entity clears it.
+**Done**: said of an entity in a list that has a checkbox. Done names the session in which it was done, which can be corrected; reopening the entity clears it. Who did it, or who took a piece of loot, is written in the entry, with a mention where that is an entity.
 
 **Deleted**: said of an entity that is hidden and can be brought back. Nothing a user does in the notebook removes information for good.
 
@@ -144,6 +169,8 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 ## Views
 
 **Timeline**: what the screen shows for one entity: its journal's entries in session order, with lines worked out from the history ("Done", "Moved") between them. A timeline is a view and holds nothing; the notebook never stores a line it generates as an entry.
+
+Search and export add no concept: both are worked out from the concepts above.
 
 ## Words no longer used
 
@@ -163,13 +190,16 @@ Pages written before a term was decided use older words: the product spec, the r
 | a roster member's character name | character |
 | presence | the mark Present |
 | change set, change log | change, history |
+| purse change | transaction |
+| coin purse | purse |
+| currency denominations | coin kinds |
+| a picture on a note | a picture in an entry |
 
 ## Open
 
-Research issue #310 has not settled these, so no term here answers them:
+Research issue #310 has not settled this, so no term here answers it:
 
-- what happens when two users change one entry at the same moment, which the owner left for later;
-- the words for the coin purse, pictures, export and search.
+- what happens when two users change one entry at the same moment, which the owner left for later.
 
 ## Choosing or changing a term
 
