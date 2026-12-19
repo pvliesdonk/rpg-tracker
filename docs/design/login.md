@@ -50,6 +50,16 @@ The API description (`/api/openapi.json`) and `/api/docs` are refused like every
 
 The server's trust is only as good as the proxy's. With Traefik's ForwardAuth, the name header must be listed in `authResponseHeaders`: Traefik then removes any value of that header the client sent, and sets it only from the login service's answer ([reference](reference/traefik-forward-auth.md)). A header that is not listed passes through from the client. The README's "Behind Traefik and Authelia" shows the proxy's side with Authelia as the login service, which answers with the name in `Remote-User` ([reference](reference/authelia-forward-auth.md)); its access rule must come before any rule that lets the same address through, or the notebook answers everyone with its own 401.
 
+## Sessions (not yet in use)
+
+The notebook is getting a login of its own, with OpenID Connect and a session the server keeps, by decision [0005](../decisions/0005-own-login.md); the design is `docs/superpowers/specs/2026-12-19-own-login-design.md`, built for [#280](https://github.com/pvliesdonk/rpg-tracker/issues/280) in steps. The first step, `rpg_tracker.api.sessions`, keeps the sessions; nothing makes one yet, so the login above is unchanged.
+
+- **Temporary on purpose.** Sessions live in the server's memory only and end when it restarts. Nothing about a person is stored: the domain's data will decide that, not the login.
+- **A session** belongs to an `Identity`: the login service's issuer and subject, which identify the person, and the name shown. It is found by an id of 256 random bits (`secrets.token_urlsafe(32)`), a fresh one for every login, so an id chosen before a login is never the one after it.
+- **When it ends.** `SessionTimeouts` gives an idle timeout, counted from the session's last request, and an absolute one, counted from its login, used or not; by default 7 and 30 days. Looking a session up counts as a use of it. A session past either is gone: looking it up fails and drops it, and making a session drops every ended one. The clock is `time.monotonic`, a parameter for tests.
+- **The cookie.** `set_session_cookie` puts the id in `__Host-rpg-tracker-session`: `Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/` and no `Domain`, so it covers the whole host and only it, and `Max-Age` the absolute timeout, so that closing a home-screen app does not end the login ([reference](reference/browser-app-oauth-practice.md), Session cookies).
+- **Who is asking.** `SessionBackend`, a Starlette authentication backend, names the person whose live session the request's cookie holds, as a `LoggedInPerson` whose `display_name` is the name and whose `person` is the whole `Identity`; a request without the cookie, with an id the store does not know, or with an ended session stays anonymous.
+
 ## Where it runs
 
 | Launch | Trusted range | Name |
