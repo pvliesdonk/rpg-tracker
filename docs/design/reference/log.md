@@ -2,6 +2,17 @@
 
 ## 2026-12-19
 
+- For research issue #310 (what is the notebook's domain model?): added
+  [keeping every earlier version of a row](keeping-earlier-versions.md),
+  from Snodgrass's book, the 1998 consensus glossary, Kulkarni and Michels
+  on SQL:2011, Fowler, Darwen's slides, and the documentation of SQLite,
+  PostgreSQL 19, SQL Server, MariaDB, Envers, django-reversion, PaperTrail,
+  SQLAlchemy-Continuum and Datomic, with one observation of Python's
+  `sqlite3` on two versions. Every quote was re-found in the fetched page
+  after the first reading. Ten claims stay `[unverified]`, among them what
+  the book by Date, Darwen and Lorentzos says (only the slides were read),
+  what the SQL standard says on ALTER TABLE, and whether Envers revision
+  numbers follow commit order.
 - For research issue #13 (are change history and the live-update stream one
   mechanism or two?): added [resuming a server-sent event stream](server-sent-events-resume.md),
   from HTML §9.2 and FastAPI 0.168.1's docs and source, with one
