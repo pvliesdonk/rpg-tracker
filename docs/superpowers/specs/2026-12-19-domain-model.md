@@ -1,6 +1,6 @@
 # The notebook's domain model (#310)
 
-Status: agent-authored, 19 December 2026, from the owner's answers in the session that researched it. The owner agreed to each numbered question there and confirmed the whole ("Yes to all"). The wording is the agent's, and a line that is the agent's own lean says so. Issue: [#310](https://github.com/pvliesdonk/rpg-tracker/issues/310), milestone Capture at the table.
+Status: agent-authored, 19 December 2026, from the owner's answers in the session that researched it. The agent put numbered questions to the owner; some were withdrawn or replaced after the owner objected, and the owner agreed to the ones that stand and confirmed the whole ("Yes to all"). The wording is the agent's, and a line that is the agent's own lean says so. Issue: [#310](https://github.com/pvliesdonk/rpg-tracker/issues/310), milestone Capture at the table.
 
 This page answers #310 together with three others, and repeats none of them:
 
@@ -45,6 +45,8 @@ A fact this page does not mention, such as a list's colour or a picture's sizes,
 | Change | its history, the user who made it, the moment and its place in the order |
 | Version | the thing, the change that made it, and what the thing was once that change had touched it |
 | History | nothing of its own; a campaign has one, and so has the notebook |
+
+The rows above say what a thing is at one moment. A version is that same state after one change, for every change that touched the thing, so the present state of a thing is its latest version and is no second fact. Whether storage keeps the present state apart from the versions is a layout matter (section 7).
 
 The rules that hold between these are in the ontology. Storage must hold four of them itself (section 7).
 
