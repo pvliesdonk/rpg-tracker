@@ -21,6 +21,7 @@ from urllib.parse import urlsplit
 
 import httpx2
 from authlib.integrations.starlette_client import OAuth, OAuthError
+from authlib.oauth2 import OAuth2Error
 from joserfc.errors import JoseError
 from starlette.middleware.authentication import AuthenticationMiddleware
 from starlette.middleware.sessions import SessionMiddleware
@@ -91,7 +92,8 @@ class OidcLogin:
     """The notebook's own login: which login service, as which client, at which address.
 
     Attributes:
-        issuer: The login service's issuer URL, without a trailing slash.
+        issuer: The login service's issuer URL, exactly as the ID token
+            carries it in ``iss``.
         client_id: The client id registered with it.
         client_secret: The client's secret.
         public_url: The address people open, path prefix included, without
@@ -117,9 +119,11 @@ class OidcLogin:
         return self.public_url + CALLBACK_PATH
 
 
-def _https_url(environ: Mapping[str, str], variable: str) -> str:
-    """Read a required https address, without a trailing slash."""
-    value = environ.get(variable, "").strip().rstrip("/")
+def _https_url(environ: Mapping[str, str], variable: str, *, keep_slash: bool = False) -> str:
+    """Read a required https address, without a trailing slash unless told to keep it."""
+    value = environ.get(variable, "").strip()
+    if not keep_slash:
+        value = value.rstrip("/")
     if not value:
         message = f"{variable} is not set; the notebook's own login needs it"
         raise LoginSettingsError(message)
@@ -176,7 +180,7 @@ def load_oidc_login(environ: Mapping[str, str]) -> OidcLogin | None:
             raise LoginSettingsError(message)
     defaults = SessionTimeouts()
     return OidcLogin(
-        issuer=_https_url(environ, ISSUER_VARIABLE),
+        issuer=_https_url(environ, ISSUER_VARIABLE, keep_slash=True),
         client_id=_required(environ, CLIENT_ID_VARIABLE),
         client_secret=_required(environ, CLIENT_SECRET_VARIABLE),
         public_url=_https_url(environ, PUBLIC_URL_VARIABLE),
@@ -219,7 +223,8 @@ class OidcRoutes:
             "provider",
             client_id=login.client_id,
             client_secret=login.client_secret,
-            server_metadata_url=login.issuer + "/.well-known/openid-configuration",
+            # OpenID Connect Discovery §4: drop a trailing slash before the path.
+            server_metadata_url=login.issuer.rstrip("/") + "/.well-known/openid-configuration",
             client_kwargs=client_kwargs,
         )
 
@@ -238,7 +243,10 @@ class OidcRoutes:
             this browser under a minute ago and the session cookie did not
             come back, a page that says so instead of going round again.
         """
-        completed = request.session.pop(_COMPLETED, None)
+        completed = request.session.get(_COMPLETED)
+        # One login in progress per browser: an abandoned one would otherwise
+        # stay in the cookie for an hour, and a few would pass 4 KB.
+        request.session.clear()
         if isinstance(completed, float) and self.login.clock() - completed < LOOP_SECONDS:
             return self._start_again(
                 HTTP_409_CONFLICT,
@@ -247,7 +255,9 @@ class OidcRoutes:
         try:
             return await self.provider.authorize_redirect(request, self.login.redirect_uri)
         except httpx2.HTTPError:
-            return self._start_again(HTTP_502_BAD_GATEWAY, "The login service cannot be reached.")
+            return self._start_again(HTTP_502_BAD_GATEWAY, UNREACHABLE)
+        except _UNREADABLE:
+            return self._start_again(HTTP_502_BAD_GATEWAY, UNREADABLE)
 
     async def finish_login(self, request: Request) -> Response:
         """Check the login service's answer and begin a session.
@@ -261,14 +271,16 @@ class OidcRoutes:
         """
         try:
             identity = await self._identity(request)
-        except OAuthError as error:
-            return self._start_again(HTTP_400_BAD_REQUEST, f"Logging in failed: {error.error}.")
+        except (OAuthError, OAuth2Error) as error:
+            return self._start_again(HTTP_400_BAD_REQUEST, _failure(error.error))
         except JoseError:
             return self._start_again(HTTP_400_BAD_REQUEST, "The login service's answer is invalid.")
         except httpx2.HTTPError:
-            return self._start_again(HTTP_502_BAD_GATEWAY, "The login service cannot be reached.")
+            return self._start_again(HTTP_502_BAD_GATEWAY, UNREACHABLE)
         except _RefusedError as error:
             return self._start_again(HTTP_400_BAD_REQUEST, str(error))
+        except _UNREADABLE:
+            return self._start_again(HTTP_502_BAD_GATEWAY, UNREADABLE)
         session_id = self.store.create(identity)
         request.session[_COMPLETED] = self.login.clock()
         # A page rather than a redirect: a navigation the notebook's own page
@@ -282,7 +294,14 @@ class OidcRoutes:
 
     async def _identity(self, request: Request) -> Identity:
         """Exchange the code, check the ID token and read who logged in."""
-        token = await self.provider.authorize_access_token(request)
+        # Replacing Authlib's default, which takes the issuer from the
+        # discovery document and leaves the audience to the azp rule
+        # (docs/design/reference/python-web-auth-libraries.md).
+        claims_options = {
+            "iss": {"essential": True, "values": [self.login.issuer]},
+            "aud": {"essential": True, "values": [self.login.client_id]},
+        }
+        token = await self.provider.authorize_access_token(request, claims_options=claims_options)
         claims = token.get("userinfo")
         if not isinstance(claims, Mapping):
             message = "The login service sent no ID token."
@@ -300,6 +319,46 @@ class OidcRoutes:
 
 class _RefusedError(Exception):
     """The login service's answer was valid, but is not one to log in with."""
+
+
+_UNREADABLE: Final = (ValueError, KeyError, RuntimeError)
+"""What Authlib raises when the login service answers something it cannot read:
+a body that is not JSON, or a discovery document without an address it needs."""
+
+UNREACHABLE: Final = "The login service cannot be reached."
+UNREADABLE: Final = "The login service answered something the notebook cannot read."
+
+KNOWN_ERRORS: Final = frozenset(
+    {
+        # RFC 6749 §4.1.2.1 and §5.2
+        "access_denied",
+        "invalid_client",
+        "invalid_grant",
+        "invalid_request",
+        "invalid_scope",
+        "server_error",
+        "temporarily_unavailable",
+        "unauthorized_client",
+        "unsupported_grant_type",
+        "unsupported_response_type",
+        # OpenID Connect Core §3.1.2.6
+        "account_selection_required",
+        "consent_required",
+        "interaction_required",
+        "login_required",
+        # Authlib's own
+        "mismatching_state",
+        "missing_code",
+    }
+)
+"""Error codes a failed login's page names; any other text from the query is not shown."""
+
+
+def _failure(code: object) -> str:
+    """What a failed login's page says: the error code when it is a known one."""
+    if isinstance(code, str) and code in KNOWN_ERRORS:
+        return f"Logging in failed: {code}."
+    return "Logging in failed."
 
 
 def _name(claims: Mapping[str, object]) -> str | None:

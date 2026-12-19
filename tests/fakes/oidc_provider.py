@@ -48,6 +48,9 @@ class FakeOidcProvider:
         id_token_claims: Claims put over the ID token's own, to make it wrong.
         send_id_token: Whether the token answer has an ID token at all.
         reachable: Whether any endpoint answers, or the connection fails.
+        discovery: Entries put over the discovery document's own; ``None``
+            as a value leaves the entry out.
+        readable: Whether the discovery document is JSON, or an HTML page.
     """
 
     def __init__(self, subject: str = "a1b2-c3d4", name: str | None = "Alice") -> None:
@@ -63,6 +66,8 @@ class FakeOidcProvider:
         self.id_token_claims: dict[str, Any] = {}
         self.send_id_token = True
         self.reachable = True
+        self.discovery: dict[str, Any] = {}
+        self.readable = True
         self._codes: dict[str, dict[str, str]] = {}
         self._access_tokens: set[str] = set()
         self.transport = httpx2.MockTransport(self._handle)
@@ -98,17 +103,20 @@ class FakeOidcProvider:
         return routes[request.url.path](request)
 
     def _discovery(self, _request: httpx2.Request) -> httpx2.Response:
+        if not self.readable:
+            return httpx2.Response(200, text="<html>A login page</html>")
+        document = {
+            "issuer": ISSUER,
+            "authorization_endpoint": f"{ISSUER}/api/oidc/authorization",
+            "token_endpoint": f"{ISSUER}/api/oidc/token",
+            "userinfo_endpoint": f"{ISSUER}/api/oidc/userinfo",
+            "jwks_uri": f"{ISSUER}/jwks.json",
+            "id_token_signing_alg_values_supported": ["RS256"],
+            "code_challenge_methods_supported": ["S256"],
+        }
+        document.update(self.discovery)
         return httpx2.Response(
-            200,
-            json={
-                "issuer": ISSUER,
-                "authorization_endpoint": f"{ISSUER}/api/oidc/authorization",
-                "token_endpoint": f"{ISSUER}/api/oidc/token",
-                "userinfo_endpoint": f"{ISSUER}/api/oidc/userinfo",
-                "jwks_uri": f"{ISSUER}/jwks.json",
-                "id_token_signing_alg_values_supported": ["RS256"],
-                "code_challenge_methods_supported": ["S256"],
-            },
+            200, json={key: value for key, value in document.items() if value is not None}
         )
 
     def _jwks(self, _request: httpx2.Request) -> httpx2.Response:

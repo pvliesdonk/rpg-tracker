@@ -135,6 +135,9 @@ async def test_the_login_in_progress_has_its_own_lax_short_lived_cookie(browser:
     assert cookie.startswith(LOGIN_COOKIE + "=")
     assert "samesite=lax" in cookie.lower()
     assert "secure" in cookie.lower()
+    assert "httponly" in cookie.lower()
+    assert "path=/;" in cookie.lower()
+    assert "domain" not in cookie.lower()
     assert "Max-Age=600" in cookie
 
 
@@ -183,10 +186,11 @@ async def test_the_name_falls_back_to_the_id_token_when_userinfo_has_none(
     [
         ({"iss": "https://elsewhere.example.org"}, "issuer"),
         ({"aud": "another-client"}, "audience"),
+        ({"aud": "another-client", "azp": CLIENT_ID}, "audience with our client as azp"),
         ({"nonce": "not-the-nonce"}, "nonce"),
         ({"exp": 1}, "expired"),
     ],
-    ids=["issuer", "audience", "nonce", "expired"],
+    ids=["issuer", "audience", "audience-with-azp", "nonce", "expired"],
 )
 async def test_a_wrong_id_token_logs_nobody_in(
     browser: Browser, provider: FakeOidcProvider, claims: dict[str, object], reason: str
@@ -349,3 +353,113 @@ async def test_the_redirect_uri_keeps_the_path_prefix(
 
     query = dict(parse_qsl(urlsplit(start.headers["location"]).query))
     assert query["redirect_uri"] == PUBLIC_URL + "/tracker" + CALLBACK_PATH
+
+
+async def test_an_id_token_from_the_issuer_discovery_names_instead_of_the_configured_one_is_refused(
+    browser: Browser, provider: FakeOidcProvider
+) -> None:
+    # The issuer is pinned to the setting, not taken from the discovery document.
+    provider.discovery = {"issuer": "https://elsewhere.example.org"}
+    provider.id_token_claims = {"iss": "https://elsewhere.example.org"}
+
+    answer = await browser.log_in()
+
+    assert answer.status_code == 400
+    assert SESSION_COOKIE not in browser.http.cookies
+
+
+async def test_a_callback_used_twice_logs_in_only_once(browser: Browser) -> None:
+    start = await browser.start()
+    query = dict(parse_qsl(urlsplit(start.headers["location"]).query))
+    back = {"code": browser.provider.authorize(query), "state": query["state"]}
+    await browser.http.get(CALLBACK_PATH, params=back)
+    del browser.http.cookies[SESSION_COOKIE]
+
+    again = await browser.http.get(CALLBACK_PATH, params=back)
+
+    assert again.status_code == 400
+    assert "mismatching_state" in again.text
+
+
+async def test_a_callback_in_a_browser_that_started_no_login_is_refused(
+    browser: Browser, provider: FakeOidcProvider
+) -> None:
+    # Login CSRF: someone else's code and state, sent to this browser.
+    start = await browser.start()
+    query = dict(parse_qsl(urlsplit(start.headers["location"]).query))
+    back = {"code": provider.authorize(query), "state": query["state"]}
+    browser.http.cookies.clear()
+
+    answer = await browser.http.get(CALLBACK_PATH, params=back)
+
+    assert answer.status_code == 400
+    assert SESSION_COOKIE not in browser.http.cookies
+
+
+async def test_a_callback_without_a_code_is_refused(browser: Browser) -> None:
+    start = await browser.start()
+    state = dict(parse_qsl(urlsplit(start.headers["location"]).query))["state"]
+
+    answer = await browser.http.get(CALLBACK_PATH, params={"state": state})
+
+    assert answer.status_code == 400
+    assert "missing_code" in answer.text
+
+
+async def test_a_code_the_provider_refuses_logs_nobody_in(browser: Browser) -> None:
+    answer = await browser.come_back(await browser.start(), code="not-a-code")
+
+    assert answer.status_code == 400
+    assert "invalid_grant" in answer.text
+
+
+async def test_an_unknown_error_text_is_not_shown(browser: Browser) -> None:
+    answer = await browser.http.get(
+        CALLBACK_PATH, params={"error": "Call 555-0100 to restore your account"}
+    )
+
+    assert answer.status_code == 400
+    assert "555" not in answer.text
+    assert "Logging in failed." in answer.text
+
+
+async def test_a_discovery_document_that_is_not_json_says_so(
+    browser: Browser, provider: FakeOidcProvider
+) -> None:
+    provider.readable = False
+
+    answer = await browser.start()
+
+    assert answer.status_code == 502
+    assert "cannot read" in answer.text
+
+
+async def test_a_provider_without_a_userinfo_address_says_so(
+    browser: Browser, provider: FakeOidcProvider
+) -> None:
+    provider.discovery = {"userinfo_endpoint": None}
+
+    answer = await browser.log_in()
+
+    assert answer.status_code == 502
+    assert "cannot read" in answer.text
+
+
+async def test_abandoned_logins_do_not_pile_up_in_the_cookie(browser: Browser) -> None:
+    first = await browser.start()
+    for _ in range(9):
+        last = await browser.start()
+
+    assert len(last.headers["set-cookie"]) == pytest.approx(
+        len(first.headers["set-cookie"]), abs=40
+    )
+
+
+async def test_only_the_latest_login_in_progress_can_finish(browser: Browser) -> None:
+    earlier = await browser.start()
+    await browser.start()
+
+    answer = await browser.come_back(earlier)
+
+    assert answer.status_code == 400
+    assert "mismatching_state" in answer.text

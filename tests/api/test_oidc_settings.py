@@ -20,9 +20,11 @@ COMPLETE = {
 }
 
 
-def test_a_complete_login_is_read_without_trailing_slashes() -> None:
+def test_a_complete_login_is_read_with_the_issuer_as_given() -> None:
+    # The issuer must equal the ID token's iss to the character, so only the
+    # public address loses its trailing slash.
     assert load_oidc_login(COMPLETE) == OidcLogin(
-        issuer="https://login.example.org",
+        issuer="https://login.example.org/",
         client_id="rpg-tracker",
         client_secret="s3cret",  # noqa: S106 -- a test's made-up secret
         public_url="https://dnd.example.org/tracker",

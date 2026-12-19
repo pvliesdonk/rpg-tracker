@@ -316,9 +316,14 @@ behaviour, not this project's choice between them.
   `nonce` under `_state_<name>_<state>` in `request.session`, so it needs
   `SessionMiddleware`; its FastAPI page adds it "to save temporary code &
   state in session". [source: authlib-src] [source: authlib-doc-starlette]
-- The stored data also holds the authorization `url`, and starting a new
-  flow deletes the client's older `_state_<name>_*` entries.
-  [source: authlib-src]
+- The stored data also holds the authorization `url`. Starting a new flow
+  does not remove older `_state_<name>_*` entries: `set_state_data` only
+  adds one, with an expiry an hour on, and expired entries are removed only
+  when a callback clears its own state (`clear_state_data`). So each
+  abandoned start adds an entry to the session cookie. [source: authlib-src]
+  (`base_client/framework_integration.py`) An earlier version of this page
+  said a new flow deleted the older entries; that was wrong.
+  [pins: tests/api/test_oidc_login.py::test_abandoned_logins_do_not_pile_up_in_the_cookie]
 - The stored flow data therefore travels in the signed, client-readable
   session cookie. An `OAuth(cache=...)` keeps the data server-side and only
   a marker in the session. [source: authlib-src] [source: st-sessions]
@@ -341,6 +346,15 @@ behaviour, not this project's choice between them.
 - It does not compare `aud` with the client id directly: when `aud` is not
   the client id alone, it requires an `azp` equal to the client id.
   [source: authlib-src]
+- So, with the default options, an ID token whose `aud` names another
+  client but whose `azp` is this client's id passes; and when the discovery
+  document has no `issuer`, no issuer check runs at all. An `aud` option
+  with `values` makes joserfc require one of them in `aud` (a string, or
+  any member of a list). [source: authlib-src] (`base_client/async_openid.py`
+  `parse_id_token`) [source: joserfc-src] (`_rfc7519/claims.py`
+  `check_value`, `validate_aud`)
+  [pins: tests/api/test_oidc_login.py::test_a_wrong_id_token_logs_nobody_in]
+  [pins: tests/api/test_oidc_login.py::test_an_id_token_from_the_issuer_discovery_names_instead_of_the_configured_one_is_refused]
 - Authlib does not build `redirect_uri` itself: the caller passes it to
   `authorize_redirect`, and the docs' Starlette and FastAPI examples pass
   `request.url_for("<route name>")`. [source: authlib-src]
@@ -472,6 +486,12 @@ behaviour, not this project's choice between them.
   runs with proxy headers off and would build an `http` address.
 - It compares the userinfo's `sub` with the ID token's itself (OpenID
   Connect Core §5.3.2), and refuses a token response without an ID token.
+- It passes its own `claims_options`: the issuer it is configured with and
+  its client id as a required audience (OpenID Connect Core §3.1.3.7),
+  instead of Authlib's default, which takes the issuer from the discovery
+  document and checks the audience only through `azp`.
+- It empties the session before each new flow, so only one flow's data is
+  ever in the cookie.
 
 ## Not covered
 
