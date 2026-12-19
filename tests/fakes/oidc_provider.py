@@ -51,6 +51,7 @@ class FakeOidcProvider:
         discovery: Entries put over the discovery document's own; ``None``
             as a value leaves the entry out.
         readable: Whether the discovery document is JSON, or an HTML page.
+        requests: The path of every request the notebook sent, in order.
     """
 
     def __init__(self, subject: str = "a1b2-c3d4", name: str | None = "Alice") -> None:
@@ -68,6 +69,7 @@ class FakeOidcProvider:
         self.reachable = True
         self.discovery: dict[str, Any] = {}
         self.readable = True
+        self.requests: list[str] = []
         self._codes: dict[str, dict[str, str]] = {}
         self._access_tokens: set[str] = set()
         self.transport = httpx2.MockTransport(self._handle)
@@ -91,6 +93,7 @@ class FakeOidcProvider:
 
     def _handle(self, request: httpx2.Request) -> httpx2.Response:
         """Answer one request to the provider."""
+        self.requests.append(request.url.path)
         if not self.reachable:
             message = "the provider is down"
             raise httpx2.ConnectError(message, request=request)

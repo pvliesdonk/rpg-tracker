@@ -59,7 +59,7 @@ A page on another site can make a logged-in browser send a request to the notebo
 - the refusal is 403 with `Cache-Control: no-store`: `{"detail": "Not sent by the notebook's page"}` under `/api`, the same words as plain text elsewhere;
 - a WebSocket and lifespan events pass; a request without a login is refused by the login first, with its 401.
 
-The page's API client sends `X-Requested-With: rpg-tracker` on every call (openapi-fetch's `headers`, [reference](reference/openapi-typescript-client.md)). A page on another origin cannot add that header without the server's consent under CORS, and the server sends no CORS headers; a browser without Fetch Metadata is held by the header alone. This is RFC 10017 §6.1.3.3.2's custom header, with OWASP's Fetch Metadata rule as a second check ([reference](reference/browser-app-oauth-practice.md), CSRF defences); Starlette and FastAPI ship no such defence of their own ([reference](reference/starlette-authentication.md)). Nothing changes data yet; logging out (#286) is the first request it guards.
+The page's API client sends `X-Requested-With: rpg-tracker` on every call (openapi-fetch's `headers`, [reference](reference/openapi-typescript-client.md)). A page on another origin cannot add that header without the server's consent under CORS, and the server sends no CORS headers; a browser without Fetch Metadata is held by the header alone. This is RFC 10017 §6.1.3.3.2's custom header, with OWASP's Fetch Metadata rule as a second check ([reference](reference/browser-app-oauth-practice.md), CSRF defences); Starlette and FastAPI ship no such defence of their own ([reference](reference/starlette-authentication.md)). Logging out (Logging out, below) is the first request it guards.
 
 ## What the proxy must do
 
@@ -97,6 +97,10 @@ The server does not start, and names the setting, when a required one is missing
 ### Without a session
 
 `RequireLogin` refuses as described above (What is refused), with one difference: a browser opening a page outside `/api` without a live session is sent to log in, `303` to `<public URL>/api/login`, with `Cache-Control: no-store`. A page opening is a `GET` with `Sec-Fetch-Mode: navigate`, or, from a browser that sends no Fetch Metadata, with an `Accept` naming `text/html`. Anything else, every request under `/api` included, is refused with 401 as before, so a script's or an asset's request never starts a login and the client tells an ended login by its 401 ([#282](https://github.com/pvliesdonk/rpg-tracker/issues/282)). The proxy login and the developer's run never redirect.
+
+### Logging out
+
+`POST /api/logout` logs the person out ([#286](https://github.com/pvliesdonk/rpg-tracker/issues/286)). Under the notebook's own login it ends the session in the store at once (`SessionStore.end`), empties the login in progress, so that logging in again at once is not taken for a loop (Logging in, above), and answers 204 with `Cache-Control: no-store` and the session cookie cleared (`clear_session_cookie`, with the attributes the `__Host-` cookie was set with). The login service's own session stays, as the owner chose on #286; the notebook sends it nothing. A request without a live session gets the 401 of What is refused, and a forged one the 403 of Forged requests. Under the proxy login and the developer's run there is no session to end: the route answers 404, `{"detail": "This login has no logout"}`. The route is in the API description under every login, so the client has one call for it.
 
 ## Sessions
 

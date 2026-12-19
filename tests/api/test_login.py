@@ -16,6 +16,7 @@ from starlette.middleware.authentication import AuthenticationMiddleware
 from starlette.requests import HTTPConnection
 
 from rpg_tracker.api.app import create_app
+from rpg_tracker.api.forgery import REQUEST_HEADER
 from rpg_tracker.api.login import DevLogin, LoginSettings, ProxyHeaderBackend, RequireLogin
 
 if TYPE_CHECKING:
@@ -238,3 +239,17 @@ async def test_with_a_login_url_only_a_page_navigation_is_sent_to_log_in(
     assert sent[0]["status"] == status
     if status == 303:
         assert (b"location", LOGIN_URL.encode()) in sent[0]["headers"]
+
+
+@pytest.mark.parametrize("login", [SETTINGS, DevLogin(name="Zoë")], ids=["proxy", "dev"])
+async def test_logging_out_is_not_possible_without_the_notebooks_own_login(
+    login: LoginSettings | DevLogin,
+) -> None:
+    transport = httpx2.ASGITransport(app=create_app(login), client=(PROXY, 1234))
+    async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as http:
+        response = await http.post(
+            "/api/logout", headers={"Remote-User": "alice", REQUEST_HEADER: "rpg-tracker"}
+        )
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "This login has no logout"}

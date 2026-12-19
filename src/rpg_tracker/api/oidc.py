@@ -29,6 +29,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, Response
 from starlette.status import (
+    HTTP_204_NO_CONTENT,
     HTTP_400_BAD_REQUEST,
     HTTP_409_CONFLICT,
     HTTP_502_BAD_GATEWAY,
@@ -42,15 +43,17 @@ from rpg_tracker.api.login import (
     RequireLogin,
 )
 from rpg_tracker.api.sessions import (
+    SESSION_COOKIE,
     Identity,
     SessionBackend,
     SessionStore,
     SessionTimeouts,
+    clear_session_cookie,
     set_session_cookie,
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Awaitable, Callable
 
     from authlib.integrations.starlette_client import StarletteOAuth2App
     from fastapi import FastAPI
@@ -316,6 +319,24 @@ class OidcRoutes:
         set_session_cookie(response, session_id, self.login.timeouts)
         return response
 
+    async def end_session(self, request: Request) -> Response:
+        """Log the person out: end their session here, and leave the login service's.
+
+        The login in progress is emptied too, so that logging in again at
+        once is not taken for a login loop.
+
+        Args:
+            request: The request to log out, from a person with a live session.
+
+        Returns:
+            An empty answer that clears the session cookie.
+        """
+        self.store.end(request.cookies.get(SESSION_COOKIE, ""))
+        request.session.clear()
+        response = Response(status_code=HTTP_204_NO_CONTENT, headers=_NO_STORE)
+        clear_session_cookie(response)
+        return response
+
     async def _identity(self, request: Request) -> Identity:
         """Exchange the code, check the ID token and read who logged in."""
         # Replacing Authlib's default, which takes the issuer from the
@@ -394,7 +415,7 @@ def _name(claims: Mapping[str, object]) -> str | None:
     return None
 
 
-def add_oidc_login(app: FastAPI, login: OidcLogin) -> None:
+def add_oidc_login(app: FastAPI, login: OidcLogin) -> Callable[[Request], Awaitable[Response]]:
     """Put the notebook's own login in front of everything the application answers.
 
     Call it after every other middleware is added, so that the login is the
@@ -404,6 +425,10 @@ def add_oidc_login(app: FastAPI, login: OidcLogin) -> None:
     Args:
         app: The application.
         login: The login's settings.
+
+    Returns:
+        What logging out does under this login, for the application's
+        logout route.
     """
     store = SessionStore(login.timeouts, clock=login.clock)
     routes = OidcRoutes(login, store)
@@ -425,3 +450,4 @@ def add_oidc_login(app: FastAPI, login: OidcLogin) -> None:
         same_site="lax",
         https_only=True,
     )
+    return routes.end_session

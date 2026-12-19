@@ -1,4 +1,4 @@
-# Forged requests, logging out and the open API description: a stack of three
+# Forged requests, logging out and the open API description: a stack of four
 
 The last three features of A login of its own (milestone 13) before the proxy login is removed (#283), built as one stack, bottom first. Each PR ends with the same task: pass the gates in `AGENTS.md`, run the `self-reviewing` skill against the PR's base, fix or justify every finding, push, and open the PR as a draft with `--base <base>`.
 
@@ -13,22 +13,31 @@ Branch `feat/forged-requests`, base `main`. Closes #281.
 - Tested before a write route exists with a small application around the middleware, and through `create_app` with a `POST` to a `GET` route: 403 without the header, 405 with it.
 - Docs: `docs/design/login.md` (Forged requests), threat model T16 (and the WebSocket handshake left for Live between devices), references (openapi-fetch `headers`; Starlette has no CSRF middleware), `log.md`.
 
+Done: #298.
+
+## 2. `feat(server): let a logged-in person log out`
+
+Branch `feat/log-out-server`, base `feat/forged-requests`. Refs #286. #286 touches eight source files, past the five-file limit, so the server and the page are two PRs.
+
+- `POST /api/logout`, in the API description under every login. Under the notebook's own login it ends the session in the store, empties the login in progress (so logging in again at once is no loop), clears the session cookie and answers 204; it passes the forged-request defence. Without a live session, 401 as everywhere.
+- Under the proxy login and the developer's run it answers 404, `{"detail": "This login has no logout"}` (owner: the button is always shown, until #283).
+- Docs: `docs/design/login.md` (Logging out), threat model T15.
+
 Done: not yet.
 
-## 2. `feat: let a logged-in person log out`
+## 3. `feat(client): offer a logged-in person a way to log out`
 
-Branch `feat/log-out`, base `feat/forged-requests`. Closes #286.
+Branch `feat/log-out-page`, base `feat/log-out-server`. Closes #286.
 
-- `POST /api/logout` under the notebook's own login only: ends the session in the store, clears the session cookie, answers 204; passes the forged-request defence. Without a live session, 401 as everywhere.
-- The front page shows a "Log out" button. After logging out, the page says "You have logged out." with "Log in again" (owner, 19 December 2026); it does not go to the login service by itself.
-- Under the proxy login and the developer's run, the route does not exist (404) and the page says that logging out is not possible there (owner: the button is always shown, until #283).
-- Docs: `docs/design/login.md`, threat model T15, `architecture.md` if the client's table changes.
+- The front page shows a "Log out" button beside the name. After logging out, the layout says "You have logged out." with "Log in again" (owner, 19 December 2026); it does not go to the login service by itself.
+- A 404 makes the page say that logging out is not possible with this login.
+- Docs: `docs/design/login.md`, `architecture.md`'s Client table if it changes.
 
 Done: not yet.
 
-## 3. `feat(server): open the API description without a login`
+## 4. `feat(server): open the API description without a login`
 
-Branch `feat/open-api-description`, base `feat/log-out`. Closes #266.
+Branch `feat/open-api-description`, base `feat/log-out-page`. Closes #266.
 
 - `/api/openapi.json` and `/api/docs` join `OPEN_PATHS` under every login.
 - Threat model T1 changes with it; T2 does not widen (owner, 18 December 2026).

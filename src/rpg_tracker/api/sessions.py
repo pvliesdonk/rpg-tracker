@@ -140,6 +140,14 @@ class SessionStore:
         self._sessions[session_id] = replace(session, last_used=now)
         return session.identity
 
+    def end(self, session_id: str) -> None:
+        """End a session now, as logging out does; an unknown id is ignored.
+
+        Args:
+            session_id: The id from the cookie.
+        """
+        self._sessions.pop(session_id, None)
+
     def _is_live(self, session: _Session, now: float) -> bool:
         """Tell whether a session is inside both of its timeouts at ``now``."""
         idle = self.timeouts.idle.total_seconds()
@@ -227,3 +235,15 @@ def set_session_cookie(response: Response, session_id: str, timeouts: SessionTim
         httponly=True,
         samesite="strict",
     )
+
+
+def clear_session_cookie(response: Response) -> None:
+    """Tell the browser to drop the session cookie, as logging out does.
+
+    The attributes match ``set_session_cookie``'s, which a ``__Host-``
+    cookie needs for the browser to accept the deletion.
+
+    Args:
+        response: The answer that ends the session.
+    """
+    response.delete_cookie(SESSION_COOKIE, path="/", secure=True, httponly=True, samesite="strict")
