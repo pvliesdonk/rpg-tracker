@@ -15,7 +15,7 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 
 **Notebook**: one running copy of the app, as the group meets it.
 
-- Holds: campaigns and users.
+- Holds: campaigns, users, and a history of its own for what is about no campaign.
 - Avoid: install, instance.
 
 **User**: someone who has logged in to the notebook.
@@ -29,7 +29,7 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 **Campaign**: one game the group plays over many sessions.
 
 - Belongs to: the notebook.
-- Holds: lists, sessions, a roster, marks and one journal of its own. Each belongs to exactly one campaign, and nothing in one campaign points into another.
+- Holds: lists, sessions, a roster, marks, one journal of its own and its own history. Each belongs to exactly one campaign, and nothing in one campaign points into another: campaigns share users and nothing else.
 - The same one: it stays itself through a rename.
 
 **List**: a named group of entities, as the group sorts them (Quests, Places). A campaign's lists are the group's own; the code knows no particular list.
@@ -42,6 +42,9 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 **Session**: one evening of play.
 
 - Belongs to: one campaign.
+- Has a date. A campaign's sessions are in the order of their dates, and the group orders two that share a date.
+- Its number is its place in that order, counted from the number the campaign gives its first session (1 unless the group sets another). The number is worked out and never a fact of its own, so adding a session that was missed moves every later number up by one.
+- The same one: it stays itself through a change of date, and so of number.
 - Avoid: play session. A login's session is a development concept and is always called "the login session".
 
 ## Entities and what is written about them
@@ -51,6 +54,7 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 - Belongs to: exactly one list.
 - Holds: exactly one journal.
 - May have one parent entity in the same list, to any depth and never in a cycle.
+- Has a summary: one line that says what the entity is now. It is the one text on an entity that follows the story; entries are only corrected.
 - The same one: it stays itself through a rename and through a move to another list.
 - Avoid: entry (its name until 19 December 2026), item, thing, object, subject, page.
 
@@ -67,7 +71,7 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 - The session is part of what an entry is. Text for another session goes in that session's entry; moving text there is copying it, never giving the entry another session.
 - An entry with no text does not exist. Emptying an entry removes it from the journal, and writing there again continues it.
 - Several users may write one entry; it has no single author.
-- An entry may be corrected later, for a spelling mistake or a mistake of fact. A later development in the story goes in a later session's entry.
+- An entry may be corrected later, for a spelling mistake or a mistake of fact. A later development in the story goes in a later session's entry. That is the group's convention: the notebook allows any edit to any entry and keeps every earlier version.
 - The same one: the same journal and the same session.
 - Avoid: note (its name until 19 December 2026), post, comment.
 
@@ -115,11 +119,17 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 
 **Change**: one thing a user did, which may touch several things, recorded as one.
 
-- Belongs to: the history.
+- Belongs to: one history.
+- Has: the user who made it, the moment, its place in the order, and the versions it made. It carries no label for what it did ("done", "moved", "restored"): that is read from its versions. Its session is worked out from the moment.
+- Undoing or restoring is a new change that brings an earlier version back.
 - The same one: its place in the order.
 - Avoid: change set.
 
+**Version**: what a thing was once a change had touched it. Every earlier version of every thing stays available.
+
 **History**: every change, in the order the writes were committed.
+
+- Belongs to: one campaign, whose history is complete without any other campaign's. A change that is about no campaign (a user first seen, a campaign created) belongs to the notebook's own history.
 
 - Avoid: change log, log. The journal is what the group writes about the story; the history is what the notebook keeps about its own contents.
 
@@ -158,12 +168,8 @@ Pages written before a term was decided use older words: the product spec, the r
 
 Research issue #310 has not settled these, so no term here answers them:
 
-- what an entity's summary is for;
-- whether the notebook enforces that an entry is only corrected;
-- what makes a session the same one, and where its number comes from;
 - what happens when two users change one entry at the same moment, which the owner left for later;
-- the words for the coin purse, pictures, export and search;
-- what a change holds.
+- the words for the coin purse, pictures, export and search.
 
 ## Choosing or changing a term
 
