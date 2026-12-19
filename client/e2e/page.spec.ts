@@ -119,3 +119,22 @@ test(
 		).toBeNull();
 	}
 );
+
+test(
+	'a page whose login ends while it is open says so when shown again, and names nobody',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.goto('/');
+		const name = page.getByText(m.me_logged_in({ name: 'browser-test' }));
+		await expect(name).toBeVisible();
+		// The login ends: from now on the server answers 401.
+		await page.route('**/api/me', (route) => route.fulfill({ status: 401 }));
+
+		// What the browser fires when the page is shown again; headless
+		// Chromium keeps the page visible, so the event is sent by hand.
+		await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+
+		await expect(page.getByRole('alert')).toContainText(m.login_ended());
+		await expect(name).toHaveCount(0);
+	}
+);

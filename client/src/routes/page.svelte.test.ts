@@ -4,8 +4,10 @@
 // @vitest-environment jsdom
 
 import { render, screen } from '@testing-library/svelte';
-import { describe, expect, it } from 'vitest';
+import { flushSync } from 'svelte';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { Answer, Person, VersionInfo } from '#lib/api/client.ts';
+import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
 import Page from './+page.svelte';
 
@@ -22,6 +24,10 @@ const answered = Promise.resolve<Answer<VersionInfo>>({
 });
 
 describe('the page', { tags: ['medium'] }, () => {
+	afterEach(() => {
+		login.ended = false;
+	});
+
 	it('shows its title from the message catalogue', () => {
 		renderWith(answered);
 
@@ -84,6 +90,16 @@ describe('the page', { tags: ['medium'] }, () => {
 			p.textContent.trim()
 		);
 		expect(texts.filter((text) => text !== '')).toEqual([]);
+	});
+
+	it('stops naming who is logged in once a later call finds the login ended', async () => {
+		renderWith(answered);
+		await screen.findByText('Logged in as Zoë');
+
+		login.ended = true;
+		flushSync();
+
+		expect(screen.queryByText('Logged in as Zoë')).toBeNull();
 	});
 
 	it('says it could not learn who is logged in on any other failure', async () => {
