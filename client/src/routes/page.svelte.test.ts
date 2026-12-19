@@ -75,10 +75,15 @@ describe('the page', { tags: ['medium'] }, () => {
 		expect(await screen.findByText('Logged in as Zoë')).toBeTruthy();
 	});
 
-	it('says nobody is logged in when the server answers 401', async () => {
-		renderWith(answered, Promise.resolve({ ok: false, reason: 'status', status: 401 }));
+	it('leaves an ended login to the layout, naming no error and no name', async () => {
+		const ended = Promise.resolve<Answer<never>>({ ok: false, reason: 'login-ended' });
+		renderWith(ended, ended);
+		await ended;
 
-		expect(await screen.findByText(m.me_not_logged_in())).toBeTruthy();
+		const texts = [screen.getByRole('status'), ...screen.getAllByRole('paragraph')].map((p) =>
+			p.textContent.trim()
+		);
+		expect(texts.filter((text) => text !== '')).toEqual([]);
 	});
 
 	it('says it could not learn who is logged in on any other failure', async () => {

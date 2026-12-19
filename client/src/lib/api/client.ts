@@ -15,14 +15,18 @@ export type VersionInfo = components['schemas']['VersionInfo'];
 export type Person = components['schemas']['Person'];
 
 /**
- * Why there is no usable answer: the server answered with an error status,
- * the request never reached it, or a success came back empty or not as JSON
- * (the client's own fallback page, say, when /api is not passed on). The
- * shape of a JSON answer is not checked here; the contract check keeps the
- * types and the server in step.
+ * Why there is no usable answer: the login has ended (the server answered
+ * 401, which it does for a missing or ended login and never redirects), the
+ * server answered with another error status, the request never reached it,
+ * or a success came back empty or not as JSON (the client's own fallback
+ * page, say, when /api is not passed on). The shape of a JSON answer is not
+ * checked here; the contract check keeps the types and the server in step.
  */
 export type Failure =
-	{ reason: 'status'; status: number } | { reason: 'unreachable' } | { reason: 'unreadable' };
+	| { reason: 'login-ended' }
+	| { reason: 'status'; status: number }
+	| { reason: 'unreachable' }
+	| { reason: 'unreadable' };
 
 /** What the server answered, or why it gave no usable answer. */
 export type Answer<T> = { ok: true; value: T } | ({ ok: false } & Failure);
@@ -32,10 +36,26 @@ export interface ApiOptions {
 	baseUrl: string;
 	/** The fetch to call through; SvelteKit's in a load function. */
 	fetch?: (request: Request) => Promise<Response>;
+	/** Called whenever the server answers 401: the login has ended. */
+	onLoginEnded?: () => void;
 }
 
-export function createApi(options: ApiOptions) {
-	return createClient<paths>(options);
+/** The server's answer to a request without a live login. */
+const LOGIN_ENDED = 401;
+
+export function createApi({ onLoginEnded, ...options }: ApiOptions) {
+	const client = createClient<paths>(options);
+	if (onLoginEnded) {
+		// openapi-fetch runs onResponse for every answer, whatever its status,
+		// so every call made through this client is watched in one place.
+		client.use({
+			onResponse({ response }) {
+				if (response.status === LOGIN_ENDED) onLoginEnded();
+				return undefined;
+			}
+		});
+	}
+	return client;
 }
 
 export type Api = ReturnType<typeof createApi>;
@@ -44,6 +64,7 @@ export type Api = ReturnType<typeof createApi>;
 async function answerOf<T>(call: Promise<{ data?: T; response: Response }>): Promise<Answer<T>> {
 	try {
 		const { data, response } = await call;
+		if (response.status === LOGIN_ENDED) return { ok: false, reason: 'login-ended' };
 		if (!response.ok) return { ok: false, reason: 'status', status: response.status };
 		return data === undefined ? { ok: false, reason: 'unreadable' } : { ok: true, value: data };
 	} catch (error) {
@@ -58,7 +79,7 @@ export function readVersion(api: Api): Promise<Answer<VersionInfo>> {
 	return answerOf(api.GET('/api/version'));
 }
 
-/** Ask the server who is logged in; a 401 means nobody is. */
+/** Ask the server who is logged in; a 401 means the login has ended. */
 export function readCurrentPerson(api: Api): Promise<Answer<Person>> {
 	return answerOf(api.GET('/api/me'));
 }

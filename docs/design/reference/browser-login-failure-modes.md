@@ -11,12 +11,18 @@ stale_after: 2027-06-18T00:00:00+00:00
 verified:
   - by: process:researching-references
     at: 2026-12-18T23:20:00+00:00
+  - by: process:researching-references
+    at: 2026-12-19T14:00:00+00:00
 status: stable
 sources:
   - id: fetch
     title: WHATWG Fetch Standard (living standard)
     resource: https://fetch.spec.whatwg.org/
     accessed: 2026-12-18
+  - id: html-visibility
+    title: WHATWG HTML Living Standard (last updated 18 December 2026), 6.2 Page visibility
+    resource: https://html.spec.whatwg.org/multipage/interaction.html#page-visibility
+    accessed: 2026-12-19
   - id: html-sse
     title: WHATWG HTML Standard, Server-sent events
     resource: https://html.spec.whatwg.org/multipage/server-sent-events.html
@@ -90,6 +96,12 @@ be kept and how a backend-for-frontend defends its cookie is in
 - On a redirect to another origin the browser removes the `Authorization` header from the request it follows with. [source: fetch] (#http-redirect-fetch: "the moment another origin is seen after the initial request, the `Authorization` header is removed")
 - A same-origin `fetch()` sends `Origin` on every method other than `GET` and `HEAD`. [source: fetch] (#append-a-request-origin-header)
 - Only `Accept`, `Accept-Language`, `Content-Language`, `Content-Type` with three form values, and `Range` are CORS-safelisted; any other header, `X-Requested-With` and `Authorization` included, and `Content-Type: application/json`, make a cross-origin request need a preflight. [source: fetch] (#cors-safelisted-request-header)
+
+### Noticing that a page is shown again
+
+- A document's visibility state is `hidden` or `visible`; when the user agent finds that the system visibility state changed (a minimised window, a tab in the background, a task switcher over the page), it updates each document's state and fires `visibilitychange` at the document, only when the state actually changes (§6.2). [source: html-visibility] Asserted by `checks each time the document is shown again, and not when it is hidden` (`client/src/lib/login.test.ts`).
+- The section names no mobile case; whether a phone's browser, or a home-screen app, fires it when brought back to the foreground is up to the user agent. [unverified]: #284 tries it on a phone.
+- The section does not say that a page restored from the back/forward cache fires `visibilitychange`; `pageshow` with `persisted` is the event for that restore. [unverified]: read from a summary of HTML §7.2.7.6, not its text; nothing here listens for `pageshow`.
 
 ### What EventSource sees
 

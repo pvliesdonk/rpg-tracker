@@ -4,12 +4,21 @@
 // @vitest-environment jsdom
 
 import { render, screen } from '@testing-library/svelte';
-import { createRawSnippet } from 'svelte';
-import { describe, expect, it } from 'vitest';
+import { createRawSnippet, flushSync } from 'svelte';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { login } from '#lib/login.svelte.ts';
+import { m } from '#lib/paraglide/messages.js';
 import Layout from './+layout.svelte';
 
 describe('the layout', { tags: ['medium'] }, () => {
 	const children = createRawSnippet(() => ({ render: () => '<p>the page</p>' }));
+
+	afterEach(() => {
+		login.ended = false;
+		vi.unstubAllGlobals();
+		vi.unstubAllEnvs();
+		vi.restoreAllMocks();
+	});
 
 	it('renders the page inside it', () => {
 		render(Layout, { data: {}, params: {}, children });
@@ -21,5 +30,54 @@ describe('the layout', { tags: ['medium'] }, () => {
 		render(Layout, { data: {}, params: {}, children });
 
 		expect(document.title).toBe('Party notebook');
+	});
+
+	it('says nothing about the login while it lasts', () => {
+		render(Layout, { data: {}, params: {}, children });
+
+		expect(screen.queryByRole('alert')).toBeNull();
+	});
+
+	it('says the login has ended and offers a full page load to log in again', () => {
+		render(Layout, { data: {}, params: {}, children });
+
+		login.ended = true;
+		flushSync();
+
+		expect(screen.getByRole('alert').textContent).toContain(m.login_ended());
+		const again = screen.getByRole('link', { name: m.login_again() });
+		expect(again.getAttribute('href')).toBe('./');
+		expect(again.hasAttribute('data-sveltekit-reload')).toBe(true);
+	});
+
+	it('asks who is logged in when the page is shown again, and says so when the login ended', async () => {
+		vi.stubEnv('VITE_API_BASE_URL', 'http://api.test');
+		const asked: string[] = [];
+		vi.stubGlobal('fetch', (request: Request) => {
+			asked.push(new URL(request.url).pathname);
+			return Promise.resolve(new Response(null, { status: 401 }));
+		});
+		vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+		render(Layout, { data: {}, params: {}, children });
+
+		document.dispatchEvent(new Event('visibilitychange'));
+
+		expect(await screen.findByRole('alert')).toBeTruthy();
+		expect(asked).toEqual(['/api/me']);
+	});
+
+	it('asks nothing more once the login has ended', () => {
+		const asked: string[] = [];
+		vi.stubGlobal('fetch', (request: Request) => {
+			asked.push(request.url);
+			return Promise.resolve(new Response(null, { status: 401 }));
+		});
+		vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+		render(Layout, { data: {}, params: {}, children });
+		login.ended = true;
+
+		document.dispatchEvent(new Event('visibilitychange'));
+
+		expect(asked).toEqual([]);
 	});
 });
