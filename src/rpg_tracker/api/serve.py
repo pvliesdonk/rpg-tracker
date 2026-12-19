@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Final
 
 import uvicorn
 
-from rpg_tracker.api.app import create_app
+from rpg_tracker.api.app import AnyLogin, create_app
 from rpg_tracker.api.login import (
     DEV_USER_VARIABLE,
     DevLogin,
@@ -28,11 +28,10 @@ from rpg_tracker.api.login import (
     load_dev_login,
     load_login_settings,
 )
+from rpg_tracker.api.oidc import load_oidc_login
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
-
-    from rpg_tracker.api.login import Login
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8000
@@ -88,7 +87,7 @@ def is_loopback(host: str) -> bool:
         return False
 
 
-def check_listening_address(login: Login, host: str) -> None:
+def check_listening_address(login: AnyLogin, host: str) -> None:
     """Refuse to serve a developer's fixed name beyond this machine.
 
     With ``DevLogin`` every request is that person, so anyone who could reach
@@ -124,8 +123,10 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
     """Start the server: one uvicorn process, with proxy headers and the Server header off.
 
     The login's settings and the root path are read from the environment
-    first; without the proxy's address ranges, with a developer's fixed name
-    and an address beyond loopback, or with a root path uvicorn would
+    first: the notebook's own login when its issuer is set, else a
+    developer's fixed name, else the proxy's. Without the proxy's address
+    ranges, with an incomplete or conflicting login, with a developer's fixed
+    name and an address beyond loopback, or with a root path uvicorn would
     mangle, the server does not start.
 
     Args:
@@ -138,7 +139,11 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
     """
     arguments = _parse(argv)
     try:
-        login = load_dev_login(os.environ) or load_login_settings(os.environ)
+        login: AnyLogin = (
+            load_oidc_login(os.environ)
+            or load_dev_login(os.environ)
+            or load_login_settings(os.environ)
+        )
         check_listening_address(login, arguments.host)
         root_path = load_root_path(os.environ)
     except (LoginSettingsError, RootPathError) as error:

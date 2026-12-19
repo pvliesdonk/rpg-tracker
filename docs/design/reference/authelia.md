@@ -11,6 +11,8 @@ stale_after: 2027-06-18T00:00:00+00:00
 verified:
   - by: process:researching-references
     at: 2026-12-18T22:30:00+00:00
+  - by: process:researching-references
+    at: 2026-12-19T12:00:00+00:00
 status: stable
 sources:
   - id: au-releases
@@ -89,6 +91,14 @@ sources:
     title: Authelia v4.39.28 docs, OpenID Connect 1.0 FAQ
     resource: https://github.com/authelia/authelia/blob/v4.39.28/docs/content/integration/openid-connect/frequently-asked-questions.md
     accessed: 2026-12-18
+  - id: au-oidc-faq-site
+    title: Authelia documentation site, OpenID Connect 1.0 FAQ (last updated September 2026, no version stated)
+    resource: https://www.authelia.com/integration/openid-connect/frequently-asked-questions/
+    accessed: 2026-12-19
+  - id: au-oidc-clients-site
+    title: Authelia documentation site, OpenID Connect 1.0 Clients (last updated September 2026, no version stated)
+    resource: https://www.authelia.com/configuration/identity-providers/openid-connect/clients/
+    accessed: 2026-12-19
   - id: au-oidc-roadmap
     title: Authelia v4.39.28 docs, roadmap, OpenID Connect 1.0 Provider
     resource: https://github.com/authelia/authelia/blob/v4.39.28/docs/content/roadmap/active/openid-connect-1.0-provider.md
@@ -214,6 +224,11 @@ re-run here.
 - `authorization_policy` is `one_factor`, `two_factor`, or a named policy whose rules (by subject and network) may also `deny`; it applies only to authorization requests, and `access_control` rules do not apply to OpenID Connect. [source: au-oidc-clients-doc] (authorization_policy) [source: au-oidc-provider-doc] (authorization_policies)
 - `public: true` makes a client public; it needs a blank `client_secret`, and its token endpoint authentication method defaults to `none`; the documentation names SPAs and CLI tools as its use. [source: au-oidc-clients-doc] (public, token_endpoint_auth_method)
 - Confidential clients authenticate with `client_secret_basic` (default), `client_secret_post`, `client_secret_jwt` or `private_key_jwt`; mutual TLS is not supported. [source: au-oidc-intro] (Client Authentication Method)
+- A confidential client's `client_secret` is stored in the configuration as a digest; the example is `$pbkdf2-sha512$310000$...`, the digest of a secret the client itself holds in plain text. These five claims were read on the live site, not in the v4.39.28 docs; re-check against the tagged docs on the next pass. [source: au-oidc-clients-site] (client_secret) [source: au-oidc-faq-site] (How do I generate a client identifier or client secret?)
+- A secret written in plain text (with the `$plaintext$` prefix, or not starting with `$`) is still accepted but deprecated. [source: au-oidc-faq-site] (client secret)
+- The FAQ's command `authelia crypto hash generate pbkdf2 --variant sha512 --random --random.length 72 --random.charset rfc3986` prints a random secret, for the client, and its digest, for `client_secret`; identifiers and secrets should be longer than 40 characters. [source: au-oidc-faq-site] (How do I generate a client identifier or client secret?)
+- With `client_secret_basic` the client must URL-encode its id and secret; since v4.38.0 the generator prints the URL-encoded form when it differs. [source: au-oidc-faq-site] (client_secret_basic)
+- A digest cannot serve `client_secret_jwt`, which needs the secret in the clear. [source: au-oidc-faq-site] (client secret)
 - A public client may not use `client_credentials` (configuration error); only a public client may use the special redirect URI `urn:ietf:wg:oauth:2.0:oob`. [source: au-oidc-validator]
 - Redirect URIs are matched case-sensitively against the registered list and need an `http` or `https` scheme. [source: au-oidc-clients-doc] (redirect_uris)
 - `enforce_pkce` defaults to `public_clients_only`; `require_pkce` or `pkce_challenge_method` enforce it per client; `plain` is refused unless `enable_pkce_plain_challenge` is set. [source: au-oidc-provider-doc] (enforce_pkce, enable_pkce_plain_challenge) [source: au-oidc-clients-doc] (require_pkce, pkce_challenge_method)

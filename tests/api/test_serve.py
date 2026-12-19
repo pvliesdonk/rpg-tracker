@@ -116,3 +116,35 @@ def test_the_command_does_not_start_with_a_dev_name_beyond_loopback(
     with pytest.raises(SystemExit, match=r"RPG_TRACKER_DEV_USER.*loopback"):
         main(["--host", host], run=lambda app, **_kwargs: calls.append(app))
     assert calls == []
+
+
+@pytest.mark.anyio
+async def test_the_command_starts_the_notebooks_own_login_when_its_issuer_is_set(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv(TRUSTED_PROXIES_VARIABLE, raising=False)
+    monkeypatch.delenv("RPG_TRACKER_DEV_USER", raising=False)
+    monkeypatch.delenv("RPG_TRACKER_CLIENT_DIR", raising=False)
+    monkeypatch.delenv(ROOT_PATH_VARIABLE, raising=False)
+    monkeypatch.setenv("RPG_TRACKER_OIDC_ISSUER", "https://login.example.org")
+    monkeypatch.setenv("RPG_TRACKER_OIDC_CLIENT_ID", "rpg-tracker")
+    monkeypatch.setenv("RPG_TRACKER_OIDC_CLIENT_SECRET", "s3cret")
+    monkeypatch.setenv("RPG_TRACKER_PUBLIC_URL", "https://dnd.example.org")
+    apps: list[FastAPI] = []
+    main([], run=lambda app, **_kwargs: apps.append(app))
+    transport = httpx2.ASGITransport(app=apps[0])
+    async with httpx2.AsyncClient(
+        transport=transport, base_url="https://dnd.example.org"
+    ) as client:
+        answer = await client.get("/", headers={"sec-fetch-mode": "navigate"})
+    assert answer.headers["location"] == "https://dnd.example.org/api/login"
+
+
+def test_the_command_does_not_start_with_two_logins(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(TRUSTED_PROXIES_VARIABLE, "10.0.0.0/8")
+    monkeypatch.delenv("RPG_TRACKER_DEV_USER", raising=False)
+    monkeypatch.setenv("RPG_TRACKER_OIDC_ISSUER", "https://login.example.org")
+    calls: list[object] = []
+    with pytest.raises(SystemExit, match="RPG_TRACKER_OIDC_ISSUER"):
+        main([], run=lambda app, **_kwargs: calls.append(app))
+    assert calls == []

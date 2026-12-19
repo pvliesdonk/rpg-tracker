@@ -15,9 +15,10 @@ from typing import TYPE_CHECKING, Final
 # same function keeps this check in step with them (docs/design/reference/asgi-root-path.md).
 from starlette._utils import get_route_path
 from starlette.authentication import AuthCredentials, AuthenticationBackend, SimpleUser
+from starlette.datastructures import Headers
 from starlette.middleware.authentication import AuthenticationMiddleware
-from starlette.responses import JSONResponse, PlainTextResponse, Response
-from starlette.status import HTTP_401_UNAUTHORIZED, WS_1008_POLICY_VIOLATION
+from starlette.responses import JSONResponse, PlainTextResponse, RedirectResponse, Response
+from starlette.status import HTTP_303_SEE_OTHER, HTTP_401_UNAUTHORIZED, WS_1008_POLICY_VIOLATION
 
 from rpg_tracker.api.client_files import CLIENT_DIR_VARIABLE, is_api_path
 
@@ -43,6 +44,9 @@ OPEN_PATHS: Final = frozenset({"/api/health"})
 """The only paths answered without a login: the bare health answer."""
 
 NOT_LOGGED_IN: Final = "Not logged in"
+
+_NO_STORE: Final = {"cache-control": "no-store"}
+"""Keeps a refusal or a redirect to log in out of every cache."""
 
 _SPACES: Final = " \t"
 """What may surround a name in its header: HTTP's optional whitespace."""
@@ -213,18 +217,25 @@ class RequireLogin:
 
     Under /api the refusal is JSON, elsewhere plain text; both are 401, are
     never kept by a cache and are never a redirect. A WebSocket is closed.
-    Paths in ``open_paths`` and non-HTTP scopes (lifespan) pass.
+    Paths in ``open_paths`` and non-HTTP scopes (lifespan) pass. With a
+    ``login_url``, a browser's navigation outside /api is sent there instead
+    of refused.
     """
 
-    def __init__(self, app: ASGIApp, open_paths: frozenset[str]) -> None:
+    def __init__(
+        self, app: ASGIApp, open_paths: frozenset[str], login_url: str | None = None
+    ) -> None:
         """Wrap the application.
 
         Args:
             app: The application behind the login.
             open_paths: Paths answered without a login.
+            login_url: Where a navigation without a login is sent, when the
+                server has a login of its own; ``None`` refuses it.
         """
         self.app = app
         self.open_paths = open_paths
+        self.login_url = login_url
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         """Pass the request on when someone is logged in, or refuse it.
@@ -243,12 +254,34 @@ class RequireLogin:
         if scope["type"] == "websocket":
             await send({"type": "websocket.close", "code": WS_1008_POLICY_VIOLATION})
             return
-        await _refusal(get_route_path(scope))(scope, receive, send)
+        if self.login_url is not None and _is_navigation(scope):
+            response: Response = RedirectResponse(
+                self.login_url, status_code=HTTP_303_SEE_OTHER, headers=_NO_STORE
+            )
+        else:
+            response = _refusal(get_route_path(scope))
+        await response(scope, receive, send)
+
+
+def _is_navigation(scope: Scope) -> bool:
+    """Tell whether a request is a browser opening a page outside /api.
+
+    By Fetch Metadata (``Sec-Fetch-Mode: navigate``), or, from a browser that
+    sends none, by an ``Accept`` naming HTML. A script's or an asset's request
+    is not one, so it never starts a login.
+    """
+    if scope["type"] != "http" or scope["method"] != "GET" or is_api_path(get_route_path(scope)):
+        return False
+    headers = Headers(scope=scope)
+    mode = headers.get("sec-fetch-mode")
+    if mode is not None:
+        return mode == "navigate"
+    return "text/html" in headers.get("accept", "")
 
 
 def _refusal(path: str) -> Response:
     """The answer to a request without a login."""
-    status, headers = HTTP_401_UNAUTHORIZED, {"cache-control": "no-store"}
+    status, headers = HTTP_401_UNAUTHORIZED, _NO_STORE
     if is_api_path(path):
         return JSONResponse({"detail": NOT_LOGGED_IN}, status_code=status, headers=headers)
     return PlainTextResponse(NOT_LOGGED_IN, status_code=status, headers=headers)

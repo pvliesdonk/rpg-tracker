@@ -18,7 +18,7 @@ browser ── page and scripts ──> client build (vite dev server, or the se
 browser ── JSON under /api ───> server (uvicorn, FastAPI)
 ```
 
-The slice holds no data and has no database. Every request but a bare health answer needs a name from the owner's reverse proxy ([Login](login.md)). Nothing a user writes is stored anywhere.
+The slice holds no data and has no database. Every request but a bare health answer needs a login: a name from the owner's reverse proxy, or a session of the notebook's own OpenID Connect login, kept in memory ([Login](login.md)). Nothing a user writes is stored anywhere.
 
 ## Server
 
@@ -26,12 +26,12 @@ The slice holds no data and has no database. Every request but a bare health ans
 
 | Package | Holds | May import |
 |---|---|---|
-| `rpg_tracker.api` | The HTTP layer: the application factory (`app.py`), the shapes of what the API sends and receives (`schemas.py`, Pydantic models), the cache headers of the client's build (`client_files.py`), the login (`login.py`), the sessions of the notebook's own login, not yet in use (`sessions.py`), and the command that starts the server (`serve.py`) | FastAPI, Pydantic, the domain package |
+| `rpg_tracker.api` | The HTTP layer: the application factory (`app.py`), the shapes of what the API sends and receives (`schemas.py`, Pydantic models), the cache headers of the client's build (`client_files.py`), the login (`login.py`, and the notebook's own OpenID Connect login in `oidc.py` with its sessions in `sessions.py`), and the command that starts the server (`serve.py`) | FastAPI, Pydantic, the domain package |
 | `rpg_tracker.domain` | Domain rules. Today one: `text.fold`, the form of a name used to match and sort it (case-folded, accents removed, compatibility characters expanded) | The standard library and other domain modules |
 
 The import rule for `domain` is written in the package's docstring and checked by `make boundary-server` (`scripts/check_boundary.py`).
 
-`rpg_tracker.api.app.create_app(login)` builds a new FastAPI application each time it is called, from the login's settings; nothing is created at import. It is started by the `rpg-tracker` command (`rpg_tracker.api.serve`), the only supported way, which runs one uvicorn process with proxy headers off and without uvicorn's `Server` header, so no answer names the server software: with proxy headers on, as uvicorn's own command line has them by default, any request from loopback could set the client address the application sees with `X-Forwarded-For` ([reference](reference/uvicorn-proxy-headers.md)). The image, `make serve-api` and the browser tests all start it that way. The application answers five paths, all under `/api`, so that every path outside it is left to the client:
+`rpg_tracker.api.app.create_app(login)` builds a new FastAPI application each time it is called, from the login's settings; nothing is created at import. It is started by the `rpg-tracker` command (`rpg_tracker.api.serve`), the only supported way, which runs one uvicorn process with proxy headers off and without uvicorn's `Server` header, so no answer names the server software: with proxy headers on, as uvicorn's own command line has them by default, any request from loopback could set the client address the application sees with `X-Forwarded-For` ([reference](reference/uvicorn-proxy-headers.md)). The image, `make serve-api` and the browser tests all start it that way. The application answers five paths, all under `/api`, so that every path outside it is left to the client, and, under the notebook's own login, the two steps of a browser's login, `/api/login` and `/api/login/callback`, which the API description leaves out ([Login](login.md), The notebook's own login):
 
 | Path | Answers |
 |---|---|
@@ -43,7 +43,7 @@ The import rule for `domain` is written in the package's docstring and checked b
 
 Two settings of the factory shape what a client will see:
 
-- Trailing slashes are not redirected (`redirect_slashes=False`). A path that differs only by its trailing slash is unknown and answers 404. The reason is in the code: under `/api`, a redirect is how an expired login will look to the client, so the server itself never sends one there.
+- Trailing slashes are not redirected (`redirect_slashes=False`). A path that differs only by its trailing slash is unknown and answers 404. The reason is in the code: under `/api` the server keeps redirects to the two steps of its own login, which only a browser's navigation reaches, so that a client's call never meets one.
 - The OAuth2 redirect helper page FastAPI would add at `/docs/oauth2-redirect` is switched off, because it would sit outside `/api` and nothing signs in through the interactive page.
 
 When the environment variable `RPG_TRACKER_CLIENT_DIR` names the client's build (`client/build`), the factory serves it with FastAPI's `app.frontend()`, whose routes come after every path operation:
@@ -57,7 +57,7 @@ A browser navigation to an unknown `/api` path gets the page too; only an addres
 
 A missing build directory, or one without `index.html`, stops the server from starting (`check_dir=True`). Unset, the server answers only `/api`, as the tests and `make serve-api` run it. The sources for each rule, and why the fallback is named `index.html` against SvelteKit's advice, are in the reference [A SvelteKit single-page build served by a Python server](reference/sveltekit-spa-served-by-python.md).
 
-In front of every path, client files included, the login refuses a request that did not come from the proxy with a name: [Login](login.md).
+In front of every path, client files included, the login refuses a request that did not come from the proxy with a name, or, under the notebook's own login, one without a live session, sending a browser's page opening to log in: [Login](login.md).
 
 Behind a proxy that strips a path prefix, `RPG_TRACKER_ROOT_PATH` names that prefix (`/tracker`), and the `rpg-tracker` command passes it to uvicorn as the ASGI root path, as FastAPI documents; the command does not start when it lacks its leading slash or ends with one. uvicorn then puts the prefix in front of every path, also of a request sent straight to the server, such as the image's health check; FastAPI's interactive page asks for `/tracker/api/openapi.json`, and the description lists `/tracker` as its server. The routing, `app.frontend()`, the login and `ClientCacheControl` all match on the path with the prefix taken off, by Starlette's `get_route_path`, so `/api/health` stays open and a refusal under `/api` stays JSON. Unset, nothing changes. The sources: [Serving an ASGI application under a path prefix a proxy strips](reference/asgi-root-path.md).
 

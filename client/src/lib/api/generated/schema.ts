@@ -36,7 +36,7 @@ export interface paths {
         };
         /**
          * Read Current Person
-         * @description Name the person asking, as the proxy named them.
+         * @description Name the person asking, as the login named them.
          */
         get: operations["read_current_person"];
         put?: never;
