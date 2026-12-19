@@ -40,8 +40,12 @@ DEFAULT_USER_HEADER: Final = "Remote-User"
 DEV_USER_VARIABLE: Final = "RPG_TRACKER_DEV_USER"
 """Names the one person every request is from, for a developer's run without a proxy."""
 
-OPEN_PATHS: Final = frozenset({"/api/health"})
-"""The only paths answered without a login: the bare health answer."""
+API_DESCRIPTION_PATH: Final = "/api/openapi.json"
+API_DOCS_PATH: Final = "/api/docs"
+
+OPEN_PATHS: Final = frozenset({"/api/health", API_DESCRIPTION_PATH, API_DOCS_PATH})
+"""The only paths answered without a login: the bare health answer, and the
+API's description and its page, which hold no campaign data (#266)."""
 
 NOT_LOGGED_IN: Final = "Not logged in"
 

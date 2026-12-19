@@ -2,7 +2,7 @@
 
 The server learns who is asking in one of three ways, chosen by its settings when it starts (`rpg_tracker.api.serve.main`): the notebook's own login, when `RPG_TRACKER_OIDC_ISSUER` is set (The notebook's own login, below); else a developer's fixed name, when `RPG_TRACKER_DEV_USER` is set (Developer's run); else the proxy's name header, described first. The server does not start with the issuer beside a proxy range or a fixed name.
 
-Under the proxy login, the notebook has no login of its own. The owner's reverse proxy logs people in and passes the logged-in person's name on in a request header; the server believes that header only when the request arrived directly from the proxy, and refuses everything else but a bare health answer. Nothing about the person is stored: the name is the proxy's. Built for [#241](https://github.com/pvliesdonk/rpg-tracker/issues/241), milestone Running at home; the design it follows is `docs/superpowers/specs/2026-12-18-proxy-login-design.md`.
+Under the proxy login, the notebook has no login of its own. The owner's reverse proxy logs people in and passes the logged-in person's name on in a request header; the server believes that header only when the request arrived directly from the proxy, and refuses everything else but a bare health answer and the API's description. Nothing about the person is stored: the name is the proxy's. Built for [#241](https://github.com/pvliesdonk/rpg-tracker/issues/241), milestone Running at home; the design it follows is `docs/superpowers/specs/2026-12-18-proxy-login-design.md`.
 
 ## Settings
 
@@ -41,14 +41,14 @@ A 401 to any call the page makes means its login has ended ([#282](https://githu
 
 ## What is refused
 
-`RequireLogin`, inside the authentication layer and outside everything else, refuses every anonymous request except `GET /api/health`:
+`RequireLogin`, inside the authentication layer and outside everything else, refuses every anonymous request except to `/api/health`, `/api/openapi.json` and `/api/docs` (`OPEN_PATHS`):
 
 - under `/api`: 401, `{"detail": "Not logged in"}`, JSON;
 - outside `/api` (the client's page and files): 401, `Not logged in`, plain text;
 - both with `Cache-Control: no-store`, and never a redirect, so that the client tells a missing or ended login by its 401; under the notebook's own login a browser's page opening is the one exception (Without a session, below);
 - a WebSocket is closed with code 1008.
 
-The API description (`/api/openapi.json`) and `/api/docs` are refused like everything else. Lifespan events pass through.
+The API description (`/api/openapi.json`) and its page (`/api/docs`) answer without a login, under every login ([#266](https://github.com/pvliesdonk/rpg-tracker/issues/266), the owner's choice): they list routes and shapes that are public in the repository anyway, and no campaign data, and a program writing its own client can read them. Every route they list still needs a login. Under the proxy login the proxy's own rule in front may still ask for a login (README, Behind Traefik and Authelia). Lifespan events pass through.
 
 ## Forged requests
 

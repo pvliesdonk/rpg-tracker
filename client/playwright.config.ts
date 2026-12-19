@@ -36,7 +36,7 @@ export default defineConfig({
 			command: 'uv run rpg-tracker --port 8790',
 			cwd: '..',
 			env: { RPG_TRACKER_TRUSTED_PROXIES: '127.0.0.1/32' },
-			// The one path that answers without a login.
+			// A path that answers without a login.
 			url: `${API_URL}/api/health`,
 			reuseExistingServer: false,
 			timeout: 60_000

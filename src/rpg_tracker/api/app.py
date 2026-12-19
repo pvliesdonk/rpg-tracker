@@ -14,7 +14,7 @@ from starlette.status import HTTP_204_NO_CONTENT, HTTP_404_NOT_FOUND
 from rpg_tracker import __version__
 from rpg_tracker.api.client_files import CLIENT_DIR_VARIABLE, FALLBACK_PAGE, ClientCacheControl
 from rpg_tracker.api.forgery import RefuseForgedRequests
-from rpg_tracker.api.login import Login, add_login
+from rpg_tracker.api.login import API_DESCRIPTION_PATH, API_DOCS_PATH, Login, add_login
 from rpg_tracker.api.oidc import OidcLogin, add_oidc_login
 from rpg_tracker.api.schemas import Health, Person, VersionInfo
 
@@ -49,8 +49,9 @@ def create_app(login: AnyLogin) -> FastAPI:
     ``app.frontend()`` answers every request no route matched from it, and
     ``ClientCacheControl`` says how long a browser may keep each answer.
     In front of everything, the login refuses every request that did not
-    come from the proxy with a name, except the health answer; a
-    developer's ``DevLogin`` names every request instead; and the
+    come from the proxy with a name, except the health answer and the API
+    description and its page; a developer's ``DevLogin`` names every
+    request instead; and the
     notebook's own ``OidcLogin`` refuses every request without a session,
     sending a browser's navigation to log in. Inside the login,
     ``RefuseForgedRequests`` refuses a request that may change something
@@ -67,8 +68,8 @@ def create_app(login: AnyLogin) -> FastAPI:
     app = FastAPI(
         title=_NAME,
         version=__version__,
-        openapi_url="/api/openapi.json",
-        docs_url="/api/docs",
+        openapi_url=API_DESCRIPTION_PATH,
+        docs_url=API_DOCS_PATH,
         redoc_url=None,
         # FastAPI would otherwise register this helper page at /docs/…,
         # outside /api; nothing here signs in through the interactive page.
