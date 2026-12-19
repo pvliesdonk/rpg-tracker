@@ -2,6 +2,12 @@
 
 ## 2026-12-19
 
+- For a page whose login has ended (#282): added openapi-fetch 0.17.0's
+  `onResponse` middleware to the [openapi-fetch page](openapi-typescript-client.md),
+  from its API docs and the installed source, and HTML §6.2's
+  `visibilitychange` to [what a browser app sees when its login ends](browser-login-failure-modes.md);
+  what a phone does when brought back to the foreground stays `[unverified]`
+  until #284.
 - For the notebook's own login (#280), extended
   [Python building blocks](python-web-auth-libraries.md) on Authlib 1.9.12's
   Starlette client: its transport seam, the errors `authorize_access_token`

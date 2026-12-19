@@ -90,11 +90,43 @@ describe('readCurrentPerson', { tags: ['small'] }, () => {
 		expect(answer).toEqual({ ok: true, value: { name: 'Zoë' } });
 	});
 
-	it('names the 401 the server answers when nobody is logged in', async () => {
+	it('says the login has ended when the server answers 401', async () => {
 		const server = answering(() => Response.json({ detail: 'Not logged in' }, { status: 401 }));
 
 		const answer = await readCurrentPerson(createApi({ baseUrl: BASE, fetch: server.fetch }));
 
-		expect(answer).toEqual({ ok: false, reason: 'status', status: 401 });
+		expect(answer).toEqual({ ok: false, reason: 'login-ended' });
+	});
+});
+
+describe('createApi with onLoginEnded', { tags: ['small'] }, () => {
+	function counting() {
+		const calls = { count: 0 };
+		return { calls, onLoginEnded: () => (calls.count += 1) };
+	}
+
+	it('is told when any call is answered 401', async () => {
+		const { calls, onLoginEnded } = counting();
+		const server = answering(() => new Response(null, { status: 401 }));
+		const api = createApi({ baseUrl: BASE, fetch: server.fetch, onLoginEnded });
+
+		await readVersion(api);
+		await readCurrentPerson(api);
+
+		expect(calls.count).toBe(2);
+	});
+
+	it('is not told about any other answer', async () => {
+		const { calls, onLoginEnded } = counting();
+		const api = (status: number) =>
+			createApi({
+				baseUrl: BASE,
+				fetch: answering(() => Response.json({}, { status })).fetch,
+				onLoginEnded
+			});
+
+		for (const status of [200, 403, 500]) await readVersion(api(status));
+
+		expect(calls.count).toBe(0);
 	});
 });

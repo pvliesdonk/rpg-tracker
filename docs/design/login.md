@@ -35,7 +35,9 @@ The peer address is the connection's own because the server starts only through 
 
 ## Telling the client
 
-`GET /api/me` answers `{"name": "<name>"}`, the `display_name` the backend set: what the proxy passed, stripped; the fixed name; or, under the notebook's own login, the name its session holds. The page shows it as "Logged in as" the name, and says the person is not logged in when this answers 401 ([#243](https://github.com/pvliesdonk/rpg-tracker/issues/243); architecture, Client).
+`GET /api/me` answers `{"name": "<name>"}`, the `display_name` the backend set: what the proxy passed, stripped; the fixed name; or, under the notebook's own login, the name its session holds. The page shows it as "Logged in as" the name ([#243](https://github.com/pvliesdonk/rpg-tracker/issues/243); architecture, Client).
+
+A 401 to any call the page makes means its login has ended ([#282](https://github.com/pvliesdonk/rpg-tracker/issues/282)). The API client sees every answer in one place (an openapi-fetch `onResponse` middleware, [reference](reference/openapi-typescript-client.md)): a 401 gives the call the failure `login-ended`, not an error status, and marks the login as ended (`client/src/lib/login.svelte.ts`). The layout then says "Your login has ended." in an alert, with a link, "Log in again", that loads the page afresh rather than through the client's router: under the notebook's own login the server sends that page opening on to the login service (Without a session, above), and under the proxy login the proxy asks for the login. Only a request that never arrived is shown as the server being unreachable. The page notices on its next call, and also asks `/api/me` whenever it is shown again (`visibilitychange` to `visible`: a tab switched back to, a phone's browser brought back), since today it makes no call after it loads; there is no timer, and nothing is asked while it is out of view ([reference](reference/browser-login-failure-modes.md)). Whether a phone fires that event when brought back is `[unverified]`, settled by [#284](https://github.com/pvliesdonk/rpg-tracker/issues/284).
 
 ## What is refused
 

@@ -3,12 +3,13 @@
 
 import { createApi, readCurrentPerson, readVersion } from '#lib/api/client.ts';
 import { apiBaseUrl } from '#lib/config.ts';
+import { endLogin } from '#lib/login.svelte.ts';
 import type { PageLoad } from './$types';
 
 // The answers are passed on as promises, not awaited, so that the page shows
 // at once and fills each in when the server answers. `satisfies` keeps the
 // shape of the data, which the page's props are typed from.
 export const load = (({ fetch }) => {
-	const api = createApi({ baseUrl: apiBaseUrl(), fetch });
+	const api = createApi({ baseUrl: apiBaseUrl(), fetch, onLoginEnded: endLogin });
 	return { version: readVersion(api), me: readCurrentPerson(api) };
 }) satisfies PageLoad;

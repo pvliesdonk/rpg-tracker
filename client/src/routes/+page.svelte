@@ -23,9 +23,7 @@ SPDX-License-Identifier: MIT
 		{#await data.me then answer}
 			{#if answer.ok}
 				{m.me_logged_in(answer.value)}
-			{:else if answer.reason === 'status' && answer.status === 401}
-				{m.me_not_logged_in()}
-			{:else}
+			{:else if answer.reason !== 'login-ended'}
 				{m.me_unknown()}
 			{/if}
 		{/await}
@@ -36,6 +34,8 @@ SPDX-License-Identifier: MIT
 		{:then answer}
 			{#if answer.ok}
 				{m.server_version(answer.value)}
+			{:else if answer.reason === 'login-ended'}
+				<!-- The layout says the login has ended. -->
 			{:else if answer.reason === 'status'}
 				{m.server_error({ status: answer.status })}
 			{:else if answer.reason === 'unreadable'}

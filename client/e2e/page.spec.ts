@@ -62,3 +62,36 @@ test(
 		expect(outside).toEqual([PREFIXED_PAGE.slice(0, -1)]);
 	}
 );
+
+test(
+	'a page whose login has ended says so, offers to log in again, and passes the accessibility check',
+	{ tag: '@large' },
+	async ({ page }) => {
+		// The server's answer to a call without a live login, which the proxy
+		// login of the browser tests cannot produce on its own.
+		await page.route('**/api/me', (route) => route.fulfill({ status: 401 }));
+
+		await page.goto('/');
+
+		const notice = page.getByRole('alert');
+		await expect(notice).toContainText(m.login_ended());
+		await expect(notice.getByRole('link', { name: m.login_again() })).toBeVisible();
+		await expect(page.getByText(m.me_unknown())).toHaveCount(0);
+
+		const { violations } = await new AxeBuilder({ page }).withTags(WCAG_AA).analyze();
+		expect(violations.map(({ id, help }) => ({ id, help }))).toEqual([]);
+	}
+);
+
+test(
+	'a page that cannot reach the server says so, and not that the login ended',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.route('**/api/**', (route) => route.abort('connectionrefused'));
+
+		await page.goto('/');
+
+		await expect(page.getByRole('status')).toHaveText(m.server_unreachable());
+		await expect(page.getByRole('alert')).toHaveCount(0);
+	}
+);

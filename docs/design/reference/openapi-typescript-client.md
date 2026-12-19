@@ -11,6 +11,8 @@ stale_after: 2027-06-18T10:30:00+00:00
 verified:
   - by: process:researching-references
     at: 2026-12-18T11:00:00+00:00
+  - by: process:researching-references
+    at: 2026-12-19T14:00:00+00:00
 status: stable
 sources:
   - id: ots-intro
@@ -36,7 +38,7 @@ sources:
   - id: ofetch-api
     title: openapi-fetch docs, API (createClient options)
     resource: https://openapi-ts.dev/openapi-fetch/api
-    accessed: 2026-12-18
+    accessed: 2026-12-19
   - id: ofetch-source
     title: openapi-fetch 0.17.0 source, src/index.js and src/index.d.ts (read in client/node_modules)
     resource: https://github.com/openapi-ts/openapi-typescript/blob/openapi-fetch%400.17.0/packages/openapi-fetch/src/index.js
@@ -49,12 +51,12 @@ sources:
 
 # The API client's generated types and openapi-fetch
 
-This page records what `openapi-typescript` writes into `client/src/lib/api/generated/schema.ts` from the server's OpenAPI description, and what `openapi-fetch` does when the client calls the server with those types: how a call is addressed, and what it gives back for each kind of answer. It leaves out the generator's options this project does not pass, openapi-fetch's middleware, request bodies and query serialisers, none of which the client uses yet. `client/src/lib/api/client.ts` and the `Makefile`'s `api-client` and `contract` targets depend on it, and so does the `changing-the-api` skill.
+This page records what `openapi-typescript` writes into `client/src/lib/api/generated/schema.ts` from the server's OpenAPI description, and what `openapi-fetch` does when the client calls the server with those types: how a call is addressed, and what it gives back for each kind of answer. It leaves out the generator's options this project does not pass, openapi-fetch's middleware other than `onResponse`, request bodies and query serialisers, none of which the client uses yet. `client/src/lib/api/client.ts` and the `Makefile`'s `api-client` and `contract` targets depend on it, and so does the `changing-the-api` skill.
 
 ## Scope
 
 - Covers: the interfaces the generator emits, how an operation id is used, optional and required properties, OpenAPI versions, the header, whether the output is stable; openapi-fetch's addressing, result object, and its handling of error statuses, network failures, non-JSON and empty bodies, `baseUrl` and `fetch`.
-- Does not cover: generator flags beyond `--default-non-nullable`, openapi-fetch middleware, `parseAs` values other than the default, request bodies and parameters as sent.
+- Does not cover: generator flags beyond `--default-non-nullable`, openapi-fetch middleware other than `onResponse`, `parseAs` values other than the default, request bodies and parameters as sent.
 - Depended on by: `client/src/lib/api/client.ts` (`createApi`, `readVersion`), `client/src/routes/+page.ts`, `Makefile` (`generate-api-schema`, `api-client`, `contract`), `client/eslint.config.js` (the restricted imports), `.agents/skills/changing-the-api/SKILL.md`.
 
 The client's own tests are Vitest tests, which `[pins: ...]` cannot name (the checker accepts only pytest paths). Where one asserts a claim, it is named in prose: "asserted by" and the test's title in `client/src/lib/api/client.test.ts`.
@@ -99,6 +101,8 @@ The client's own tests are Vitest tests, which `[pins: ...]` cannot name (the ch
 - A failure of `fetch` itself is thrown as it came, after any `onError` middleware. [source: ofetch-source] (`coreFetch`, the `catch` around `fetch`) [observed: a fetch rejecting with TypeError gave a thrown TypeError] Asserted by `says the server could not be reached when the request fails`.
 - A 2xx answer with status 204, to a HEAD, or with `Content-Length: 0` (not chunked) gives `data: undefined` without reading the body. [source: ofetch-source] (`coreFetch`, "handle empty content") [source: ofetch-changelog] (0.17.0, chunked) A 2xx with no `Content-Length` and an empty body also gives `data: undefined`. [source: ofetch-changelog] (0.15.2) [observed: a Node 26 script, for 204, an empty 200, and a 200 with Content-Length 0] Asserted by `says the answer was unreadable when a success is empty`.
 - A 2xx whose body is not JSON makes the call reject with a SyntaxError, whatever its `Content-Type`: with no `Content-Length` from `JSON.parse` on the text, with one from `response.json()`. [source: ofetch-source] (`getResponseData`) [observed: a Node 26 script, an HTML 200 with and without Content-Length, both SyntaxError] This is what client.ts's comment says. Asserted by `says the answer was unreadable when a success is not JSON`, for the case without a length only.
+- Middleware is an object with `onRequest()`, `onResponse()` and `onError()`, registered with `client.use(...)` and removed with `client.eject(...)`; `onResponse` returning `undefined` leaves the response untouched. [source: ofetch-api] (Middleware)
+- `onResponse` runs after the `fetch` the client was given (the default `globalThis.fetch` or one passed to `createClient`), for every response whatever its status; error statuses are meant to be checked there, since `onError` sees only a failure of `fetch` itself. [source: ofetch-source] (`coreFetch`, the loop over `onResponse` after `fetch`; read in the installed 0.17.0 `dist/index.mjs` on 19 December 2026) [source: ofetch-api] (Middleware, Error Handling) Asserted by `is told when any call is answered 401` and `is not told about any other answer` (`client/src/lib/api/client.test.ts`).
 - A 2xx whose body is the JSON `null` gives `data: null`, which client.ts's `data === undefined` test lets through as a success. [observed: a Node 26 script with a 200 body of null]
 
 ## Where this project departs from the subject
@@ -110,4 +114,4 @@ The client's own tests are Vitest tests, which `[pins: ...]` cannot name (the ch
 
 - Whether a relative `baseUrl` resolves against the page in browsers other than Chromium, which the browser tests run (`client/e2e/page.spec.ts`).
 - How FastAPI's input and output schemas (`-Input`, `-Output` names) meet the defaulted-property rule above; a server model with a default and a request body would settle it.
-- `parseAs`, middleware, request bodies, path and query serialisation: the client does not use them yet.
+- `parseAs`, request bodies, path and query serialisation: the client does not use them yet. Of the middleware it uses only `onResponse`.
