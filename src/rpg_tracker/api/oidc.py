@@ -148,10 +148,13 @@ def _hours(environ: Mapping[str, str], variable: str, default: timedelta) -> tim
     text = environ.get(variable, "").strip()
     if not text:
         return default
+    message = f"{variable} must be a whole number of hours above 0; it is {text!r}"
     if not text.isdecimal() or int(text) == 0:
-        message = f"{variable} must be a whole number of hours above 0; it is {text!r}"
         raise LoginSettingsError(message)
-    return timedelta(hours=int(text))
+    try:
+        return timedelta(hours=int(text))
+    except OverflowError as error:
+        raise LoginSettingsError(message) from error
 
 
 def load_oidc_login(environ: Mapping[str, str]) -> OidcLogin | None:

@@ -73,7 +73,7 @@ def test_the_timeouts_can_be_set_in_hours() -> None:
 @pytest.mark.parametrize(
     "variable", ["RPG_TRACKER_SESSION_IDLE_HOURS", "RPG_TRACKER_SESSION_MAX_HOURS"]
 )
-@pytest.mark.parametrize("value", ["0", "-1", "1.5", "a week"])
+@pytest.mark.parametrize("value", ["0", "-1", "1.5", "a week", "99999999999999"])
 def test_a_timeout_that_is_not_whole_positive_hours_stops_the_start(
     variable: str, value: str
 ) -> None:
