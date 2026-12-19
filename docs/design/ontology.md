@@ -13,7 +13,7 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 
 ## The notebook and its users
 
-**Notebook**: one running copy of the app, as the group meets it.
+**Notebook**: one running copy of the app, as its users meet it. It may hold the campaigns of more than one group.
 
 - Holds: campaigns, users, and a history of its own for what is about no campaign.
 - Avoid: install, instance.
@@ -32,7 +32,7 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 - Holds: lists, sessions, a roster, marks, coin kinds, one purse, one journal of its own and its own history. Each belongs to exactly one campaign, and nothing in one campaign points into another: campaigns share users and nothing else.
 - The same one: it stays itself through a rename.
 
-**List**: a named group of entities, as the group sorts them (Quests, Places). A campaign's lists are the group's own; the code knows no particular list.
+**List**: a named set of entities, as the group sorts them (Quests, Places). A campaign's lists are the group's own; the code knows no particular list.
 
 - Belongs to: one campaign.
 - Holds: entities.
@@ -55,6 +55,7 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 - Holds: exactly one journal.
 - May have one parent entity in the same list, to any depth and never in a cycle.
 - Has a summary: one line that says what the entity is now. It is the one text on an entity that follows the story; entries are only corrected.
+- A move to another list takes every entity below it along. The moved entity has no parent in the new list.
 - The same one: it stays itself through a rename and through a move to another list.
 - Avoid: entry (its name until 19 December 2026), item, thing, object, subject, page.
 
@@ -108,12 +109,12 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 
 ## The group
 
-**Roster**: the people of one campaign's group.
+**Roster**: the people of one campaign's group. "The group" is the members of one roster and no concept of its own; two campaigns may have the same group, overlapping groups, or groups with no one in common.
 
 - Belongs to: one campaign, which has exactly one.
 - Holds: members.
 
-**Member**: one human in a campaign's group. A member need not ever log in. Being a member gives no rights: every user reads and writes every campaign.
+**Member**: one human in a campaign's group. A member need not ever log in. Being a member gives no rights: every user reads and writes every campaign. The owner means to change that later (Open, below).
 
 - Belongs to: one roster.
 - May be linked to one user; a user has at most one member in a campaign.
@@ -160,7 +161,7 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 
 ## States
 
-**Done**: said of an entity in a list that has a checkbox. Done names the session in which it was done, which can be corrected; reopening the entity clears it. Who did it, or who took a piece of loot, is written in the entry, with a mention where that is an entity.
+**Done**: said of an entity in a list that has a checkbox. Done names the session in which it was done, which can be corrected; reopening the entity clears it. When a done entity moves to a list without a checkbox, the fact is kept and not shown, and it shows again if the entity returns to a list with one. Who did it, or who took a piece of loot, is written in the entry, with a mention where that is an entity.
 
 **Deleted**: said of an entity that is hidden and can be brought back. Nothing a user does in the notebook removes information for good.
 
@@ -197,9 +198,10 @@ Pages written before a term was decided use older words: the product spec, the r
 
 ## Open
 
-Research issue #310 has not settled this, so no term here answers it:
+Research issue #310 has not settled these, so no term here answers them. The owner left both for later:
 
-- what happens when two users change one entry at the same moment, which the owner left for later.
+- what happens when two users change one entry, title or summary at the same moment;
+- whether a user sees only the campaigns they have a member in. Until that is built, every user reads and writes every campaign, of every group in the notebook. Who links a user to a member, and who may make a campaign, are open with it.
 
 ## Choosing or changing a term
 
