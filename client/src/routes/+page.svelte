@@ -15,7 +15,7 @@ SPDX-License-Identifier: MIT
 	/** What went wrong with logging out, said beside the button. */
 	let logOutProblem: string | undefined = $state();
 
-	// Under the proxy login or a developer's fixed name the server has no
+	// Under a developer's fixed name the server has no
 	// logout, and answers 404; a 401 is said by the layout, as everywhere.
 	async function onLogOut() {
 		const answer = await logOut(createApi({ baseUrl: apiBaseUrl(), onLoginEnded: endLogin }));

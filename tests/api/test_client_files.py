@@ -22,9 +22,7 @@ from rpg_tracker.api.client_files import (
     cache_control,
 )
 from rpg_tracker.api.forgery import REQUEST_HEADER
-from rpg_tracker.api.oidc import OidcLogin
-from tests.fakes.oidc_provider import CLIENT_ID, CLIENT_SECRET, ISSUER
-from tests.support.login import AS_DEVELOPER
+from tests.support.login import AS_DEVELOPER, NOTEBOOK_URL, WITHOUT_A_SESSION
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -38,7 +36,6 @@ NAVIGATION = {"accept": "text/html,application/xhtml+xml,*/*;q=0.8"}
 SCRIPT = {"accept": "*/*"}
 
 PAGE = "<!doctype html><title>page</title>"
-PUBLIC_URL = "https://notebook.example.org"
 CHUNK = "export {};"
 SCRIPT_TYPE = "text/javascript; charset=utf-8"
 PAGE_TYPE = "text/html; charset=utf-8"
@@ -257,13 +254,9 @@ async def test_the_page_is_not_served_without_a_login(
     build: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv(CLIENT_DIR_VARIABLE, str(build))
-    # The notebook's own login; the login service is never reached.
-    login = OidcLogin(
-        issuer=ISSUER, client_id=CLIENT_ID, client_secret=CLIENT_SECRET, public_url=PUBLIC_URL
-    )
-    transport = httpx2.ASGITransport(app=create_app(login))
-    async with httpx2.AsyncClient(transport=transport, base_url=PUBLIC_URL) as http:
+    transport = httpx2.ASGITransport(app=create_app(WITHOUT_A_SESSION))
+    async with httpx2.AsyncClient(transport=transport, base_url=NOTEBOOK_URL) as http:
         response = await http.get("/", headers=NAVIGATION)
     assert response.status_code == 303
-    assert response.headers["location"] == PUBLIC_URL + "/api/login"
+    assert response.headers["location"] == NOTEBOOK_URL + "/api/login"
     assert PAGE not in response.text

@@ -115,11 +115,6 @@ def test_an_address_that_is_not_plain_https_stops_the_start(variable: str, value
         load_oidc_login({**COMPLETE, variable: value})
 
 
-@pytest.mark.parametrize(
-    "other",
-    ["RPG_TRACKER_TRUSTED_PROXIES", "RPG_TRACKER_DEV_USER"],
-    ids=["also-names-a-proxy", "also-names-a-developer"],
-)
-def test_the_issuer_beside_another_login_stops_the_start(other: str) -> None:
-    with pytest.raises(LoginSettingsError, match=f"RPG_TRACKER_OIDC_ISSUER.*{other}"):
-        load_oidc_login({**COMPLETE, other: "x"})
+def test_the_issuer_beside_a_developers_name_stops_the_start() -> None:
+    with pytest.raises(LoginSettingsError, match=r"OIDC_ISSUER.*DEV_USER"):
+        load_oidc_login({**COMPLETE, "RPG_TRACKER_DEV_USER": "x"})

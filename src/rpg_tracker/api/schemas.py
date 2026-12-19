@@ -14,7 +14,7 @@ class Health(BaseModel):
 
 
 class Person(BaseModel):
-    """The person asking, named as the owner's proxy names them."""
+    """The person asking, named as the login names them."""
 
     name: str
 

@@ -26,9 +26,8 @@ from rpg_tracker.api.login import (
     DevLogin,
     LoginSettingsError,
     load_dev_login,
-    load_login_settings,
 )
-from rpg_tracker.api.oidc import load_oidc_login
+from rpg_tracker.api.oidc import ISSUER_VARIABLE, load_oidc_login
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
@@ -109,6 +108,30 @@ def check_listening_address(login: AnyLogin, host: str) -> None:
         raise LoginSettingsError(message)
 
 
+def load_login(environ: Mapping[str, str]) -> AnyLogin:
+    """Read the one login the server runs with.
+
+    Args:
+        environ: The process's environment.
+
+    Returns:
+        The notebook's own login when its issuer is set, else a developer's
+        fixed name.
+
+    Raises:
+        LoginSettingsError: Neither is set, or the one set is incomplete or
+            conflicts with the other.
+    """
+    login = load_oidc_login(environ) or load_dev_login(environ)
+    if login is None:
+        message = (
+            f"no login is set: set {ISSUER_VARIABLE} and the rest of the notebook's own "
+            f"login, or {DEV_USER_VARIABLE} for a developer's run on this machine"
+        )
+        raise LoginSettingsError(message)
+    return login
+
+
 def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     """Read the command's arguments."""
     parser = argparse.ArgumentParser(prog="rpg-tracker", description="Start the notebook's server.")
@@ -124,10 +147,9 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
 
     The login's settings and the root path are read from the environment
     first: the notebook's own login when its issuer is set, else a
-    developer's fixed name, else the proxy's. Without the proxy's address
-    ranges, with an incomplete or conflicting login, with a developer's fixed
-    name and an address beyond loopback, or with a root path uvicorn would
-    mangle, the server does not start.
+    developer's fixed name. With neither, with an incomplete or conflicting
+    login, with a developer's fixed name and an address beyond loopback, or
+    with a root path uvicorn would mangle, the server does not start.
 
     Args:
         argv: The command's arguments; the process's own when ``None``.
@@ -139,11 +161,7 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
     """
     arguments = _parse(argv)
     try:
-        login: AnyLogin = (
-            load_oidc_login(os.environ)
-            or load_dev_login(os.environ)
-            or load_login_settings(os.environ)
-        )
+        login = load_login(os.environ)
         check_listening_address(login, arguments.host)
         root_path = load_root_path(os.environ)
     except (LoginSettingsError, RootPathError) as error:

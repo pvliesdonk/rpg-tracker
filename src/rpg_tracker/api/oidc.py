@@ -38,7 +38,6 @@ from starlette.status import (
 from rpg_tracker.api.login import (
     DEV_USER_VARIABLE,
     OPEN_PATHS,
-    TRUSTED_PROXIES_VARIABLE,
     LoginSettingsError,
     RequireLogin,
 )
@@ -167,8 +166,8 @@ def _hours(environ: Mapping[str, str], variable: str, default: timedelta) -> tim
 def load_oidc_login(environ: Mapping[str, str]) -> OidcLogin | None:
     """Read the notebook's own login from the environment.
 
-    It cannot be combined with the proxy login's ranges or a developer's
-    fixed name: one deployment has one login.
+    It cannot be combined with a developer's fixed name: one deployment has
+    one login.
 
     Args:
         environ: The environment, such as ``os.environ``.
@@ -177,17 +176,17 @@ def load_oidc_login(environ: Mapping[str, str]) -> OidcLogin | None:
         The login, or ``None`` when ``RPG_TRACKER_OIDC_ISSUER`` is unset or blank.
 
     Raises:
-        LoginSettingsError: The issuer is set beside a proxy range or a fixed
-            name, or another setting is missing or unusable.
+        LoginSettingsError: The issuer is set beside a fixed name, or another
+            setting is missing or unusable.
     """
     if not environ.get(ISSUER_VARIABLE, "").strip():
         return None
-    for other in (TRUSTED_PROXIES_VARIABLE, DEV_USER_VARIABLE):
-        if environ.get(other, "").strip():
-            message = (
-                f"{ISSUER_VARIABLE} selects the notebook's own login; it cannot be set with {other}"
-            )
-            raise LoginSettingsError(message)
+    if environ.get(DEV_USER_VARIABLE, "").strip():
+        message = (
+            f"{ISSUER_VARIABLE} selects the notebook's own login; "
+            f"it cannot be set with {DEV_USER_VARIABLE}"
+        )
+        raise LoginSettingsError(message)
     defaults = SessionTimeouts()
     return OidcLogin(
         issuer=_https_url(environ, ISSUER_VARIABLE, keep_slash=True),
@@ -420,7 +419,7 @@ def add_oidc_login(app: FastAPI, login: OidcLogin) -> Callable[[Request], Awaita
 
     Call it after every other middleware is added, so that the login is the
     outermost layer. A navigation without a session is sent to log in;
-    every other request without one is refused as under the proxy login.
+    every other request without one is refused with 401.
 
     Args:
         app: The application.

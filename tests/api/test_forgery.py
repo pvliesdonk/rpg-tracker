@@ -6,7 +6,6 @@ No route changes anything yet, so the rule is tested on a small application
 of its own, and its place in the server through ``create_app``.
 """
 
-from ipaddress import ip_network
 from typing import TYPE_CHECKING
 
 import httpx2
@@ -17,7 +16,8 @@ from starlette.routing import Route
 
 from rpg_tracker.api.app import create_app
 from rpg_tracker.api.forgery import REQUEST_HEADER, RefuseForgedRequests
-from rpg_tracker.api.login import DevLogin, LoginSettings
+from rpg_tracker.api.login import DevLogin
+from tests.support.login import NOTEBOOK_URL, WITHOUT_A_SESSION
 
 if TYPE_CHECKING:
     from starlette.requests import Request
@@ -123,9 +123,8 @@ async def test_the_server_refuses_a_forged_request_after_the_login() -> None:
 
 
 async def test_a_request_without_a_login_is_refused_for_the_login_first() -> None:
-    settings = LoginSettings(trusted_proxies=(ip_network("10.0.0.0/8"),), user_header="Remote-User")
-    transport = httpx2.ASGITransport(app=create_app(settings), client=("192.0.2.1", 1234))
-    async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as http:
+    transport = httpx2.ASGITransport(app=create_app(WITHOUT_A_SESSION))
+    async with httpx2.AsyncClient(transport=transport, base_url=NOTEBOOK_URL) as http:
         response = await http.post("/api/me")
 
     assert response.status_code == 401

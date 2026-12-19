@@ -2,6 +2,13 @@
 
 ## 2026-12-19
 
+- With the proxy login removed (#283): repointed or dropped the pins of
+  [Starlette's authentication middleware](starlette-authentication.md),
+  [the ASGI root path](asgi-root-path.md) and
+  [uvicorn's proxy headers](uvicorn-proxy-headers.md) that named its
+  tests, and marked [Traefik's ForwardAuth](traefik-forward-auth.md) and
+  [Authelia as the login](authelia-forward-auth.md) as depended on by
+  nothing; no claim was re-researched.
 - For the defence against forged requests (#281): added to
   [Starlette's authentication middleware](starlette-authentication.md) that
   neither Starlette 1.10.0 nor FastAPI 0.168.1 ships one, and what FastAPI's

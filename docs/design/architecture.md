@@ -18,7 +18,7 @@ browser ── page and scripts ──> client build (vite dev server, or the se
 browser ── JSON under /api ───> server (uvicorn, FastAPI)
 ```
 
-The slice holds no data and has no database. Every request but a bare health answer, the API's description and its page needs a login ([Login](login.md), What is refused): a name from the owner's reverse proxy, or a session of the notebook's own OpenID Connect login, kept in memory ([Login](login.md)). Nothing a user writes is stored anywhere.
+The slice holds no data and has no database. Every request but a bare health answer, the API's description and its page needs a login ([Login](login.md), What is refused): a session of the notebook's own OpenID Connect login, kept in memory, or, in a developer's run on loopback, a fixed name ([Login](login.md)). Nothing a user writes is stored anywhere.
 
 ## Server
 
@@ -36,7 +36,7 @@ The import rule for `domain` is written in the package's docstring and checked b
 | Path | Answers |
 |---|---|
 | `GET /api/health` | `{"status": "up"}` and nothing else; the image's health check asks it, and it is the one path answered without a login |
-| `GET /api/me` | `{"name": "<name>"}`: the person asking, as the proxy named them ([Login](login.md)) |
+| `GET /api/me` | `{"name": "<name>"}`: the person asking, as the login named them ([Login](login.md)) |
 | `GET /api/version` | `{"name": "rpg-tracker", "version": "<package version>"}`, the version read from the installed package's metadata |
 | `GET /api/openapi.json` | The OpenAPI description FastAPI generates from the routes and schemas |
 | `GET /api/docs` | FastAPI's interactive page for the description, which loads its scripts and styles from outside hosts ([#42](https://github.com/pvliesdonk/rpg-tracker/issues/42)) and asks for the description under the root path (below) |
@@ -57,7 +57,7 @@ A browser navigation to an unknown `/api` path gets the page too; only an addres
 
 A missing build directory, or one without `index.html`, stops the server from starting (`check_dir=True`). Unset, the server answers only `/api`, as the tests and `make serve-api` run it. The sources for each rule, and why the fallback is named `index.html` against SvelteKit's advice, are in the reference [A SvelteKit single-page build served by a Python server](reference/sveltekit-spa-served-by-python.md).
 
-In front of every path, client files included, the login refuses a request that did not come from the proxy with a name, or, under the notebook's own login, one without a live session, sending a browser's page opening to log in: [Login](login.md).
+In front of every path, client files included, the login refuses a request without a live session, sending a browser's page opening to log in: [Login](login.md).
 
 Behind a proxy that strips a path prefix, `RPG_TRACKER_ROOT_PATH` names that prefix (`/tracker`), and the `rpg-tracker` command passes it to uvicorn as the ASGI root path, as FastAPI documents; the command does not start when it lacks its leading slash or ends with one. uvicorn then puts the prefix in front of every path, also of a request sent straight to the server, such as the image's health check; FastAPI's interactive page asks for `/tracker/api/openapi.json`, and the description lists `/tracker` as its server. The routing, `app.frontend()`, the login and `ClientCacheControl` all match on the path with the prefix taken off, by Starlette's `get_route_path`, so `/api/health` stays open and a refusal under `/api` stays JSON. Unset, nothing changes. The sources: [Serving an ASGI application under a path prefix a proxy strips](reference/asgi-root-path.md).
 
@@ -103,7 +103,7 @@ Both sides are built and checked from the repository root with `make` (`make hel
 | Licences | `make licences` (`reuse lint`, REUSE Specification 3.3) checks that every tracked file states its copyright and licence, in a header or through `REUSE.toml` | the same job |
 | SonarQube | SonarQube Cloud analyses both sides with their coverage reports, in CI only; the job fails when the quality gate does | the same job |
 | Contract | `make contract` fails when the client's generated API types differ from the server's API description | the same job |
-| Browser tests | | `make test-browser`: Playwright starts the server and the built page, sends the name header the proxy would, then checks in Chromium at phone width (Pixel 7) that the page shows the server's version and the name the header carries, nothing is wider than the screen, and axe finds no WCAG 2.2 A or AA violation. A second server serves `client/build` itself, as the image does, behind `e2e/prefix-proxy.ts`, which mounts it under `/tracker` like an operator's proxy; the page must show the version and the name there too and ask for nothing outside `/tracker/` |
+| Browser tests | | `make test-browser`: Playwright starts the server and the built page, with a developer's fixed name on loopback, then checks in Chromium at phone width (Pixel 7) that the page shows the server's version and that name, nothing is wider than the screen, and axe finds no WCAG 2.2 A or AA violation. A second server serves `client/build` itself, as the image does, behind `e2e/prefix-proxy.ts`, which mounts it under `/tracker` like an operator's proxy; the page must show the version and the name there too and ask for nothing outside `/tracker/` |
 | Dependency audit | `make audit-server` (`uv audit`) | `make audit-client` (`npm audit`) |
 | Secrets | `make secrets` (gitleaks, in Docker) scans the commits the branch adds | the same job |
 | Renovate settings | `make check-renovate` validates `renovate.json5` | the same job |

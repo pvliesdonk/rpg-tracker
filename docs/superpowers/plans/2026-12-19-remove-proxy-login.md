@@ -11,7 +11,7 @@ Branch `refactor/launches-off-proxy-login`, base `main`. Refs #283.
 - `make image-check` runs the compose example under the notebook's own login with a stand-in login service under a reserved name that starting never reaches: the description answers, `/api/version` is 401, a page opening is a 303 to log in.
 - Docs: `login.md` (Developer's run, Where it runs), threat model T13, README.
 
-Done: not yet.
+Done: pushed as #303.
 
 ## 2. `feat(server)!: remove the proxy login`
 

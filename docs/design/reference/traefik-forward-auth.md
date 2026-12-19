@@ -38,9 +38,8 @@ names.
   `authRequestHeaders`, `trustForwardHeader`; what happens to a client-sent
   header of a listed name.
 - Does not cover: the login service's own configuration, TLS, Traefik v2.
-- Depended on by: `docs/design/login.md`, `docs/design/threat-model.md`
-  (trust boundary 2), and the proxy's side of the deployment example
-  (README, "Behind Traefik and Authelia").
+- Depended on by: nothing since the proxy login was removed (#283); kept
+  as the record of what that login relied on.
 
 ## Claims
 
