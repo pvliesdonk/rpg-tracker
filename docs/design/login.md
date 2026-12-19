@@ -97,7 +97,7 @@ The server does not start, and names the setting, when a required one is missing
 
 | Launch | Trusted range | Name |
 |---|---|---|
-| The image, through `compose.yaml` | `RPG_TRACKER_TRUSTED_PROXIES` from the operator's environment; compose stops until it is set | from the proxy |
+| The image, through `compose.yaml` | `RPG_TRACKER_TRUSTED_PROXIES` from the operator's environment, or none under the notebook's own login (`RPG_TRACKER_OIDC_*`); the server does not start with neither or both | from the proxy, or the notebook's own session |
 | `make image-check` | `127.0.0.1/32`: it asks from inside the container | `Remote-User: image-check` |
 | `make serve-api` | none | `RPG_TRACKER_DEV_USER=dev` (`DEV_USER=...` picks another): every request, the client's dev server's included |
 | Browser tests | `127.0.0.1/32`, where Vite's preview passes `/api` on from | `Remote-User: browser-test`, added by Playwright |

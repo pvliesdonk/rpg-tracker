@@ -41,7 +41,7 @@ make serve-client   # in another
 
 One image serves the API and the client's page from one origin. CI builds it, checks it, and publishes it from `main` as `ghcr.io/pvliesdonk/rpg-tracker:edge`, together with `sha-<commit>` for each build it publishes. It needs Docker with Compose.
 
-[`compose.yaml`](compose.yaml) is the example to run it from (`docker compose up --detach`). It publishes no port on purpose: the notebook is meant to sit behind your own reverse proxy, which terminates TLS and signs people in ([threat model](docs/design/threat-model.md), T10). Put the service on your proxy's network and send the proxy to `http://notebook:8000`.
+[`compose.yaml`](compose.yaml) is the example to run it from (`docker compose up --detach`). It publishes no port on purpose: the notebook is meant to sit behind your own reverse proxy, which terminates TLS ([threat model](docs/design/threat-model.md), T10). Put the service on your proxy's network and send the proxy to `http://notebook:8000`.
 
 To bring a newer build into use, from the directory with your compose file:
 
@@ -60,20 +60,90 @@ make image-check  # start the compose example on it, check it serves the page an
 
 Run your own build with `RPG_TRACKER_IMAGE=rpg-tracker:local docker compose up --detach`, without `--pull always`, which would look for that tag in a registry. The published image pulls without a login: the package is public, like the repository.
 
-The notebook has no login of its own: it believes the name your proxy passes in a header, and only from your proxy's address ([Login](docs/design/login.md)). These settings tell it how:
+The notebook logs people in one of two ways; set the settings of one, and the server does not start with neither or both ([Login](docs/design/login.md)).
 
-- `RPG_TRACKER_TRUSTED_PROXIES` (required): the address your proxy connects from, as a single address such as `172.18.0.5/32`; give the proxy a fixed address on the network it shares with the notebook. Do not trust a whole Docker network: a client reaching a published port can arrive as that network's gateway address, which the range would contain. Compose stops until it is set, and the server does not start without it.
-- `RPG_TRACKER_ROOT_PATH`: the path prefix your proxy strips, such as `/tracker`, when the notebook is not at the root of its host; starts with `/` and does not end with one. The page works without it; the API's documentation page (`/api/docs`) and the server list in its description (`/api/openapi.json`), which other programs use to find the API, need it.
+**Its own login** (recommended): the notebook sends people to your OpenID Connect login service, such as Authelia, and keeps a session of its own. Register the notebook there as a confidential client, with the redirect address `<public address>/api/login/callback`, and set:
+
+- `RPG_TRACKER_OIDC_ISSUER`: the login service's issuer, exactly as its tokens carry it, such as `https://auth.example.org`. Setting it selects this login.
+- `RPG_TRACKER_OIDC_CLIENT_ID` and `RPG_TRACKER_OIDC_CLIENT_SECRET`: the client id and secret you registered. Keep the secret out of the compose file, in an `.env` file beside it that only you can read.
+- `RPG_TRACKER_PUBLIC_URL`: the `https` address people open, with the path prefix if there is one, such as `https://notebook.example.org` or `https://example.org/tracker`.
+- `RPG_TRACKER_SESSION_IDLE_HOURS` and `RPG_TRACKER_SESSION_MAX_HOURS`: when a session ends, in hours without a request and in hours after the login; 168 (a week) and 720 (30 days) by default.
+
+Sessions live in the server's memory: restarting the container, as an update does, logs everyone out. The session cookie covers the whole host, whatever the path prefix, so give the notebook a host of its own if anything else you do not trust runs on that host.
+
+**Your proxy's login**: the notebook believes the name your proxy passes in a header, and only from your proxy's address. Set:
+
+- `RPG_TRACKER_TRUSTED_PROXIES` (required): the address your proxy connects from, as a single address such as `172.18.0.5/32`; give the proxy a fixed address on the network it shares with the notebook. Do not trust a whole Docker network: a client reaching a published port can arrive as that network's gateway address, which the range would contain. Without it, or the notebook's own login, the server does not start.
 - `RPG_TRACKER_USER_HEADER`: the header your proxy puts the name in; default `Remote-User`. With Traefik's ForwardAuth, list that header in `authResponseHeaders`, so that Traefik removes any value a client sent itself.
 
-Every page and API call then needs a name from the proxy; only `/api/health` answers without one. The image refuses the developer's fixed name (`RPG_TRACKER_DEV_USER`, used by `make serve-api`): the server does not start with it beside the client's build, which the image always serves, nor on an address other than loopback. To check on this machine alone that the image starts, publish the port to loopback only:
+With either login, `RPG_TRACKER_ROOT_PATH` names the path prefix your proxy strips, such as `/tracker`, when the notebook is not at the root of its host; it starts with `/` and does not end with one. The page works without it; the API's documentation page (`/api/docs`) and the server list in its description (`/api/openapi.json`), which other programs use to find the API, need it.
+
+Every page and API call then needs a login; only `/api/health` answers without one. The image refuses the developer's fixed name (`RPG_TRACKER_DEV_USER`, used by `make serve-api`): the server does not start with it beside the client's build, which the image always serves, nor on an address other than loopback. To check on this machine alone that the image starts, publish the port to loopback only:
 
 ```sh
 docker run --rm -e RPG_TRACKER_TRUSTED_PROXIES=127.0.0.1/32 -p 127.0.0.1:8000:8000 ghcr.io/pvliesdonk/rpg-tracker:edge
 curl http://127.0.0.1:8000/api/health
 ```
 
-### Behind Traefik and Authelia
+### With the notebook's own login, behind Traefik, with Authelia
+
+Traefik ends TLS and passes requests on; it does not ask Authelia about each one. Instead, the notebook sends people to Authelia's login page and back, as an OpenID Connect client. It assumes Traefik runs, and Authelia with its OpenID Connect provider switched on, as in [Authelia's OpenID Connect guide](https://www.authelia.com/configuration/identity-providers/openid-connect/provider/). What Authelia's provider offers, with sources: [Authelia 4.39](docs/design/reference/authelia.md).
+
+In Authelia's `configuration.yml`, register the notebook as a client. For the notebook at `https://notebook.example.org/` (under a prefix, the redirect address carries it: `https://example.org/tracker/api/login/callback`):
+
+```yaml
+identity_providers:
+  oidc:
+    clients:
+      - client_id: rpg-tracker
+        client_name: rpg-tracker
+        # The client's secret; Authelia's client documentation says how to
+        # store it as a digest here, and you give the notebook the secret itself.
+        client_secret: '$pbkdf2-sha512$...'
+        public: false
+        token_endpoint_auth_method: client_secret_basic
+        redirect_uris:
+          - https://notebook.example.org/api/login/callback
+        scopes: [openid, profile]
+        grant_types: [authorization_code]
+        response_types: [code]
+        require_pkce: true
+        pkce_challenge_method: S256
+        authorization_policy: one_factor
+        # Asks for consent once a week rather than at every login.
+        consent_mode: pre-configured
+        pre_configured_consent_duration: 1w
+```
+
+Authelia matches the redirect address exactly, letter case included. The notebook identifies people by Authelia's issuer and subject, a random identifier Authelia keeps in its database: if that database is lost, everyone is a new person to the notebook, unless its identifiers were exported (`authelia storage user identifiers export`).
+
+In the notebook's compose file, set the login and give the route no ForwardAuth middleware:
+
+```yaml
+services:
+  notebook:
+    environment:
+      RPG_TRACKER_OIDC_ISSUER: https://auth.example.org
+      RPG_TRACKER_OIDC_CLIENT_ID: rpg-tracker
+      RPG_TRACKER_OIDC_CLIENT_SECRET: ${RPG_TRACKER_OIDC_CLIENT_SECRET}
+      RPG_TRACKER_PUBLIC_URL: https://notebook.example.org
+    networks: [proxy]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: proxy
+      traefik.http.routers.notebook.rule: Host(`notebook.example.org`)
+      traefik.http.routers.notebook.entrypoints: websecure
+      traefik.http.services.notebook.loadbalancer.server.port: "8000"
+networks:
+  proxy:
+    external: true
+```
+
+Under a path prefix, keep the `tracker-slash` and `tracker-strip` middlewares of the example below, without `authelia@docker`, and set `RPG_TRACKER_ROOT_PATH` and `RPG_TRACKER_PUBLIC_URL` with the prefix.
+
+To switch a notebook that runs behind ForwardAuth, as in the next section, do it in one step: replace `RPG_TRACKER_TRUSTED_PROXIES` with the four settings above, take `authelia@docker` off the route's middlewares, and remove the notebook's `access_control` rule from Authelia's configuration, then `docker compose up --detach`. Who may log in to the notebook is then the client's `authorization_policy`, since Authelia's `access_control` rules do not apply to OpenID Connect. Then check from outside: `https://notebook.example.org/` sends you to Authelia's login and back, logged in by name, and `https://notebook.example.org/api/me` without a login answers 401.
+
+### Behind Traefik and Authelia, with the proxy's login
 
 A worked example of the one setup the notebook's trust in its proxy is safe in ([threat model](docs/design/threat-model.md), T3 and T10): Traefik ends TLS, asks [Authelia](https://www.authelia.com/) whether the person is logged in, and passes their name on; the notebook publishes no port and believes the name only from Traefik's address. It assumes Traefik and Authelia already run, with Authelia's ForwardAuth middleware declared as in [Authelia's Traefik guide](https://www.authelia.com/integration/proxies/traefik/), here called `authelia@docker`. What each piece does, with sources: [Authelia as the login](docs/design/reference/authelia-forward-auth.md) and [Traefik's ForwardAuth](docs/design/reference/traefik-forward-auth.md).
 
