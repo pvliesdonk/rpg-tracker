@@ -7,6 +7,8 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from rpg_tracker.api.forgery import REQUEST_HEADER
+
 if TYPE_CHECKING:
     import httpx2
 
@@ -26,7 +28,8 @@ async def test_unknown_api_path_is_a_json_404(client: httpx2.AsyncClient) -> Non
 
 
 async def test_wrong_method_is_a_json_405(client: httpx2.AsyncClient) -> None:
-    response = await client.post("/api/version")
+    # Sent as the page would: without the header, the forged-request defence answers first.
+    response = await client.post("/api/version", headers={REQUEST_HEADER: "rpg-tracker"})
     assert response.status_code == 405
     assert response.headers["content-type"] == "application/json"
 

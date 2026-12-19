@@ -29,6 +29,10 @@ sources:
     title: Starlette 1.10.0 source, starlette/requests.py and starlette/datastructures.py (HTTPConnection.client, Headers.getlist)
     resource: https://github.com/Kludex/starlette/blob/1.10.0/starlette/datastructures.py
     accessed: 2026-12-18
+  - id: fastapi-strict-content-type
+    title: FastAPI 0.168.1 source, fastapi/applications.py, FastAPI(strict_content_type=...) docstring (read in .venv)
+    resource: https://fastapi.tiangolo.com/advanced/strict-content-type/
+    accessed: 2026-12-19
 ---
 
 # Starlette's authentication middleware
@@ -43,7 +47,8 @@ note (the login refuses in a layer of its own, not per route), sessions.
   `AuthCredentials`, `SimpleUser`, `UnauthenticatedUser`; header lookup and
   the client address on a connection.
 - Does not cover: `requires` in depth, `SessionMiddleware`, OAuth.
-- Depended on by: `src/rpg_tracker/api/login.py`, `docs/design/login.md`.
+- Also covers: whether Starlette or FastAPI ships a defence against forged requests.
+- Depended on by: `src/rpg_tracker/api/login.py`, `src/rpg_tracker/api/forgery.py`, `docs/design/login.md`.
 
 ## Claims
 
@@ -87,3 +92,17 @@ note (the login refuses in a layer of its own, not per route), sessions.
   see [uvicorn's proxy headers](uvicorn-proxy-headers.md) for what can
   change it. [source: st-requests-src]
   [pins: tests/api/test_login.py::test_a_peer_without_an_address_is_refused]
+
+### Forged requests
+
+- Starlette 1.10.0 ships middleware for authentication, body limits, CORS,
+  errors, exceptions, gzip, an HTTPS redirect, OpenTelemetry, sessions,
+  trusted hosts and WSGI, and none against forged requests; FastAPI 0.168.1
+  re-exports CORS, gzip, the HTTPS redirect, trusted hosts and WSGI, and
+  adds none. [observed: the files under `starlette/middleware/` and
+  `fastapi/middleware/` in the project's environment, 2026-12-19]
+- FastAPI's `strict_content_type` (default `True`) does not parse a body as
+  JSON when the request has no `Content-Type`, against a forged request that
+  skips the CORS preflight by leaving the header out. It covers JSON bodies
+  only; a request without a body, such as a bare `POST`, is not affected.
+  [source: fastapi-strict-content-type]

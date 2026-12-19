@@ -42,7 +42,7 @@ sources:
   - id: ofetch-source
     title: openapi-fetch 0.17.0 source, src/index.js and src/index.d.ts (read in client/node_modules)
     resource: https://github.com/openapi-ts/openapi-typescript/blob/openapi-fetch%400.17.0/packages/openapi-fetch/src/index.js
-    accessed: 2026-12-18
+    accessed: 2026-12-19
   - id: ofetch-changelog
     title: openapi-fetch CHANGELOG.md (read in client/node_modules)
     resource: https://github.com/openapi-ts/openapi-typescript/blob/openapi-fetch%400.17.0/packages/openapi-fetch/CHANGELOG.md
@@ -91,6 +91,7 @@ The client's own tests are Vitest tests, which `[pins: ...]` cannot name (the ch
 - A call is addressed by path and method: `GET(path, init)`, `POST(...)` and so on, where the path must match a key of `paths` literally. There is no call by operation id. [source: ofetch-intro] (Basic usage) [source: ofetch-source] (the methods `createClient` returns)
 - The URL is `baseUrl` followed by the path, with one trailing slash taken off `baseUrl`. [source: ofetch-source] (`createFinalURL`, `removeTrailingSlash`) Asserted by `asks the version route at the base address`.
 - `fetch` defaults to `globalThis.fetch`, and openapi-fetch calls it with a `Request` it built, plus a second argument that is `undefined` unless `requestInitExt` is set under Node. [source: ofetch-source] (`coreFetch`) [source: ofetch-api] (Options) The typed option is `(input: Request) => Promise<Response>`, which `ApiOptions.fetch` in client.ts repeats. [source: ofetch-source] (index.d.ts, `ClientOptions`)
+- `createClient`'s `headers` option is merged into every request's headers, before the call's own `headers` and `params.header`, a later value replacing an earlier one and `null` removing one. [source: ofetch-source] (`coreFetch`, `mergeHeaders`) Asserted by `marks every call as the notebook's own`.
 - The `Request` is built with the global `Request` before `fetch` is called, so with `baseUrl: ''` the URL is relative. Under Node that throws a TypeError ("Failed to parse URL") before the given `fetch` runs. [observed: a Node 26 script calling the installed openapi-fetch with baseUrl ''] In a browser the Fetch standard resolves a relative URL against the page's base URL; that this holds for the client's own-origin default is [unverified]: a Playwright run of the built client against the server would settle it. Since #262 the client's default is `baseUrl: '.'`, so it asks `./api/...`; in Chromium that resolves against the page, at the root and under `/tracker/`, asserted by both tests in `client/e2e/page.spec.ts`.
 
 ### What a call gives back

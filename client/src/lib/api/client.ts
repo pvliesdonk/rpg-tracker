@@ -43,8 +43,15 @@ export interface ApiOptions {
 /** The server's answer to a request without a live login. */
 const LOGIN_ENDED = 401;
 
+/**
+ * Marks a call as the notebook's own. The server refuses a call that may
+ * change something without it, since a page on another site cannot add it
+ * (docs/design/login.md, Forged requests).
+ */
+const FROM_PAGE = { 'X-Requested-With': 'rpg-tracker' };
+
 export function createApi({ onLoginEnded, ...options }: ApiOptions) {
-	const client = createClient<paths>(options);
+	const client = createClient<paths>({ ...options, headers: FROM_PAGE });
 	if (onLoginEnded) {
 		// openapi-fetch runs onResponse for every answer, whatever its status,
 		// so every call made through this client is watched in one place.

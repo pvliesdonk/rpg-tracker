@@ -2,6 +2,14 @@
 
 ## 2026-12-19
 
+- For the defence against forged requests (#281): added to
+  [Starlette's authentication middleware](starlette-authentication.md) that
+  neither Starlette 1.10.0 nor FastAPI 0.168.1 ships one, and what FastAPI's
+  `strict_content_type` covers; added openapi-fetch 0.17.0's `createClient`
+  `headers` to the [openapi-fetch page](openapi-typescript-client.md), from
+  the installed source; pinned the custom-header and Fetch Metadata claims of
+  [current best practice](browser-app-oauth-practice.md) to
+  `tests/api/test_forgery.py`.
 - For a page whose login has ended (#282): added openapi-fetch 0.17.0's
   `onResponse` middleware to the [openapi-fetch page](openapi-typescript-client.md),
   from its API docs and the installed source, and HTML §6.2's

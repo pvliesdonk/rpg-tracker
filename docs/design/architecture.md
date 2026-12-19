@@ -26,7 +26,7 @@ The slice holds no data and has no database. Every request but a bare health ans
 
 | Package | Holds | May import |
 |---|---|---|
-| `rpg_tracker.api` | The HTTP layer: the application factory (`app.py`), the shapes of what the API sends and receives (`schemas.py`, Pydantic models), the cache headers of the client's build (`client_files.py`), the login (`login.py`, and the notebook's own OpenID Connect login in `oidc.py` with its sessions in `sessions.py`), and the command that starts the server (`serve.py`) | FastAPI, Pydantic, the domain package |
+| `rpg_tracker.api` | The HTTP layer: the application factory (`app.py`), the shapes of what the API sends and receives (`schemas.py`, Pydantic models), the cache headers of the client's build (`client_files.py`), the login (`login.py`, and the notebook's own OpenID Connect login in `oidc.py` with its sessions in `sessions.py`, and the defence against forged requests in `forgery.py`), and the command that starts the server (`serve.py`) | FastAPI, Pydantic, the domain package |
 | `rpg_tracker.domain` | Domain rules. Today one: `text.fold`, the form of a name used to match and sort it (case-folded, accents removed, compatibility characters expanded) | The standard library and other domain modules |
 
 The import rule for `domain` is written in the package's docstring and checked by `make boundary-server` (`scripts/check_boundary.py`).
