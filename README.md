@@ -62,7 +62,7 @@ Run your own build with `RPG_TRACKER_IMAGE=rpg-tracker:local docker compose up -
 
 The notebook logs people in one of two ways; set the settings of one, and the server does not start with neither or both ([Login](docs/design/login.md)).
 
-**Its own login** (recommended): the notebook sends people to your OpenID Connect login service, such as Authelia, and keeps a session of its own. Register the notebook there as a confidential client, with the redirect address `<public address>/api/login/callback`, and set:
+**Its own login**: the notebook sends people to your OpenID Connect login service, such as Authelia, and keeps a session of its own. It has so far met only the tests' stand-in for a login service; a first run against Authelia on a phone is [#284](https://github.com/pvliesdonk/rpg-tracker/issues/284). Register the notebook there as a confidential client, with the redirect address `<public address>/api/login/callback`, and set:
 
 - `RPG_TRACKER_OIDC_ISSUER`: the login service's issuer, exactly as its tokens carry it, such as `https://auth.example.org`. Setting it selects this login.
 - `RPG_TRACKER_OIDC_CLIENT_ID` and `RPG_TRACKER_OIDC_CLIENT_SECRET`: the client id and secret you registered. Keep the secret out of the compose file, in an `.env` file beside it that only you can read.
