@@ -29,6 +29,19 @@ frontmatter of every page and of this bundle.
   long-lived connections, home-screen web apps, and the device grant. Read
   it before changing how the client reports an expired login or adding live
   updates.
+- [Resuming a server-sent event stream, and FastAPI's built-in support for it](server-sent-events-resume.md):
+  the `id` field and `Last-Event-ID`, what a reload keeps, how a server says
+  "stop" or "start over", keep-alive comments, and FastAPI's
+  `EventSourceResponse`. Read it before building the live-update stream.
+- [Commit order and sequence numbers in SQLite, with PostgreSQL for contrast](database-commit-order.md):
+  SQLite's single writer and snapshot reads, AUTOINCREMENT across rollbacks
+  and restores, `data_version`, Python's `sqlite3` transactions, and
+  PostgreSQL sequences and NOTIFY. Read it before numbering the change log or
+  choosing the database.
+- [Recording changes and sending them live, in published patterns and sync engines](change-history-and-live-update-patterns.md):
+  event sourcing, the transactional outbox, audit logging, Replicache, Rails
+  broadcasts, Electric and django-simple-history. Read it before designing
+  how a write is recorded or how a device catches up.
 - [claude-code-action's subprocess isolation, its commits, and Claude Code's sandbox](claude-code-action.md):
   when the action installs bubblewrap and socat, what the env scrub does,
   and how a command fails when the sandbox cannot start. The workflows use
