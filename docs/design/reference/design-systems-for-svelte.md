@@ -89,6 +89,14 @@ sources:
     title: Radix Colors documentation, Understanding the scale
     resource: https://www.radix-ui.com/colors/docs/palette-composition/understanding-the-scale
     accessed: 2026-12-20
+  - id: tw-theme
+    title: Tailwind CSS documentation, Theme variables
+    resource: https://tailwindcss.com/docs/theme
+    accessed: 2026-12-20
+  - id: tw-dark
+    title: Tailwind CSS documentation, Dark mode
+    resource: https://tailwindcss.com/docs/dark-mode
+    accessed: 2026-12-20
   - id: pico-repo
     title: picocss/pico, README
     resource: https://github.com/picocss/pico
@@ -186,6 +194,18 @@ repository's browser test uses.
   host but its own for anything, fonts included. [observed: trial] The
   trial used the roles of one generated scheme and no extra colours, so it
   says nothing of eight list colours.
+- A colour property set on an element around a component recolours that
+  component only, since the properties inherit: chips each wrapped in an
+  element that set `--m3c-outline`, `--m3c-on-surface-variant`,
+  `--m3c-secondary-container` and `--m3c-on-secondary-container` to one of
+  six colours took that colour for their outline and label, and as their
+  fill when selected, in both colour schemes and with no axe violation.
+  [observed: trial]
+- An element of the application's own (a list header filled with the list's
+  colour) and a grid drawn as the page's background sat beside and under the
+  components without the library objecting. [observed: trial]
+- Setting the `--m3-shape-*` properties changed a chip's corner radius but
+  not a default button's, which stayed 20 px. [observed: trial]
 - The Vite plugin reads every stylesheet under the project for a definition
   of a function: a second file defining `--m3-density` replaced the
   application's own in the build. [observed: trial]
@@ -248,6 +268,16 @@ repository's browser test uses.
   [source: npm-registry]
 
 ### Systems on Tailwind
+
+- **Tailwind CSS** itself (`tailwindcss` 4.3.5, 6 November 2026, MIT) has no
+  components. Its Vite plugin, `@tailwindcss/vite`, accepts Vite 8.
+  [source: npm-registry]
+- A Tailwind theme is custom properties in a stylesheet: values written in
+  an `@theme` block become utilities and are put on `:root` as CSS
+  variables, and "`--color-*: initial`" removes the default colours so that
+  only the project's own exist. [source: tw-theme]
+- Tailwind's `dark` variant follows the device: "By default this uses the
+  `prefers-color-scheme` CSS media feature". [source: tw-dark]
 
 - **shadcn-svelte** (CLI 1.8.2, 25 November 2026, MIT) copies its components'
   source into the repository that uses it. [source: npm-registry] Its theming
