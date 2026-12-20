@@ -58,7 +58,7 @@ reader ask for "everything after N" is only correct if no entry numbered N+1
 is ever visible while N is still uncommitted; otherwise a reader that saw
 N+1 skips N for good. This page records what decides that in SQLite, which
 the product spec names (section 12), and in PostgreSQL, for contrast. The
-database is not chosen yet: research issue #310 chooses it.
+database is SQLite: decision 0007 chose it, from research issue #310.
 
 ## Scope
 
@@ -162,4 +162,4 @@ Nothing is built yet.
   the single-writer claim says so, but the observation ran threads in one
   process, which is what decision 0003 allows.
 - How PostgreSQL would number a log in commit order (an advisory lock, or
-  logical decoding): not needed unless #310 chooses it.
+  logical decoding): not needed, since decision 0007 chose SQLite.

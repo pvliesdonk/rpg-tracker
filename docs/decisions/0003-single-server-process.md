@@ -1,6 +1,7 @@
 # 0003. The notebook runs as one server process
 
 - Status: Accepted
+- Reworded: 20 December 2026. The consequence on one group and the revisit clause, in the wording the owner approved on 19 December 2026 in the session that researched [#310](https://github.com/pvliesdonk/rpg-tracker/issues/310) ("Decision 0003 gets two lines reworded in #310's pull request", answered "Yes to all"). Before, they read "The notebook serves one group; a second group runs its own" and "Revisit if the notebook is offered to more than one group per install, or if #13's answer puts live updates in the database, which would remove the reason for this constraint"
 - Date: 13 December 2026
 - Decided by: the owner, in approving the foundation design (`docs/superpowers/specs/2026-12-13-repo-foundation-design.md`), whose section 13 asks for this constraint "to be recorded as a decision rather than left as an accident"
 
@@ -25,8 +26,8 @@ The notebook runs as one server process, in one container. State that must reach
 
 ## Consequences
 
-- No horizontal scaling. The notebook serves one group; a second group runs its own.
+- No horizontal scaling. One notebook serves one operator's campaigns: one group, or a few, such as a club's. An operator who needs more than one process can serve runs a second notebook.
 - A restart drops every live connection and whatever was held in memory. Clients reconnect and catch up; how they catch up is open, and research issue #13 asks whether change history and the live-update stream are one mechanism or two.
 - One process is one point of failure (threat model, T5). For this group that is accepted; the operator restarts it.
 - The server must not be started with several workers (`uvicorn --workers N`, or several replicas in compose). The image and its compose example must start exactly one (noted on #20).
-- Revisit if the notebook is offered to more than one group per install, or if #13's answer puts live updates in the database, which would remove the reason for this constraint.
+- Revisit if the load outgrows one process.
