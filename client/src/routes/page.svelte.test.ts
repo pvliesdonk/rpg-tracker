@@ -172,6 +172,19 @@ describe('the page', { tags: ['medium'] }, () => {
 		expect((await screen.findByRole('alert')).textContent).toBe(m.log_out_failed());
 	});
 
+	it('clears what a failed logout said when someone tries again', async () => {
+		answerLogOut(500);
+		renderWith(answered);
+		const logOutButton = await screen.findByRole('button', { name: m.log_out(), ...inMenu });
+		await fireEvent.click(logOutButton);
+		await screen.findByRole('alert');
+		vi.stubGlobal('fetch', () => new Promise(() => undefined));
+
+		await fireEvent.click(logOutButton);
+
+		expect(screen.queryByRole('alert')).toBeNull();
+	});
+
 	it('leaves an ended login to the layout when logging out finds it ended', async () => {
 		answerLogOut(401);
 		renderWith(answered);

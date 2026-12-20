@@ -61,9 +61,25 @@ sources:
     title: Safari 18.3 release notes
     resource: https://developer.apple.com/documentation/safari-release-notes/safari-18_3-release-notes
     accessed: 2026-12-20
+  - id: safari-17-1
+    title: Safari 17.1 release notes
+    resource: https://developer.apple.com/documentation/safari-release-notes/safari-17_1-release-notes
+    accessed: 2026-12-20
+  - id: safari-17-2
+    title: Safari 17.2 release notes
+    resource: https://developer.apple.com/documentation/safari-release-notes/safari-17_2-release-notes
+    accessed: 2026-12-20
+  - id: safari-18-2
+    title: Safari 18.2 release notes
+    resource: https://developer.apple.com/documentation/safari-release-notes/safari-18_2-release-notes
+    accessed: 2026-12-20
+  - id: safari-18-4
+    title: Safari 18.4 release notes
+    resource: https://developer.apple.com/documentation/safari-release-notes/safari-18_4-release-notes
+    accessed: 2026-12-20
   - id: jsdom
     title: jsdom 31.3.0 at its tag (HTMLElement.webidl, test/web-platform-tests/to-run.yaml, browser/default-stylesheet.css)
-    resource: https://github.com/jsdom/jsdom/tree/31.3.0
+    resource: https://github.com/jsdom/jsdom/tree/v31.3.0
     accessed: 2026-12-20
 ---
 
@@ -100,7 +116,7 @@ What the browser does for a small menu opened from a button, written for the top
 
 - `popover`, `popovertarget`, `popovertargetaction`, `showPopover()` and `:popover-open`: Chrome 114, Firefox 125, Safari 17. Safari on iOS mirrors desktop Safari. [source: bcd]
 - Safari 17.0 added the attribute: "auto popovers, which automatically close when you click outside of the popover". [source: safari-17] [source: webkit-17]
-- On iOS and iPadOS a touch outside did not close a popover until Safari 18.3: "Fixed touching or clicking outside of the popover not closing it on iOS or iPadOS." [source: safari-18-3] The note gives no range of affected versions. Later fixes touched popovers in shadow DOM (17.1, 17.2), `popovertarget` on buttons in a form (18.2), and tabbing out of a popover (18.4). [source: safari-18-3] [unverified] Read in the agent's sweep of the 17.1 to 26.2 notes; only the 18.3 line was re-fetched.
+- On iOS and iPadOS a touch outside did not close a popover until Safari 18.3: "Fixed touching or clicking outside of the popover not closing it on iOS or iPadOS." [source: safari-18-3] The note gives no range of affected versions. Other fixes: a nested popover in shadow DOM dismissing its ancestor (17.1) [source: safari-17-1]; light dismiss in a complex shadow DOM (17.2) [source: safari-17-2]; "`popovertarget` to work on buttons in a form" and "popover tab navigation" (18.2) [source: safari-18-2]; "tabbing out of a popover causing a hang in certain cases" (18.4) [source: safari-18-4].
 
 ### What a hidden popover hides
 

@@ -31,7 +31,15 @@ SPDX-License-Identifier: MIT
 
 <header>
 	<h1 class="type-title-large">{title}</h1>
-	<Button variant="text" iconType="full" popovertarget={menuId} aria-label={menuLabel}>
+	<!-- type="button": without an onclick, m3-svelte's Button is a submit
+	     button, and a submit button in a form opens no popover. -->
+	<Button
+		variant="text"
+		iconType="full"
+		type="button"
+		popovertarget={menuId}
+		aria-label={menuLabel}
+	>
 		<Icon icon={iconMore} />
 	</Button>
 	<div id={menuId} popover="auto" class="menu">
@@ -41,10 +49,12 @@ SPDX-License-Identifier: MIT
 
 <style>
 	header {
+		/* The bar's height, which the menu opens below. */
+		--bar-height: 4rem;
 		display: flex;
 		align-items: center;
 		gap: 0.25rem;
-		min-height: 4rem;
+		min-height: var(--bar-height);
 		padding-inline: 1rem 0.25rem;
 		background-color: var(--m3c-surface);
 		color: var(--m3c-on-surface);
@@ -59,7 +69,7 @@ SPDX-License-Identifier: MIT
 	   the bar, at its trailing edge. */
 	.menu {
 		inset: auto;
-		inset-block-start: 4rem;
+		inset-block-start: var(--bar-height);
 		inset-inline-end: 0.5rem;
 		margin: 0;
 		padding: 0;

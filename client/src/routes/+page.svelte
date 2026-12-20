@@ -14,12 +14,14 @@ SPDX-License-Identifier: MIT
 
 	let { data }: PageProps = $props();
 
-	/** What went wrong with logging out, said beside the button. */
+	/** What went wrong with logging out, said on the page once the menu has closed. */
 	let logOutProblem: string | undefined = $state();
 
 	// Under a developer's fixed name the server has no
 	// logout, and answers 404; a 401 is said by the layout, as everywhere.
 	async function onLogOut() {
+		// A new try says nothing about the last one's failure.
+		logOutProblem = undefined;
 		const answer = await logOut(createApi({ baseUrl: apiBaseUrl(), onLoginEnded: endLogin }));
 		if (answer.ok) endLoginByLoggingOut();
 		else if (answer.reason === 'status' && answer.status === 404)

@@ -35,8 +35,10 @@ test(
 	{ tag: '@large' },
 	async ({ page }) => {
 		await page.goto('/');
+		await expect(page.getByRole('button', { name: m.menu() })).toBeVisible();
 		const menuButton = await page.getByRole('button', { name: m.menu() }).boundingBox();
 		await page.getByRole('button', { name: m.menu() }).click();
+		await expect(page.getByRole('button', { name: m.log_out() })).toBeVisible();
 		const logOut = await page.getByRole('button', { name: m.log_out() }).boundingBox();
 
 		expect(menuButton?.height).toBeGreaterThanOrEqual(44);
@@ -55,11 +57,14 @@ test(
 
 		const moving = await page.evaluate(() =>
 			[...document.querySelectorAll('*')]
-				.filter((element) => {
-					const style = getComputedStyle(element);
-					const lasts = (times: string) => times.split(',').some((time) => parseFloat(time) > 0);
-					return lasts(style.transitionDuration) || style.animationName !== 'none';
-				})
+				.filter((element) =>
+					// The element itself and the boxes CSS draws before and after it.
+					[undefined, '::before', '::after'].some((pseudo) => {
+						const style = getComputedStyle(element, pseudo);
+						const lasts = (times: string) => times.split(',').some((time) => parseFloat(time) > 0);
+						return lasts(style.transitionDuration) || style.animationName !== 'none';
+					})
+				)
 				.map((element) => element.tagName.toLowerCase() + '.' + [...element.classList].join('.'))
 		);
 		expect(moving).toEqual([]);
