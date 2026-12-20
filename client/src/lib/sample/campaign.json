@@ -1,0 +1,105 @@
+{
+	"name": "The Salt Road",
+	"sessions": [
+		{
+			"number": 1,
+			"date": "2026-11-07"
+		},
+		{
+			"number": 2,
+			"date": "2026-11-21",
+			"title": "Fog over the ferry"
+		}
+	],
+	"lists": [
+		{
+			"id": "quests",
+			"name": "Quests",
+			"hasCheckbox": true,
+			"rows": [
+				{
+					"id": "find-the-ferryman",
+					"title": "Find the missing ferryman",
+					"summary": "Nobody has crossed the river since he vanished.",
+					"latestSession": 2
+				}
+			]
+		},
+		{
+			"id": "places",
+			"name": "Places",
+			"hasCheckbox": false,
+			"rows": [
+				{
+					"id": "brackwater",
+					"title": "Brackwater",
+					"summary": "A salt-mining village on the river.",
+					"latestSession": 1
+				}
+			]
+		},
+		{
+			"id": "people",
+			"name": "People & things",
+			"hasCheckbox": false,
+			"rows": []
+		},
+		{
+			"id": "lore",
+			"name": "Lore & rumours",
+			"hasCheckbox": false,
+			"rows": []
+		},
+		{
+			"id": "loot",
+			"name": "Loot",
+			"hasCheckbox": true,
+			"rows": []
+		}
+	],
+	"entities": [
+		{
+			"id": "find-the-ferryman",
+			"listId": "quests",
+			"title": "Find the missing ferryman",
+			"summary": "Nobody has crossed the river since he vanished.",
+			"entries": [
+				{
+					"session": 2,
+					"writtenBy": ["Mira"],
+					"parts": [
+						{
+							"text": "His boat is tied up at "
+						},
+						{
+							"mention": {
+								"id": "brackwater",
+								"title": "Brackwater"
+							}
+						},
+						{
+							"text": ", oars gone."
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "brackwater",
+			"listId": "places",
+			"title": "Brackwater",
+			"summary": "A salt-mining village on the river.",
+			"entries": [
+				{
+					"session": 1,
+					"writtenBy": ["Joost"],
+					"parts": [
+						{
+							"text": "We arrived at dusk. The inn is called the Bitter Cup."
+						}
+					]
+				}
+			]
+		}
+	]
+}
