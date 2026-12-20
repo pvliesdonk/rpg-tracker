@@ -1,0 +1,215 @@
+# Ontology
+
+The words of the notebook's domain: what each concept is, what it belongs to and holds, and what makes two of them the same one. Use each word with the meaning given here, and no other word for its concept, in domain code, API shapes, interface text and documents (`AGENTS.md`, Design).
+
+This page governs words from the day the owner decides a term, so it runs ahead of the rest of `docs/design/`: none of these concepts is built yet, and [`architecture.md`](architecture.md) says what is. The owner decided the terms on 19 December 2026, in the session that researched the domain model ([#310](https://github.com/pvliesdonk/rpg-tracker/issues/310)); the wording of each definition, and each list of words to avoid, is the agent's, written from the owner's answers there. What the data model records for each concept is that research's to say, not this page's.
+
+## Reading this page
+
+- **Belongs to** and **holds** give a concept's place: what it is part of and what is part of it.
+- **The same one** says what may change while the concept stays itself.
+- **Avoid** lists words not to use for the concept.
+- A container is a concept even when nothing is recorded on it: a journal is where an entity's entries are, and a roster is where a campaign's members are.
+
+## The notebook and its users
+
+**Notebook**: one running copy of the app, as its users meet it. It may hold the campaigns of more than one group.
+
+- Holds: campaigns, users, and a history of its own for what is about no campaign.
+- Avoid: install, instance.
+
+**User**: someone who has logged in to the notebook.
+
+- Belongs to: the notebook, not a campaign.
+- The same one: the same issuer and subject at the login service, whatever name it gives.
+- Avoid: person (a member who never logs in is a person too, and so is a person in the story), username, account.
+
+## A campaign
+
+**Campaign**: one game the group plays over many sessions.
+
+- Belongs to: the notebook.
+- Holds: lists, sessions, a roster, marks, coin kinds, one purse, one journal of its own and its own history. Each belongs to exactly one campaign, and nothing in one campaign points into another: campaigns share users and nothing else.
+- The same one: it stays itself through a rename.
+
+**List**: a named set of entities, as the group sorts them (Quests, Places). A campaign's lists are the group's own; the code knows no particular list.
+
+- Belongs to: one campaign.
+- Holds: entities.
+- The same one: it stays itself through a rename.
+- Avoid: category, type, kind.
+
+**Session**: one evening of play.
+
+- Belongs to: one campaign.
+- Has a date. A campaign's sessions are in the order of their dates, and the group orders two that share a date.
+- Its number is its place in that order, counted from the number the campaign gives its first session (1 unless the group sets another). The number is worked out and never a fact of its own, so adding a session that was missed moves every later number up by one.
+- The same one: it stays itself through a change of date, and so of number.
+- Avoid: play session. A login's session is a development concept and is always called "the login session".
+
+## Entities and what is written about them
+
+**Entity**: something in the campaign the group keeps track of: a person in the story, a place, a quest, an object, a rumour. Every entity is the same kind of thing, whatever list it is in.
+
+- Belongs to: exactly one list.
+- Holds: exactly one journal.
+- May have one parent entity in the same list, to any depth and never in a cycle.
+- Has a summary: one line that says what the entity is now. It is the one text on an entity that follows the story; entries are only corrected.
+- A move to another list takes every entity below it along. The moved entity has no parent in the new list.
+- The same one: it stays itself through a rename and through a move to another list.
+- Avoid: entry (its name until 19 December 2026), item, thing, object, subject, page.
+
+**Journal**: what the group has written about one entity over the campaign, session by session. A campaign has one journal of its own as well, for what the group writes about a session that is about no entity.
+
+- Belongs to: one entity, or the campaign. Each has exactly one.
+- Holds: zero or more entries.
+- The same one: the same entity, or the same campaign.
+- Avoid: notes, log, history (below), timeline (a view, below).
+
+**Entry**: what a journal says for one session: freeform text on what happened to the journal's entity, or was learned about it, in that session. In the campaign's own journal it is about the session as a whole.
+
+- Belongs to: one journal and one session. A journal has at most one entry for a session.
+- Holds: zero or more pictures.
+- The session is part of what an entry is. Text for another session goes in that session's entry; moving text there is copying it, never giving the entry another session.
+- An entry with no text and no picture does not exist. Emptying an entry removes it from the journal, and writing there again continues it.
+- Several users may write one entry; it has no single author.
+- An entry may be corrected later, for a spelling mistake or a mistake of fact. A later development in the story goes in a later session's entry. That is the group's convention: the notebook allows any edit to any entry and keeps every earlier version.
+- The same one: the same journal and the same session.
+- Avoid: note (its name until 19 December 2026), post, comment.
+
+**Mention**: a place in a text that points at an entity. It points at the entity itself and not at its title, so it follows a rename.
+
+- Sits in: an entry, an entity's summary, or a transaction's text.
+- Points at: an entity, and nothing else.
+- Avoid: link, reference, tag.
+
+**Picture**: an image in an entry.
+
+- Belongs to: one entry, in an order among that entry's pictures. No picture belongs straight to an entity: a portrait or a handout sits in the entry for the session in which the group got it, and a changed appearance in a later one.
+- Avoid: image, photo, attachment.
+
+## The purse
+
+**Purse**: the party's shared coins.
+
+- Belongs to: one campaign, which has exactly one. It is not an entity and belongs to no list.
+- Holds: transactions. Its totals are worked out from them, and no coin kind may go below nothing.
+- Avoid: coin purse.
+
+**Coin kind**: a kind of coin a campaign counts, such as gp or sp. A campaign's coin kinds are its own.
+
+- Belongs to: one campaign.
+- Avoid: denomination, currency.
+
+**Transaction**: one movement of coins into or out of the purse, in any of the campaign's coin kinds at once, so changing 1 gp into 10 sp is one transaction.
+
+- Belongs to: one purse and one session; the session can be corrected.
+- Has a short text of its own, which may hold mentions.
+- Avoid: purse change, and change, which is a concept of the history (below).
+
+## The group
+
+**Roster**: the people of one campaign's group. "The group" is the members of one roster and no concept of its own; two campaigns may have the same group, overlapping groups, or groups with no one in common.
+
+- Belongs to: one campaign, which has exactly one.
+- Holds: members.
+
+**Member**: one human in a campaign's group. A member need not ever log in. Being a member gives no rights: every user reads and writes every campaign. The owner means to change that later (Open, below).
+
+- Belongs to: one roster.
+- May be linked to one user; a user has at most one member in a campaign.
+- A user has a member in a campaign before their first write there, so that every write has a member's name. Anyone can become one, and reading needs none.
+- The same one: it stays itself through a rename.
+- Avoid: player (a member may run the game), roster member.
+
+**Character**: an entity that a member plays.
+
+- Joins: one member and one entity. A member plays zero or more entities, and an entity is played by at most one member at a time.
+- Ending it leaves the entity as it is.
+- The same one: the same member and the same entity.
+
+**Mark**: a yes-or-no thing a campaign keeps about its members, such as "Hosted" or "DM". A member holds a mark or does not; there is no third state.
+
+- Belongs to: one campaign. A campaign's marks are the group's own; the code knows none but Present.
+- Has a scope: a member holds it for one session, or for the campaign. A mark held for the campaign can be given and taken at any time.
+- Marks are independent of each other.
+- The same one: it stays itself through a rename.
+- Avoid: role, flag, badge.
+
+**Present**: the mark every campaign has: the member was at that session. Someone sets it; the notebook never sets it by itself.
+
+- Avoid: attendance.
+
+**DM** (or GM) is not a concept. A campaign that wants one defines a mark for it, with the scope that suits the group; no rule asks for a DM.
+
+## What changed
+
+**Change**: one thing a user did, which may touch several things, recorded as one.
+
+- Belongs to: one history.
+- Has: the user who made it, the moment, its place in the order, and the versions it made. It carries no label for what it did ("done", "moved", "restored"): that is read from its versions. Its session is worked out from the moment.
+- Undoing or restoring is a new change that brings an earlier version back.
+- The same one: its place in the order.
+- Avoid: change set.
+
+**Version**: what a thing was once a change had touched it. Every earlier version of every thing stays available.
+
+**History**: every change, in the order the writes were committed.
+
+- Belongs to: one campaign, whose history is complete without any other campaign's. A change that is about no campaign (a user first seen, a campaign created) belongs to the notebook's own history.
+
+- Avoid: change log, log. The journal is what the group writes about the story; the history is what the notebook keeps about its own contents.
+
+## States
+
+**Done**: said of an entity in a list that has a checkbox. Done names the session in which it was done, which can be corrected; reopening the entity clears it. When a done entity moves to a list without a checkbox, the fact is kept and not shown, and it shows again if the entity returns to a list with one. Who did it, or who took a piece of loot, is written in the entry, with a mention where that is an entity.
+
+**Deleted**: said of an entity that is hidden and can be brought back. Nothing a user does in the notebook removes information for good.
+
+**Archived**: said of a campaign, list, member or mark that is kept and no longer in use. None of these is ever deleted.
+
+## Views
+
+**Timeline**: what the screen shows for one entity: its journal's entries in session order, with lines worked out from the history ("Done", "Moved") between them. A timeline is a view and holds nothing; the notebook never stores a line it generates as an entry.
+
+Search and export add no concept: both are worked out from the concepts above.
+
+## Words no longer used
+
+Pages written before a term was decided use older words: the product spec, the roadmap, issue [#311](https://github.com/pvliesdonk/rpg-tracker/issues/311), the acceptance of the milestone Capture at the table, [`login.md`](login.md) and decision [0006](../decisions/0006-one-change-log.md). Read them with this table until they are reworded.
+
+| Older word | Now |
+|---|---|
+| entry | entity |
+| note | entry, the nearest concept: the spec allows any number of notes for a session, and a journal has at most one entry for it |
+| system note | a line of the timeline, worked out from the history |
+| an entry's timeline of notes | the entity's journal; "timeline" is now the view |
+| a session's own notes | the entry for that session in the campaign's own journal |
+| roster member | member |
+| person, as `login.md` and the code name `LoggedInPerson` use it | user |
+| session, as `login.md` and `rpg_tracker.api.sessions` use it | the login session, a development concept |
+| login username | user, identified by issuer and subject |
+| a roster member's character name | character |
+| presence | the mark Present |
+| change set, change log | change, history |
+| purse change | transaction |
+| coin purse | purse |
+| currency denominations | coin kinds |
+| a picture on a note | a picture in an entry |
+
+## Open
+
+Research issue #310 has not settled these, so no term here answers them. The owner left both for later:
+
+- what happens when two users change one entry, title or summary at the same moment;
+- whether a user sees only the campaigns they have a member in. Until that is built, every user reads and writes every campaign, of every group in the notebook. Who links a user to a member, and who may make a campaign, are open with it.
+
+## Choosing or changing a term
+
+The owner decides each term. Propose one with its definition and its place among the others, and judge it inside the domain only:
+
+1. One word, one concept: would someone in the group use the word for two things in this ontology?
+2. The word says what the thing is, without its definition having to rule out the obvious reading.
+3. The part-whole sentences read naturally: "a journal has entries", "the journal of an entity".
+
+What a word means outside the ontology (in a database, in a framework, in an older page) is no reason for or against it. When a term changes, add the old word to Words no longer used, and reword the pages that use it in the pull request that changes it or list them there as still to do.
