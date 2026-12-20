@@ -93,7 +93,13 @@ An evening that runs past midnight asks nothing, because no calendar day is invo
 
 ### Two phones, one session
 
-The owner named two guards: "Option 1: a session started within minutes of another session is the same session. Option 2: if we start a new session the phone gives a predecessor (we start a new session after session N). That also solves the race" (Q12). The second is the rule, agreed in the next round:
+The owner named two guards (Q12):
+
+> "Option 1: a session started within minutes of another session is the same session"
+
+> "Option 2: if we start a new session the phone gives a predecessor (we start a new session after session N). That also solves the race"
+
+The second is the rule, agreed in the next round:
 
 - **Every start names the session it follows**, whether it comes from the question or from the session sheet.
 - **The server makes a new session only if that session is still the latest.** Otherwise it answers with the one already made. Two phones starting at the same moment get one session.
@@ -115,7 +121,7 @@ The owner agreed to the largest of three sizes that were put to them (Q7): typin
 
 Here, in this milestone:
 
-- **`@` in an entry's text opens the popup** of the campaign's entities, from every list, narrowing as the user types. The spec's matching and ranking stand: case and accents are ignored; a title that starts with what was typed comes first, then a title with a word that starts with it, then one that contains it.
+- **`@` in an entry's text opens the popup** of the campaign's entities, from every list, narrowing as the user types. The flow leaves the spec's matching and ranking as they are: case and accents are ignored; a title that starts with what was typed comes first, then a title with a word that starts with it, then one that contains it.
 - **The popup's last choice is "Create '…' in"**, followed by the lists.
 - **A mention is stored by identity**, shown with the entity's current title, and opens that entity on a tap.
 - **An entity created from a mention is made with the save of the text it sits in**, as part of the same change. Nothing exists that was not saved: a cancelled sheet or a failed save leaves no entity behind, and nothing in this milestone could delete one. Until the save, the text shows the new name as a mention that is not made yet (Q29).
@@ -163,7 +169,7 @@ This is not design. It stands in until the roster has a screen (section 8), and 
 
 - **The operator writes a small file**: each member's name and the user it is linked to.
 - **The server reads it when it starts** and adds to, or renames in, the roster in its database. It never removes a member. The roster's home is the database from the first day; the file is only how it gets there.
-- **The file names a user by the login service's subject**, never by username or email (Q24). Authelia's subject is a random identifier per user, made at their first login, and Authelia says a username or email must not link accounts ([reference](../../design/reference/authelia.md), Claims and the subject). The operator learns a subject from Authelia's export (`authelia storage user identifiers export`), or from the user, who sees their own on the line above.
+- **The file names a user by the login service's subject**, never by username or email (Q24). Authelia's subject is a random identifier per user, made at their first login, and Authelia gives a username or an email no guarantee of staying the same, so neither may be what links a member to a user ([reference](../../design/reference/authelia.md), Claims and the subject). The operator learns a subject from Authelia's export (`authelia storage user identifiers export`), or from the user, who sees their own on the line above.
 - **A changed roster needs a restart**, which logs everyone out until login sessions survive one ([#279](https://github.com/pvliesdonk/rpg-tracker/issues/279)).
 
 It is marked temporary in three places (Q30):
@@ -174,7 +180,7 @@ It is marked temporary in three places (Q30):
 
 ## 7. Where the flow departs from the spec
 
-Each line is a proposal to change the product spec's sections 6 and 7, which this page leaves untouched. The model page's seventeen departures are not repeated. The owner agreed to the first twelve lines as a table (Q35); the last two follow from Q8, Q22 and Q34 and were not in it.
+Each line is a proposal to change the product spec's sections 6 and 7, which this page leaves untouched. The model page's seventeen departures are not repeated. The owner agreed to the first twelve lines as a table (Q35); the last two follow from Q8, Q22 and Q34 and were not in it. The left column keeps the spec's own words, such as note and device; the ontology's table of words no longer used reads them.
 
 | The spec says | The flow says |
 |---|---|
@@ -222,13 +228,14 @@ The owner agreed that these are left out (Q34). The place that answers each is t
 
 The owner was not asked these. Each is the agent's reading, for the feature that meets it to confirm or change.
 
+- **The top bar shows the campaign's name**, as the prototype does. The owner was asked about the session label and about search, not about the name.
 - **The first start names no session.** With no session at all, two phones may both save a first entry. Each start then says that it follows none, and the server makes session 1 only if the campaign still has none.
 - **A session started at the table comes last among the sessions of its date.** The model records a session's place among those of the same date, and a start follows the latest.
 - **A starting phone whose date is earlier than the latest session's date** would put the new session before the one it follows, since sessions are in the order of their dates. The agent's lean: the new session takes the later of the two dates. The feature's design decides.
 - **A save that is under way when another phone starts a session goes where the phone said.** The server does not move text to the newer session; the phone learns of it from the answer.
 - **"Who wrote it" may be several members**, since several users may write one entry.
 - **The developer's fixed name has no subject.** That login names a user by a name only (`rpg_tracker.api.login.FixedNameBackend`), so the file cannot link it as it links a user of the login service. How a developer's run and the browser tests get a member is the feature's design.
-- **The threat model gains entries when these are built**, not with this page: the roster file, which decides who may write, and the text a phone keeps until it is saved.
+- **The threat model changes when these are built**, not with this page, since it describes the notebook as built. It gains the roster file, which decides who may write, and the text a phone keeps until it is saved; and its line that everyone who is logged in can change everything then needs the member.
 
 ## 11. Reference pages owed
 
