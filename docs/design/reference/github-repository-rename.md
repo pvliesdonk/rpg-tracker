@@ -174,7 +174,7 @@ What happens when `pvliesdonk/rpg-tracker` is renamed (to `pvliesdonk/whatshisna
 - GitHub does not redirect calls to an action hosted in a renamed repository: a workflow that uses it fails with `repository not found`. This repository hosts no action. [source: gh-rename]
 - Creating a new repository under the old name ends the redirects. [source: gh-rename] For a transfer, a new repository or a fork at the old location deletes them permanently; the rename page names only a new repository. [source: gh-transfer]
 - The REST API answers a moved resource with `301`, and a client should repeat the request at the `location` header and update the address it stores; the page does not mention renamed repositories. [source: gh-rest-practices] "Get a repository" lists `301` Moved permanently among its answers, again without naming a rename. [source: gh-rest-repos] GitHub's 2015 changelog previewed redirects from a repository's old location (`301` or `307` by request type) and made them the default for every API client from 21 July 2015. [source: gh-api-redirects-2015] [source: gh-api-redirects-ga] After this repository's rename, `GET api.github.com/repos/pvliesdonk/rpg-tracker` answered `301` to `/repositories/1494330548`, the repository by its id, and `.../issues/330` the same way; GraphQL's `repository(owner: "pvliesdonk", name: "rpg-tracker")` answered `pvliesdonk/whatshisname`. [observed: anonymous `curl` and `gh api graphql`, 2026-12-20, after the rename] `protection.yml` does not rely on it, since it reads the name from `github.repository`.
-- On the web, without a login, the old address redirected (`301`) for the repository's root, its issue list, its milestones, a file under `blob/` and a pull request (`/pull/345`), but answered `404` for single issues (`/issues/330`, `/issues/125`), which answer `200` at the new address. [observed: anonymous `curl` with and without a browser's `User-Agent`, 2026-12-20, after the rename] That contradicts the rename page's "Issues" for an anonymous reader; whether a logged-in browser is redirected was not tried. `git ls-remote` on the old address answered with the new repository's `main`. [observed: same day]
+- On the web, without a login, the old address redirected (`301`) for the repository's root, its issue list, its milestones, a file under `blob/` and a pull request (`/pull/345`). Single issues (`/issues/330`, `/issues/125`) first answered `404`, about a quarter of an hour after the rename, while they answered `200` at the new address; at 19:51 UTC the same requests answered `301` to the new address, as the rename page's "Issues" says. [observed: anonymous `curl` with and without a browser's `User-Agent`, at 19:38 and 19:51 UTC, 2026-12-20] So the redirects for single issues can lag the rename. `git ls-remote` on the old address answered with the new repository's `main`. [observed: same day]
 
 ### What a rename keeps
 
@@ -233,7 +233,7 @@ None. Two consequences of how this project names its image: CI names it after th
 
 ## Not covered
 
-- Whether a logged-in browser is redirected from an old single-issue address, which answers `404` without a login.
+- How long the redirects for single issues can lag a rename.
 - Whether Mend's hosted Renovate followed the rename, and whether SonarQube Cloud decorates a pull request under the new name.
 - Whether a deleted package's name is held for a time after deletion, beyond its 30-day restore window.
 - Whether SonarQube Cloud also stores the repository's id in a binding, beside the address it shows.
