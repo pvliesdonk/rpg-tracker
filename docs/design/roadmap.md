@@ -12,7 +12,7 @@ This is agent-authored synthesis, not a record of decisions. Every item is tagge
 
 ## Direction and constraints
 
-`stated` — A self-hosted, shared notebook for a tabletop roleplaying group, kept from the players' side of the table: at the table, adding an entry takes about as long as writing it on paper, and between sessions anyone can answer "what is still open?" and "who is this?" in a few taps (product spec, sections 1 to 3, which the owner called approved "in high level", 13 December 2026).
+`stated` — A self-hosted, shared notebook for a tabletop roleplaying group, kept from the players' side of the table: at the table, adding an entity takes about as long as writing it on paper, and between sessions anyone can answer "what is still open?" and "who is this?" in a few taps (product spec, sections 1 to 3, which the owner called approved "in high level", 13 December 2026).
 
 `stated` — The product spec's detail is provisional: "I'm not sure if it puts some weird constraint in that will bite us eventually. So take it with a grain of sand" (13 December 2026).
 
@@ -37,7 +37,7 @@ This is agent-authored synthesis, not a record of decisions. Every item is tagge
 
 ## Milestones
 
-Each entry is an idea at direction resolution: an intent, the outcome that would make it real, and what is not yet known. The order of this list is not a schedule; the argument for order is in the next section.
+Each milestone below is an idea at direction resolution: an intent, the outcome that would make it real, and what is not yet known. The order of this list is not a schedule; the argument for order is in the next section.
 
 ### Foundation
 
@@ -52,7 +52,7 @@ Unknowns:
 - The points the design marks "check first": how a failed SonarQube gate fails a job, which tool checks licence headers across both languages, which tool generates tests from the API description, and how a repository declares the plugins it expects. `evidenced` — Three are resolved by reference pages: `docs/design/reference/sonarqube-cloud-ci-analysis.md`, `reuse.md` and `claude-code-project-plugins.md`. The tests generated from the API description moved to Capture at the table ([#22](https://github.com/pvliesdonk/rpg-tracker/issues/22), with fuzzing in [#223](https://github.com/pvliesdonk/rpg-tracker/issues/223)), where the first routes that take input arrive, and on 19 December 2026 on to Hardening.
 - Whether the gold coverage figures hold once real interface code exists. Resolved by: A look of its own and Capture at the table, the first milestones with real components. If they do not hold, that is a change of direction to record here, not a number to lower quietly. Still open: Foundation's slice held them, but it has one route and one page.
 
-`evidenced` — Closed on 18 December 2026, with its acceptance met: the audit in [#36](https://github.com/pvliesdonk/rpg-tracker/issues/36) recorded each gate failing, a fresh clone passing `make check`, and a fresh session finding its way. One limit stays on record there: the code-scanning rule refusing a merge was seen only together with other failures.
+`evidenced` — Closed on 18 December 2026, with its acceptance met: the audit in [#36](https://github.com/pvliesdonk/rpg-tracker/issues/36) recorded each gate failing, a fresh clone passing `make check`, and a fresh agent session finding its way. One limit stays on record there: the code-scanning rule refusing a merge was seen only together with other failures.
 
 ### Running at home
 
@@ -69,9 +69,9 @@ Unknowns:
 
 Settled at refinement, 18 December 2026:
 
-- `stated` — "Recognised by name" means the name the owner's proxy passes for the logged-in person, and this milestone stores nothing. The owner's choice between two options the agent put to them in the refinement session; the wording is the agent's.
+- `stated` — "Recognised by name" means the name the owner's proxy passes for the logged-in user, and this milestone stores nothing. The owner's choice between two options the agent put to them in the refinement conversation; the wording is the agent's.
 - `derived` — So identity stops at that name, and the roster begins with the milestone that first stores campaign data (Capture at the table, below).
-- `stated` — CI builds, checks and publishes one image, and the owner's host pulls it. The owner's choice in the same session, and in the same way.
+- `stated` — CI builds, checks and publishes one image, and the owner's host pulls it. The owner's choice in the same conversation, and in the same way.
 - `derived` — The option not chosen was building on the host from a checkout (`docs/design/reference/container-image-ci.md`).
 - `stated` — "This works for me" (18 December 2026), to the agent's proposal for [#242](https://github.com/pvliesdonk/rpg-tracker/issues/242): an `edge` image on a merge to `main` that changes what goes into the image, an image check on a pull request only when the build recipe changes, the check run on the image that is published, and base images pulled with the hosted runners' shared Docker Hub login. The owner's reason for not building on every run: "Every CI run or commit I find a waste of resources."
 - `stated` — Without a login, only a bare health answer responds ([#241](https://github.com/pvliesdonk/rpg-tracker/issues/241)). The owner's choice among three options the agent put to them; the wording is the agent's. Widened by the owner on [#266](https://github.com/pvliesdonk/rpg-tracker/issues/266) (19 December 2026): the API's description and its page answer without a login too.
@@ -81,13 +81,13 @@ Settled at refinement, 18 December 2026:
 Settled at a second refinement, 18 December 2026, after the first deployment at `dnd.liesdonk.nl/tracker`:
 
 - `stated` — The deployment example names Traefik with Authelia, at a domain's root and under a path prefix, with no automated proxy check ([#245](https://github.com/pvliesdonk/rpg-tracker/issues/245)). The owner's choice among three options the agent put to them.
-- `stated` — A developer's local run without a proxy ([#244](https://github.com/pvliesdonk/rpg-tracker/issues/244)) stays separate from a default name for an internal network, which is later work ([#265](https://github.com/pvliesdonk/rpg-tracker/issues/265)). Same session.
+- `stated` — A developer's local run without a proxy ([#244](https://github.com/pvliesdonk/rpg-tracker/issues/244)) stays separate from a default name for an internal network, which is later work ([#265](https://github.com/pvliesdonk/rpg-tracker/issues/265)). Same conversation.
 - `stated` — The API's description and its interactive page stay served in a deployment, with the page's assets from the CDN ([#42](https://github.com/pvliesdonk/rpg-tracker/issues/42)): "Eventually people will want other ways of interacting with the API, and for that it is good practice to serve the openapi."
 - `stated` — Reading the description without a login waits for the API to get a login of its own, separate from the web login, "token authenticated or something" ([#266](https://github.com/pvliesdonk/rpg-tracker/issues/266)). Corrected on 19 December 2026: "separate" misread the owner; see A login of its own.
 
 Resolved since:
 
-- How the web client should authenticate its API calls. `evidenced` — Research issue [#267](https://github.com/pvliesdonk/rpg-tracker/issues/267) answered it from current practice: under RFC 10017, an app served with its own backend logs people in by OpenID Connect and keeps a session of its own in a cookie only it sets, which forward-auth cannot give ([options](../superpowers/specs/2026-12-18-web-api-auth-options.md); references `browser-app-oauth-practice.md`, `authelia.md`, `browser-login-failure-modes.md`). `stated` — "I lean B and I agree with the different direction" (18 December 2026), B being the server's own login against Authelia. The consequence is the next milestone, A login of its own; this milestone's acceptance, written for the proxy's login, stands, and it still stores nothing.
+- How the web client should authenticate its API calls. `evidenced` — Research issue [#267](https://github.com/pvliesdonk/rpg-tracker/issues/267) answered it from current practice: under RFC 10017, an app served with its own backend logs its users in by OpenID Connect and keeps a login session of its own in a cookie only it sets, which forward-auth cannot give ([options](../superpowers/specs/2026-12-18-web-api-auth-options.md); references `browser-app-oauth-practice.md`, `authelia.md`, `browser-login-failure-modes.md`). `stated` — "I lean B and I agree with the different direction" (18 December 2026), B being the server's own login against Authelia. The consequence is the next milestone, A login of its own; this milestone's acceptance, written for the proxy's login, stands, and it still stores nothing.
 
 Closed, 18 December 2026:
 
@@ -98,11 +98,11 @@ Closed, 18 December 2026:
 
 [Milestone 13](https://github.com/pvliesdonk/rpg-tracker/milestone/13) · refined on 19 December 2026 ([#275](https://github.com/pvliesdonk/rpg-tracker/issues/275))
 
-`stated` — "What we wanted is a standards compliant best practices approach" (19 December 2026). The server logs people in itself with OAuth and OpenID Connect against the owner's login service and keeps its own session, option B of the [options paper](../superpowers/specs/2026-12-18-web-api-auth-options.md): "This design is: API does oauth", where the "Previous design is: API hijacks on a cookie set by a proprietary solution" (same day). On 18 December this was a lean; it is now decided, and the login's first feature records it as a decision record.
+`stated` — "What we wanted is a standards compliant best practices approach" (19 December 2026). The server logs users in itself with OAuth and OpenID Connect against the owner's login service and keeps its own login session, option B of the [options paper](../superpowers/specs/2026-12-18-web-api-auth-options.md): "This design is: API does oauth", where the "Previous design is: API hijacks on a cookie set by a proprietary solution" (same day). On 18 December this was a lean; it is now decided, and the login's first feature records it as a decision record.
 
 `stated` — "the code is supposed to work for other groups as well" (19 December 2026). `derived` — So the login is written against the standards, for any login service that follows them, with Authelia as the one documented and tried.
 
-`derived` — The notebook stops depending on the login service's cookie and lifetimes: its session is its own, so it decides when a login ends, can end a live-update stream with it, and is not logged out by the login service's short inactivity timer while someone only reads.
+`derived` — The notebook stops depending on the login service's cookie and lifetimes: its login session is its own, so it decides when a login ends, can end a live-update stream with it, and is not logged out by the login service's short inactivity timer while someone only reads.
 
 **Acceptance.** A member of the group logs in to the notebook itself, through the owner's login service, on their own phone and is recognised by name; and a page whose login has ended says so instead of looking connected.
 
@@ -110,14 +110,14 @@ Closed, 18 December 2026:
 
 Settled at refinement, 19 December 2026. Each is `stated` by the owner's agreement to a proposal the agent put to them, unless quoted:
 
-- What identifies a person is the login service's issuer and subject, never a username. `evidenced` — Authelia keeps the subject in its own database, and it changes if that is lost unexported (reference `authelia.md`, "Claims and the subject"). The name shown is the `name` claim, falling back to `preferred_username`. This milestone stores nothing about a person; the first stored record of one is designed with the domain data in Capture at the table.
-- Sessions live only in the server's memory, documented as temporary, and no database arrives here: "I want the actual (domain) data to lead it's design, not a security feature", and going ahead is fine "only if it is really clear that we are building a temporary solution that does not fix anything for the domain". A restart therefore logs everyone out until [#279](https://github.com/pvliesdonk/rpg-tracker/issues/279), which has no milestone and waits for the domain database.
+- What identifies a user is the login service's issuer and subject, never a username. `evidenced` — Authelia keeps the subject in its own database, and it changes if that is lost unexported (reference `authelia.md`, "Claims and the subject"). The name shown is the `name` claim, falling back to `preferred_username`. This milestone stores nothing about a user; the first stored record of one is designed with the domain data in Capture at the table.
+- Login sessions live only in the server's memory, documented as temporary, and no database arrives here: "I want the actual (domain) data to lead it's design, not a security feature", and going ahead is fine "only if it is really clear that we are building a temporary solution that does not fix anything for the domain". A restart therefore logs everyone out until [#279](https://github.com/pvliesdonk/rpg-tracker/issues/279), which has no milestone and waits for the domain database.
 - An ended or missing login is a 401 from the API and never a redirect; the page then says the login has ended and offers to log in again; only a failed connection is shown as the server being unreachable ([#282](https://github.com/pvliesdonk/rpg-tracker/issues/282)).
-- Forged cross-site requests are refused from this milestone on, so Capture at the table's first write inherits the defence ([#281](https://github.com/pvliesdonk/rpg-tracker/issues/281)). Logging out ends the server's session only ([#286](https://github.com/pvliesdonk/rpg-tracker/issues/286)).
-- Every session has an idle and an absolute timeout, both operator settings. The cookie starts at the strictest same-site setting and covers the whole host ([#280](https://github.com/pvliesdonk/rpg-tracker/issues/280)).
+- Forged cross-site requests are refused from this milestone on, so Capture at the table's first write inherits the defence ([#281](https://github.com/pvliesdonk/rpg-tracker/issues/281)). Logging out ends the server's login session only ([#286](https://github.com/pvliesdonk/rpg-tracker/issues/286)).
+- Every login session has an idle and an absolute timeout, both operator settings. The cookie starts at the strictest same-site setting and covers the whole host ([#280](https://github.com/pvliesdonk/rpg-tracker/issues/280)).
 - The proxy's login is removed once the new one works on the owner's deployment ([#283](https://github.com/pvliesdonk/rpg-tracker/issues/283)); the deployment switches in one step, with no period on both.
 - The API's description and its interactive page open without a login ([#266](https://github.com/pvliesdonk/rpg-tracker/issues/266)).
-- Settled when #280 had merged, 19 December 2026: forged requests are refused by a required request header of the notebook's own and by refusing a `Sec-Fetch-Site` other than `same-origin`, with no CORS ([#281](https://github.com/pvliesdonk/rpg-tracker/issues/281)); a page notices an ended login on any call that answers 401 and when it is shown again, with no timer, and after logging in again the person lands back where they were ([#282](https://github.com/pvliesdonk/rpg-tracker/issues/282)).
+- Settled when #280 had merged, 19 December 2026: forged requests are refused by a required request header of the notebook's own and by refusing a `Sec-Fetch-Site` other than `same-origin`, with no CORS ([#281](https://github.com/pvliesdonk/rpg-tracker/issues/281)); a page notices an ended login on any call that answers 401 and when it is shown again, with no timer, and after logging in again the user lands back where they were ([#282](https://github.com/pvliesdonk/rpg-tracker/issues/282)).
 - A program outside the browser authenticates later with a token from the login service, by the same standards; which grant and when "is fine, we *know* that can be handled in the future from following standards" ([#278](https://github.com/pvliesdonk/rpg-tracker/issues/278), no milestone).
 - One member's phone is enough, and the owner's own counts ([#284](https://github.com/pvliesdonk/rpg-tracker/issues/284)). That check comes before the proxy's login is removed.
 
@@ -127,14 +127,14 @@ Unknowns:
 
 - Whether a cookie set only by the notebook, with the strictest same-site setting, survives the return from the login service's page on a sibling host. Answered on [#284](https://github.com/pvliesdonk/rpg-tracker/issues/284): it does, in Chrome on Android, so the cookie stays `Strict`; `evidenced` — the owner's phone, recorded on #284. Safari on iOS is not tried, and nothing planned tries it.
 - Whether a login completed in a phone's in-app browser carries back to the app on the home screen. Answered on [#284](https://github.com/pvliesdonk/rpg-tracker/issues/284) for Android: the in-app browser (a Chrome Custom Tab) and a home-screen shortcut both share Chrome's cookies, so one login serves all three; `evidenced` — the owner's phone. The notebook cannot be installed as an app yet, only bookmarked to the home screen ([#296](https://github.com/pvliesdonk/rpg-tracker/issues/296)); iOS stays open, and not knowing does not block closing.
-- Whether the session's lifetimes suit an evening at the table. Resolved by: first use; the defaults are chosen in [#280](https://github.com/pvliesdonk/rpg-tracker/issues/280), and not knowing changes nothing before then.
+- Whether the login session's lifetimes suit an evening at the table. Resolved by: first use; the defaults are chosen in [#280](https://github.com/pvliesdonk/rpg-tracker/issues/280), and not knowing changes nothing before then.
 
 Closed, 19 December 2026:
 
-- `evidenced` — The owner logged in to the notebook itself through Authelia on their own Android phone and was shown by name; after a restart ended the session, the page said "Your login has ended." and logging in again worked ([#284](https://github.com/pvliesdonk/rpg-tracker/issues/284), with screenshots and the access log). The page still named the person under that notice; [#297](https://github.com/pvliesdonk/rpg-tracker/pull/297) fixed it ([#294](https://github.com/pvliesdonk/rpg-tracker/issues/294)).
+- `evidenced` — The owner logged in to the notebook itself through Authelia on their own Android phone and was shown by name; after a restart ended the login session, the page said "Your login has ended." and logging in again worked ([#284](https://github.com/pvliesdonk/rpg-tracker/issues/284), with screenshots and the access log). The page still named the user under that notice; [#297](https://github.com/pvliesdonk/rpg-tracker/pull/297) fixed it ([#294](https://github.com/pvliesdonk/rpg-tracker/issues/294)).
 - `evidenced` — The proxy's login is gone ([#304](https://github.com/pvliesdonk/rpg-tracker/pull/304)); forged cross-site requests are refused ([#298](https://github.com/pvliesdonk/rpg-tracker/pull/298)), logging out works ([#299](https://github.com/pvliesdonk/rpg-tracker/pull/299), [#301](https://github.com/pvliesdonk/rpg-tracker/pull/301)), and the API's description opens without a login ([#302](https://github.com/pvliesdonk/rpg-tracker/pull/302)). The login as built: [Login](login.md).
 - `stated` — The owner called the milestone done on 19 December 2026.
-- Left open, without a milestone: sessions that survive a restart ([#279](https://github.com/pvliesdonk/rpg-tracker/issues/279)), a program outside the browser ([#278](https://github.com/pvliesdonk/rpg-tracker/issues/278)), and the callback's authorization code reaching the access log ([#295](https://github.com/pvliesdonk/rpg-tracker/issues/295)). Installing the notebook on a phone ([#296](https://github.com/pvliesdonk/rpg-tracker/issues/296)) moved to Capture at the table.
+- Left open, without a milestone: login sessions that survive a restart ([#279](https://github.com/pvliesdonk/rpg-tracker/issues/279)), a program outside the browser ([#278](https://github.com/pvliesdonk/rpg-tracker/issues/278)), and the callback's authorization code reaching the access log ([#295](https://github.com/pvliesdonk/rpg-tracker/issues/295)). Installing the notebook on a phone ([#296](https://github.com/pvliesdonk/rpg-tracker/issues/296)) moved to Capture at the table.
 
 ### A look of its own
 
@@ -160,21 +160,21 @@ Unknowns:
 
 `stated` — "At the table, adding 'the hooded stranger at the mill' takes about as long as writing it on paper" (product spec, section 1). The spec calls quick add the most important flow.
 
-**Acceptance.** At the table, on a phone, a player adds a new entry with a first note in about the time it takes to write it on paper; the note carries who wrote it and in which session; and text being typed is still there after a reload or a dropped connection.
+**Acceptance.** At the table, on a phone, a user adds a new entity with a first entry in about the time it takes to write it on paper; the entry shows who wrote it and the session it belongs to; and text being typed is still there after a reload or a dropped connection.
 
 `stated` — Refining it takes care in three areas the owner named on 19 December 2026: the data model, the user experience, and the interface and its design. The third became A look of its own; for the first two the owner chose, among options the agent put to them, a domain model of the whole spec on paper of which this milestone builds only its part, and a capture flow settled on paper against the prototype.
 
 Unknowns:
 
-- Whether change history and the live-update stream are one mechanism or two. `stated` — One: the owner approved #13's verdict on 19 December 2026, recorded as decision [0006](../decisions/0006-one-change-log.md). `derived` — In short: every write also appends its change set to a change log in the same transaction, numbered in commit order. The history reads the log, and the stream tails it. So the first write in this milestone already records its change set. [#310](https://github.com/pvliesdonk/rpg-tracker/issues/310) said what a change holds and chose the database, below. Evidence: the reference pages on [commit order](reference/database-commit-order.md), [resuming a stream](reference/server-sent-events-resume.md) and [published patterns](reference/change-history-and-live-update-patterns.md).
-- What the domain model is, for the whole spec, and which part of it this milestone stores. `stated` — Answered by research issue [#310](https://github.com/pvliesdonk/rpg-tracker/issues/310); the owner confirmed it on 19 December 2026 ("Yes to all"). The terms and their rules are the [ontology](ontology.md), and the [model page](../superpowers/specs/2026-12-19-domain-model.md) says what is recorded, what is worked out, and what the model asks of storage. This milestone builds user, one campaign, lists, entity, journal and entry, session, member, and change with its versions. `stated` — The database is SQLite, in one file (decision [0007](../decisions/0007-sqlite.md)). `derived` — The model departs from the spec in seventeen places, listed on the model page as proposals; the largest is that an entity has one journal with at most one entry for a session, where the spec has any number of notes. The acceptance above still uses the spec's words and is read with the ontology's table of older words.
+- Whether change history and the live-update stream are one mechanism or two. `stated` — One: the owner approved #13's verdict on 19 December 2026, recorded as decision [0006](../decisions/0006-one-change-log.md). `derived` — In short: every write also records its change in the same database transaction, numbered in commit order. The history is those changes, and the live-update stream tails it. So the first write in this milestone already records its change. [#310](https://github.com/pvliesdonk/rpg-tracker/issues/310) said what a change holds and chose the database, below. Evidence: the reference pages on [commit order](reference/database-commit-order.md), [resuming a stream](reference/server-sent-events-resume.md) and [published patterns](reference/change-history-and-live-update-patterns.md).
+- What the domain model is, for the whole spec, and which part of it this milestone stores. `stated` — Answered by research issue [#310](https://github.com/pvliesdonk/rpg-tracker/issues/310); the owner confirmed it on 19 December 2026 ("Yes to all"). The terms and their rules are the [ontology](ontology.md), and the [model page](../superpowers/specs/2026-12-19-domain-model.md) says what is recorded, what is worked out, and what the model asks of storage. This milestone builds user, one campaign, lists, entity, journal and entry, session, member, and change with its versions. `stated` — The database is SQLite, in one file (decision [0007](../decisions/0007-sqlite.md)). `derived` — The model departs from the spec in seventeen places, listed on the model page as proposals; the largest is that an entity has one journal with at most one entry for a session, where the spec has any number of notes. The acceptance above was reworded into these terms on 20 December 2026 (#319), with the same meaning.
 - How earlier versions sit beside the current state. `evidenced` — PostgreSQL 19 "does not currently support system time", and no SQLite page that was read describes such a feature, which the reference marks as unverified; so the notebook keeps earlier versions itself ([reference](reference/keeping-earlier-versions.md)). `stated` — The layout is an implementation matter: "The adr defines what should be available, not how it is stored on disk" (19 December 2026). Resolved by: the design of this milestone's first feature that stores something.
 - Three SQLite behaviours the model leans on: how it enforces links between tables, how strictly it types values, and text search that ignores accents. Resolved by: a reference page before the feature that depends on each (decision [0007](../decisions/0007-sqlite.md)).
 - What happens when two users change one entry, title or summary at the same moment. `stated` — "there may eventually be some problem with *simultaneous* edits though. That can perhaps come later" (19 December 2026). The model only asks that neither version is lost. Resolved by: refining this milestone.
 - Which screens and steps capture takes. Resolved by: research issue [#311](https://github.com/pvliesdonk/rpg-tracker/issues/311), appetite up to half a day, which blocks this milestone's refinement.
 - Whether capture really is as fast as paper. Resolved by: the group using it at the table once this milestone, Running at home and Nothing is lost are real.
 - How much of the `@` mention belongs here (typing a new name must not interrupt capture) and how much in Finding it again. Resolved by: [#311](https://github.com/pvliesdonk/rpg-tracker/issues/311).
-- Whether the session-start question the spec describes is what the note-taker wants. Resolved by: [#311](https://github.com/pvliesdonk/rpg-tracker/issues/311) on paper, then first real use.
+- Whether the session-start question the spec describes is what whoever writes for the group wants. Resolved by: [#311](https://github.com/pvliesdonk/rpg-tracker/issues/311) on paper, then first real use.
 - How a login (A login of its own) becomes a member with a name. `stated` — The owner, answering [#310](https://github.com/pvliesdonk/rpg-tracker/issues/310)'s questions on 19 December 2026: a user (the login's issuer and subject) and a member are two concepts, linked; a user has at most one member in a campaign and has one before their first write there; a member need not ever log in ([model page](../superpowers/specs/2026-12-19-domain-model.md), section 4). How a user gets a member is still open. Resolved by: [#311](https://github.com/pvliesdonk/rpg-tracker/issues/311).
 
 ### Nothing is lost
@@ -189,7 +189,7 @@ Unknowns:
 
 Unknowns:
 
-- The same research question as Capture at the table. `derived` — Answered by [#13](https://github.com/pvliesdonk/rpg-tracker/issues/13): one change log, which the history view, Recently deleted, undo and restore read and add to.
+- The same research question as Capture at the table. `derived` — Answered by [#13](https://github.com/pvliesdonk/rpg-tracker/issues/13): one history, which the history view, Recently deleted, undo and restore read and add to.
 - What a restore from backup does to devices that are already open. `derived` — A restore rewinds the log's numbering, so a device's position may name a different change afterwards ([#13](https://github.com/pvliesdonk/rpg-tracker/issues/13)). Resolved by: refining this milestone.
 - Whether restoring a deleted parent with moved children, as the spec describes it, is understandable in use. Resolved by: refining this milestone. `derived` — [#310](https://github.com/pvliesdonk/rpg-tracker/issues/310) left the rule itself here too: what happens to the children of a deleted entity, and what restoring brings back.
 
@@ -204,8 +204,8 @@ Unknowns:
 Unknowns:
 
 - What the proxy does to a long-lived connection. Resolved by: this milestone's first stream, measured through the owner's Traefik.
-- What an ended login looks like from the client, and how a stream learns of it. `evidenced` — Answered in principle by [#267](https://github.com/pvliesdonk/rpg-tracker/issues/267) (reference `browser-login-failure-modes.md`: prefer server-sent events, since a refused WebSocket cannot be told from a lost network); settled for this notebook by A login of its own on 19 December 2026: an ended login is a 401 and never a redirect, and the server holds the session, so it can end a stream with it ([#282](https://github.com/pvliesdonk/rpg-tracker/issues/282)). How the stream itself learns of it is this milestone's to refine.
-- How a device catches up after a gap. `derived` — Answered in principle by [#13](https://github.com/pvliesdonk/rpg-tracker/issues/13): by replaying the change log from its last position, or from a snapshot that names its position ([reference](reference/server-sent-events-resume.md)). Two questions stay open: what an event carries, and when a long gap gets a snapshot instead of a replay. Resolved by: refining this milestone.
+- What an ended login looks like from the client, and how a stream learns of it. `evidenced` — Answered in principle by [#267](https://github.com/pvliesdonk/rpg-tracker/issues/267) (reference `browser-login-failure-modes.md`: prefer server-sent events, since a refused WebSocket cannot be told from a lost network); settled for this notebook by A login of its own on 19 December 2026: an ended login is a 401 and never a redirect, and the server holds the login session, so it can end a stream with it ([#282](https://github.com/pvliesdonk/rpg-tracker/issues/282)). How the stream itself learns of it is this milestone's to refine.
+- How a device catches up after a gap. `derived` — Answered in principle by [#13](https://github.com/pvliesdonk/rpg-tracker/issues/13): by replaying the history from its last position, or from a snapshot that names its position ([reference](reference/server-sent-events-resume.md)). Two questions stay open: what an event carries, and when a long gap gets a snapshot instead of a replay. Resolved by: refining this milestone.
 - Live updates held in the server's memory mean one server process. Recorded as a decision in the foundation ([0003](../decisions/0003-single-server-process.md)); not knowing more changes nothing now. `derived` — Under #13's answer the record of every change is in the database, and only the signal that wakes the open streams is in memory. The decision's reason narrows but stands; nothing asks for a second process. Decision [0007](../decisions/0007-sqlite.md) adds a second reason: SQLite allows one writer at a time.
 
 ### Finding it again
@@ -219,7 +219,7 @@ Unknowns:
 Unknowns:
 
 - Which of these the group reaches for first. Resolved by: first real use.
-- Whether the ordering rules the spec gives for nested and finished entries match how the group reads a list. Resolved by: refining this milestone, with the prototype in hand.
+- Whether the ordering rules the spec gives for nested and done entities match how the group reads a list. Resolved by: refining this milestone, with the prototype in hand.
 
 ### Pictures
 
@@ -227,14 +227,14 @@ Unknowns:
 
 `derived` — Handouts photographed at the table, handled as untrusted input.
 
-**Acceptance.** A player photographs a handout at the table and it appears on its entry for everyone; and no picture stored or served carries location data or is the file as uploaded.
+**Acceptance.** A user photographs a handout at the table and it appears, for everyone, in the entry it was added to; and no picture stored or served carries location data or is the file as uploaded.
 
 Unknowns:
 
 - What phones actually send, and whether the server can read all of it. Resolved by: refining this milestone.
 - Whether a picture sits in the database or in a file beside it. `stated` — The owner, 19 December 2026: "Volumes are likely small be enough that a picture inside a data blob *could* work. Not saying that I want that. Just that it is also on the table". The model asks only that data and pictures can be copied together while the server runs. Resolved by: refining this milestone.
 
-### Coin purse
+### The purse
 
 [Milestone 8](https://github.com/pvliesdonk/rpg-tracker/milestone/8) · refinement issue [#8](https://github.com/pvliesdonk/rpg-tracker/issues/8)
 
@@ -244,7 +244,7 @@ Unknowns:
 
 Unknowns:
 
-- Whether the purse is its own thing or a kind of entry. `stated` — Its own thing, as the owner agreed on 19 December 2026 answering [#310](https://github.com/pvliesdonk/rpg-tracker/issues/310)'s questions: a campaign has one purse, which holds transactions, each with a session and a text of its own; the totals are worked out, and no list shows the purse by a switch of its own ([ontology](ontology.md), The purse).
+- Whether the purse is its own thing or a kind of entity. `stated` — Its own thing, as the owner agreed on 19 December 2026 answering [#310](https://github.com/pvliesdonk/rpg-tracker/issues/310)'s questions: a campaign has one purse, which holds transactions, each with a session and a text of its own; the totals are worked out, and no list shows the purse by a switch of its own ([ontology](ontology.md), The purse).
 
 ### Campaigns and their setup
 
@@ -314,27 +314,27 @@ Unknowns:
 
 ## The argument for order
 
-`evidenced` — Foundation is done, and taught what it was ordered first for: the two languages share one set of gates, and `make contract` enforces the contract between server and client ([#36](https://github.com/pvliesdonk/rpg-tracker/issues/36)). Whether the coverage figures stay livable is left to A look of its own and Capture at the table, as above. Running at home and A login of its own are done too (their Closed entries, above): the notebook runs on the owner's hardware and logs people in itself, and a person is now identified by the login service's issuer and subject. Capture at the table is next.
+`evidenced` — Foundation is done, and taught what it was ordered first for: the two languages share one set of gates, and `make contract` enforces the contract between server and client ([#36](https://github.com/pvliesdonk/rpg-tracker/issues/36)). Whether the coverage figures stay livable is left to A look of its own and Capture at the table, as above. Running at home and A login of its own are done too (their sections above say how they closed): the notebook runs on the owner's hardware and logs users in itself, and a user is now identified by the login service's issuer and subject. Capture at the table is next.
 
 `derived` — Foundation came first for what it teaches as much as for what depends on it. Its thin slice is the cheapest test of the assumptions every later milestone leans on: that two languages can share one set of gates, that the contract between server and client can be enforced, and that the coverage figures are livable. Finding any of those wrong after product code exists costs far more.
 
 `derived` — Running at home comes before any product feature. Deploying an empty app is the cheapest moment to learn how the owner's proxy and login treat it, and two later milestones (Live between devices, and the login-expiry half of Capture at the table) rest on that answer, so the first deployment ([#246](https://github.com/pvliesdonk/rpg-tracker/issues/246)) blocked the refinement of both. It also means every later milestone is tried on real phones as it lands.
 
-`derived` — A login of its own comes after Running at home and before Capture at the table. Capture at the table stores the first note that "carries who wrote it", so what identifies a person must be fixed before it; switching the login after the first write would mean re-mapping every roster member and changing the deployment. Live between devices rests on the same session for its expiry half. Running at home stays as it is: its acceptance is met with the proxy's login, and the home-screen question it left open moves here, since both logins pass through the login service's page.
+`derived` — A login of its own comes after Running at home and before Capture at the table. Capture at the table stores the first entry, which shows who wrote it, so what identifies a user must be fixed before it; switching the login after the first write would mean re-linking every member and changing the deployment. Live between devices rests on the same login session for its expiry half. Running at home stays as it is: its acceptance is met with the proxy's login, and the home-screen question it left open moves here, since both logins pass through the login service's page.
 
-`derived` — The research issue on change history and live updates ([#13](https://github.com/pvliesdonk/rpg-tracker/issues/13)) comes before Capture at the table is shaped. It is the one unknown that changes what happens next: Capture at the table, Nothing is lost and Live between devices all record or replay changes, and the first of them to be built fixes how. Its answer, one change log, puts the write path's design into Capture at the table, through the domain model ([#310](https://github.com/pvliesdonk/rpg-tracker/issues/310)), rather than leaving it to Nothing is lost or Live between devices.
+`derived` — The research issue on change history and live updates ([#13](https://github.com/pvliesdonk/rpg-tracker/issues/13)) comes before Capture at the table is shaped. It is the one unknown that changes what happens next: Capture at the table, Nothing is lost and Live between devices all record or replay changes, and the first of them to be built fixes how. Its answer, one history written with every write, puts the write path's design into Capture at the table, through the domain model ([#310](https://github.com/pvliesdonk/rpg-tracker/issues/310)), rather than leaving it to Nothing is lost or Live between devices.
 
 `derived` — A look of its own comes before Capture at the table, and could be built while [#13](https://github.com/pvliesdonk/rpg-tracker/issues/13) was researched. It waits on nothing that is open, while Capture at the table waited on its research into the domain model, now answered, and still waits on the capture flow; an empty app is the cheapest place to settle a look, since nothing has to be restyled; and every capture screen is then built in its tokens and its shell once, rather than built plain and restyled.
 
-`derived` — Capture at the table comes next among the product milestones because the product's main risk is the one the spec names first: capture slower than paper sends the note-taker back to paper, and only use at a table can test that.
+`derived` — Capture at the table comes next among the product milestones because the product's main risk is the one the spec names first: capture slower than paper sends whoever writes for the group back to paper, and only use at a table can test that.
 
-`derived` — Nothing is lost comes before the group relies on the app. Real notes entered at the table, with no way back from a wrong edit and no backup, would meet two anti-goals on the first night.
+`derived` — Nothing is lost comes before the group relies on the app. Real entries written at the table, with no way back from a wrong edit and no backup, would meet two anti-goals on the first night.
 
 `derived` — So the first real session at the table needs six milestones: Foundation, Running at home, A login of its own, A look of its own, Capture at the table, Nothing is lost. That session is the roadmap's largest source of information, and what the group misses there should set the order of what follows.
 
-`derived` — Live between devices leans next: one person usually leads note-taking, so a first session works without it, but the spec expects several devices at once.
+`derived` — Live between devices leans next: one member usually leads the writing, so a first session works without it, but the spec expects several devices at once.
 
-`derived` — Finding it again, Pictures, Coin purse, Campaigns and their setup, and Taking it with you have no argued order among themselves yet. That is deliberate: the first real session decides it.
+`derived` — Finding it again, Pictures, The purse, Campaigns and their setup, and Taking it with you have no argued order among themselves yet. That is deliberate: the first real session decides it.
 
 `derived` — Hardening follows Capture at the table. Before that milestone's first routes that take input, there is nothing to generate requests for, and the tool chosen then would be chosen blind. It is not ordered against the milestones after Capture at the table: each adds routes, which the generated checks then cover as they arrive. No edge encodes this yet; its refinement issue gains one when the first feature that adds such a route exists.
 
@@ -342,13 +342,13 @@ Unknowns:
 
 ## Not on the roadmap
 
-`stated` — Out of scope for the first version (product spec, non-goals and section 16): character sheets, dice and maps; content hidden from some users; roles and permissions; offline use; a recap writer; import from other tools; per-entry custom fields.
+`stated` — Out of scope for the first version (product spec, non-goals and section 16): character sheets, dice and maps; content hidden from some users; roles and permissions; offline use; a recap writer; import from other tools; per-entity custom fields.
 
 `stated` — The spec also listed login built into the app; it "was never a non-goal. It was a nice-to-have not a must" (18 December 2026). It is now on the roadmap as A login of its own.
 
 `stated` — A native app is not a goal; it is to stay possible if that is free (13 December 2026). `evidenced` — The foundation design, section 12, lists the three constraints that keep it possible.
 
-## History
+## History of this roadmap
 
 - 13 December 2026: charted. Compared with the first sketch of eight areas: Running at home moved ahead of Capture at the table; backup moved into Nothing is lost, which moved ahead of Live between devices; "Pictures, loot and purse" split into Pictures and Coin purse (loot is a list like any other); export split from First release; Campaigns and their setup and Shared maintenance added.
 - 18 December 2026: Foundation closed, its acceptance met (#36). The open question on tests generated from the API description moved with #22 to Capture at the table. The owner's position on the OpenSSF badge was recorded under First release, where #222 moved because two passing criteria need a release.
@@ -360,4 +360,4 @@ Unknowns:
 - 19 December 2026: Capture at the table's refinement began. The owner split the visual foundation into a new milestone, A look of its own (milestone 14, with #296 moved into it), reversing their 18 December placement of the design in Capture at the table; the agent's argument was that it can be built while #13 is researched. Two research issues now block #3 beside #13: the domain model of the whole spec (#310, waiting on #13) and the capture flow (#311).
 - 19 December 2026: research issue #13 found that change history and the live-update stream are one mechanism: a change log written with every write and numbered in commit order, which the stream tails. The agent proposed it in #314 and the owner approved it; recorded as decision 0006. It took under a day of the two-day appetite.
 - 19 December 2026: tests generated from the API description (#22) and fuzzing (#223) left Capture at the table, where they served nothing in its acceptance, and became the first issues of a new milestone, Hardening (milestone 15).
-- 19 December 2026: research issue #310 answered what the domain model is, in a session of questions the owner answered one by one and confirmed at the end. It produced the ontology (#315), the model page and decision 0007 (SQLite). Three things changed direction. The vocabulary: entity, journal and entry replace entry and note, with at most one entry for a journal and a session. The scope: one notebook may hold the campaigns of more than one group, so restricting a user to their campaigns became an unknown of Campaigns and their setup. And the spec: the model departs from it in seventeen places, listed on the model page as proposals. It took under a day of the two-day appetite.
+- 19 December 2026: research issue #310 answered what the domain model is, in a conversation of questions the owner answered one by one and confirmed at the end. It produced the ontology (#315), the model page and decision 0007 (SQLite). Three things changed direction. The vocabulary: entity, journal and entry replace entry and note, with at most one entry for a journal and a session. The scope: one notebook may hold the campaigns of more than one group, so restricting a user to their campaigns became an unknown of Campaigns and their setup. And the spec: the model departs from it in seventeen places, listed on the model page as proposals. It took under a day of the two-day appetite.

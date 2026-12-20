@@ -1,7 +1,7 @@
 # 0003. The notebook runs as one server process
 
 - Status: Accepted
-- Reworded: 20 December 2026. The consequence on one group and the revisit clause, in the wording the owner approved on 19 December 2026 in the session that researched [#310](https://github.com/pvliesdonk/rpg-tracker/issues/310) ("Decision 0003 gets two lines reworded in #310's pull request", answered "Yes to all"). Before, they read "The notebook serves one group; a second group runs its own" and "Revisit if the notebook is offered to more than one group per install, or if #13's answer puts live updates in the database, which would remove the reason for this constraint"
+- Reworded: 20 December 2026. The consequence on one group and the revisit clause, in the wording the owner approved on 19 December 2026 in the conversation that researched [#310](https://github.com/pvliesdonk/rpg-tracker/issues/310) ("Decision 0003 gets two lines reworded in #310's pull request", answered "Yes to all"). Before, they read "The notebook serves one group; a second group runs its own" and "Revisit if the notebook is offered to more than one group per install, or if #13's answer puts live updates in the database, which would remove the reason for this constraint"
 - Date: 13 December 2026
 - Decided by: the owner, in approving the foundation design (`docs/superpowers/specs/2026-12-13-repo-foundation-design.md`), whose section 13 asks for this constraint "to be recorded as a decision rather than left as an accident"
 

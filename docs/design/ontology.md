@@ -2,7 +2,7 @@
 
 The words of the notebook's domain: what each concept is, what it belongs to and holds, and what makes two of them the same one. Use each word with the meaning given here, and no other word for its concept, in domain code, API shapes, interface text and documents (`AGENTS.md`, Design).
 
-This page governs words from the day the owner decides a term, so it runs ahead of the rest of `docs/design/`: none of these concepts is built yet, and [`architecture.md`](architecture.md) says what is. The owner decided the terms on 19 December 2026, in the session that researched the domain model ([#310](https://github.com/pvliesdonk/rpg-tracker/issues/310)); the wording of each definition, and each list of words to avoid, is the agent's, written from the owner's answers there. What the data model records for each concept is that research's to say, not this page's.
+This page governs words from the day the owner decides a term, so it runs ahead of the rest of `docs/design/`: none of these concepts is built yet, and [`architecture.md`](architecture.md) says what is. The owner decided the terms on 19 December 2026, in the conversation that researched the domain model ([#310](https://github.com/pvliesdonk/rpg-tracker/issues/310)); the wording of each definition, and each list of words to avoid, is the agent's, written from the owner's answers there. What the data model records for each concept is that research's to say, not this page's.
 
 ## Reading this page
 
@@ -176,7 +176,7 @@ Search and export add no concept: both are worked out from the concepts above.
 
 ## Words no longer used
 
-Pages written before a term was decided use older words: the product spec, the roadmap, issue [#311](https://github.com/pvliesdonk/rpg-tracker/issues/311), the acceptance of the milestone Capture at the table, [`login.md`](login.md) and decision [0006](../decisions/0006-one-change-log.md). Read them with this table until they are reworded.
+Texts written before a term was decided use older words, and are read with this table: the product spec and the other dated plans in `docs/superpowers/`, the roadmap's dated history entries, the decision records' earlier wordings, and issues, pull requests and commits written before 19 December 2026. The pages under `docs/design/`, the decision records and the code were reworded on 20 December 2026 (#318, #319).
 
 | Older word | Now |
 |---|---|
@@ -186,8 +186,8 @@ Pages written before a term was decided use older words: the product spec, the r
 | an entry's timeline of notes | the entity's journal; "timeline" is now the view |
 | a session's own notes | the entry for that session in the campaign's own journal |
 | roster member | member |
-| person, as `login.md` and the code name `LoggedInPerson` use it | user |
-| session, as `login.md` and `rpg_tracker.api.sessions` use it | the login session, a development concept |
+| person, as `login.md` and the code (`LoggedInPerson`) used it until #318 | user |
+| session, as `login.md` and the code (`rpg_tracker.api.sessions`) used it until #318 | the login session, a development concept |
 | login username | user, identified by issuer and subject |
 | a roster member's character name | character |
 | presence | the mark Present |
