@@ -26,7 +26,7 @@ from joserfc import jwt
 from joserfc.jwk import RSAKey
 
 ISSUER: Final = "https://login.example.org"
-CLIENT_ID: Final = "rpg-tracker"
+CLIENT_ID: Final = "whatshisname"
 CLIENT_SECRET: Final = "a-client-secret"  # noqa: S105 -- a test's made-up secret
 
 _KEY: RSAKey | None = None

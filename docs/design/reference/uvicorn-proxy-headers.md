@@ -51,7 +51,7 @@ servers than uvicorn.
   what they do to `scope["client"]`; their defaults on the command line and
   in `uvicorn.run`; turning them off.
 - Does not cover: TLS, `--root-path`, Gunicorn or other ASGI servers.
-- Depended on by: `src/rpg_tracker/api/serve.py` (the `rpg-tracker` command),
+- Depended on by: `src/whatshisname/api/serve.py` (the `whatshisname` command),
   `docs/design/architecture.md` § Server.
 
 ## Claims

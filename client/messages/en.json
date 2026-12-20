@@ -1,6 +1,6 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
-	"app_title": "Party notebook",
+	"app_title": "Whatshisname",
 	"purse_total": "{amount} {coinKind}",
 	"server_asking": "Asking the server which version it runs…",
 	"server_version": "Server: {name} {version}",

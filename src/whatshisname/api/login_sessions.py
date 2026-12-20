@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from starlette.requests import HTTPConnection
     from starlette.responses import Response
 
-LOGIN_SESSION_COOKIE: Final = "__Host-rpg-tracker-session"
+LOGIN_SESSION_COOKIE: Final = "__Host-whatshisname-session"
 """The login session cookie's name.
 
 ``__Host-`` makes a browser insist on Secure, Path=/ and no Domain.

@@ -13,16 +13,16 @@ import httpx2
 import pytest
 from starlette.responses import Response
 
-from rpg_tracker.api.app import CLIENT_DIR_VARIABLE, create_app
-from rpg_tracker.api.client_files import (
+from tests.support.login import AS_DEVELOPER, NOTEBOOK_URL, WITHOUT_A_LOGIN_SESSION
+from whatshisname.api.app import CLIENT_DIR_VARIABLE, create_app
+from whatshisname.api.client_files import (
     CACHE_FOREVER,
     FALLBACK_PAGE,
     REVALIDATE,
     ClientCacheControl,
     cache_control,
 )
-from rpg_tracker.api.forgery import REQUEST_HEADER
-from tests.support.login import AS_DEVELOPER, NOTEBOOK_URL, WITHOUT_A_LOGIN_SESSION
+from whatshisname.api.forgery import REQUEST_HEADER
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -219,7 +219,7 @@ async def test_the_api_clients_unknown_path_is_still_a_json_404(
 @pytest.mark.anyio
 async def test_a_wrong_method_on_an_api_route_is_still_a_405(served: httpx2.AsyncClient) -> None:
     # Sent as the page would: without the header, the forged-request defence answers first.
-    response = await served.post("/api/version", headers={REQUEST_HEADER: "rpg-tracker"})
+    response = await served.post("/api/version", headers={REQUEST_HEADER: "whatshisname"})
     assert response.status_code == 405
 
 

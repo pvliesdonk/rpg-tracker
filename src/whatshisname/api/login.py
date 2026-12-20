@@ -3,7 +3,7 @@
 """Who is asking: the refusal every login shares, and a developer's fixed name.
 
 The notebook's own login names a user from their login session
-(``rpg_tracker.api.oidc``); this module holds what it shares with a
+(``whatshisname.api.oidc``); this module holds what it shares with a
 developer's run: ``RequireLogin``, the open paths, and ``DevLogin``. How the
 parts behave, and why: ``docs/design/login.md``. What the outside pieces do:
 ``docs/design/reference/starlette-authentication.md``.
@@ -21,7 +21,7 @@ from starlette.middleware.authentication import AuthenticationMiddleware
 from starlette.responses import JSONResponse, PlainTextResponse, RedirectResponse, Response
 from starlette.status import HTTP_303_SEE_OTHER, HTTP_401_UNAUTHORIZED, WS_1008_POLICY_VIOLATION
 
-from rpg_tracker.api.client_files import is_api_path
+from whatshisname.api.client_files import is_api_path
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -30,7 +30,7 @@ if TYPE_CHECKING:
     from starlette.requests import HTTPConnection
     from starlette.types import ASGIApp, Receive, Scope, Send
 
-DEV_USER_VARIABLE: Final = "RPG_TRACKER_DEV_USER"
+DEV_USER_VARIABLE: Final = "WHATSHISNAME_DEV_USER"
 """Names the one user every request is from, for a developer's run without a login service."""
 
 API_DESCRIPTION_PATH: Final = "/api/openapi.json"
@@ -69,7 +69,7 @@ def load_dev_login(environ: Mapping[str, str]) -> DevLogin | None:
 
     It may serve the client's build; the command then still listens on
     loopback only
-    (``rpg_tracker.api.serve.check_listening_address``), which the image,
+    (``whatshisname.api.serve.check_listening_address``), which the image,
     listening beyond it, never does.
 
     Args:

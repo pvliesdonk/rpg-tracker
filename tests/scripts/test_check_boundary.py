@@ -11,7 +11,7 @@ from scripts.check_boundary import BUILTINS_BY_NAME, BY_NAME, STORAGE, main, vio
 if TYPE_CHECKING:
     from pathlib import Path
 
-MODULE = "rpg_tracker.domain.rules"
+MODULE = "whatshisname.domain.rules"
 
 # The standard library modules the rule refuses, written out so that a name
 # dropped from the script's sets fails a case below.
@@ -45,9 +45,9 @@ REFUSED_BUILTINS = ["__import__", "compile", "eval", "exec"]
         "import os.path",
         "from collections.abc import Sequence",
         "from __future__ import annotations",
-        "import rpg_tracker.domain.text",
-        "from rpg_tracker.domain import text",
-        "from rpg_tracker import domain",
+        "import whatshisname.domain.text",
+        "from whatshisname.domain import text",
+        "from whatshisname import domain",
         "from . import text",
         "from .text import fold",
         # Calls that import nothing.
@@ -76,10 +76,10 @@ def test_standard_library_and_domain_imports_pass(source: str) -> None:
         # The whole package, on purpose.
         ("import importlib.metadata", "importlib.metadata"),
         # Another part of the application, such as the web layer.
-        ("from rpg_tracker.api import schemas", "rpg_tracker.api"),
-        ("from rpg_tracker import api", "rpg_tracker.api"),
-        ("from ..api.schemas import Version", "rpg_tracker.api.schemas"),
-        ("from .. import api", "rpg_tracker.api"),
+        ("from whatshisname.api import schemas", "whatshisname.api"),
+        ("from whatshisname import api", "whatshisname.api"),
+        ("from ..api.schemas import Version", "whatshisname.api.schemas"),
+        ("from .. import api", "whatshisname.api"),
     ],
 )
 def test_framework_and_other_imports_are_refused(source: str, refused: str) -> None:
@@ -101,15 +101,15 @@ def test_every_refused_name_in_the_script_has_a_case() -> None:
 
 @pytest.mark.small
 def test_relative_import_of_a_package_starts_from_the_package_itself() -> None:
-    # In rpg_tracker/domain/__init__.py, "." is the domain package and ".." is rpg_tracker.
-    assert violations("from . import text", "rpg_tracker.domain", is_package=True) == []
-    assert violations("from .. import api", "rpg_tracker.domain", is_package=True) == [
-        (1, "imports rpg_tracker.api")
+    # In whatshisname/domain/__init__.py, "." is the domain package and ".." is whatshisname.
+    assert violations("from . import text", "whatshisname.domain", is_package=True) == []
+    assert violations("from .. import api", "whatshisname.domain", is_package=True) == [
+        (1, "imports whatshisname.api")
     ]
 
 
 @pytest.mark.small
-# rpg_tracker.domain.rules sits two packages deep: three dots is one step above the top.
+# whatshisname.domain.rules sits two packages deep: three dots is one step above the top.
 @pytest.mark.parametrize("source", ["from ... import x", "from .... import x"])
 def test_relative_import_above_the_top_package_is_refused(source: str) -> None:
     assert violations(source, MODULE) == [(1, "imports beyond the top package")]
@@ -149,7 +149,7 @@ def test_main_reports_each_refused_import_with_its_place(
     assert main([str(domain)]) == 1
 
     assert capsys.readouterr().err.splitlines() == [
-        f"{domain / 'inner' / '__init__.py'}:1: imports rpg_tracker.api",
+        f"{domain / 'inner' / '__init__.py'}:1: imports whatshisname.api",
         f"{domain / 'inner' / 'rules.py'}:2: imports fastapi",
         "the domain imports no framework: only the standard library and other domain modules",
     ]

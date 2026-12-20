@@ -499,7 +499,7 @@ jobs:
           context: .
           load: true
           push: false
-          tags: rpg-tracker:ci
+          tags: whatshisname:ci
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -509,9 +509,9 @@ jobs:
           cache-from: ${{ github.event_name == 'pull_request' && 'type=gha' || '' }}
           cache-to: type=gha,mode=max
       - if: ${{ steps.decide.outputs.built == 'true' }}
-        run: make image-check IMAGE=rpg-tracker:ci
+        run: make image-check IMAGE=whatshisname:ci
       - if: ${{ steps.decide.outputs.built == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
-        run: docker save rpg-tracker:ci -o image.tar
+        run: docker save whatshisname:ci -o image.tar
       - if: ${{ steps.decide.outputs.built == 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
@@ -618,7 +618,7 @@ jobs:
         env:
           REPOSITORY: ghcr.io/${{ github.repository }}
         run: |
-          docker tag rpg-tracker:ci "$REPOSITORY:sha-${GITHUB_SHA::7}"
+          docker tag whatshisname:ci "$REPOSITORY:sha-${GITHUB_SHA::7}"
           docker push "$REPOSITORY:sha-${GITHUB_SHA::7}"
       # edge only moves forward: it stays when it already carries a newer
       # commit of main (a later merge whose gates finished first, or a re-run
@@ -643,5 +643,5 @@ jobs:
             cat pull.err >&2
             exit 1
           fi
-          docker tag rpg-tracker:ci "$REPOSITORY:edge"
+          docker tag whatshisname:ci "$REPOSITORY:edge"
           docker push "$REPOSITORY:edge"

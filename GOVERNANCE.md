@@ -1,6 +1,6 @@
 # Governance
 
-rpg-tracker is a single-maintainer project with a single operator: it is
+Whatshisname is a single-maintainer project with a single operator: it is
 built for the maintainer to run for their own group. The best practices
 still apply, but what only a second maintainer or a second operator would
 need is built when one arrives, not before (the Shared maintenance and

@@ -36,7 +36,7 @@ describe('the layout', { tags: ['medium'] }, () => {
 	it('titles the document from the message catalogue', () => {
 		render(Layout, { data: {}, params: {}, children });
 
-		expect(document.title).toBe('Party notebook');
+		expect(document.title).toBe('Whatshisname');
 	});
 
 	it('says nothing about the login while it lasts', () => {
@@ -113,11 +113,11 @@ describe('the layout', { tags: ['medium'] }, () => {
 
 		again.click();
 
-		expect(sessionStorage.getItem('rpg-tracker.place-before-login')).toBe('#/campaigns/3');
+		expect(sessionStorage.getItem('whatshisname.place-before-login')).toBe('#/campaigns/3');
 	});
 
 	it('goes back to the kept place after the login, replacing the front page', () => {
-		sessionStorage.setItem('rpg-tracker.place-before-login', '#/campaigns/3');
+		sessionStorage.setItem('whatshisname.place-before-login', '#/campaigns/3');
 
 		render(Layout, { data: {}, params: {}, children });
 
@@ -132,7 +132,7 @@ describe('the layout', { tags: ['medium'] }, () => {
 
 	it('goes nowhere when the page is already at the kept place', () => {
 		location.hash = '#/campaigns/3';
-		sessionStorage.setItem('rpg-tracker.place-before-login', '#/campaigns/3');
+		sessionStorage.setItem('whatshisname.place-before-login', '#/campaigns/3');
 
 		render(Layout, { data: {}, params: {}, children });
 

@@ -15,12 +15,12 @@ from urllib.parse import parse_qsl, urlsplit
 import httpx2
 import pytest
 
-from rpg_tracker.api.app import CLIENT_DIR_VARIABLE, create_app
-from rpg_tracker.api.forgery import REQUEST_HEADER
-from rpg_tracker.api.login_sessions import LOGIN_SESSION_COOKIE
-from rpg_tracker.api.oidc import CALLBACK_PATH, LOGIN_COOKIE, LOGIN_PATH, OidcLogin
 from tests.fakes.clock import FakeClock
 from tests.fakes.oidc_provider import CLIENT_ID, CLIENT_SECRET, ISSUER, FakeOidcProvider
+from whatshisname.api.app import CLIENT_DIR_VARIABLE, create_app
+from whatshisname.api.forgery import REQUEST_HEADER
+from whatshisname.api.login_sessions import LOGIN_SESSION_COOKIE
+from whatshisname.api.oidc import CALLBACK_PATH, LOGIN_COOKIE, LOGIN_PATH, OidcLogin
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -29,7 +29,7 @@ pytestmark = [pytest.mark.small, pytest.mark.anyio]
 
 PUBLIC_URL = "https://dnd.example.org"
 NAVIGATION = {"sec-fetch-mode": "navigate", "accept": "text/html"}
-FROM_PAGE = {REQUEST_HEADER: "rpg-tracker", "sec-fetch-site": "same-origin"}
+FROM_PAGE = {REQUEST_HEADER: "whatshisname", "sec-fetch-site": "same-origin"}
 
 
 class Browser:
@@ -435,7 +435,7 @@ async def test_an_unknown_error_text_is_not_shown(browser: Browser) -> None:
 async def test_a_failed_login_keeps_the_services_words_in_the_log(
     browser: Browser, caplog: pytest.LogCaptureFixture
 ) -> None:
-    caplog.set_level(logging.WARNING, logger="rpg_tracker.api.oidc")
+    caplog.set_level(logging.WARNING, logger="whatshisname.api.oidc")
 
     await browser.http.get(CALLBACK_PATH, params={"error": "temporarily_unavailable"})
 
@@ -445,7 +445,7 @@ async def test_a_failed_login_keeps_the_services_words_in_the_log(
 async def test_an_error_a_return_carries_cannot_forge_a_log_line(
     browser: Browser, caplog: pytest.LogCaptureFixture
 ) -> None:
-    caplog.set_level(logging.WARNING, logger="rpg_tracker.api.oidc")
+    caplog.set_level(logging.WARNING, logger="whatshisname.api.oidc")
 
     await browser.http.get(CALLBACK_PATH, params={"error": "x\nCRITICAL forged " + "y" * 1000})
 
@@ -460,7 +460,7 @@ async def test_a_failure_in_the_service_answer_is_logged_with_its_exception(
 ) -> None:
     start = await browser.start()
     provider.reachable = False
-    caplog.set_level(logging.WARNING, logger="rpg_tracker.api.oidc")
+    caplog.set_level(logging.WARNING, logger="whatshisname.api.oidc")
 
     await browser.come_back(start)
 
@@ -473,7 +473,7 @@ async def test_a_stopped_login_loop_is_logged(
 ) -> None:
     await browser.log_in()
     clock.advance(30)
-    caplog.set_level(logging.WARNING, logger="rpg_tracker.api.oidc")
+    caplog.set_level(logging.WARNING, logger="whatshisname.api.oidc")
 
     await browser.start()
 

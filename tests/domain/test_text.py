@@ -4,7 +4,7 @@
 
 import pytest
 
-from rpg_tracker.domain.text import fold
+from whatshisname.domain.text import fold
 
 
 @pytest.mark.small

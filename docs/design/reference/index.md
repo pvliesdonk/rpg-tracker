@@ -84,7 +84,7 @@ frontmatter of every page and of this bundle.
 - [Starlette's authentication middleware](starlette-authentication.md):
   what `AuthenticationMiddleware` does with a backend's answer, an
   anonymous request and each scope type, and how headers and the client
-  address read. Read it before changing `src/rpg_tracker/api/login.py`.
+  address read. Read it before changing `src/whatshisname/api/login.py`.
 - [Authelia as the login behind Traefik's ForwardAuth](authelia-forward-auth.md):
   Authelia's endpoint for Traefik, the `Remote-*` headers it answers with,
   that it judges a request by its full address with any prefix, and how
@@ -97,7 +97,7 @@ frontmatter of every page and of this bundle.
   login trusts.
 - [uvicorn's proxy headers and the client address an application sees](uvicorn-proxy-headers.md):
   how `X-Forwarded-For` overwrites `scope["client"]` by default, from
-  loopback, and how the `rpg-tracker` command turns that off. Read it
+  loopback, and how the `whatshisname` command turns that off. Read it
   before changing how the server starts or which address the login trusts.
 - [Building, checking and publishing the server's container image](container-image-ci.md):
   Docker Hub pulls and the shared credential on GitHub-hosted runners,
@@ -110,7 +110,7 @@ frontmatter of every page and of this bundle.
   the build's fallback page and its name, which requests get it, how each
   file may be cached, why the build works only at the root of its origin,
   and how FastAPI's `app.frontend()` serves it. Read it before changing how
-  `src/rpg_tracker/api/app.py` serves the client, `client_files.py`, or the
+  `src/whatshisname/api/app.py` serves the client, `client_files.py`, or the
   client's adapter settings.
 - [SonarQube Cloud analysis from CI](sonarqube-cloud-ci-analysis.md): the
   coverage formats for Python and TypeScript, pull-request analysis, and how

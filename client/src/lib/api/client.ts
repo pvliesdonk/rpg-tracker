@@ -48,7 +48,7 @@ const LOGIN_ENDED = 401;
  * change something without it, since a page on another site cannot add it
  * (docs/design/login.md, Forged requests).
  */
-const FROM_PAGE = { 'X-Requested-With': 'rpg-tracker' };
+const FROM_PAGE = { 'X-Requested-With': 'whatshisname' };
 
 export function createApi({ onLoginEnded, ...options }: ApiOptions) {
 	const client = createClient<paths>({ ...options, headers: FROM_PAGE });

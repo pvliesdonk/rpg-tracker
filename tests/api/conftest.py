@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING
 import httpx2
 import pytest
 
-from rpg_tracker.api.app import CLIENT_DIR_VARIABLE, create_app
 from tests.support.login import AS_DEVELOPER
+from whatshisname.api.app import CLIENT_DIR_VARIABLE, create_app
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator

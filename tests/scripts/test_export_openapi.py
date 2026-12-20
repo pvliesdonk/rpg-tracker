@@ -6,9 +6,9 @@ import json
 
 import pytest
 
-from rpg_tracker.api.app import create_app
 from scripts.export_openapi import main, render
 from tests.support.login import AS_DEVELOPER
+from whatshisname.api.app import create_app
 
 pytestmark = pytest.mark.small
 

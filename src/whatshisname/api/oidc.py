@@ -4,7 +4,7 @@
 
 The server is a confidential client running the code flow with PKCE
 (Authlib's Starlette client), and keeps a login session of its own once the
-browser is back (``rpg_tracker.api.login_sessions``). How the parts behave:
+browser is back (``whatshisname.api.login_sessions``). How the parts behave:
 ``docs/design/login.md``; why: decision record 0005. What the outside pieces
 do: ``docs/design/reference/python-web-auth-libraries.md``,
 ``authelia.md`` and ``browser-app-oauth-practice.md``.
@@ -35,13 +35,13 @@ from starlette.status import (
     HTTP_502_BAD_GATEWAY,
 )
 
-from rpg_tracker.api.login import (
+from whatshisname.api.login import (
     DEV_USER_VARIABLE,
     OPEN_PATHS,
     LoginSettingsError,
     RequireLogin,
 )
-from rpg_tracker.api.login_sessions import (
+from whatshisname.api.login_sessions import (
     LOGIN_SESSION_COOKIE,
     Identity,
     LoginSessionBackend,
@@ -60,22 +60,22 @@ if TYPE_CHECKING:
 _LOG: Final = logging.getLogger(__name__)
 _LOGGED_CHARACTERS: Final = 200
 
-ISSUER_VARIABLE: Final = "RPG_TRACKER_OIDC_ISSUER"
+ISSUER_VARIABLE: Final = "WHATSHISNAME_OIDC_ISSUER"
 """Names the login service's issuer; set, it selects this login."""
 
-CLIENT_ID_VARIABLE: Final = "RPG_TRACKER_OIDC_CLIENT_ID"
-CLIENT_SECRET_VARIABLE: Final = "RPG_TRACKER_OIDC_CLIENT_SECRET"  # noqa: S105 -- the variable's name, not a secret
+CLIENT_ID_VARIABLE: Final = "WHATSHISNAME_OIDC_CLIENT_ID"
+CLIENT_SECRET_VARIABLE: Final = "WHATSHISNAME_OIDC_CLIENT_SECRET"  # noqa: S105 -- the variable's name, not a secret
 
-PUBLIC_URL_VARIABLE: Final = "RPG_TRACKER_PUBLIC_URL"
+PUBLIC_URL_VARIABLE: Final = "WHATSHISNAME_PUBLIC_URL"
 """Names the address browsers open, path prefix included; the redirect URI is built from it."""
 
-IDLE_HOURS_VARIABLE: Final = "RPG_TRACKER_SESSION_IDLE_HOURS"
-MAX_HOURS_VARIABLE: Final = "RPG_TRACKER_SESSION_MAX_HOURS"
+IDLE_HOURS_VARIABLE: Final = "WHATSHISNAME_SESSION_IDLE_HOURS"
+MAX_HOURS_VARIABLE: Final = "WHATSHISNAME_SESSION_MAX_HOURS"
 
 LOGIN_PATH: Final = "/api/login"
 CALLBACK_PATH: Final = "/api/login/callback"
 
-LOGIN_COOKIE: Final = "__Host-rpg-tracker-login"
+LOGIN_COOKIE: Final = "__Host-whatshisname-login"
 """The cookie of a login in progress: Authlib's state, PKCE verifier and nonce, signed."""
 
 LOGIN_COOKIE_SECONDS: Final = 600
@@ -173,7 +173,7 @@ def load_oidc_login(environ: Mapping[str, str]) -> OidcLogin | None:
         environ: The environment, such as ``os.environ``.
 
     Returns:
-        The login, or ``None`` when ``RPG_TRACKER_OIDC_ISSUER`` is unset or blank.
+        The login, or ``None`` when ``WHATSHISNAME_OIDC_ISSUER`` is unset or blank.
 
     Raises:
         LoginSettingsError: The issuer is set beside a fixed name, or another
@@ -205,7 +205,7 @@ def _page(status: int, text: str, link: str, link_text: str, *, refresh: bool = 
     target = html.escape(link, quote=True)
     head = f'<meta http-equiv="refresh" content="0; url={target}">' if refresh else ""
     body = (
-        f'<!doctype html><html><head><meta charset="utf-8">{head}<title>rpg-tracker</title>'
+        f'<!doctype html><html><head><meta charset="utf-8">{head}<title>Whatshisname</title>'
         f'</head><body><p>{html.escape(text)}</p><p><a href="{target}">{html.escape(link_text)}</a>'
         "</p></body></html>"
     )

@@ -173,8 +173,8 @@ behaviour, not this project's choice between them.
 - Does not cover: the identity provider's side (Authelia's client
   registration, token formats), CSRF protection for cookie sessions, refresh
   tokens, logout beyond a note, `python-jose`.
-- Depended on by: `src/rpg_tracker/api/oidc.py` and
-  `src/rpg_tracker/api/login_sessions.py` (the notebook's own login, #280), and
+- Depended on by: `src/whatshisname/api/oidc.py` and
+  `src/whatshisname/api/login_sessions.py` (the notebook's own login, #280), and
   `docs/design/login.md`; it informed the authentication decision of issue
   #267. Related pages: [the ASGI root path](asgi-root-path.md),
   [uvicorn's proxy headers](uvicorn-proxy-headers.md),

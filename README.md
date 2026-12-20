@@ -1,6 +1,6 @@
-# rpg-tracker
+# Whatshisname
 
-Party notebook: a self-hosted, shared notebook for a tabletop roleplaying group, kept from the players' side of the table. Everyone in the group can add quests, places, people, lore and loot during a session, and find them again between sessions.
+Whatshisname: a self-hosted, shared notebook for a tabletop roleplaying group, kept from the players' side of the table. Everyone in the group can add quests, places, people, lore and loot during a session, and find them again between sessions.
 
 ## Status
 
@@ -8,9 +8,9 @@ Nothing is released, and there is no notebook to use yet. The repository holds t
 
 ## Where to look
 
-- [`docs/design/roadmap.md`](docs/design/roadmap.md): where the project is going, in what order, and what is not yet known. The [milestones](https://github.com/pvliesdonk/rpg-tracker/milestones) hold the work itself.
+- [`docs/design/roadmap.md`](docs/design/roadmap.md): where the project is going, in what order, and what is not yet known. The [milestones](https://github.com/pvliesdonk/whatshisname/milestones) hold the work itself.
 - [`prototype/index.html`](prototype/index.html): a clickable prototype with invented sample data. Open it in a browser at phone and tablet widths.
-- [`docs/design/architecture.md`](docs/design/architecture.md): the system as built, with the server in `src/rpg_tracker/` and the client in `client/`; next to it, the [threat model](docs/design/threat-model.md) and, in [`docs/decisions/`](docs/decisions/), the decisions behind the shape.
+- [`docs/design/architecture.md`](docs/design/architecture.md): the system as built, with the server in `src/whatshisname/` and the client in `client/`; next to it, the [threat model](docs/design/threat-model.md) and, in [`docs/decisions/`](docs/decisions/), the decisions behind the shape.
 - [`docs/contribute/`](docs/contribute/): how the project is run, starting with [where each kind of document goes](docs/contribute/where-docs-go.md), and the [OpenSSF criteria map](docs/contribute/openssf-criteria-map.md), which records how the project meets each best-practice criterion.
 - [`docs/superpowers/specs/`](docs/superpowers/specs/): the product spec, which is provisional, and the approved design for the repository's foundation.
 
@@ -39,7 +39,7 @@ make serve-client   # in another
 
 ## Running the image
 
-One image serves the API and the client's page from one origin. CI builds it, checks it, and publishes it from `main` as `ghcr.io/pvliesdonk/rpg-tracker:edge`, together with `sha-<commit>` for each build it publishes. It needs Docker with Compose.
+One image serves the API and the client's page from one origin. CI builds it, checks it, and publishes it from `main` as `ghcr.io/pvliesdonk/whatshisname:edge`, together with `sha-<commit>` for each build it publishes. It needs Docker with Compose.
 
 [`compose.yaml`](compose.yaml) is the example to run it from (`docker compose up --detach`). It publishes no port on purpose: the notebook is meant to sit behind your own reverse proxy, which terminates TLS ([threat model](docs/design/threat-model.md), T10). Put the service on your proxy's network and send the proxy to `http://notebook:8000`.
 
@@ -49,36 +49,36 @@ To bring a newer build into use, from the directory with your compose file:
 docker compose up --detach --pull always
 ```
 
-To go back, set `RPG_TRACKER_IMAGE` to an earlier `ghcr.io/pvliesdonk/rpg-tracker:sha-<commit>` and run the same command. `edge` follows `main`: there are no releases or version tags yet ([#11](https://github.com/pvliesdonk/rpg-tracker/milestone/11)).
+To go back, set `WHATSHISNAME_IMAGE` to an earlier `ghcr.io/pvliesdonk/whatshisname:sha-<commit>` and run the same command. `edge` follows `main`: there are no releases or version tags yet ([#11](https://github.com/pvliesdonk/whatshisname/milestone/11)).
 
 To build and check the image from a checkout instead:
 
 ```sh
-make image        # build rpg-tracker:local
+make image        # build whatshisname:local
 make image-check  # start the compose example on it, check its API, its login and its page, and stop it
 ```
 
-Run your own build with `RPG_TRACKER_IMAGE=rpg-tracker:local docker compose up --detach`, without `--pull always`, which would look for that tag in a registry. The published image pulls without a login: the package is public, like the repository.
+Run your own build with `WHATSHISNAME_IMAGE=whatshisname:local docker compose up --detach`, without `--pull always`, which would look for that tag in a registry. The published image pulls without a login: the package is public, like the repository.
 
-The notebook logs users in itself: it sends them to your OpenID Connect login service, such as Authelia, and keeps a login session of its own ([Login](docs/design/login.md)); the server does not start without it. It has been run against Authelia, on the owner's deployment and phone ([#284](https://github.com/pvliesdonk/rpg-tracker/issues/284)). Register the notebook there as a confidential client, with the redirect address `<public address>/api/login/callback`, and set:
+The notebook logs users in itself: it sends them to your OpenID Connect login service, such as Authelia, and keeps a login session of its own ([Login](docs/design/login.md)); the server does not start without it. It has been run against Authelia, on the owner's deployment and phone ([#284](https://github.com/pvliesdonk/whatshisname/issues/284)). Register the notebook there as a confidential client, with the redirect address `<public address>/api/login/callback`, and set:
 
-- `RPG_TRACKER_OIDC_ISSUER`: the login service's issuer, exactly as its tokens carry it, such as `https://auth.example.org`.
-- `RPG_TRACKER_OIDC_CLIENT_ID` and `RPG_TRACKER_OIDC_CLIENT_SECRET`: the client id and secret you registered. Keep the secret out of the compose file, in an `.env` file beside it that only you can read.
-- `RPG_TRACKER_PUBLIC_URL`: the `https` address browsers open, with the path prefix if there is one, such as `https://notebook.example.org` or `https://example.org/tracker`.
-- `RPG_TRACKER_SESSION_IDLE_HOURS` and `RPG_TRACKER_SESSION_MAX_HOURS`: when a login session ends, in hours without a request and in hours after the login; 168 (a week) and 720 (30 days) by default.
+- `WHATSHISNAME_OIDC_ISSUER`: the login service's issuer, exactly as its tokens carry it, such as `https://auth.example.org`.
+- `WHATSHISNAME_OIDC_CLIENT_ID` and `WHATSHISNAME_OIDC_CLIENT_SECRET`: the client id and secret you registered. Keep the secret out of the compose file, in an `.env` file beside it that only you can read.
+- `WHATSHISNAME_PUBLIC_URL`: the `https` address browsers open, with the path prefix if there is one, such as `https://notebook.example.org` or `https://example.org/tracker`.
+- `WHATSHISNAME_SESSION_IDLE_HOURS` and `WHATSHISNAME_SESSION_MAX_HOURS`: when a login session ends, in hours without a request and in hours after the login; 168 (a week) and 720 (30 days) by default.
 
 Login sessions live in the server's memory: restarting the container, as an update does, logs everyone out. The login session cookie covers the whole host, whatever the path prefix, so give the notebook a host of its own if anything else you do not trust runs on that host.
 
-`RPG_TRACKER_ROOT_PATH` names the path prefix your proxy strips, such as `/tracker`, when the notebook is not at the root of its host; it starts with `/` and does not end with one. The page works without it; the API's documentation page (`/api/docs`) and the server list in its description (`/api/openapi.json`), which other programs use to find the API, need it.
+`WHATSHISNAME_ROOT_PATH` names the path prefix your proxy strips, such as `/tracker`, when the notebook is not at the root of its host; it starts with `/` and does not end with one. The page works without it; the API's documentation page (`/api/docs`) and the server list in its description (`/api/openapi.json`), which other programs use to find the API, need it.
 
-Every page and API call then needs a login; only `/api/health`, the API's description (`/api/openapi.json`) and its page (`/api/docs`) answer without one. The description lists routes and shapes, no campaign data. The image refuses the developer's fixed name (`RPG_TRACKER_DEV_USER`, used by `make serve-api`): the server does not start with it on an address other than loopback, and the image listens on `0.0.0.0`. To check on this machine alone that the image starts, publish the port to loopback only; starting does not reach the login service, so stand-in settings do:
+Every page and API call then needs a login; only `/api/health`, the API's description (`/api/openapi.json`) and its page (`/api/docs`) answer without one. The description lists routes and shapes, no campaign data. The image refuses the developer's fixed name (`WHATSHISNAME_DEV_USER`, used by `make serve-api`): the server does not start with it on an address other than loopback, and the image listens on `0.0.0.0`. To check on this machine alone that the image starts, publish the port to loopback only; starting does not reach the login service, so stand-in settings do:
 
 ```sh
 docker run --rm -p 127.0.0.1:8000:8000 \
-  -e RPG_TRACKER_OIDC_ISSUER=https://login.example.invalid \
-  -e RPG_TRACKER_OIDC_CLIENT_ID=check -e RPG_TRACKER_OIDC_CLIENT_SECRET=check \
-  -e RPG_TRACKER_PUBLIC_URL=https://notebook.example.invalid \
-  ghcr.io/pvliesdonk/rpg-tracker:edge
+  -e WHATSHISNAME_OIDC_ISSUER=https://login.example.invalid \
+  -e WHATSHISNAME_OIDC_CLIENT_ID=check -e WHATSHISNAME_OIDC_CLIENT_SECRET=check \
+  -e WHATSHISNAME_PUBLIC_URL=https://notebook.example.invalid \
+  ghcr.io/pvliesdonk/whatshisname:edge
 curl http://127.0.0.1:8000/api/health
 ```
 
@@ -92,8 +92,8 @@ In Authelia's `configuration.yml`, register the notebook as a client. For the no
 identity_providers:
   oidc:
     clients:
-      - client_id: rpg-tracker
-        client_name: rpg-tracker
+      - client_id: whatshisname
+        client_name: whatshisname
         # The client's secret; Authelia's client documentation says how to
         # store it as a digest here, and you give the notebook the secret itself.
         client_secret: '$pbkdf2-sha512$...'
@@ -120,10 +120,10 @@ In the notebook's compose file, set the login and give the route no ForwardAuth 
 services:
   notebook:
     environment:
-      RPG_TRACKER_OIDC_ISSUER: https://auth.example.org
-      RPG_TRACKER_OIDC_CLIENT_ID: rpg-tracker
-      RPG_TRACKER_OIDC_CLIENT_SECRET: ${RPG_TRACKER_OIDC_CLIENT_SECRET}
-      RPG_TRACKER_PUBLIC_URL: https://notebook.example.org
+      WHATSHISNAME_OIDC_ISSUER: https://auth.example.org
+      WHATSHISNAME_OIDC_CLIENT_ID: whatshisname
+      WHATSHISNAME_OIDC_CLIENT_SECRET: ${WHATSHISNAME_OIDC_CLIENT_SECRET}
+      WHATSHISNAME_PUBLIC_URL: https://notebook.example.org
     networks: [proxy]
     labels:
       traefik.enable: "true"
@@ -136,12 +136,12 @@ networks:
     external: true
 ```
 
-To serve it under a path on a host you already use, `https://example.org/tracker/`, set `RPG_TRACKER_ROOT_PATH` and `RPG_TRACKER_PUBLIC_URL` with the prefix, strip the prefix, and redirect the address without the trailing slash to the one with it (in a compose file, `$$` stands for one `$`):
+To serve it under a path on a host you already use, `https://example.org/tracker/`, set `WHATSHISNAME_ROOT_PATH` and `WHATSHISNAME_PUBLIC_URL` with the prefix, strip the prefix, and redirect the address without the trailing slash to the one with it (in a compose file, `$$` stands for one `$`):
 
 ```yaml
     environment:
-      RPG_TRACKER_PUBLIC_URL: https://example.org/tracker
-      RPG_TRACKER_ROOT_PATH: /tracker
+      WHATSHISNAME_PUBLIC_URL: https://example.org/tracker
+      WHATSHISNAME_ROOT_PATH: /tracker
     labels:
       traefik.enable: "true"
       traefik.docker.network: proxy
@@ -162,7 +162,7 @@ The container runs one server process as an unprivileged user and keeps no data 
 
 ## Feedback and contributing
 
-Bug reports and ideas are welcome as [issues](https://github.com/pvliesdonk/rpg-tracker/issues). Before contributing, read [`CONTRIBUTING.md`](CONTRIBUTING.md); everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md), and [`GOVERNANCE.md`](GOVERNANCE.md) says who decides. Report a vulnerability privately, as [`SECURITY.md`](SECURITY.md) says, never in a public issue.
+Bug reports and ideas are welcome as [issues](https://github.com/pvliesdonk/whatshisname/issues). Before contributing, read [`CONTRIBUTING.md`](CONTRIBUTING.md); everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md), and [`GOVERNANCE.md`](GOVERNANCE.md) says who decides. Report a vulnerability privately, as [`SECURITY.md`](SECURITY.md) says, never in a public issue.
 
 ## Licence
 

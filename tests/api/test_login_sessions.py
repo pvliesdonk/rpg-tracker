@@ -14,7 +14,8 @@ from starlette.middleware.authentication import AuthenticationMiddleware
 from starlette.responses import PlainTextResponse, Response
 from starlette.routing import Route
 
-from rpg_tracker.api.login_sessions import (
+from tests.fakes.clock import FakeClock
+from whatshisname.api.login_sessions import (
     LOGIN_SESSION_COOKIE,
     Identity,
     LoginSessionBackend,
@@ -22,7 +23,6 @@ from rpg_tracker.api.login_sessions import (
     LoginSessionTimeouts,
     set_login_session_cookie,
 )
-from tests.fakes.clock import FakeClock
 
 if TYPE_CHECKING:
     from collections.abc import Callable

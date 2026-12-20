@@ -30,10 +30,10 @@ export default defineConfig({
 	projects: [{ name: 'phone', use: { ...devices['Pixel 7'] } }],
 	webServer: [
 		{
-			command: 'uv run rpg-tracker --port 8790',
+			command: 'uv run whatshisname --port 8790',
 			cwd: '..',
 			// Every request is from browser-test: the developer's fixed name, on loopback.
-			env: { RPG_TRACKER_DEV_USER: 'browser-test' },
+			env: { WHATSHISNAME_DEV_USER: 'browser-test' },
 			// A path that answers without a login.
 			url: `${API_URL}/api/health`,
 			reuseExistingServer: false,
@@ -51,9 +51,9 @@ export default defineConfig({
 			// The server serving the build itself, as the image does: Vite's
 			// preview serves SvelteKit's own output, not the adapter's build/,
 			// so it would not show the files the image ships (#262).
-			command: 'uv run rpg-tracker --port 8791',
+			command: 'uv run whatshisname --port 8791',
 			cwd: '..',
-			env: { RPG_TRACKER_DEV_USER: 'browser-test', RPG_TRACKER_CLIENT_DIR: 'client/build' },
+			env: { WHATSHISNAME_DEV_USER: 'browser-test', WHATSHISNAME_CLIENT_DIR: 'client/build' },
 			url: `${IMAGE_LIKE_URL}/api/health`,
 			reuseExistingServer: false,
 			timeout: 60_000

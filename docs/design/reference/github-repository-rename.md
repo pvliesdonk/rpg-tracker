@@ -163,7 +163,7 @@ What happens when `pvliesdonk/rpg-tracker` is renamed (to `pvliesdonk/whatshisna
 
 - Covers: GitHub's redirects and what a rename keeps; `github.repository` in workflows; ghcr.io package names, linking, visibility and deletion; SonarQube Cloud's binding and project key; the hosted Renovate app; OpenSSF Scorecard's published results; the Claude GitHub app's installation and token exchange.
 - Does not cover: transferring a repository to another owner, renaming the account, GitHub Pages (this repository has no site), the OpenSSF Best Practices badge (not registered: `docs/contribute/openssf-criteria-map.md`) and badges (the README carries none).
-- Depended on by: `.github/workflows/ci.yml` (the `image` job labels the image `org.opencontainers.image.source` with `${{ github.server_url }}/${{ github.repository }}`, the `publish` job pushes it to `ghcr.io/${{ github.repository }}`; the `sonar` job), `.github/workflows/protection.yml` (`repos/${{ github.repository }}` in the REST API), `sonar-project.properties` (`sonar.projectKey=pvliesdonk_rpg-tracker`), `renovate.json5`, `.github/workflows/scorecard.yml`, `.github/workflows/claude.yml` and `claude-code-review.yml`; `compose.yaml` and `README.md`, which name the image `ghcr.io/pvliesdonk/rpg-tracker` outright; `docs/design/architecture.md`, Image.
+- Depended on by: `.github/workflows/ci.yml` (the `image` job labels the image `org.opencontainers.image.source` with `${{ github.server_url }}/${{ github.repository }}`, the `publish` job pushes it to `ghcr.io/${{ github.repository }}`; the `sonar` job), `.github/workflows/protection.yml` (`repos/${{ github.repository }}` in the REST API), `sonar-project.properties` (`sonar.projectKey=pvliesdonk_rpg-tracker`), `renovate.json5`, `.github/workflows/scorecard.yml`, `.github/workflows/claude.yml` and `claude-code-review.yml`; `compose.yaml` and `README.md`, which name the image outright (`ghcr.io/pvliesdonk/whatshisname` since #330); `docs/design/architecture.md`, Image.
 
 ## Claims
 
@@ -227,7 +227,7 @@ What happens when `pvliesdonk/rpg-tracker` is renamed (to `pvliesdonk/whatshisna
 
 ## Where this project departs from the subject
 
-None. Two consequences of how this project names its image: CI names it after the repository (`ghcr.io/${{ github.repository }}` in `ci.yml`), so the published name follows the repository's rename, not a change in the code; and `compose.yaml` and `README.md` name `ghcr.io/pvliesdonk/rpg-tracker` outright, so after the rename a host on the default keeps pulling the old package, whose `edge` no longer moves, until they are changed.
+None. Two consequences of how this project names its image: CI names it after the repository (`ghcr.io/${{ github.repository }}` in `ci.yml`), so the published name follows the repository's rename, not a change in the code; and `compose.yaml` and `README.md` name the image outright, so they and the repository's name have to change together: since #330 they name `ghcr.io/pvliesdonk/whatshisname`, which exists only once CI has published after the repository's rename.
 
 ## Not covered
 

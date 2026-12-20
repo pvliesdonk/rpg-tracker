@@ -19,7 +19,7 @@ from starlette.datastructures import Headers
 from starlette.responses import JSONResponse, PlainTextResponse, Response
 from starlette.status import HTTP_403_FORBIDDEN
 
-from rpg_tracker.api.client_files import is_api_path
+from whatshisname.api.client_files import is_api_path
 
 if TYPE_CHECKING:
     from starlette.types import ASGIApp, Receive, Scope, Send

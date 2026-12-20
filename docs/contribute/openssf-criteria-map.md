@@ -41,11 +41,11 @@ not meet falls in four groups:
 - **No release yet:** version numbers, release notes, signed releases,
   installation and an upgrade path, reproducible builds and the security
   review. All belong to the
-  [First release](https://github.com/pvliesdonk/rpg-tracker/milestone/11)
+  [First release](https://github.com/pvliesdonk/whatshisname/milestone/11)
   milestone.
 - **One person:** continuity, a bus factor of two, unassociated
   contributors and review by a second person. All belong to the
-  [Shared maintenance](https://github.com/pvliesdonk/rpg-tracker/milestone/12)
+  [Shared maintenance](https://github.com/pvliesdonk/whatshisname/milestone/12)
   milestone, and `GOVERNANCE.md` records them as known gaps.
 - **Not built yet:** hardening, the tests generated from the API
   description (#22), run-time assertions in the software, and a quick
@@ -71,7 +71,7 @@ not meet falls in four groups:
 | `discussion` | MUST | Met | GitHub issues and pull requests |
 | `english` | SHOULD | Met | All documentation, issues and reviews are in English |
 | `maintained` | MUST | Met | Commits and issue activity on `main` |
-| `repo_public` | MUST | Met | <https://github.com/pvliesdonk/rpg-tracker> |
+| `repo_public` | MUST | Met | <https://github.com/pvliesdonk/whatshisname> |
 | `repo_track` | MUST | Met | git history |
 | `repo_interim` | MUST | Met | Every change lands through a pull request (`docs/contribute/repository-protection.md`) |
 | `repo_distributed` | SUGGESTED | Met | git |

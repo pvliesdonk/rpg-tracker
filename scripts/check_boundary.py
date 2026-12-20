@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Hold the server's boundary rule: the domain package imports no framework.
 
-A module under ``rpg_tracker.domain`` may import the standard library and
+A module under ``whatshisname.domain`` may import the standard library and
 other domain modules, and nothing else: not FastAPI, Pydantic or Starlette,
 not a database library, not another part of the application. The rule is an
 allow list, so a dependency added later is refused without a change here.
@@ -18,7 +18,7 @@ effort and incomplete: a module not on it, or reaching the builtins some
 other way, as through globals()["__builtins__"], passes. Issue #92 tracks
 the gap.
 
-Usage: ``python -m scripts.check_boundary src/rpg_tracker/domain``
+Usage: ``python -m scripts.check_boundary src/whatshisname/domain``
 """
 
 import argparse
@@ -30,7 +30,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
 
-DOMAIN = "rpg_tracker.domain"
+DOMAIN = "whatshisname.domain"
 
 # Standard library modules that store data, and the private modules under
 # them: a database import all the same.
@@ -144,9 +144,9 @@ def _problem(node: ast.Import | ast.ImportFrom | ast.Call, package: str) -> str 
 def _refused_from(base: str, names: Sequence[ast.alias]) -> list[str]:
     """Name what "from base import names" refuses, base itself being refused.
 
-    From a package above the domain (rpg_tracker), each name is a module of
-    its own: "from rpg_tracker import domain" keeps the rule, and "from
-    rpg_tracker import api" breaks it as an import of rpg_tracker.api.
+    From a package above the domain (whatshisname), each name is a module of
+    its own: "from whatshisname import domain" keeps the rule, and "from
+    whatshisname import api" breaks it as an import of whatshisname.api.
     """
     if not DOMAIN.startswith(f"{base}."):
         return [base]

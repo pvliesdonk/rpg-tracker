@@ -79,7 +79,7 @@ This page records what the client's build is, which requests its fallback page m
 
 - Covers: the shape of an adapter-static build in single-page mode, the fallback page and its name, cache lifetimes for its files, base paths, and FastAPI's `app.frontend()`, which serves the build here.
 - Does not cover: compression, a reverse proxy's own caching, service workers, and how the image copies the build (#20).
-- Depended on by: `src/rpg_tracker/api/app.py` (`RPG_TRACKER_CLIENT_DIR`, the `app.frontend()` call), `src/rpg_tracker/api/client_files.py` (`ClientCacheControl`, `cache_control`), `client/vite.config.ts` (the adapter's `fallback`), `docs/design/architecture.md` § Server.
+- Depended on by: `src/whatshisname/api/app.py` (`WHATSHISNAME_CLIENT_DIR`, the `app.frontend()` call), `src/whatshisname/api/client_files.py` (`ClientCacheControl`, `cache_control`), `client/vite.config.ts` (the adapter's `fallback`), `docs/design/architecture.md` § Server.
 
 ## Claims
 

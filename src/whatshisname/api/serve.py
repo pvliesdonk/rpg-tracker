@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""The ``rpg-tracker`` command: the one supported way to start the server.
+"""The ``whatshisname`` command: the one supported way to start the server.
 
 It runs uvicorn with proxy headers off, so the client address the
 application sees is the connection's own peer and nothing a request's
@@ -20,14 +20,14 @@ from typing import TYPE_CHECKING, Final
 
 import uvicorn
 
-from rpg_tracker.api.app import AnyLogin, create_app
-from rpg_tracker.api.login import (
+from whatshisname.api.app import AnyLogin, create_app
+from whatshisname.api.login import (
     DEV_USER_VARIABLE,
     DevLogin,
     LoginSettingsError,
     load_dev_login,
 )
-from rpg_tracker.api.oidc import ISSUER_VARIABLE, load_oidc_login
+from whatshisname.api.oidc import ISSUER_VARIABLE, load_oidc_login
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
@@ -35,7 +35,7 @@ if TYPE_CHECKING:
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8000
 
-ROOT_PATH_VARIABLE: Final = "RPG_TRACKER_ROOT_PATH"
+ROOT_PATH_VARIABLE: Final = "WHATSHISNAME_ROOT_PATH"
 """Names the path prefix the proxy strips, such as ``/tracker``; unset when there is none."""
 
 
@@ -134,7 +134,9 @@ def load_login(environ: Mapping[str, str]) -> AnyLogin:
 
 def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     """Read the command's arguments."""
-    parser = argparse.ArgumentParser(prog="rpg-tracker", description="Start the notebook's server.")
+    parser = argparse.ArgumentParser(
+        prog="whatshisname", description="Start the notebook's server."
+    )
     parser.add_argument("--host", default=DEFAULT_HOST, help="address to listen on (%(default)s)")
     parser.add_argument(
         "--port", type=int, default=DEFAULT_PORT, help="port to listen on (%(default)s)"
@@ -165,7 +167,7 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
         check_listening_address(login, arguments.host)
         root_path = load_root_path(os.environ)
     except (LoginSettingsError, RootPathError) as error:
-        message = f"rpg-tracker: {error}"
+        message = f"whatshisname: {error}"
         raise SystemExit(message) from error
     run(
         create_app(login),

@@ -75,7 +75,7 @@ describe('keepPlace and takePlace', { tags: ['small'] }, () => {
 	});
 
 	it('give back nothing but a #/ address, whatever the tab holds', () => {
-		sessionStorage.setItem('rpg-tracker.place-before-login', 'https://elsewhere.example/');
+		sessionStorage.setItem('whatshisname.place-before-login', 'https://elsewhere.example/');
 
 		expect(takePlace(sessionStorage)).toBeUndefined();
 		expect(sessionStorage.length).toBe(0);
