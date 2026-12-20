@@ -16,7 +16,9 @@
   dozen claims (the 5,000-download rule sends you to Support, the subject
   format still carries names, the Mend "disabled" status is not linked to
   Renovate's error in any source) and added the 2015 general-availability
-  post and the REST API's `301` on "Get a repository".
+  post and the REST API's `301` on "Get a repository". Later the same day, SonarQube
+  Cloud's `api/navigation/component` showed that this project is bound and
+  that its binding names the repository by its old address.
 
 - For research issue #309, after the owner asked that the notebook feel at
   home on a mix of iPhones and Android phones and on tablets: added

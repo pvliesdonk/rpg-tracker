@@ -201,7 +201,8 @@ What happens when `pvliesdonk/rpg-tracker` is renamed (to `pvliesdonk/whatshisna
 - A project imported from GitHub is bound to its repository; a manually created project is not, and is tied to the code only by `sonar.organization` and `sonar.projectKey`. [source: sonar-binding]
 - Pull-request decoration is set up automatically on a bound project when the CI tool is integrated with SonarQube Cloud, and automatic analysis is available only for bound projects. [source: sonar-binding]
 - After the repository is renamed, the binding can be updated: Administration, General Settings, Repository binding, re-select the repository, Save. [source: sonar-change-binding]
-- `sonar.projectKey` and `sonar.organization` are mandatory analysis parameters, and the pull-request parameters (key, branch, base) do not name the repository. [source: sonar-parameters] Reading the two together, the CI analysis does not name the repository while the key is set explicitly; that it therefore does not depend on the name, and whether this project is bound, and whether decoration breaks between the rename and re-selecting the binding, is [unverified].
+- `sonar.projectKey` and `sonar.organization` are mandatory analysis parameters, and the pull-request parameters (key, branch, base) do not name the repository. [source: sonar-parameters] Reading the two together, the CI analysis does not name the repository while the key is set explicitly; that it therefore does not depend on the name, and whether decoration breaks between the rename and re-selecting the binding, is [unverified].
+- This project is bound, and its binding names the repository by its address: SonarQube Cloud's `api/navigation/component` for `pvliesdonk_rpg-tracker` answers `"alm": {"key": "github", "url": "https://github.com/pvliesdonk/rpg-tracker"}`, with the project's display name `rpg-tracker`. [observed: an anonymous `GET https://sonarcloud.io/api/navigation/component?component=pvliesdonk_rpg-tracker`, 2026-12-20]
 - A project key can be changed under Administration, Update Key. [source: sonar-change-binding] The SonarQube Server docs say history is kept when the key changes; [source: sonar-server-key] for SonarQube Cloud that is [unverified], and only a key change shows it. A changed key also has to be written into `sonar-project.properties` in the same step; what an analysis under the old key does then is [unverified].
 
 ### Mend Renovate (the hosted app)
@@ -232,15 +233,15 @@ None. Two consequences of how this project names its image: CI names it after th
 - Whether a rename keeps rulesets, environments, secrets and variables, the package's link, and the Claude app's installation: no GitHub page says so for a rename. The checks below settle each.
 - Whether the REST API and GraphQL answer the old name after a rename: the REST API's `301` is documented without a rename, the repository case only in GitHub's 2015 changelog, and GraphQL not at all.
 - Whether a deleted package's name is held for a time after deletion, beyond its 30-day restore window.
-- Whether SonarQube Cloud stores a binding by the repository's id or its name.
+- Whether SonarQube Cloud also stores the repository's id in a binding, beside the address it shows.
 
 ## Checks after the rename
 
 Each step settles one or more `[unverified]` claims above.
 
 1. Point the local clone at the new address: `git remote set-url origin https://github.com/pvliesdonk/whatshisname.git`.
-2. Run CI on `main` (a merge, or `gh workflow run ci.yml --ref main`) and check that `publish` pushed `ghcr.io/pvliesdonk/whatshisname:edge`, that the new package is public and linked to the repository, and that `ghcr.io/pvliesdonk/rpg-tracker` is still there; delete the old one when nothing pulls it.
-3. Check that the `sonar` job passed, then re-select the repository under the SonarQube Cloud project's Repository binding.
+2. Before CI runs again, re-select the repository under the SonarQube Cloud project's Repository binding, and check that `api/navigation/component` shows the new address; the key stays.
+3. Run CI on `main` (a merge, or `gh workflow run ci.yml --ref main`) and check that the `sonar` job passes, that `publish` pushed `ghcr.io/pvliesdonk/whatshisname:edge`, that the new package is public and linked to the repository, and that `ghcr.io/pvliesdonk/rpg-tracker` is still there; delete the old one when nothing pulls it.
 4. Check the next Renovate job in Mend's Developer Portal for "Repository has been renamed"; trigger a job if the repository shows as disabled.
 5. Check the next `protection.yml` run and the rulesets page, and that the next Scorecard run published.
 6. Mention `@claude` once on an issue and check that it answers.
