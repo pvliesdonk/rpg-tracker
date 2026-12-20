@@ -7,9 +7,9 @@ This page is a proposal for the owner to decide. It says what a user sees and do
 ## 1. How to read this page
 
 - **Words.** The [ontology](../../design/ontology.md)'s, with no other meaning. Four names are this page's own, for parts of the screen:
-  - **the lists**: the main screen;
+  - **the main screen**: the campaign's lists, one at a time on a phone;
   - **the sheet**: the form that ＋ opens, to add an entity;
-  - **the panel**: one entity, opened over the lists;
+  - **the panel**: one entity, opened over the main screen;
   - **the session sheet**: what the session label in the top bar opens.
 - **The prototype.** `prototype/index.html` shows the sheet, where a new entity lands, the panel and the `@` popup, and those were settled against it. It has one fixed session and one fixed writer. So it shows nothing of how a session starts, how a user gets a member, an empty campaign, or text that is not yet saved; those were settled from the product spec and the [model page](2026-12-19-domain-model.md).
 - **What was not looked up.** No reference page covers how a browser keeps text across a reload, or what the on-screen keyboard does to a popup. The questions stayed at what a user sees, and section 11 lists the pages owed.
@@ -21,7 +21,7 @@ The flow covers two things. The acceptance of Capture at the table names the fir
 1. A new entity, with or without a first entry.
 2. Writing on an entity that exists: adding to its entry for the current session, or correcting an entry.
 
-### The lists
+### The main screen
 
 - **The top bar** shows the campaign's name and the session label ("Session 13"). There is no campaign switcher and no search.
 - **One list fills the screen**, and a swipe sideways brings the next, as in the prototype. A row of chips names the lists and scrolls to one.
@@ -73,8 +73,9 @@ The owner replaced the spec's calendar-day rule with a time gap, and added a sta
 
 - **Only an entry's text needs a session.** Nothing is asked on opening the notebook, or on adding an entity with no entry.
 - **With no session at all, the first entry starts session 1.** The session line says so; nothing is asked.
+- **The latest session is the last in the campaign's order of sessions**, which is the order of their dates. The 20 hours count from its start.
 - **Less than 20 hours after the latest session started, an entry goes into that session**, and nothing is asked.
-- **Later than that, the first entry on a phone asks**: "Start session N+1, or add to session N?" The question is two buttons on the sheet's or the field's session line, not a dialog over it.
+- **From 20 hours after it started, the first entry on a phone asks**: "Start session N+1, or add to session N?" The question is two buttons on the sheet's or the field's session line, not a dialog over it.
 - **"Start" is settled for every phone.** No other phone is asked.
 - **"Add to session N" holds on that phone** until a newer session is started, and at most the same 20 hours.
 
@@ -83,6 +84,7 @@ An evening that runs past midnight asks nothing, because no calendar day is invo
 ### The start of a session, and the 20 hours
 
 - **A session's start is the moment of the change that made it**, worked out from the history. Nothing new is recorded on a session (Q21).
+- **That holds for a session started at the table, which is the only kind this flow makes.** A session added later for an evening that was missed was not started when it was made, and it can be the latest by its date. Adding one is left out (section 9), and its design says what its start is.
 - **The 20 hours is a named constant in the domain rules, never a literal.** The owner: "I would (eventually) make the 20h configurable. Per campaign or per instance. The important part here is not to hardcode the value but at least use a constant" (Q21). So making it a campaign's or the notebook's setting later changes one place.
 
 ### Starting a session by hand
@@ -113,7 +115,7 @@ The owner: "I'm not sure we should use the term 'today' for anything than a usef
 - **No rule uses "today".** It is only a word a screen may put beside a date ("Session 13, today"), true when the session's date is the date on that phone.
 - **A session's date is the date on the phone that starts it.** The phone at the table has the table's date.
 - **The server has no time-zone setting.** A notebook that serves groups in different places needs none.
-- A phone with a wrong clock gives a wrong date, which the group can correct once changing a date is built (section 9).
+- A phone with a wrong clock gives a wrong date, which the group can correct once changing a date is built (section 9). A date earlier than the latest session's would put the new session before the one it follows; the feature's design settles that (section 10).
 
 ## 4. Mentions
 
@@ -185,7 +187,7 @@ Each line is a proposal to change the product spec's sections 6 and 7, which thi
 
 | The spec says | The flow says |
 |---|---|
-| Ask on the first write of a later calendar day | Ask only when the latest session started more than 20 hours ago, and only when an entry's text is saved |
+| Ask on the first write of a later calendar day | Ask only when the latest session started 20 hours ago or more, and only when an entry's text is saved |
 | Asked once on each device | "Start" is settled for every phone; "add" holds on that phone until a newer session, at most 20 hours |
 | No way to start a session by hand | A start from the session label, at any time |
 | Creating a session for a date is idempotent | A start names the session it follows; two phones naming the same one get one session |
@@ -200,17 +202,18 @@ Each line is a proposal to change the product spec's sections 6 and 7, which thi
 | Lists with a checkbox are ordered by last activity, the others by title | One order for every list, most recently changed first, until Finding it again |
 | The session label opens the session view | It opens the session sheet; the session view waits for Finding it again |
 
-## 8. What the flow asks of the ontology, the model and the roadmap
+## 8. What the flow asks of the ontology, the model, the roadmap and the threat model
 
 The pull request that adds this page makes these changes with it.
 
 - **The notebook itself may make a change** (Q31). The campaign, its five lists and the roster from the file are written by the server, not by a user. Each is a change like any other, with no user: the campaign's making in the notebook's own history, its lists and its members in the campaign's. Everything in the database is then made by a change. The ontology's Change said "one thing a user did" and "the user who made it"; it now allows for none.
 - **"Anyone can become one" is gone** (Q32). The ontology's Member now says: "Reading needs none. Who gives a user a member is open."
-- **A write needs a member, so the roster now decides who writes.** This follows from Q13 and Q25, and the owner agreed to the behaviour, not to a rewording. The ontology, the model page and the roadmap said that membership gates nothing and that "every user reads and writes every campaign", which is the owner's answer to #310's fourth question. They now say that every user reads every campaign, and writes in those they have a member in. The pull request lists these rewordings for the owner to confirm.
-- **Whether that makes the roster a permission is the owner's to say.** The product spec's non-goals and the roadmap's "Not on the roadmap" rule out roles and permissions, and the threat model tells a user that everyone who is logged in can change everything. This page changes none of the three. If the roster is a permission, all three change; if it only makes sure every write has a member's name, the threat model should say that nobody may rely on it for protection. The pull request asks.
+- **A write needs a member, so the roster now decides who writes.** This follows from Q13 and Q25, and the owner agreed to the behaviour, not to a rewording. The ontology, the model page and the roadmap said that membership gates nothing and that "every user reads and writes every campaign", which is the owner's answer to #310's fourth question. They now say that every user reads every campaign, and writes in those they have a member in. The owner confirmed these rewordings on 20 December 2026, while [#327](https://github.com/pvliesdonk/rpg-tracker/pull/327) was reviewed.
+- **Being a member is a permission, the notebook's only one.** The agent asked whether it was, while [#327](https://github.com/pvliesdonk/rpg-tracker/pull/327) was reviewed, and the owner answered: "A permission. With a further authX model postponed. Maybe create an open issues for that (to work out ideas for a proper authX model) so we can track it". So the threat model and the roadmap's "Not on the roadmap" now say that a write needs a member and that roles stay out. Research issue [#328](https://github.com/pvliesdonk/rpg-tracker/issues/328) holds the fuller model of who may do what, and has no milestone. The product spec's non-goal, "Roles or permissions. Every authenticated user can do everything", is a fifteenth departure, from its section 3.
+- **Whether this gets a decision record of its own is not answered.** The agent asked and the owner left the question unanswered, so none is added.
 - **The roster's screen belongs to Campaigns and their setup**, whose acceptance already asks that the group "shapes its lists and roster" (Q33). The roadmap records that the owner expects it soon; Capture at the table's acceptance does not change.
 
-Decision [0006](../../decisions/0006-one-change-log.md) still calls a change "one thing a user did". Rewording an accepted record needs the owner's approval, so the pull request proposes it and does not do it.
+Decision [0006](../../decisions/0006-one-change-log.md) called a change "one thing a user did". The owner approved its rewording on 20 December 2026, and the record now carries a line that says so.
 
 ## 9. Not in this flow, and left open
 
@@ -219,7 +222,7 @@ The owner agreed that these are left out (Q34). The place that answers each is t
 | Left out or open | Answered by |
 |---|---|
 | A new entry in an older session, where the journal has none for it. Correcting an entry of any session is in | refining Finding it again, whose session view is where a session is chosen |
-| Changing a session's date, and adding a session that was missed | the same |
+| Changing a session's date, and adding a session that was missed, with what the start of such a session is for the 20 hours | the same |
 | Removing a session started by mistake. The ontology has no state for it: only an entity is deleted, and only a campaign, list, member or mark is archived | refining Nothing is lost, which reverses any change |
 | The spec's session view, search, "Mentioned in", and mentions in a summary | Finding it again |
 | The order of each list, in place of the one holding rule | refining Finding it again |
@@ -239,7 +242,7 @@ The owner was not asked these. Each is the agent's reading, for the feature that
 - **A save that is under way when another phone starts a session goes where the phone said.** The server does not move text to the newer session; the phone learns of it from the answer.
 - **"Who wrote it" may be several members**, since several users may write one entry.
 - **The developer's fixed name has no subject.** That login names a user by a name only (`rpg_tracker.api.login.FixedNameBackend`), so the file cannot link it as it links a user of the login service. How a developer's run and the browser tests get a member is the feature's design.
-- **The threat model gains entries when these are built**, not with this page: the roster file, which decides who may write, and the text a phone keeps until it is saved. Its line on what a user may expect from other users waits for the owner's answer in section 8.
+- **The threat model gains entries when these are built**, not with this page: the roster file, which decides who may write, and the text a phone keeps until it is saved. Its line on what a user may expect from other users is reworded now (section 8).
 
 ## 11. Reference pages owed
 

@@ -77,7 +77,7 @@ A session is recorded as a fact in three places: it is part of what an entry is,
 - **A user is the login.** The login service's issuer and subject identify a user ([`login.md`](../../design/login.md)). The name it gives may change and is no part of who the user is.
 - **A member is the human in a campaign's group.** A member need not ever log in.
 - **The two are linked.** A user has at most one member in a campaign, and has one before their first write there, so that every write has a member's name. A user is given one beforehand, never at the table: by the operator's temporary file in Capture at the table, and by a screen later ([flow page](2026-12-20-capture-flow.md), section 6).
-- **Membership gates writing and not reading, for now.** Reading needs no member, so every user reads every campaign; a write needs one, so a user writes in the campaigns they have a member in. Section 10 says what the owner means to change.
+- **Membership gates writing and not reading, for now.** Reading needs no member, so every user reads every campaign; a write needs one, so a user writes in the campaigns they have a member in. The owner calls that a permission, the only one, and has postponed a fuller model of who may do what ([#328](https://github.com/pvliesdonk/rpg-tracker/issues/328)). Section 10 says what the owner means to change.
 
 The acceptance of Capture at the table asks that a note "carries who wrote it and in which session". In this model the session is part of what an entry is, and who wrote it is worked out from the changes to it.
 

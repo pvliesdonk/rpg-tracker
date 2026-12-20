@@ -114,7 +114,7 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 - Belongs to: one campaign, which has exactly one.
 - Holds: members.
 
-**Member**: one human in a campaign's group. A member need not ever log in. Every user reads every campaign, and writes in the ones they have a member in. The owner means to restrict reading later (Open, below).
+**Member**: one human in a campaign's group. A member need not ever log in. Every user reads every campaign, and writes in the ones they have a member in: being a member is the notebook's one permission. The owner means to restrict reading later, and has postponed a fuller model of who may do what (Open, below).
 
 - Belongs to: one roster.
 - May be linked to one user; a user has at most one member in a campaign.
@@ -201,7 +201,7 @@ Texts written before a term was decided use older words, and are read with this 
 
 These are not settled, so no term here answers them. The owner left the first for later when answering research issue #310; the second was found while answering #311. What happens when two users change one entry, title or summary at the same moment was open here too, and the [flow page](../superpowers/specs/2026-12-20-capture-flow.md) answers it (section 2).
 
-- whether a user sees only the campaigns they have a member in. Until that is built, every user reads every campaign, of every group in the notebook, and writes in the ones they have a member in. Who links a user to a member, and who may make a campaign, are open with it;
+- whether a user sees only the campaigns they have a member in. Until that is built, every user reads every campaign, of every group in the notebook, and writes in the ones they have a member in. Who links a user to a member, and who may make a campaign, are open with it; research issue [#328](https://github.com/pvliesdonk/rpg-tracker/issues/328) holds them;
 - how a session that was started by mistake is taken back. No state here fits it: only an entity is deleted, and only a campaign, list, member or mark is archived.
 
 ## Choosing or changing a term

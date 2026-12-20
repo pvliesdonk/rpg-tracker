@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Reworded: 20 December 2026, in the ontology's terms ([`ontology.md`](../design/ontology.md)), with the owner's approval of #319 on 20 December 2026 ("318 and 319 are worth doing now"). "Change log" became the history, "change set" a change, and "the session" in which the owner approved became the conversation; the history view keeps its name. The decision is unchanged
+- Reworded: 20 December 2026, with the owner's approval while [#327](https://github.com/pvliesdonk/rpg-tracker/pull/327) was reviewed ("Yes, reword it"). A change is "one thing a user or the notebook itself did", where it was "one thing a user did": the notebook itself makes the one campaign, its lists and the roster ([flow page](../superpowers/specs/2026-12-20-capture-flow.md), section 8). The decision is unchanged
 - Date: 19 December 2026
 - Decided by: the owner, on 19 December 2026, approving the verdict of research issue [#13](https://github.com/pvliesdonk/rpg-tracker/issues/13) and its pull request [#314](https://github.com/pvliesdonk/rpg-tracker/pull/314) in the conversation ("This sounds good", then "Already reviewed and approved. That likely means a decision record on top is a good idea"); recorded by the agent
 
@@ -34,7 +35,7 @@ The summaries below are the record writer's.
 
 The history as a record, and the stream as its tail. In detail:
 
-- **One transaction per write.** Every write is one database transaction that changes the tables and records one change (one thing a user did, which may touch several things) in the history, which is only ever added to. Nothing writes domain data any other way.
+- **One transaction per write.** Every write is one database transaction that changes the tables and records one change (one thing a user or the notebook itself did, which may touch several things) in the history, which is only ever added to. Nothing writes domain data any other way.
 - **The tables stay the system of record.** The history is a record of changes, not the source the tables are rebuilt from.
 - **Numbered in commit order.** The database numbers each change in the order the writes commit, so a reader asking for everything after N never misses one. Neither an application-generated id nor a timestamp follows commit order, so neither may serve as the position.
 - **The views read the history.** The history view, Recently deleted, undo and restore all read it, and each undo or restore is a new change.
