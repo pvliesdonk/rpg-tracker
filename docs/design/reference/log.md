@@ -2,6 +2,16 @@
 
 ## 2026-12-20
 
+- After the repository was renamed to `whatshisname` (#330): added the
+  observations of the checks after a rename to
+  [renaming a GitHub repository](github-repository-rename.md). Secrets, the
+  environment, the ruleset, the old package's link, the Claude app's
+  installation and the Scorecard publish all followed the rename;
+  `github.repository` held the new name; SonarQube Cloud's binding followed
+  without being re-selected. Without a login, single issues at the old
+  address answered 404 while the repository, its lists, files and pull
+  requests redirected. Renovate's job log was not read.
+
 - For #330 (name the app Whatshisname): added [renaming a GitHub
   repository](github-repository-rename.md), from GitHub's pages on renaming,
   transferring, the REST API, Actions' OpenID Connect tokens and contexts,
