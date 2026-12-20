@@ -2,6 +2,24 @@
 
 ## 2026-12-20
 
+- For #330 (name the app Whatshisname): added [renaming a GitHub
+  repository](github-repository-rename.md), from GitHub's pages on renaming,
+  transferring, the REST API, Actions' OpenID Connect tokens and contexts,
+  the Container registry and package visibility, linking and deletion, app
+  installations; SonarQube Cloud's binding and parameter pages; Renovate's
+  hosted-app pages and its source at 55504c7; scorecard-action,
+  scorecard-infra and Fulcio sources; and claude-code-action's token
+  exchange. GitHub documents a rename in one short page, so what a rename
+  keeps (secrets, rulesets, the package's link, the app's installation) is
+  `[unverified]`, each with the check after the rename that settles it. A
+  second reading by another agent re-found every quote; it narrowed about a
+  dozen claims (the 5,000-download rule sends you to Support, the subject
+  format still carries names, the Mend "disabled" status is not linked to
+  Renovate's error in any source) and added the 2015 general-availability
+  post and the REST API's `301` on "Get a repository". Later the same day, SonarQube
+  Cloud's `api/navigation/component` showed that this project is bound and
+  that its binding names the repository by its old address.
+
 - For research issue #309, after the owner asked that the notebook feel at
   home on a mix of iPhones and Android phones and on tablets: added
   [looking at home on iPhone, Android and tablets](cross-platform-look.md),
