@@ -1,6 +1,6 @@
 # The notebook's look (#309)
 
-Status: agent-authored, 20 December 2026, from the owner's answers in the design discussion that researched it. The owner's words are quoted where they decided something; every other line is the agent's, and a line that is the agent's own call says so. Issue: [#309](https://github.com/pvliesdonk/rpg-tracker/issues/309), milestone [A look of its own](https://github.com/pvliesdonk/rpg-tracker/milestone/14). This page is a proposal for the owner to decide; once built, what it describes moves to `docs/design/`.
+Status: agent-authored, 20 December 2026, from the owner's answers in the design discussion that researched it. The owner's words are quoted where they decided something; every other line is the agent's, and a line that is the agent's own call says so. Issue: [#309](https://github.com/pvliesdonk/rpg-tracker/issues/309), milestone [A look of its own](https://github.com/pvliesdonk/rpg-tracker/milestone/14). The owner approved it on 20 December 2026 ("Go ahead"); the choice of design system is decision [0008](../../decisions/0008-material-look.md). Once built, what it describes moves to `docs/design/`.
 
 It replaces the "current direction" in section 9 of the product spec. That direction, and `prototype/index.html`, were an agent's first mock-up and were not an input here: the owner, 20 December 2026: "That is not a decision not a proper design".
 
