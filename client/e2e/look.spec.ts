@@ -18,7 +18,7 @@ for (const scheme of ['light', 'dark'] as const) {
 		async ({ page }) => {
 			await page.emulateMedia({ colorScheme: scheme });
 			await page.goto('/');
-			await expect(page.getByRole('button', { name: m.log_out() })).toBeVisible();
+			await expect(page.getByRole('button', { name: m.menu() })).toBeVisible();
 
 			const root = await page.evaluate(() => {
 				const style = getComputedStyle(document.documentElement);
@@ -30,12 +30,20 @@ for (const scheme of ['light', 'dark'] as const) {
 	);
 }
 
-test('a button measures at least 44 px high', { tag: '@large' }, async ({ page }) => {
-	await page.goto('/');
-	const box = await page.getByRole('button', { name: m.log_out() }).boundingBox();
+test(
+	'a button measures at least 44 px, and an icon-only one as wide',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.goto('/');
+		const menuButton = await page.getByRole('button', { name: m.menu() }).boundingBox();
+		await page.getByRole('button', { name: m.menu() }).click();
+		const logOut = await page.getByRole('button', { name: m.log_out() }).boundingBox();
 
-	expect(box?.height).toBeGreaterThanOrEqual(44);
-});
+		expect(menuButton?.height).toBeGreaterThanOrEqual(44);
+		expect(menuButton?.width).toBeGreaterThanOrEqual(44);
+		expect(logOut?.height).toBeGreaterThanOrEqual(44);
+	}
+);
 
 test(
 	'no element keeps a transition or an animation under reduced motion',
@@ -43,7 +51,7 @@ test(
 	async ({ page }) => {
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		await page.goto('/');
-		await expect(page.getByRole('button', { name: m.log_out() })).toBeVisible();
+		await expect(page.getByRole('button', { name: m.menu() })).toBeVisible();
 
 		const moving = await page.evaluate(() =>
 			[...document.querySelectorAll('*')]

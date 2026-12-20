@@ -24,6 +24,9 @@ Two tests hold the colours:
 - `--m3-density`, the function m3-svelte writes its component sizes through, returning the size plus 0.25rem. A button measures 44 px and a text field 60 px, against Material's 40 and 56 (design page, section 5).
 - `--m3-font`, the phone's own typeface: `system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif` (design page, section 7). The theme sets no font file, and none ships.
 - The page's ground and text on `:root`: `--m3c-surface` behind `--m3c-on-surface`, in Material's body large type (16 px).
+- `body` without the browser's margin, so the bar and the screens reach the window's edges.
+- Material's type roles as classes for the project's own components (`type-title-large`, `type-body-medium`). `svelte-check` does not know `@apply`, so a component cannot apply a role in its own style.
+- One rule widening every icon-only button (`icon-full`) to at least 44 px (`min-width: 2.75rem`). m3-svelte writes its width as `2.5rem`, not through `--m3-density`. Like the chips' rule below, this reaches into the library's markup.
 - One rule raising every chip to at least 44 px (`min-height: 2.75rem`). m3-svelte writes a chip's height as `2rem`, not through `--m3-density`. The rule picks the chips out by their variant classes (`input`, `assist`, `general`), which reaches into the library's markup and can break when it changes. No page shows a chip yet.
 - Under `prefers-reduced-motion: reduce`, one rule stopping every CSS transition and animation. m3-svelte itself stops only its ripple. A Web Animation started by script, such as the indicator of `VariableTabs`, is not reached.
 
@@ -31,12 +34,24 @@ Two tests hold the colours:
 
 `src/app.html` sets `color-scheme: light dark` before the stylesheet loads, and gives the browser's own bar the theme's ground. That is two `theme-color` values, `#fff8f6` for light and `#1a110e` for dark, chosen by `media`. `client/tests/theme-color.test.ts` fails when they differ from `--m3c-surface`. The app offers no light or dark setting of its own (design page, section 8).
 
-Today's page draws its two controls as m3-svelte `Button`s: Log out, outlined, and Log in again, filled, a link that loads the page afresh. The top bar and its menu are [#334](https://github.com/pvliesdonk/whatshisname/issues/334).
+Log in again, in the layout's notice that a login has ended, is a filled m3-svelte `Button`: a link that loads the page afresh.
 
 `client/e2e/look.spec.ts` checks the built page at phone width in Chromium:
 
 - in light and in dark, the page's ground is `--m3c-surface` and its typeface starts with `system-ui`;
-- the Log out button measures at least 44 px high;
+- the menu's button measures at least 44 px each way, and Log out at least 44 px high;
 - under reduced motion, no element keeps a transition or a CSS animation.
+
+## Top bar
+
+`client/src/lib/view/TopBar.svelte` is the app's top bar (design page, section 9), built for [#334](https://github.com/pvliesdonk/whatshisname/issues/334). The page renders it and fills its menu:
+
+- The title is the page's one heading (`h1`), in Material's title large. Until Capture at the table brings campaigns, it is the notebook's name; the campaign's name and the session button come with [#3](https://github.com/pvliesdonk/whatshisname/issues/3).
+- At the trailing edge, an icon-only m3-svelte `Button` ("Menu", from the message catalogue) opens the menu. It is 44 px each way.
+- The menu is a `popover="auto"` placed right after the button, which points at it with `popovertarget` ([reference](reference/popover-menu.md)). The browser closes it on Escape, on a tap outside and on the button, and draws it in the top layer, under the bar at its trailing edge. Inside is m3-svelte's `Menu` box. The component gives the menu's id to its content, so a control in it can close it.
+- The page's menu holds who is logged in, the server's version, and Log out, the three things the page showed before. Log out is a text button that closes the menu as it logs out (`popovertargetaction="hide"`). What logging out says, an alert, shows in the page, not in the menu, so it is seen once the menu has closed.
+- The name and the version keep their polite live region and status. While the menu is closed they are out of the accessibility tree, so what they say is reached by opening the menu ([reference](reference/popover-menu.md), What a hidden popover hides).
+
+`client/e2e/top-bar.spec.ts` checks in Chromium that the menu opens and holds the three, that Escape closes it and gives focus back to its button, that a tap outside closes it, and that choosing Log out closes it while its alert shows. `client/src/lib/view/TopBar.svelte.test.ts` checks the heading, the button's name and target, and the id given to the menu's content.
 
 The quality floor over every page and screen is [#335](https://github.com/pvliesdonk/whatshisname/issues/335), and Safari's engine is [#336](https://github.com/pvliesdonk/whatshisname/issues/336).

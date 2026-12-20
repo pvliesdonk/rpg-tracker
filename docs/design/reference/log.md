@@ -2,6 +2,20 @@
 
 ## 2026-12-20
 
+- For #334 (the top bar's menu): added [a menu opened from a button](popover-menu.md),
+  from the WHATWG HTML standard (popover, user interaction, interactive
+  elements, rendering), HTML-AAM, WAI-ARIA, CSS Containment, MDN's
+  browser-compat-data, Safari's 17 and 18.3 release notes and WebKit's
+  post, and jsdom 31.3.0 at its tag. A sub-agent swept the sources; the
+  quotes the build depends on were re-found in the fetched pages (the
+  `[popover]` UA rule, focus on hiding, the iOS tap-outside fix, the
+  compatibility versions). Two findings shaped the change: `<details>` is
+  not for menus and closes on neither Escape nor a tap outside, so the menu
+  is a popover; and jsdom has no popover, so component tests reach the
+  closed menu with `hidden: true`. Also noted in [design systems a Svelte
+  5 client can build on](design-systems-for-svelte.md) that m3-svelte's
+  `Menu` opens nothing by itself.
+
 - For #333 (the client's look): recorded in [design systems a Svelte 5
   client can build on](design-systems-for-svelte.md) where the client
   departs from m3-svelte's documentation. Its theme script uses Material's

@@ -365,8 +365,13 @@ The client is built on m3-svelte ([decision 0008](../../decisions/0008-material-
 
 - How any candidate but m3-svelte looks or measures in a browser, and its
   contrast in either theme. Rendering it settles that.
-- m3-svelte's dialog, bottom sheet, menu and snackbar: the trial rendered
-  none of them, so their sizes, focus handling and motion are not known.
+- m3-svelte's dialog, bottom sheet and snackbar: the trial rendered none of
+  them, so their sizes, focus handling and motion are not known. Its
+  `Menu` is only a styled box (a `div` on `--m3c-surface-container` at
+  elevation 2), and `MenuItem` a button that requires `onclick`; neither
+  opens, closes or handles focus. Its `SplitButton` opens its menu in a
+  `<details>` closed by a window click listener. [observed: package, 7.3.0]
+  How the client opens a menu: [the popover reference](popover-menu.md).
 - Whether m3-svelte's type sizes can be changed from the application's
   stylesheet: its type scale is mixins, and no way to redefine one is
   documented.

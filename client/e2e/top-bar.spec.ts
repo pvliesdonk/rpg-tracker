@@ -1,0 +1,70 @@
+// SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+// SPDX-License-Identifier: MIT
+
+// The top bar's menu, a popover, as Chromium runs it
+// (docs/design/reference/popover-menu.md).
+
+import { m } from '#lib/paraglide/messages.js';
+import { expect, test } from '@playwright/test';
+
+test(
+	'the menu opens from the top bar and holds who is logged in, the version and Log out',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.goto('/');
+		const name = page.getByText(m.me_logged_in({ name: 'browser-test' }));
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText(m.app_title());
+		await expect(name).toBeHidden();
+
+		await page.getByRole('button', { name: m.menu() }).click();
+
+		await expect(name).toBeVisible();
+		await expect(page.getByRole('status')).toHaveText(/^Server: Whatshisname /);
+		await expect(page.getByRole('button', { name: m.log_out() })).toBeVisible();
+	}
+);
+
+test(
+	'Escape closes the menu and gives focus back to its button',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.goto('/');
+		const menuButton = page.getByRole('button', { name: m.menu() });
+		await menuButton.focus();
+		await page.keyboard.press('Enter');
+		await expect(page.getByRole('button', { name: m.log_out() })).toBeVisible();
+		await page.keyboard.press('Tab');
+		await expect(page.getByRole('button', { name: m.log_out() })).toBeFocused();
+
+		await page.keyboard.press('Escape');
+
+		await expect(page.getByRole('button', { name: m.log_out() })).toBeHidden();
+		await expect(menuButton).toBeFocused();
+	}
+);
+
+test('a tap outside the menu closes it', { tag: '@large' }, async ({ page }) => {
+	await page.goto('/');
+	await page.getByRole('button', { name: m.menu() }).click();
+	await expect(page.getByRole('button', { name: m.log_out() })).toBeVisible();
+
+	await page.mouse.click(10, 400);
+
+	await expect(page.getByRole('button', { name: m.log_out() })).toBeHidden();
+});
+
+test(
+	'choosing Log out closes the menu, so what it says shows on the page',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.goto('/');
+		await page.getByRole('button', { name: m.menu() }).click();
+
+		await page.getByRole('button', { name: m.log_out() }).click();
+
+		// The developer's fixed name has no logout (playwright.config.ts).
+		await expect(page.getByRole('alert')).toHaveText(m.log_out_not_possible());
+		await expect(page.getByRole('alert')).toBeVisible();
+		await expect(page.getByRole('button', { name: m.log_out() })).toBeHidden();
+	}
+);
