@@ -138,3 +138,15 @@ frontmatter of every page and of this bundle.
   which jobs read an environment's secrets, and how a deployment branch
   policy keeps the admin token on `main`. Read it before changing how
   `protection.yml` gets `RELEASE_TOKEN`.
+- [Claude Design after the standalone site closed](claude-design.md):
+  where a design is started since claude.ai/design closed on 14 December
+  2026, how a design system gets in from a chat or from `/design-sync`
+  (documented for React only), what comes out, and which Claude Code
+  sessions can publish one. Read it before planning design work that
+  Claude Design is to do.
+- [Design systems a Svelte 5 client can build on](design-systems-for-svelte.md):
+  Material 3 (Material Web, m3-svelte, Material Color Utilities), Bits UI,
+  Ark UI, shadcn-svelte, Skeleton, daisyUI, Carbon, Web Awesome, Open Props
+  and Radix Colors: status, theming, how each follows the device's light or
+  dark setting, and default control sizes. Read it before choosing or
+  changing what the client's look is built on.

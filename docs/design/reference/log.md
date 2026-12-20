@@ -1,5 +1,36 @@
 # Reference research log
 
+## 2026-12-20
+
+- For research issue #309 (what is the notebook's visual direction?): added
+  [Claude Design after the standalone site closed](claude-design.md), from
+  the changelog entry of 14 December 2026, two Help Center pages, the
+  product page and Claude Code's artifacts page, with one observation of a
+  remotely started Claude Code 2.1.353 session. Every quote was re-found in
+  its page by a second reading; one claim changed on it (a published page
+  can load typefaces from Google Fonts). Five claims stay `[unverified]`,
+  among them whether `/design-sync` does anything for Svelte components and
+  what a handoff to Claude Code contains. The page is due after three
+  months, not six: the product moved this month and its help pages carry no
+  date.
+- For the same issue: added
+  [design systems a Svelte 5 client can build on](design-systems-for-svelte.md),
+  from the npm registry, the GitHub API, each project's documentation and
+  the packages as published, unpacked and searched but not installed.
+  Nothing was rendered in a browser. A second reading by another agent
+  re-found every claim in its source or in the package; four claims were
+  wrong and were corrected (what `applyTheme` does, daisyUI's count of
+  properties, how many properties Svelte Material UI takes without Sass,
+  and where m3-svelte names another host), and three that were true but not
+  in a cited source are now `[unverified]`. The Material 3 guidelines
+  themselves were not read and are owed before a token takes its value from
+  them.
+- For the same issue, a trial of m3-svelte 7.3.0 in a throwaway project
+  added ten observations to that page: its sizes, its focus outline, its
+  motion under reduced motion, its two colour schemes and what it fetches.
+  It settled the page's open question on reduced motion (the library does
+  not honour it in CSS; one rule in the application's stylesheet does).
+
 ## 2026-12-19
 
 - For research issue #310 (what is the notebook's domain model?): added
