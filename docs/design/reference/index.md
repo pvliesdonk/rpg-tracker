@@ -150,3 +150,9 @@ frontmatter of every page and of this bundle.
   and Radix Colors: status, theming, how each follows the device's light or
   dark setting, and default control sizes. Read it before choosing or
   changing what the client's look is built on.
+- [Looking at home on iPhone, Android and tablets](cross-platform-look.md):
+  what Apple's guidelines and Material 3 ask of type, touch targets,
+  switching between lists, back, dark mode and tablet layouts; the phone's
+  own typeface on the web; Home Screen web apps on iOS; and m3-svelte's
+  tabs, Konsta UI and Framework7 against those. Read it before choosing a
+  layout, a typeface or a navigation pattern for the client.
