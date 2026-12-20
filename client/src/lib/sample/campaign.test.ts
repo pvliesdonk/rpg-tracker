@@ -134,6 +134,10 @@ const awkwardCases: readonly (readonly [string, () => boolean])[] = [
 		() => sessions.some((s) => s.title !== undefined) && sessions.some((s) => s.title === undefined)
 	],
 	[
+		'two entities sharing a title',
+		() => new Set(entities.map((e) => e.title)).size < entities.length
+	],
+	[
 		'three sessions and at least twelve entities',
 		() => sessions.length >= 3 && entities.length >= 12
 	]

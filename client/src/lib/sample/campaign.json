@@ -95,6 +95,12 @@
 					"latestSession": 3
 				},
 				{
+					"id": "hesk-boat",
+					"title": "Old Hesk",
+					"summary": "The ferryman’s boat, named after his sister. Tied up at Brackwater, oars gone.",
+					"latestSession": 2
+				},
+				{
 					"id": "dorrit-vane",
 					"title": "Dorrit Vane",
 					"summary": "Innkeeper of the Bitter Cup. Friendly, nosy.",
@@ -384,6 +390,32 @@
 					"parts": [
 						{
 							"text": "Gave us a discount for carrying the tithe. Asked a lot about where we came from."
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "hesk-boat",
+			"listId": "people",
+			"title": "Old Hesk",
+			"summary": "The ferryman’s boat, named after his sister. Tied up at Brackwater, oars gone.",
+			"entries": [
+				{
+					"session": 2,
+					"writtenBy": ["Joost"],
+					"parts": [
+						{
+							"text": "Hull scraped along one side, fresh. Hesk, the sister, would not look at it. Tied at "
+						},
+						{
+							"mention": {
+								"id": "brackwater",
+								"title": "Brackwater"
+							}
+						},
+						{
+							"text": "."
 						}
 					]
 				}

@@ -9,7 +9,11 @@
 /** A session as a screen names it: its number, its date and its title if it has one. */
 export interface SessionView {
 	readonly number: number;
-	/** The date as YYYY-MM-DD; a screen shows it in the phone's own format. */
+	/**
+	 * The date as YYYY-MM-DD: a calendar date, the starting phone's, with no time
+	 * and no time zone. A screen shows it in the phone's own format, never through
+	 * `new Date(date)`, which reads it as midnight UTC.
+	 */
 	readonly date: string;
 	readonly title?: string;
 }
@@ -18,6 +22,7 @@ export interface SessionView {
 export interface EntityRow {
 	readonly id: string;
 	readonly title: string;
+	/** What the group wrote as its summary; empty when they wrote none. */
 	readonly summary: string;
 	/** The number of the latest session with an entry; absent when the entity has none. */
 	readonly latestSession?: number;
@@ -28,10 +33,15 @@ export interface ListView {
 	readonly id: string;
 	readonly name: string;
 	readonly hasCheckbox: boolean;
+	/** In the list's order, as the server gives it; a screen does not sort them. */
 	readonly rows: readonly EntityRow[];
 }
 
-/** A piece of an entry's text: plain text, or a mention of an entity by identity, shown with its current title. */
+/**
+ * A piece of an entry's text: plain text, or a mention of an entity by identity,
+ * shown with its current title. A text part may hold line breaks; a blank line
+ * (`\n\n`) separates paragraphs.
+ */
 export type EntryPart =
 	{ readonly text: string } | { readonly mention: { readonly id: string; readonly title: string } };
 
@@ -47,6 +57,7 @@ export interface EntityPanel {
 	readonly id: string;
 	readonly listId: string;
 	readonly title: string;
+	/** What the group wrote as its summary; empty when they wrote none. */
 	readonly summary: string;
 	readonly entries: readonly EntryView[];
 }
