@@ -89,7 +89,7 @@ def is_loopback(host: str) -> bool:
 def check_listening_address(login: AnyLogin, host: str) -> None:
     """Refuse to serve a developer's fixed name beyond this machine.
 
-    With ``DevLogin`` every request is that person, so anyone who could reach
+    With ``DevLogin`` every request is that user, so anyone who could reach
     the server would be them (threat model, T13).
 
     Args:

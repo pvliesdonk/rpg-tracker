@@ -17,7 +17,7 @@ from starlette.routing import Route
 from rpg_tracker.api.app import create_app
 from rpg_tracker.api.forgery import REQUEST_HEADER, RefuseForgedRequests
 from rpg_tracker.api.login import DevLogin
-from tests.support.login import NOTEBOOK_URL, WITHOUT_A_SESSION
+from tests.support.login import NOTEBOOK_URL, WITHOUT_A_LOGIN_SESSION
 
 if TYPE_CHECKING:
     from starlette.requests import Request
@@ -123,7 +123,7 @@ async def test_the_server_refuses_a_forged_request_after_the_login() -> None:
 
 
 async def test_a_request_without_a_login_is_refused_for_the_login_first() -> None:
-    transport = httpx2.ASGITransport(app=create_app(WITHOUT_A_SESSION))
+    transport = httpx2.ASGITransport(app=create_app(WITHOUT_A_LOGIN_SESSION))
     async with httpx2.AsyncClient(transport=transport, base_url=NOTEBOOK_URL) as http:
         response = await http.post("/api/me")
 

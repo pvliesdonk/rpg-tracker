@@ -60,14 +60,14 @@ make image-check  # start the compose example on it, check its API, its login an
 
 Run your own build with `RPG_TRACKER_IMAGE=rpg-tracker:local docker compose up --detach`, without `--pull always`, which would look for that tag in a registry. The published image pulls without a login: the package is public, like the repository.
 
-The notebook logs people in itself: it sends them to your OpenID Connect login service, such as Authelia, and keeps a session of its own ([Login](docs/design/login.md)); the server does not start without it. It has been run against Authelia, on the owner's deployment and phone ([#284](https://github.com/pvliesdonk/rpg-tracker/issues/284)). Register the notebook there as a confidential client, with the redirect address `<public address>/api/login/callback`, and set:
+The notebook logs users in itself: it sends them to your OpenID Connect login service, such as Authelia, and keeps a login session of its own ([Login](docs/design/login.md)); the server does not start without it. It has been run against Authelia, on the owner's deployment and phone ([#284](https://github.com/pvliesdonk/rpg-tracker/issues/284)). Register the notebook there as a confidential client, with the redirect address `<public address>/api/login/callback`, and set:
 
 - `RPG_TRACKER_OIDC_ISSUER`: the login service's issuer, exactly as its tokens carry it, such as `https://auth.example.org`.
 - `RPG_TRACKER_OIDC_CLIENT_ID` and `RPG_TRACKER_OIDC_CLIENT_SECRET`: the client id and secret you registered. Keep the secret out of the compose file, in an `.env` file beside it that only you can read.
-- `RPG_TRACKER_PUBLIC_URL`: the `https` address people open, with the path prefix if there is one, such as `https://notebook.example.org` or `https://example.org/tracker`.
-- `RPG_TRACKER_SESSION_IDLE_HOURS` and `RPG_TRACKER_SESSION_MAX_HOURS`: when a session ends, in hours without a request and in hours after the login; 168 (a week) and 720 (30 days) by default.
+- `RPG_TRACKER_PUBLIC_URL`: the `https` address browsers open, with the path prefix if there is one, such as `https://notebook.example.org` or `https://example.org/tracker`.
+- `RPG_TRACKER_SESSION_IDLE_HOURS` and `RPG_TRACKER_SESSION_MAX_HOURS`: when a login session ends, in hours without a request and in hours after the login; 168 (a week) and 720 (30 days) by default.
 
-Sessions live in the server's memory: restarting the container, as an update does, logs everyone out. The session cookie covers the whole host, whatever the path prefix, so give the notebook a host of its own if anything else you do not trust runs on that host.
+Login sessions live in the server's memory: restarting the container, as an update does, logs everyone out. The login session cookie covers the whole host, whatever the path prefix, so give the notebook a host of its own if anything else you do not trust runs on that host.
 
 `RPG_TRACKER_ROOT_PATH` names the path prefix your proxy strips, such as `/tracker`, when the notebook is not at the root of its host; it starts with `/` and does not end with one. The page works without it; the API's documentation page (`/api/docs`) and the server list in its description (`/api/openapi.json`), which other programs use to find the API, need it.
 
@@ -84,7 +84,7 @@ curl http://127.0.0.1:8000/api/health
 
 ### Behind Traefik, with Authelia
 
-Traefik ends TLS and passes requests on; it does not ask Authelia about each one. Instead, the notebook sends people to Authelia's login page and back, as an OpenID Connect client. It assumes Traefik runs, and Authelia with its OpenID Connect provider switched on, as in [Authelia's OpenID Connect guide](https://www.authelia.com/configuration/identity-providers/openid-connect/provider/). What Authelia's provider offers, with sources: [Authelia 4.39](docs/design/reference/authelia.md).
+Traefik ends TLS and passes requests on; it does not ask Authelia about each one. Instead, the notebook sends each browser to Authelia's login page and back, as an OpenID Connect client. It assumes Traefik runs, and Authelia with its OpenID Connect provider switched on, as in [Authelia's OpenID Connect guide](https://www.authelia.com/configuration/identity-providers/openid-connect/provider/). What Authelia's provider offers, with sources: [Authelia 4.39](docs/design/reference/authelia.md).
 
 In Authelia's `configuration.yml`, register the notebook as a client. For the notebook at `https://notebook.example.org/` (under a prefix, the redirect address carries it: `https://example.org/tracker/api/login/callback`):
 
@@ -112,7 +112,7 @@ identity_providers:
         consent_mode: pre-configured
 ```
 
-Authelia matches the redirect address exactly, letter case included. The notebook identifies people by Authelia's issuer and subject, a random identifier Authelia keeps in its database: if that database is lost, everyone is a new person to the notebook, unless its identifiers were exported (`authelia storage user identifiers export`).
+Authelia matches the redirect address exactly, letter case included. The notebook identifies users by Authelia's issuer and subject, a random identifier Authelia keeps in its database: if that database is lost, everyone is a new user to the notebook, unless its identifiers were exported (`authelia storage user identifiers export`).
 
 In the notebook's compose file, set the login and give the route no ForwardAuth middleware:
 

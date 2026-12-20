@@ -4,7 +4,7 @@
 # An example of running the notebook: `docker compose up --detach`.
 # It publishes no port. The notebook is meant to be reached only through the
 # operator's reverse proxy, which terminates TLS, on a network the two share
-# (docs/design/threat-model.md, T10). The notebook logs people in itself,
+# (docs/design/threat-model.md, T10). The notebook logs users in itself,
 # through your OpenID Connect login service (RPG_TRACKER_OIDC_*); it does not
 # start without it. Join that network
 # here; the proxy then reaches the notebook at http://notebook:8000. For a
@@ -24,10 +24,10 @@ services:
       RPG_TRACKER_OIDC_ISSUER: ${RPG_TRACKER_OIDC_ISSUER:-}
       RPG_TRACKER_OIDC_CLIENT_ID: ${RPG_TRACKER_OIDC_CLIENT_ID:-}
       RPG_TRACKER_OIDC_CLIENT_SECRET: ${RPG_TRACKER_OIDC_CLIENT_SECRET:-}
-      # The address people open, path prefix included, such as
+      # The address browsers open, path prefix included, such as
       # https://notebook.example.org.
       RPG_TRACKER_PUBLIC_URL: ${RPG_TRACKER_PUBLIC_URL:-}
-      # When a session ends: hours without a request, hours after the login.
+      # When a login session ends: hours without a request, hours after the login.
       RPG_TRACKER_SESSION_IDLE_HOURS: ${RPG_TRACKER_SESSION_IDLE_HOURS:-168}
       RPG_TRACKER_SESSION_MAX_HOURS: ${RPG_TRACKER_SESSION_MAX_HOURS:-720}
       # The path prefix your proxy strips, such as /tracker; empty at the root.

@@ -154,7 +154,7 @@ test(
 );
 
 test(
-	'a person who logs out is told so, offered to log in again, and named nowhere; the notice passes the accessibility check',
+	'someone who logs out is told so, offered to log in again, and named nowhere; the notice passes the accessibility check',
 	{ tag: '@large' },
 	async ({ page }) => {
 		// What the notebook's own login answers; the browser tests run the developer's fixed name.

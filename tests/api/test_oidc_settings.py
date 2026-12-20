@@ -7,8 +7,8 @@ from datetime import timedelta
 import pytest
 
 from rpg_tracker.api.login import LoginSettingsError
+from rpg_tracker.api.login_sessions import LoginSessionTimeouts
 from rpg_tracker.api.oidc import OidcLogin, load_oidc_login
-from rpg_tracker.api.sessions import SessionTimeouts
 
 pytestmark = pytest.mark.small
 
@@ -55,7 +55,9 @@ def test_the_default_timeouts_are_a_week_idle_and_thirty_days_in_all() -> None:
     login = load_oidc_login(COMPLETE)
 
     assert login is not None
-    assert login.timeouts == SessionTimeouts(idle=timedelta(days=7), absolute=timedelta(days=30))
+    assert login.timeouts == LoginSessionTimeouts(
+        idle=timedelta(days=7), absolute=timedelta(days=30)
+    )
 
 
 def test_the_timeouts_can_be_set_in_hours() -> None:
@@ -67,7 +69,9 @@ def test_the_timeouts_can_be_set_in_hours() -> None:
     login = load_oidc_login(environ)
 
     assert login is not None
-    assert login.timeouts == SessionTimeouts(idle=timedelta(hours=12), absolute=timedelta(hours=48))
+    assert login.timeouts == LoginSessionTimeouts(
+        idle=timedelta(hours=12), absolute=timedelta(hours=48)
+    )
 
 
 @pytest.mark.parametrize(

@@ -35,10 +35,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read Current Person
-         * @description Name the person asking, as the login named them.
+         * Read Current User
+         * @description Name the user asking, as the login named them.
          */
-        get: operations["read_current_person"];
+        get: operations["read_current_user"];
         put?: never;
         post?: never;
         delete?: never;
@@ -78,10 +78,10 @@ export interface paths {
         put?: never;
         /**
          * Log Out
-         * @description Log the person out: end their session in the notebook.
+         * @description Log the user out: end their login session in the notebook.
          *
          *     The login service's own session stays. Only the notebook's own login
-         *     has a session to end; under a developer's fixed name the answer is 404.
+         *     has a login session to end; under a developer's fixed name the answer is 404.
          */
         post: operations["log_out"];
         delete?: never;
@@ -106,10 +106,10 @@ export interface components {
             status: "up";
         };
         /**
-         * Person
-         * @description The person asking, named as the login names them.
+         * User
+         * @description The user asking, named as the login names them.
          */
-        Person: {
+        User: {
             /** Name */
             name: string;
         };
@@ -152,7 +152,7 @@ export interface operations {
             };
         };
     };
-    read_current_person: {
+    read_current_user: {
         parameters: {
             query?: never;
             header?: never;
@@ -167,7 +167,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Person"];
+                    "application/json": components["schemas"]["User"];
                 };
             };
         };

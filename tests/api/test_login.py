@@ -16,7 +16,7 @@ from starlette.authentication import SimpleUser, UnauthenticatedUser
 from rpg_tracker.api.app import create_app
 from rpg_tracker.api.forgery import REQUEST_HEADER
 from rpg_tracker.api.login import OPEN_PATHS, RequireLogin
-from tests.support.login import AS_DEVELOPER, NOTEBOOK_URL, WITHOUT_A_SESSION
+from tests.support.login import AS_DEVELOPER, NOTEBOOK_URL, WITHOUT_A_LOGIN_SESSION
 
 if TYPE_CHECKING:
     from starlette.authentication import BaseUser
@@ -146,7 +146,7 @@ async def test_with_a_login_url_only_a_page_navigation_is_sent_to_log_in(
 
 
 async def test_a_route_the_description_lists_is_still_refused_without_a_login() -> None:
-    transport = httpx2.ASGITransport(app=create_app(WITHOUT_A_SESSION))
+    transport = httpx2.ASGITransport(app=create_app(WITHOUT_A_LOGIN_SESSION))
     async with httpx2.AsyncClient(transport=transport, base_url=NOTEBOOK_URL) as http:
         description = (await http.get("/api/openapi.json")).json()
         refused = await http.get("/api/me")

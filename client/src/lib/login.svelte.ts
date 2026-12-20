@@ -8,7 +8,7 @@
 
 /**
  * Read by the layout, which says so once the login has ended, and by the
- * page, which then names nobody. `loggedOut` tells a login the person ended
+ * page, which then names nobody. `loggedOut` tells a login someone ended
  * themselves from one that ended on its own.
  */
 export const login = $state({ ended: false, loggedOut: false });
@@ -18,7 +18,7 @@ export function endLogin(): void {
 	login.ended = true;
 }
 
-/** Note that the person logged out: their login has ended, by their own choice. */
+/** Note that someone logged out: their login has ended, by their own choice. */
 export function endLoginByLoggingOut(): void {
 	login.ended = true;
 	login.loggedOut = true;

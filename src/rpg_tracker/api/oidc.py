@@ -3,8 +3,8 @@
 """The notebook's own login: OpenID Connect against the operator's login service.
 
 The server is a confidential client running the code flow with PKCE
-(Authlib's Starlette client), and keeps a session of its own once the
-person is back (``rpg_tracker.api.sessions``). How the parts behave:
+(Authlib's Starlette client), and keeps a login session of its own once the
+browser is back (``rpg_tracker.api.login_sessions``). How the parts behave:
 ``docs/design/login.md``; why: decision record 0005. What the outside pieces
 do: ``docs/design/reference/python-web-auth-libraries.md``,
 ``authelia.md`` and ``browser-app-oauth-practice.md``.
@@ -41,14 +41,14 @@ from rpg_tracker.api.login import (
     LoginSettingsError,
     RequireLogin,
 )
-from rpg_tracker.api.sessions import (
-    SESSION_COOKIE,
+from rpg_tracker.api.login_sessions import (
+    LOGIN_SESSION_COOKIE,
     Identity,
-    SessionBackend,
-    SessionStore,
-    SessionTimeouts,
-    clear_session_cookie,
-    set_session_cookie,
+    LoginSessionBackend,
+    LoginSessionStore,
+    LoginSessionTimeouts,
+    clear_login_session_cookie,
+    set_login_session_cookie,
 )
 
 if TYPE_CHECKING:
@@ -67,7 +67,7 @@ CLIENT_ID_VARIABLE: Final = "RPG_TRACKER_OIDC_CLIENT_ID"
 CLIENT_SECRET_VARIABLE: Final = "RPG_TRACKER_OIDC_CLIENT_SECRET"  # noqa: S105 -- the variable's name, not a secret
 
 PUBLIC_URL_VARIABLE: Final = "RPG_TRACKER_PUBLIC_URL"
-"""Names the address people open, path prefix included; the redirect URI is built from it."""
+"""Names the address browsers open, path prefix included; the redirect URI is built from it."""
 
 IDLE_HOURS_VARIABLE: Final = "RPG_TRACKER_SESSION_IDLE_HOURS"
 MAX_HOURS_VARIABLE: Final = "RPG_TRACKER_SESSION_MAX_HOURS"
@@ -82,7 +82,7 @@ LOGIN_COOKIE_SECONDS: Final = 600
 """How long a login in progress may take, at the login service's page included."""
 
 LOOP_SECONDS: Final = 60.0
-"""A new login this soon after one completed means the session cookie did not come back.
+"""A new login this soon after one completed means the login session cookie did not come back.
 
 Read on a monotonic clock: the login-in-progress cookie that holds the time
 is signed with a key of this process, so it is unreadable after a restart.
@@ -102,12 +102,12 @@ class OidcLogin:
             carries it in ``iss``.
         client_id: The client id registered with it.
         client_secret: The client's secret.
-        public_url: The address people open, path prefix included, without
+        public_url: The address browsers open, path prefix included, without
             a trailing slash.
-        timeouts: When a session ends.
+        timeouts: When a login session ends.
         transport: How to reach the login service; httpx2's own when
             ``None``, a fake one in tests.
-        clock: Seconds from any fixed point, for the sessions' timeouts and
+        clock: Seconds from any fixed point, for the login sessions' timeouts and
             the loop guard; ``time.monotonic``, replaced in tests.
     """
 
@@ -115,13 +115,13 @@ class OidcLogin:
     client_id: str
     client_secret: str = field(repr=False)
     public_url: str
-    timeouts: SessionTimeouts = field(default_factory=SessionTimeouts)
+    timeouts: LoginSessionTimeouts = field(default_factory=LoginSessionTimeouts)
     transport: httpx2.AsyncBaseTransport | None = field(default=None, compare=False, repr=False)
     clock: Callable[[], float] = field(default=time.monotonic, compare=False, repr=False)
 
     @property
     def redirect_uri(self) -> str:
-        """Where the login service sends the person back to."""
+        """Where the login service sends the browser back to."""
         return self.public_url + CALLBACK_PATH
 
 
@@ -187,13 +187,13 @@ def load_oidc_login(environ: Mapping[str, str]) -> OidcLogin | None:
             f"it cannot be set with {DEV_USER_VARIABLE}"
         )
         raise LoginSettingsError(message)
-    defaults = SessionTimeouts()
+    defaults = LoginSessionTimeouts()
     return OidcLogin(
         issuer=_https_url(environ, ISSUER_VARIABLE, keep_slash=True),
         client_id=_required(environ, CLIENT_ID_VARIABLE),
         client_secret=_required(environ, CLIENT_SECRET_VARIABLE),
         public_url=_https_url(environ, PUBLIC_URL_VARIABLE),
-        timeouts=SessionTimeouts(
+        timeouts=LoginSessionTimeouts(
             idle=_hours(environ, IDLE_HOURS_VARIABLE, defaults.idle),
             absolute=_hours(environ, MAX_HOURS_VARIABLE, defaults.absolute),
         ),
@@ -213,14 +213,14 @@ def _page(status: int, text: str, link: str, link_text: str, *, refresh: bool = 
 
 
 class OidcRoutes:
-    """The two steps of a browser's login: start it, and take the person back."""
+    """The two steps of a browser's login: start it, and take the browser back."""
 
-    def __init__(self, login: OidcLogin, store: SessionStore) -> None:
+    def __init__(self, login: OidcLogin, store: LoginSessionStore) -> None:
         """Register the login service as an Authlib client.
 
         Args:
             login: The login's settings.
-            store: Where sessions are kept.
+            store: Where login sessions are kept.
         """
         self.login = login
         self.store = store
@@ -244,21 +244,21 @@ class OidcRoutes:
     def _failed(self, status: int, text: str) -> Response:
         """Log the exception being handled, then answer a failed login's page.
 
-        The page tells the person only what they can act on; the log keeps
+        The page tells someone only what they can act on; the log keeps
         the login service's own words for the operator.
         """
         _LOG.warning("Login failed (%d): %s", status, text, exc_info=True)
         return self._start_again(status, text)
 
     async def start_login(self, request: Request) -> Response:
-        """Send the person to the login service, unless a login just completed.
+        """Send the browser to the login service, unless a login just completed.
 
         Args:
             request: The navigation that starts the login.
 
         Returns:
             A redirect to the login service; or, when a login completed in
-            this browser under a minute ago and the session cookie did not
+            this browser under a minute ago and the login session cookie did not
             come back, a page that says so instead of going round again.
         """
         completed = request.session.get(_COMPLETED)
@@ -266,7 +266,7 @@ class OidcRoutes:
         # stay in the cookie for an hour, and a few would pass 4 KB.
         request.session.clear()
         if isinstance(completed, float) and self.login.clock() - completed < LOOP_SECONDS:
-            _LOG.warning("Login loop stopped: the session cookie did not come back.")
+            _LOG.warning("Login loop stopped: the login session cookie did not come back.")
             return self._start_again(
                 HTTP_409_CONFLICT,
                 "You logged in, but this browser did not keep the notebook's login cookie.",
@@ -279,13 +279,13 @@ class OidcRoutes:
             return self._failed(HTTP_502_BAD_GATEWAY, UNREADABLE)
 
     async def finish_login(self, request: Request) -> Response:
-        """Check the login service's answer and begin a session.
+        """Check the login service's answer and begin a login session.
 
         Args:
             request: The login service's redirect back, with its code and state.
 
         Returns:
-            A page that moves on to the notebook with the session cookie set,
+            A page that moves on to the notebook with the login session cookie set,
             or a page that says what failed.
         """
         try:
@@ -315,25 +315,25 @@ class OidcRoutes:
         response = _page(
             200, "Logged in.", self.login.public_url + "/", "Open the notebook", refresh=True
         )
-        set_session_cookie(response, session_id, self.login.timeouts)
+        set_login_session_cookie(response, session_id, self.login.timeouts)
         return response
 
-    async def end_session(self, request: Request) -> Response:
-        """Log the person out: end their session here, and leave the login service's.
+    async def end_login_session(self, request: Request) -> Response:
+        """Log the user out: end their login session here, and leave the login service's.
 
         The login in progress is emptied too, so that logging in again at
         once is not taken for a login loop.
 
         Args:
-            request: The request to log out, from a person with a live session.
+            request: The request to log out, from a user with a live login session.
 
         Returns:
-            An empty answer that clears the session cookie.
+            An empty answer that clears the login session cookie.
         """
-        self.store.end(request.cookies.get(SESSION_COOKIE, ""))
+        self.store.end(request.cookies.get(LOGIN_SESSION_COOKIE, ""))
         request.session.clear()
         response = Response(status_code=HTTP_204_NO_CONTENT, headers=_NO_STORE)
-        clear_session_cookie(response)
+        clear_login_session_cookie(response)
         return response
 
     async def _identity(self, request: Request) -> Identity:
@@ -418,7 +418,7 @@ def add_oidc_login(app: FastAPI, login: OidcLogin) -> Callable[[Request], Awaita
     """Put the notebook's own login in front of everything the application answers.
 
     Call it after every other middleware is added, so that the login is the
-    outermost layer. A navigation without a session is sent to log in;
+    outermost layer. A navigation without a login session is sent to log in;
     every other request without one is refused with 401.
 
     Args:
@@ -429,7 +429,7 @@ def add_oidc_login(app: FastAPI, login: OidcLogin) -> Callable[[Request], Awaita
         What logging out does under this login, for the application's
         logout route.
     """
-    store = SessionStore(login.timeouts, clock=login.clock)
+    store = LoginSessionStore(login.timeouts, clock=login.clock)
     routes = OidcRoutes(login, store)
     app.add_api_route(LOGIN_PATH, routes.start_login, methods=["GET"], include_in_schema=False)
     app.add_api_route(CALLBACK_PATH, routes.finish_login, methods=["GET"], include_in_schema=False)
@@ -438,7 +438,7 @@ def add_oidc_login(app: FastAPI, login: OidcLogin) -> Callable[[Request], Awaita
         open_paths=OPEN_PATHS | {LOGIN_PATH, CALLBACK_PATH},
         login_url=login.public_url + LOGIN_PATH,
     )
-    app.add_middleware(AuthenticationMiddleware, backend=SessionBackend(store))
+    app.add_middleware(AuthenticationMiddleware, backend=LoginSessionBackend(store))
     # Its key is the process's own: a login in progress need not outlive a restart.
     app.add_middleware(
         SessionMiddleware,
@@ -449,4 +449,4 @@ def add_oidc_login(app: FastAPI, login: OidcLogin) -> Callable[[Request], Awaita
         same_site="lax",
         https_only=True,
     )
-    return routes.end_session
+    return routes.end_login_session
