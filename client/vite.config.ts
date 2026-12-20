@@ -5,6 +5,7 @@ import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { svelteTesting } from '@testing-library/svelte/vite';
+import { functionsMixins } from 'vite-plugin-functions-mixins';
 import { defineConfig } from 'vitest/config';
 
 // The dev server and the preview pass /api on to the server, which runs as a
@@ -15,7 +16,14 @@ const apiProxy = { '/api': process.env['API_PROXY_TARGET'] ?? 'http://127.0.0.1:
 export default defineConfig({
 	server: { proxy: apiProxy },
 	preview: { proxy: apiProxy },
+	// Keeps the minifier from rewriting light-dark(), in which every colour of
+	// the theme is written (docs/design/reference/design-systems-for-svelte.md).
+	build: { cssTarget: 'esnext' },
 	plugins: [
+		// Turns the @function and @apply that m3-svelte's styles and the theme
+		// use into plain CSS, at build time.
+		functionsMixins({ deps: ['m3-svelte'] }),
+
 		sveltekit({
 			compilerOptions: {
 				// Force runes mode for the project, except for libraries. Can be removed in svelte 6.

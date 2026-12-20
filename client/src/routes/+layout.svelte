@@ -3,6 +3,8 @@ SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
+	import '#lib/theme/theme.css';
+	import { Button } from 'm3-svelte';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { createApi, readCurrentUser } from '#lib/api/client.ts';
@@ -39,17 +41,17 @@ SPDX-License-Identifier: MIT
 		<p>{login.loggedOut ? m.logged_out() : m.login_ended()}</p>
 		<!-- A full page load, not the client's router: the server sends a
 		     navigation without a login on to the login service. -->
-		<!-- eslint-disable svelte/no-navigation-without-resolve -- the page's own base, loaded afresh; resolve() gives a route inside the client's router -->
-		<a
+		<!-- In the capture phase: m3-svelte's link Button takes no onclick. It
+		     only keeps the place before the page loads afresh. -->
+		<Button
 			href="./"
 			data-sveltekit-reload
-			onclick={() => {
+			onclickcapture={() => {
 				keepPlace(sessionStorage, location.hash);
 			}}
 		>
 			{m.login_again()}
-		</a>
-		<!-- eslint-enable svelte/no-navigation-without-resolve -->
+		</Button>
 	</div>
 {/if}
 

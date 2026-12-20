@@ -3,6 +3,7 @@ SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
+	import { Button } from 'm3-svelte';
 	import { createApi, logOut } from '#lib/api/client.ts';
 	import { apiBaseUrl } from '#lib/config.ts';
 	import { purseTotals } from '#lib/domain/purse.ts';
@@ -50,7 +51,7 @@ SPDX-License-Identifier: MIT
 	</p>
 	{#await data.me then answer}
 		{#if answer.ok && !login.ended}
-			<button type="button" onclick={onLogOut}>{m.log_out()}</button>
+			<Button variant="outlined" onclick={onLogOut}>{m.log_out()}</Button>
 			{#if logOutProblem}
 				<p role="alert">{logOutProblem}</p>
 			{/if}
