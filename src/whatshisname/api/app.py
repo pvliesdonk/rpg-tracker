@@ -49,8 +49,9 @@ def create_app(login: AnyLogin) -> FastAPI:
     ``app.frontend()`` answers every request no route matched from it, and
     ``ClientCacheControl`` says how long a browser may keep each answer.
     In front of everything, the notebook's own ``OidcLogin`` refuses every
-    request without a login session, except the health answer and the API
-    description and its page, and sends a browser's navigation to log in;
+    request without a login session, except the health answer, the API
+    description and its page, and the tab's icon (``OPEN_PATHS``), and
+    sends a browser's navigation to log in;
     a developer's ``DevLogin`` names every request instead.
     Inside the login, ``RefuseForgedRequests`` refuses a request that may
     change something unless the notebook's page sent it. ``/api/logout``

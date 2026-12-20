@@ -39,9 +39,15 @@ API_DESCRIPTION_PATH: Final = "/api/openapi.json"
 API_DOCS_PATH: Final = "/api/docs"
 """Where FastAPI serves the API's interactive page."""
 
-OPEN_PATHS: Final = frozenset({"/api/health", API_DESCRIPTION_PATH, API_DOCS_PATH})
-"""The only paths answered without a login: the bare health answer, and the
-API's description and its page, which hold no campaign data (#266)."""
+TAB_ICON_PATH: Final = "/favicon.svg"
+"""The tab's icon in the client's build. Safari's engine asks for it with
+credentials "omit", so it may come without the login's cookie
+(docs/design/reference/browser-tab-icon.md)."""
+
+OPEN_PATHS: Final = frozenset({"/api/health", API_DESCRIPTION_PATH, API_DOCS_PATH, TAB_ICON_PATH})
+"""The only paths answered without a login: the bare health answer, the API's
+description and its page, which hold no campaign data (#266), and the tab's
+icon, which is public in the repository (#50)."""
 
 NOT_LOGGED_IN: Final = "Not logged in"
 
