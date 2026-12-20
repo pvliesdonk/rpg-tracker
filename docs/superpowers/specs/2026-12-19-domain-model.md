@@ -1,6 +1,6 @@
 # The notebook's domain model (#310)
 
-Status: agent-authored, 19 December 2026, from the owner's answers in the session that researched it. The agent put numbered questions to the owner; some were withdrawn or replaced after the owner objected, and the owner agreed to the ones that stand and confirmed the whole ("Yes to all"). The wording is the agent's, and a line that is the agent's own lean says so. Issue: [#310](https://github.com/pvliesdonk/rpg-tracker/issues/310), milestone Capture at the table.
+Status: agent-authored, 19 December 2026, from the owner's answers in the conversation that researched it. The agent put numbered questions to the owner; some were withdrawn or replaced after the owner objected, and the owner agreed to the ones that stand and confirmed the whole ("Yes to all"). The wording is the agent's, and a line that is the agent's own lean says so. Issue: [#310](https://github.com/pvliesdonk/rpg-tracker/issues/310), milestone Capture at the table.
 
 This page answers #310 together with three others, and repeats none of them:
 
@@ -186,4 +186,4 @@ Until the last one is built, a second group on a notebook can read and change th
 
 ## 11. Older words
 
-The roadmap, `login.md`, #311 and the acceptance of Capture at the table were written before these terms. The ontology's "Words no longer used" table reads them. Rewording them is proposed to the owner apart from this page.
+The roadmap, `login.md`, #311 and the acceptance of Capture at the table were written before these terms. The ontology's "Words no longer used" table reads them. They were reworded on 20 December 2026 (#318, #319).

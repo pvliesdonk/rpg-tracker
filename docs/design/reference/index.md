@@ -36,7 +36,7 @@ frontmatter of every page and of this bundle.
 - [Commit order and sequence numbers in SQLite, with PostgreSQL for contrast](database-commit-order.md):
   SQLite's single writer and snapshot reads, AUTOINCREMENT across rollbacks
   and restores, `data_version`, Python's `sqlite3` transactions, and
-  PostgreSQL sequences and NOTIFY. Read it before numbering the change log or
+  PostgreSQL sequences and NOTIFY. Read it before numbering the history's changes or
   choosing the database.
 - [Recording changes and sending them live, in published patterns and sync engines](change-history-and-live-update-patterns.md):
   event sourcing, the transactional outbox, audit logging, Replicache, Rails
