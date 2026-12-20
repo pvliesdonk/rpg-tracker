@@ -48,7 +48,7 @@ note (the login refuses in a layer of its own, not per route), sessions.
   the client address on a connection.
 - Does not cover: `requires` in depth, `SessionMiddleware`, OAuth.
 - Also covers: whether Starlette or FastAPI ships a defence against forged requests.
-- Depended on by: `src/rpg_tracker/api/login.py`, `src/rpg_tracker/api/forgery.py`, `docs/design/login.md`.
+- Depended on by: `src/whatshisname/api/login.py`, `src/whatshisname/api/forgery.py`, `docs/design/login.md`.
 
 ## Claims
 

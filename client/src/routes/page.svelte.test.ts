@@ -20,7 +20,7 @@ function renderWith(version: Promise<Answer<VersionInfo>>, me: Promise<Answer<Us
 
 const answered = Promise.resolve<Answer<VersionInfo>>({
 	ok: true,
-	value: { name: 'rpg-tracker', version: '1.2.3' }
+	value: { name: 'Whatshisname', version: '1.2.3' }
 });
 
 describe('the page', { tags: ['medium'] }, () => {
@@ -35,7 +35,7 @@ describe('the page', { tags: ['medium'] }, () => {
 		renderWith(answered);
 
 		const heading = screen.getByRole('heading', { level: 1 });
-		expect(heading.textContent).toBe('Party notebook');
+		expect(heading.textContent).toBe('Whatshisname');
 		expect(heading.textContent).toBe(m.app_title());
 	});
 
@@ -55,7 +55,7 @@ describe('the page', { tags: ['medium'] }, () => {
 	it("shows the server's name and version once it answers", async () => {
 		renderWith(answered);
 
-		expect((await screen.findByText('Server: rpg-tracker 1.2.3')).getAttribute('role')).toBe(
+		expect((await screen.findByText('Server: Whatshisname 1.2.3')).getAttribute('role')).toBe(
 			'status'
 		);
 	});

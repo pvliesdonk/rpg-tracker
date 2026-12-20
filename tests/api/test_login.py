@@ -13,10 +13,10 @@ import httpx2
 import pytest
 from starlette.authentication import SimpleUser, UnauthenticatedUser
 
-from rpg_tracker.api.app import create_app
-from rpg_tracker.api.forgery import REQUEST_HEADER
-from rpg_tracker.api.login import OPEN_PATHS, RequireLogin
 from tests.support.login import AS_DEVELOPER, NOTEBOOK_URL, WITHOUT_A_LOGIN_SESSION
+from whatshisname.api.app import create_app
+from whatshisname.api.forgery import REQUEST_HEADER
+from whatshisname.api.login import OPEN_PATHS, RequireLogin
 
 if TYPE_CHECKING:
     from starlette.authentication import BaseUser
@@ -166,7 +166,7 @@ async def test_with_a_dev_login_every_request_is_the_fixed_name() -> None:
 async def test_logging_out_is_not_possible_with_a_dev_login() -> None:
     transport = httpx2.ASGITransport(app=create_app(AS_DEVELOPER))
     async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as http:
-        response = await http.post("/api/logout", headers={REQUEST_HEADER: "rpg-tracker"})
+        response = await http.post("/api/logout", headers={REQUEST_HEADER: "whatshisname"})
 
     assert response.status_code == 404
     assert response.json() == {"detail": "This login has no logout"}

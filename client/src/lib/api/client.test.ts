@@ -18,7 +18,7 @@ function answering(response: () => Response) {
 
 describe('readVersion', { tags: ['small'] }, () => {
 	it('asks the version route at the base address', async () => {
-		const server = answering(() => Response.json({ name: 'rpg-tracker', version: '1.2.3' }));
+		const server = answering(() => Response.json({ name: 'Whatshisname', version: '1.2.3' }));
 
 		await readVersion(createApi({ baseUrl: BASE, fetch: server.fetch }));
 
@@ -28,11 +28,11 @@ describe('readVersion', { tags: ['small'] }, () => {
 	});
 
 	it("gives the server's answer", async () => {
-		const server = answering(() => Response.json({ name: 'rpg-tracker', version: '1.2.3' }));
+		const server = answering(() => Response.json({ name: 'Whatshisname', version: '1.2.3' }));
 
 		const answer = await readVersion(createApi({ baseUrl: BASE, fetch: server.fetch }));
 
-		expect(answer).toEqual({ ok: true, value: { name: 'rpg-tracker', version: '1.2.3' } });
+		expect(answer).toEqual({ ok: true, value: { name: 'Whatshisname', version: '1.2.3' } });
 	});
 
 	it('names the status when the server answers with an error', async () => {
@@ -138,7 +138,7 @@ describe('createApi', { tags: ['small'] }, () => {
 		await readCurrentUser(createApi({ baseUrl: BASE, fetch: server.fetch }));
 
 		expect(server.requests.map((request) => request.headers.get('X-Requested-With'))).toEqual([
-			'rpg-tracker'
+			'whatshisname'
 		]);
 	});
 });
@@ -156,7 +156,7 @@ describe('logOut', { tags: ['small'] }, () => {
 				request.url,
 				request.headers.get('X-Requested-With')
 			])
-		).toEqual([['POST', 'http://api.test/api/logout', 'rpg-tracker']]);
+		).toEqual([['POST', 'http://api.test/api/logout', 'whatshisname']]);
 	});
 
 	it('names the status when this login has no logout', async () => {

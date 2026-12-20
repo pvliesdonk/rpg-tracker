@@ -4,9 +4,9 @@
 
 from typing import Final
 
-from rpg_tracker.api.login import DevLogin
-from rpg_tracker.api.oidc import OidcLogin
 from tests.fakes.oidc_provider import CLIENT_ID, CLIENT_SECRET, ISSUER
+from whatshisname.api.login import DevLogin
+from whatshisname.api.oidc import OidcLogin
 
 AS_DEVELOPER: Final = DevLogin(name="alice")
 """Every request is from alice, as in a developer's run."""

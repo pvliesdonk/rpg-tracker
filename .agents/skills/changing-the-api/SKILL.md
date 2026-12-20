@@ -1,6 +1,6 @@
 ---
 name: changing-the-api
-description: Use when adding, changing or removing a route, a request or response shape, an operation id, or a docstring of a route or model in the server's API (src/rpg_tracker/api/), or when the CI job "Contract (API client)" or `make contract` fails.
+description: Use when adding, changing or removing a route, a request or response shape, an operation id, or a docstring of a route or model in the server's API (src/whatshisname/api/), or when the CI job "Contract (API client)" or `make contract` fails.
 ---
 
 <!--
@@ -14,7 +14,7 @@ The client reaches the server only through types generated from the server's API
 
 ## Steps
 
-1. Change the server in `src/rpg_tracker/api/`, test first. Every route lives under `/api/`.
+1. Change the server in `src/whatshisname/api/`, test first. Every route lives under `/api/`.
 2. Name the route function for what the client will call it: its name is the operation id (`read_version`). Pass neither `operation_id=` nor `name=` to the route decorator; either overrides that name. Two routes with one name only make FastAPI warn, and `make api-client` still succeeds; the tests fail on it because `pyproject.toml` turns warnings into errors.
 3. Run `make api-client`. Never edit `schema.ts` by hand.
 4. Read the diff of `schema.ts`: it is the API change as the client sees it. A removed or renamed field there breaks every client that still reads it. Look for these, which change it without looking like an API change:

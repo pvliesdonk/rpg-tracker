@@ -4,7 +4,7 @@
 
 Report it privately through GitHub: open **Security → Report a
 vulnerability** on this repository, or go straight to
-<https://github.com/pvliesdonk/rpg-tracker/security/advisories/new>.
+<https://github.com/pvliesdonk/whatshisname/security/advisories/new>.
 That opens a draft security advisory only you and the maintainers can read.
 
 Before reporting, read `docs/design/threat-model.md`. It states what the

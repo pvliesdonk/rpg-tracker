@@ -39,7 +39,7 @@ def test_an_allow_line_with_a_wildcard_is_refused() -> None:
 @pytest.mark.parametrize(
     "changed",
     [
-        ["src/rpg_tracker/api/app.py"],
+        ["src/whatshisname/api/app.py"],
         ["client/src/routes/+page.svelte"],
         ["uv.lock"],
         ["Dockerfile"],
@@ -67,7 +67,7 @@ def test_a_change_outside_the_image_does_not_affect_it(changed: list[str]) -> No
     [
         (["compose.yaml"], True),
         (["client/.node-version"], True),
-        (["src/rpg_tracker/api/app.py"], False),
+        (["src/whatshisname/api/app.py"], False),
     ],
     ids=["compose", "node-version", "source"],
 )

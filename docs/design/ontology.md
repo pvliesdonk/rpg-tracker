@@ -2,7 +2,7 @@
 
 The words of the notebook's domain: what each concept is, what it belongs to and holds, and what makes two of them the same one. Use each word with the meaning given here, and no other word for its concept, in domain code, API shapes, interface text and documents (`AGENTS.md`, Design).
 
-This page governs words from the day the owner decides a term, so it runs ahead of the rest of `docs/design/`: none of these concepts is built yet, and [`architecture.md`](architecture.md) says what is. The owner decided the terms on 19 December 2026, in the conversation that researched the domain model ([#310](https://github.com/pvliesdonk/rpg-tracker/issues/310)); the wording of each definition, and each list of words to avoid, is the agent's, written from the owner's answers there. What the data model records for each concept is that research's to say, not this page's. Two rules changed on 20 December 2026, with the answer to how capturing at the table works ([#311](https://github.com/pvliesdonk/rpg-tracker/issues/311), [flow page](../superpowers/specs/2026-12-20-capture-flow.md), section 8): a write needs a member, and the notebook itself may make a change.
+This page governs words from the day the owner decides a term, so it runs ahead of the rest of `docs/design/`: none of these concepts is built yet, and [`architecture.md`](architecture.md) says what is. The owner decided the terms on 19 December 2026, in the conversation that researched the domain model ([#310](https://github.com/pvliesdonk/whatshisname/issues/310)); the wording of each definition, and each list of words to avoid, is the agent's, written from the owner's answers there. What the data model records for each concept is that research's to say, not this page's. Two rules changed on 20 December 2026, with the answer to how capturing at the table works ([#311](https://github.com/pvliesdonk/whatshisname/issues/311), [flow page](../superpowers/specs/2026-12-20-capture-flow.md), section 8): a write needs a member, and the notebook itself may make a change.
 
 ## Reading this page
 
@@ -201,7 +201,7 @@ Texts written before a term was decided use older words, and are read with this 
 
 These are not settled, so no term here answers them. The owner left the first for later when answering research issue #310; the second was found while answering #311. What happens when two users change one entry, title or summary at the same moment was open here too, and the [flow page](../superpowers/specs/2026-12-20-capture-flow.md) answers it (section 2).
 
-- whether a user sees only the campaigns they have a member in. Until that is built, every user reads every campaign, of every group in the notebook, and writes in the ones they have a member in. Who links a user to a member, and who may make a campaign, are open with it; research issue [#328](https://github.com/pvliesdonk/rpg-tracker/issues/328) holds them;
+- whether a user sees only the campaigns they have a member in. Until that is built, every user reads every campaign, of every group in the notebook, and writes in the ones they have a member in. Who links a user to a member, and who may make a campaign, are open with it; research issue [#328](https://github.com/pvliesdonk/whatshisname/issues/328) holds them;
 - how a session that was started by mistake is taken back. No state here fits it: only an entity is deleted, and only a campaign, list, member or mark is archived.
 
 ## Choosing or changing a term

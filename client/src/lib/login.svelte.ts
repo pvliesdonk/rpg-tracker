@@ -42,7 +42,7 @@ export function onShownAgain(document: Document, check: () => void): () => void 
 }
 
 /** Where the tab keeps the page's place while it is away logging in again. */
-const PLACE_KEY = 'rpg-tracker.place-before-login';
+const PLACE_KEY = 'whatshisname.place-before-login';
 
 /**
  * Keep the page's place in the tab before it leaves to log in again: its

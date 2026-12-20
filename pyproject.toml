@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 
 [project]
-name = "rpg-tracker"
+name = "whatshisname"
 version = "0.0.0"
 description = "A self-hosted, shared notebook for a tabletop roleplaying group"
 readme = "README.md"
@@ -20,8 +20,8 @@ dependencies = [
 ]
 
 [project.scripts]
-# The one supported way to start the server (src/rpg_tracker/api/serve.py).
-rpg-tracker = "rpg_tracker.api.serve:main"
+# The one supported way to start the server (src/whatshisname/api/serve.py).
+whatshisname = "whatshisname.api.serve:main"
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14.0"]
@@ -73,7 +73,7 @@ max-statements = 50
 # FastAPI and Pydantic read annotations while the program runs, so a type
 # named only in an annotation must still be imported for real. Following
 # these rules there passes lint and types and breaks the application.
-"src/rpg_tracker/api/**/*.py" = ["TC001", "TC002", "TC003"]
+"src/whatshisname/api/**/*.py" = ["TC001", "TC002", "TC003"]
 
 [tool.mypy]
 strict = true
@@ -127,7 +127,7 @@ require_size = true
 branch = true
 # Named as packages, not directories: the report then gives every file its
 # path from the repository root, so two files called __init__.py stay apart.
-source_pkgs = ["rpg_tracker", "scripts"]
+source_pkgs = ["whatshisname", "scripts"]
 # Relative paths keep coverage.xml usable by tools that run elsewhere.
 relative_files = true
 

@@ -14,10 +14,10 @@ from starlette.applications import Starlette
 from starlette.responses import PlainTextResponse
 from starlette.routing import Route
 
-from rpg_tracker.api.app import create_app
-from rpg_tracker.api.forgery import REQUEST_HEADER, RefuseForgedRequests
-from rpg_tracker.api.login import DevLogin
 from tests.support.login import NOTEBOOK_URL, WITHOUT_A_LOGIN_SESSION
+from whatshisname.api.app import create_app
+from whatshisname.api.forgery import REQUEST_HEADER, RefuseForgedRequests
+from whatshisname.api.login import DevLogin
 
 if TYPE_CHECKING:
     from starlette.requests import Request
@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 
 pytestmark = [pytest.mark.small, pytest.mark.anyio]
 
-FROM_PAGE = {REQUEST_HEADER: "rpg-tracker"}
+FROM_PAGE = {REQUEST_HEADER: "whatshisname"}
 
 
 async def _answer(request: Request) -> PlainTextResponse:

@@ -12,8 +12,8 @@ Usage: ``python -m scripts.export_openapi > openapi.json``; `make api-client` ru
 import json
 import sys
 
-from rpg_tracker.api.app import create_app
-from rpg_tracker.api.login import DevLogin
+from whatshisname.api.app import create_app
+from whatshisname.api.login import DevLogin
 
 # The description does not depend on the login's settings; the application
 # needs some to be built.

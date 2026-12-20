@@ -37,7 +37,7 @@ install-browser: ## Install the Chromium the browser tests run in (CI installs i
 .PHONY: serve-api serve-client
 DEV_USER ?= dev
 serve-api: ## Run the server on port 8000, where the client's dev server sends /api, with every request from DEV_USER (default dev)
-	env -u RPG_TRACKER_CLIENT_DIR -u RPG_TRACKER_OIDC_ISSUER RPG_TRACKER_DEV_USER="$(DEV_USER)" uv run rpg-tracker --port 8000
+	env -u WHATSHISNAME_CLIENT_DIR -u WHATSHISNAME_OIDC_ISSUER WHATSHISNAME_DEV_USER="$(DEV_USER)" uv run whatshisname --port 8000
 serve-client: ## Run the client's dev server, which sends /api to API_PROXY_TARGET (default http://127.0.0.1:8000)
 	cd client && npm run dev
 
@@ -65,7 +65,7 @@ types-client: ## Check the client's types
 .PHONY: boundary boundary-server boundary-client
 boundary: boundary-server boundary-client ## Run both boundary checks (lint-client checks the client's imports)
 boundary-server: ## Check that the server's domain imports only the standard library and itself
-	uv run python -m scripts.check_boundary src/rpg_tracker/domain
+	uv run python -m scripts.check_boundary src/whatshisname/domain
 boundary-client: ## Check that the client's domain uses no browser or Node API (lint-client checks its imports)
 	cd client && npm run boundary
 
@@ -223,8 +223,8 @@ import os
 
 import httpx2
 
-from rpg_tracker.api.app import create_app
-from rpg_tracker.api.login import DevLogin
+from whatshisname.api.app import create_app
+from whatshisname.api.login import DevLogin
 
 
 async def page():
@@ -234,7 +234,7 @@ async def page():
 
 
 answer = asyncio.run(page())
-with open(os.path.join(os.environ['RPG_TRACKER_CLIENT_DIR'], 'index.html'), 'rb') as built:
+with open(os.path.join(os.environ['WHATSHISNAME_CLIENT_DIR'], 'index.html'), 'rb') as built:
     assert (answer.status_code, answer.content) == (200, built.read()), (
         f'/ behind the login answered {answer.status_code}, not the build\'s index.html'
     )
@@ -242,18 +242,18 @@ endef
 export IMAGE_CHECK
 
 image: ## Build the image that serves the API and the client's build (needs Docker; not published)
-	docker build -t rpg-tracker:local .
-# The image image-check runs: empty builds rpg-tracker:local first; a tag
+	docker build -t whatshisname:local .
+# The image image-check runs: empty builds whatshisname:local first; a tag
 # (CI passes the one it built) is checked as it is, never built or pulled.
 IMAGE ?=
 # The notebook's own login, with a stand-in login service under a reserved
 # name (RFC 2606): starting does not reach it. Every compose command in the
 # recipe reads the variables.
-image-check: export RPG_TRACKER_OIDC_ISSUER := https://login.example.invalid
-image-check: export RPG_TRACKER_OIDC_CLIENT_ID := image-check
-image-check: export RPG_TRACKER_OIDC_CLIENT_SECRET := image-check-not-a-secret
-image-check: export RPG_TRACKER_PUBLIC_URL := https://notebook.example.invalid
-image-check: export RPG_TRACKER_IMAGE = $(or $(IMAGE),rpg-tracker:local)
+image-check: export WHATSHISNAME_OIDC_ISSUER := https://login.example.invalid
+image-check: export WHATSHISNAME_OIDC_CLIENT_ID := image-check
+image-check: export WHATSHISNAME_OIDC_CLIENT_SECRET := image-check-not-a-secret
+image-check: export WHATSHISNAME_PUBLIC_URL := https://notebook.example.invalid
+image-check: export WHATSHISNAME_IMAGE = $(or $(IMAGE),whatshisname:local)
 image-check: ## Start the compose example on IMAGE (default: build it), check that it serves the API, sends a page opening to log in, serves its build behind the login and refuses a fixed name, and stop it (needs Docker)
 	@# compose waits for the image's health check. The example publishes no
 	@# port, so the page is asked for from inside the container, as a
@@ -266,7 +266,7 @@ image-check: ## Start the compose example on IMAGE (default: build it), check th
 	@status=0; \
 	docker compose exec -T notebook python -c "$$IMAGE_CHECK" || status=1; \
 	docker compose down; \
-	if docker run --rm --network none -e RPG_TRACKER_DEV_USER=image-check "$$RPG_TRACKER_IMAGE" 2>&1 \
+	if docker run --rm --network none -e WHATSHISNAME_DEV_USER=image-check "$$WHATSHISNAME_IMAGE" 2>&1 \
 		| grep -q 'loopback'; then :; else echo 'the image did not refuse a fixed name' >&2; status=1; fi; \
 	exit $$status
 

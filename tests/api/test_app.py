@@ -5,8 +5,8 @@
 import pytest
 from starlette.routing import Route
 
-from rpg_tracker.api.app import create_app
 from tests.support.login import AS_DEVELOPER
+from whatshisname.api.app import create_app
 
 
 @pytest.mark.small

@@ -42,11 +42,11 @@ COPY --from=client /src/client/build /app/client
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    RPG_TRACKER_CLIENT_DIR=/app/client
+    WHATSHISNAME_CLIENT_DIR=/app/client
 USER notebook
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4)"]
 # Exactly one server process: live updates will be held in its memory
 # (docs/decisions/0003-single-server-process.md). Never add --workers.
-CMD ["rpg-tracker", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["whatshisname", "--host", "0.0.0.0", "--port", "8000"]

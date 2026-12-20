@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""Tests of the ``rpg-tracker`` command as a running process.
+"""Tests of the ``whatshisname`` command as a running process.
 
 The in-process tests never pass through uvicorn, so only a real server can
 show what uvicorn itself adds to an answer. That proxy headers are off is
@@ -59,7 +59,7 @@ def _wait_for_start(server: subprocess.Popen[str]) -> None:
             break
         if STARTED in line:
             return
-    pytest.fail(f"rpg-tracker did not start within {START_TIMEOUT} s")
+    pytest.fail(f"whatshisname did not start within {START_TIMEOUT} s")
 
 
 def _read_lines(stream: IO[str], lines: queue.Queue[str]) -> None:
@@ -71,12 +71,12 @@ def _read_lines(stream: IO[str], lines: queue.Queue[str]) -> None:
 
 @pytest.fixture
 def server_url() -> Iterator[str]:
-    """A running ``rpg-tracker`` on loopback, with a developer's fixed name."""
+    """A running ``whatshisname`` on loopback, with a developer's fixed name."""
     port = _free_port()
-    command = Path(sys.executable).parent / "rpg-tracker"
-    # Only what the command needs: an inherited RPG_TRACKER_OIDC_ISSUER,
+    command = Path(sys.executable).parent / "whatshisname"
+    # Only what the command needs: an inherited WHATSHISNAME_OIDC_ISSUER,
     # FORWARDED_ALLOW_IPS or UVICORN_* would change what the test checks.
-    environment = {"PATH": os.environ["PATH"], "RPG_TRACKER_DEV_USER": "process-test"}
+    environment = {"PATH": os.environ["PATH"], "WHATSHISNAME_DEV_USER": "process-test"}
     with subprocess.Popen(  # noqa: S603 -- the project's own command, with fixed arguments
         [str(command), "--port", str(port)],
         env=environment,

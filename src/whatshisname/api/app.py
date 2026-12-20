@@ -11,14 +11,14 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.routing import APIRoute
 from starlette.status import HTTP_204_NO_CONTENT, HTTP_404_NOT_FOUND
 
-from rpg_tracker import __version__
-from rpg_tracker.api.client_files import CLIENT_DIR_VARIABLE, FALLBACK_PAGE, ClientCacheControl
-from rpg_tracker.api.forgery import RefuseForgedRequests
-from rpg_tracker.api.login import API_DESCRIPTION_PATH, API_DOCS_PATH, DevLogin, add_dev_login
-from rpg_tracker.api.oidc import OidcLogin, add_oidc_login
-from rpg_tracker.api.schemas import Health, User, VersionInfo
+from whatshisname import __version__
+from whatshisname.api.client_files import CLIENT_DIR_VARIABLE, FALLBACK_PAGE, ClientCacheControl
+from whatshisname.api.forgery import RefuseForgedRequests
+from whatshisname.api.login import API_DESCRIPTION_PATH, API_DOCS_PATH, DevLogin, add_dev_login
+from whatshisname.api.oidc import OidcLogin, add_oidc_login
+from whatshisname.api.schemas import Health, User, VersionInfo
 
-_NAME = "rpg-tracker"
+_NAME = "Whatshisname"
 
 NO_LOGOUT: Final = "This login has no logout"
 
@@ -45,7 +45,7 @@ def create_app(login: AnyLogin) -> FastAPI:
 
     The API description and its interactive page are served under /api as
     well, so the client owns every path outside it. When the environment
-    variable ``RPG_TRACKER_CLIENT_DIR`` names the client's build, FastAPI's
+    variable ``WHATSHISNAME_CLIENT_DIR`` names the client's build, FastAPI's
     ``app.frontend()`` answers every request no route matched from it, and
     ``ClientCacheControl`` says how long a browser may keep each answer.
     In front of everything, the notebook's own ``OidcLogin`` refuses every

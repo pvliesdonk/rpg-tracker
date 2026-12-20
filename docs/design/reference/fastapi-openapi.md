@@ -63,7 +63,7 @@ How FastAPI turns this project's routes and Pydantic models into the OpenAPI doc
 
 - Covers: operation ids, response schemas, `components/schemas` and their names, `separate_input_output_schemas`, the 422 response, the `openapi` version, `app.openapi()` caching, determinism, upgrade drift.
 - Does not cover: security, callbacks, webhooks, forms and files, streaming, `responses=` beyond the 422 rule, openapi-typescript.
-- Depended on by: `src/rpg_tracker/api/app.py` (`_operation_id`, `create_app`), `src/rpg_tracker/api/schemas.py`, `scripts/export_openapi.py`, `Makefile` (`api-client`, `contract`), `.agents/skills/changing-the-api/SKILL.md`.
+- Depended on by: `src/whatshisname/api/app.py` (`_operation_id`, `create_app`), `src/whatshisname/api/schemas.py`, `scripts/export_openapi.py`, `Makefile` (`api-client`, `contract`), `.agents/skills/changing-the-api/SKILL.md`.
 
 ## Claims
 
@@ -120,7 +120,7 @@ How FastAPI turns this project's routes and Pydantic models into the OpenAPI doc
 
 ## Where this project departs from the subject
 
-- Operation ids are `route.name` (`_operation_id` in `src/rpg_tracker/api/app.py`), not FastAPI's default, so the client's names read `read_version`; uniqueness is kept by tests, not by construction.
+- Operation ids are `route.name` (`_operation_id` in `src/whatshisname/api/app.py`), not FastAPI's default, so the client's names read `read_version`; uniqueness is kept by tests, not by construction.
 - A duplicate id fails the tests only because `pyproject.toml` sets pytest's `filterwarnings = ["error"]` and a test builds the document (`tests/scripts/test_export_openapi.py`); `make contract` alone does not catch it.
 
 ## Not covered

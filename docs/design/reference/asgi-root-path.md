@@ -73,7 +73,7 @@ mounted sub-applications beyond a note, Gunicorn and other servers.
   setting; how Starlette routing, `StaticFiles` and FastAPI's `frontend()`
   match a path; FastAPI's docs page and OpenAPI `servers` under a root
   path; how pure ASGI middleware reads the path; the test transport.
-- Depended on by: `src/rpg_tracker/api/serve.py`, `login.py`,
+- Depended on by: `src/whatshisname/api/serve.py`, `login.py`,
   `client_files.py`; `docs/design/architecture.md` § Server and § Image.
 
 ## Claims
@@ -89,8 +89,8 @@ mounted sub-applications beyond a note, Gunicorn and other servers.
 
 - `--root-path` (`root_path` in `uvicorn.run` and `Config`) sets "the ASGI
   `root_path` for applications submounted below a given URL path"; default
-  empty. [source: uv-settings] The `rpg-tracker` command passes it from
-  `RPG_TRACKER_ROOT_PATH`. [pins: tests/api/test_serve.py::test_the_command_passes_the_root_path_to_uvicorn]
+  empty. [source: uv-settings] The `whatshisname` command passes it from
+  `WHATSHISNAME_ROOT_PATH`. [pins: tests/api/test_serve.py::test_the_command_passes_the_root_path_to_uvicorn]
 - Since 0.26.0 uvicorn puts the root path in front of the request target in
   both `path` and `raw_path`, to follow the specification; before, `path`
   was left without it. [source: uv-notes] [source: uv-pr-2213] uvicorn 0.57.0 does it unconditionally

@@ -1081,69 +1081,6 @@ wheels = [
 ]
 
 [[package]]
-name = "rpg-tracker"
-version = "0.0.0"
-source = { editable = "." }
-dependencies = [
-    { name = "authlib" },
-    { name = "fastapi" },
-    { name = "httpx2" },
-    { name = "itsdangerous" },
-    { name = "pydantic" },
-    { name = "uvicorn" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "anyio" },
-    { name = "diff-cover" },
-    { name = "lefthook" },
-    { name = "library-skills" },
-    { name = "markdown-it-py" },
-    { name = "mypy" },
-    { name = "pytest" },
-    { name = "pytest-cov" },
-    { name = "pytest-randomly" },
-    { name = "pytest-timeout" },
-    { name = "pyyaml" },
-    { name = "reuse" },
-    { name = "ruff" },
-    { name = "starlette" },
-    { name = "types-authlib" },
-    { name = "types-pyyaml" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "authlib", specifier = ">=1.9.12" },
-    { name = "fastapi", specifier = ">=0.168.0" },
-    { name = "httpx2", specifier = ">=2.18.1" },
-    { name = "itsdangerous", specifier = ">=2.2.0" },
-    { name = "pydantic", specifier = ">=2.14.4" },
-    { name = "uvicorn", specifier = ">=0.56.0" },
-]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "anyio", specifier = ">=4.16.0" },
-    { name = "diff-cover", specifier = ">=12.0.0" },
-    { name = "lefthook", specifier = ">=2.3.2" },
-    { name = "library-skills", specifier = ">=0.0.22" },
-    { name = "markdown-it-py", specifier = ">=3,<5" },
-    { name = "mypy", specifier = ">=2.4.1" },
-    { name = "pytest", specifier = ">=9.2.0" },
-    { name = "pytest-cov", specifier = ">=7.1.0" },
-    { name = "pytest-randomly", specifier = ">=5.1.0" },
-    { name = "pytest-timeout", specifier = ">=2.4.0" },
-    { name = "pyyaml", specifier = ">=6.0.4" },
-    { name = "reuse", specifier = ">=6.3.0" },
-    { name = "ruff", specifier = ">=0.17.7" },
-    { name = "starlette", specifier = ">=1.10.0" },
-    { name = "types-authlib", specifier = ">=1.9.12.20261218" },
-    { name = "types-pyyaml", specifier = ">=6.0.12.20261206" },
-]
-
-[[package]]
 name = "ruff"
 version = "0.17.7"
 source = { registry = "https://pypi.org/simple" }
@@ -1276,4 +1213,67 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/5d/3c/8c3871968aa2fd6ecbc8c446ac285bff7f370ffa2c7d0d83c92ef822e6d7/uvicorn-0.57.0.tar.gz", hash = "sha256:f5e31b22f98a13f276241bfc971f639e6fc97b7e34019d9056f99e9eeac3f276", size = 118937, upload-time = "2026-12-14T12:57:29.15Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/52/10/be7ba43079ce8f0d73c4b33a084dcec26e8d99b1ca898158ccbf033e70fd/uvicorn-0.57.0-py3-none-any.whl", hash = "sha256:b43db6f4fd31710c256e4f026f06c04a3a299e41941894a5ceba3b96c137e374", size = 89545, upload-time = "2026-12-14T12:57:27.763Z" },
+]
+
+[[package]]
+name = "whatshisname"
+version = "0.0.0"
+source = { editable = "." }
+dependencies = [
+    { name = "authlib" },
+    { name = "fastapi" },
+    { name = "httpx2" },
+    { name = "itsdangerous" },
+    { name = "pydantic" },
+    { name = "uvicorn" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "anyio" },
+    { name = "diff-cover" },
+    { name = "lefthook" },
+    { name = "library-skills" },
+    { name = "markdown-it-py" },
+    { name = "mypy" },
+    { name = "pytest" },
+    { name = "pytest-cov" },
+    { name = "pytest-randomly" },
+    { name = "pytest-timeout" },
+    { name = "pyyaml" },
+    { name = "reuse" },
+    { name = "ruff" },
+    { name = "starlette" },
+    { name = "types-authlib" },
+    { name = "types-pyyaml" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "authlib", specifier = ">=1.9.12" },
+    { name = "fastapi", specifier = ">=0.168.0" },
+    { name = "httpx2", specifier = ">=2.18.1" },
+    { name = "itsdangerous", specifier = ">=2.2.0" },
+    { name = "pydantic", specifier = ">=2.14.4" },
+    { name = "uvicorn", specifier = ">=0.56.0" },
+]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "anyio", specifier = ">=4.16.0" },
+    { name = "diff-cover", specifier = ">=12.0.0" },
+    { name = "lefthook", specifier = ">=2.3.2" },
+    { name = "library-skills", specifier = ">=0.0.22" },
+    { name = "markdown-it-py", specifier = ">=3,<5" },
+    { name = "mypy", specifier = ">=2.4.1" },
+    { name = "pytest", specifier = ">=9.2.0" },
+    { name = "pytest-cov", specifier = ">=7.1.0" },
+    { name = "pytest-randomly", specifier = ">=5.1.0" },
+    { name = "pytest-timeout", specifier = ">=2.4.0" },
+    { name = "pyyaml", specifier = ">=6.0.4" },
+    { name = "reuse", specifier = ">=6.3.0" },
+    { name = "ruff", specifier = ">=0.17.7" },
+    { name = "starlette", specifier = ">=1.10.0" },
+    { name = "types-authlib", specifier = ">=1.9.12.20261218" },
+    { name = "types-pyyaml", specifier = ">=6.0.12.20261206" },
 ]

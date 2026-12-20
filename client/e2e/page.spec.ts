@@ -106,7 +106,7 @@ test(
 		// What the "Log in again" link keeps before the page leaves; the only
 		// route there is, with a query to tell the place from the front page.
 		await page.evaluate(() => {
-			sessionStorage.setItem('rpg-tracker.place-before-login', '#/?kept=1');
+			sessionStorage.setItem('whatshisname.place-before-login', '#/?kept=1');
 		});
 
 		await page.reload();
@@ -115,7 +115,7 @@ test(
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText(m.app_title());
 		// Forgotten once used; SvelteKit keeps entries of its own beside it.
 		expect(
-			await page.evaluate(() => sessionStorage.getItem('rpg-tracker.place-before-login'))
+			await page.evaluate(() => sessionStorage.getItem('whatshisname.place-before-login'))
 		).toBeNull();
 	}
 );

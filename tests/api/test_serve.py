@@ -1,13 +1,13 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""Tests of the ``rpg-tracker`` command that starts the server."""
+"""Tests of the ``whatshisname`` command that starts the server."""
 
 from typing import TYPE_CHECKING
 
 import httpx2
 import pytest
 
-from rpg_tracker.api.serve import ROOT_PATH_VARIABLE, main
+from whatshisname.api.serve import ROOT_PATH_VARIABLE, main
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -22,7 +22,7 @@ def test_the_command_starts_uvicorn_with_proxy_headers_and_server_header_off(
     # address and scheme the application sees
     # (docs/design/reference/uvicorn-proxy-headers.md).
     # Without the Server header, an answer names no server software.
-    monkeypatch.setenv("RPG_TRACKER_DEV_USER", "dev")
+    monkeypatch.setenv("WHATSHISNAME_DEV_USER", "dev")
     monkeypatch.delenv(ROOT_PATH_VARIABLE, raising=False)
     calls: list[dict[str, object]] = []
     main(["--port", "8790"], run=lambda _app, **kwargs: calls.append(kwargs))
@@ -40,7 +40,7 @@ def test_the_command_starts_uvicorn_with_proxy_headers_and_server_header_off(
 def test_the_command_passes_the_root_path_to_uvicorn(monkeypatch: pytest.MonkeyPatch) -> None:
     # uvicorn puts it in front of every path, and FastAPI builds the docs
     # page and the OpenAPI servers from it (docs/design/reference/asgi-root-path.md).
-    monkeypatch.setenv("RPG_TRACKER_DEV_USER", "dev")
+    monkeypatch.setenv("WHATSHISNAME_DEV_USER", "dev")
     monkeypatch.setenv(ROOT_PATH_VARIABLE, "/tracker")
     calls: list[dict[str, object]] = []
     main([], run=lambda _app, **kwargs: calls.append(kwargs))
@@ -53,7 +53,7 @@ def test_the_command_does_not_start_with_a_root_path_uvicorn_would_mangle(
 ) -> None:
     # Without a leading slash the paths uvicorn builds lose theirs; with a
     # trailing one they gain "//". uvicorn checks neither.
-    monkeypatch.setenv("RPG_TRACKER_DEV_USER", "dev")
+    monkeypatch.setenv("WHATSHISNAME_DEV_USER", "dev")
     monkeypatch.setenv(ROOT_PATH_VARIABLE, value)
     calls: list[object] = []
     with pytest.raises(SystemExit, match=ROOT_PATH_VARIABLE):
@@ -62,8 +62,8 @@ def test_the_command_does_not_start_with_a_root_path_uvicorn_would_mangle(
 
 
 def test_the_command_does_not_start_without_a_login(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("RPG_TRACKER_OIDC_ISSUER", raising=False)
-    monkeypatch.delenv("RPG_TRACKER_DEV_USER", raising=False)
+    monkeypatch.delenv("WHATSHISNAME_OIDC_ISSUER", raising=False)
+    monkeypatch.delenv("WHATSHISNAME_DEV_USER", raising=False)
     calls: list[object] = []
     with pytest.raises(SystemExit, match="no login is set"):
         main([], run=lambda app, **_kwargs: calls.append(app))
@@ -74,9 +74,9 @@ def test_the_command_does_not_start_without_a_login(monkeypatch: pytest.MonkeyPa
 async def test_the_command_starts_with_a_dev_name(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.delenv("RPG_TRACKER_CLIENT_DIR", raising=False)
+    monkeypatch.delenv("WHATSHISNAME_CLIENT_DIR", raising=False)
     monkeypatch.delenv(ROOT_PATH_VARIABLE, raising=False)
-    monkeypatch.setenv("RPG_TRACKER_DEV_USER", "dev")
+    monkeypatch.setenv("WHATSHISNAME_DEV_USER", "dev")
     apps: list[FastAPI] = []
     main([], run=lambda app, **_kwargs: apps.append(app))
     assert len(apps) == 1
@@ -89,9 +89,9 @@ async def test_the_command_starts_with_a_dev_name(
 def test_the_command_starts_with_a_dev_name_on_a_loopback_host(
     monkeypatch: pytest.MonkeyPatch, host: str
 ) -> None:
-    monkeypatch.delenv("RPG_TRACKER_CLIENT_DIR", raising=False)
+    monkeypatch.delenv("WHATSHISNAME_CLIENT_DIR", raising=False)
     monkeypatch.delenv(ROOT_PATH_VARIABLE, raising=False)
-    monkeypatch.setenv("RPG_TRACKER_DEV_USER", "dev")
+    monkeypatch.setenv("WHATSHISNAME_DEV_USER", "dev")
     hosts: list[object] = []
     main(["--host", host], run=lambda _app, **kwargs: hosts.append(kwargs["host"]))
     assert hosts == [host]
@@ -102,10 +102,10 @@ def test_the_command_does_not_start_with_a_dev_name_beyond_loopback(
     monkeypatch: pytest.MonkeyPatch, host: str
 ) -> None:
     # Anyone who can reach the server would be the developer's name (T13).
-    monkeypatch.delenv("RPG_TRACKER_CLIENT_DIR", raising=False)
-    monkeypatch.setenv("RPG_TRACKER_DEV_USER", "dev")
+    monkeypatch.delenv("WHATSHISNAME_CLIENT_DIR", raising=False)
+    monkeypatch.setenv("WHATSHISNAME_DEV_USER", "dev")
     calls: list[object] = []
-    with pytest.raises(SystemExit, match=r"RPG_TRACKER_DEV_USER.*loopback"):
+    with pytest.raises(SystemExit, match=r"WHATSHISNAME_DEV_USER.*loopback"):
         main(["--host", host], run=lambda app, **_kwargs: calls.append(app))
     assert calls == []
 
@@ -114,13 +114,13 @@ def test_the_command_does_not_start_with_a_dev_name_beyond_loopback(
 async def test_the_command_starts_the_notebooks_own_login_when_its_issuer_is_set(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.delenv("RPG_TRACKER_DEV_USER", raising=False)
-    monkeypatch.delenv("RPG_TRACKER_CLIENT_DIR", raising=False)
+    monkeypatch.delenv("WHATSHISNAME_DEV_USER", raising=False)
+    monkeypatch.delenv("WHATSHISNAME_CLIENT_DIR", raising=False)
     monkeypatch.delenv(ROOT_PATH_VARIABLE, raising=False)
-    monkeypatch.setenv("RPG_TRACKER_OIDC_ISSUER", "https://login.example.org")
-    monkeypatch.setenv("RPG_TRACKER_OIDC_CLIENT_ID", "rpg-tracker")
-    monkeypatch.setenv("RPG_TRACKER_OIDC_CLIENT_SECRET", "s3cret")
-    monkeypatch.setenv("RPG_TRACKER_PUBLIC_URL", "https://dnd.example.org")
+    monkeypatch.setenv("WHATSHISNAME_OIDC_ISSUER", "https://login.example.org")
+    monkeypatch.setenv("WHATSHISNAME_OIDC_CLIENT_ID", "whatshisname")
+    monkeypatch.setenv("WHATSHISNAME_OIDC_CLIENT_SECRET", "s3cret")
+    monkeypatch.setenv("WHATSHISNAME_PUBLIC_URL", "https://dnd.example.org")
     apps: list[FastAPI] = []
     main([], run=lambda app, **_kwargs: apps.append(app))
     transport = httpx2.ASGITransport(app=apps[0])
@@ -132,9 +132,9 @@ async def test_the_command_starts_the_notebooks_own_login_when_its_issuer_is_set
 
 
 def test_the_command_does_not_start_with_two_logins(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("RPG_TRACKER_DEV_USER", "dev")
-    monkeypatch.setenv("RPG_TRACKER_OIDC_ISSUER", "https://login.example.org")
+    monkeypatch.setenv("WHATSHISNAME_DEV_USER", "dev")
+    monkeypatch.setenv("WHATSHISNAME_OIDC_ISSUER", "https://login.example.org")
     calls: list[object] = []
-    with pytest.raises(SystemExit, match="RPG_TRACKER_OIDC_ISSUER"):
+    with pytest.raises(SystemExit, match="WHATSHISNAME_OIDC_ISSUER"):
         main([], run=lambda app, **_kwargs: calls.append(app))
     assert calls == []

@@ -18,7 +18,7 @@ from starlette.status import HTTP_200_OK, HTTP_304_NOT_MODIFIED
 if TYPE_CHECKING:
     from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-CLIENT_DIR_VARIABLE: Final = "RPG_TRACKER_CLIENT_DIR"
+CLIENT_DIR_VARIABLE: Final = "WHATSHISNAME_CLIENT_DIR"
 """Names the client's build to serve; unset, the server answers only /api."""
 
 FALLBACK_PAGE: Final = "index.html"

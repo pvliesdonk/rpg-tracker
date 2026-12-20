@@ -21,7 +21,7 @@ describe('the page’s load function', { tags: ['small'] }, () => {
 			urls.push(request.url);
 			const body = request.url.endsWith('/api/me')
 				? { name: 'Zoë' }
-				: { name: 'rpg-tracker', version: '1.2.3' };
+				: { name: 'Whatshisname', version: '1.2.3' };
 			return Promise.resolve(Response.json(body));
 		};
 
@@ -30,7 +30,7 @@ describe('the page’s load function', { tags: ['small'] }, () => {
 
 		expect(await data.version).toEqual({
 			ok: true,
-			value: { name: 'rpg-tracker', version: '1.2.3' }
+			value: { name: 'Whatshisname', version: '1.2.3' }
 		});
 		expect(await data.me).toEqual({ ok: true, value: { name: 'Zoë' } });
 		expect(urls.toSorted()).toEqual(['http://api.test/api/me', 'http://api.test/api/version']);

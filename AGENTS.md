@@ -1,4 +1,4 @@
-# rpg-tracker
+# Whatshisname
 
 A self-hosted, shared notebook for a tabletop roleplaying group
 
