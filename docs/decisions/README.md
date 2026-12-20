@@ -17,3 +17,4 @@ Each record has the same sections: status, context, the options that were consid
 | [0005](0005-own-login.md) | The notebook logs its users in itself, with OpenID Connect, and keeps its own login session | Accepted |
 | [0006](0006-one-change-log.md) | Every write is recorded once, in a history the live-update stream tails | Accepted |
 | [0007](0007-sqlite.md) | The notebook keeps its data in SQLite, in one file | Accepted |
+| [0008](0008-material-look.md) | The client's look is Material 3, built on m3-svelte, in the phone's own typeface | Accepted |

@@ -2,6 +2,21 @@
 
 ## 2026-12-20
 
+- For research issue #309, after the owner asked that the notebook feel at
+  home on a mix of iPhones and Android phones and on tablets: added
+  [looking at home on iPhone, Android and tablets](cross-platform-look.md),
+  from Apple's Human Interface Guidelines (read through each page's JSON),
+  Material 3 (read in a browser), Material 2's cross-platform page,
+  Flutter's platform adaptations, the CSS Fonts 4 draft, MDN and its
+  compatibility data, Chromium's and WebKit's source, Apple's font licence
+  and review guidelines, WebKit's blog, and the m3-svelte, Konsta UI and
+  Framework7 packages as published. A second reading by another agent
+  re-found each claim; ten were corrected or narrowed (among them the HIG's
+  tab limit and text sizes, Material's "consider" for 48 dp, that
+  m3-svelte's `VariableTabs` also stops at five tabs, and that its
+  `StandardSideSheet` is not exported), and three are now `[unverified]`.
+  Nothing was rendered, and nothing on an iPhone's engine.
+
 - For research issue #309 (what is the notebook's visual direction?): added
   [Claude Design after the standalone site closed](claude-design.md), from
   the changelog entry of 14 December 2026, two Help Center pages, the
