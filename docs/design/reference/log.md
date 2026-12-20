@@ -25,6 +25,11 @@
   in a cited source are now `[unverified]`. The Material 3 guidelines
   themselves were not read and are owed before a token takes its value from
   them.
+- For the same issue, a trial of m3-svelte 7.3.0 in a throwaway project
+  added ten observations to that page: its sizes, its focus outline, its
+  motion under reduced motion, its two colour schemes and what it fetches.
+  It settled the page's open question on reduced motion (the library does
+  not honour it in CSS; one rule in the application's stylesheet does).
 
 ## 2026-12-19
 

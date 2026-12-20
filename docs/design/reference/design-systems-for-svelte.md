@@ -119,6 +119,16 @@ Counts of files and of occurrences below come from the package published to
 npm at the version named, unpacked and searched without installing it; they
 are marked `[observed: package]`.
 
+Measurements marked `[observed: trial]` come from a throwaway project outside
+the repository: m3-svelte 7.3.0 with Svelte 5 and Vite 8, set up as its
+getting-started says, with a theme generated from one seed colour by the
+script in its theming notes. The page held a top bar, six chips, four list
+rows, a text field, a multi-line text field, two buttons and a floating
+button. It was built and opened in headless Chromium (Playwright 1.66) at
+412 px wide, in the light and the dark colour scheme, with and without
+reduced motion, and checked with axe-core 4.14.1 under the tags the
+repository's browser test uses.
+
 ## Claims
 
 ### Material 3
@@ -151,11 +161,34 @@ are marked `[observed: package]`.
 - m3-svelte's default button is size `"s"`, 2.5rem (40 px) high.
   [observed: package, `buttons/Button.svelte`] Its text field is 3.5rem high
   with a 1rem font. [observed: package]
-- In m3-svelte, `prefers-reduced-motion` occurs in one JavaScript file and in
-  no stylesheet. [observed: package] Whether setting its duration properties
-  to zero under that media query stops all its motion is not known.
-  [unverified] Rendering a dialog and a ripple with the setting on would
-  settle it.
+- The application's definition of `--m3-density` moves every size written
+  through it at once: with `result: calc(var(--size) + 0.25rem)` a button
+  measured 44 px and a text field 60 px, against 40 px and 56 px with
+  `result: var(--size)`. A two-line list row measured 76 px and the floating
+  button 56 px. [observed: trial]
+- A chip's height is written as `2rem` and not through `--m3-density`; it
+  measured 32 px under both definitions, with no larger area to touch
+  around it. A rule in the application's stylesheet on the chips' `button`
+  elements (`min-height: 2.75rem`) made them 44 px. [observed: package]
+  [observed: trial]
+- Text typed in m3-svelte's fields measured 16 px. [observed: trial]
+- With a keyboard, the focused chip showed a 3 px outline and matched
+  `:focus-visible`. [observed: trial]
+- In m3-svelte, `prefers-reduced-motion` occurs in one JavaScript file, where
+  it stops the ripple, and in no stylesheet. [observed: package] With
+  reduced motion on, 27 elements of the trial page still had a transition
+  of more than zero seconds, as many as with it off; a rule in the
+  application's stylesheet under `prefers-reduced-motion: reduce` setting
+  `transition: none !important` and `animation: none !important` on every
+  element brought that to none. [observed: trial]
+- The trial page followed the colour scheme with no script of its own, had
+  no axe violation in either scheme with the generated theme, and asked no
+  host but its own for anything, fonts included. [observed: trial] The
+  trial used the roles of one generated scheme and no extra colours, so it
+  says nothing of eight list colours.
+- The Vite plugin reads every stylesheet under the project for a definition
+  of a function: a second file defining `--m3-density` replaced the
+  application's own in the build. [observed: trial]
 - m3-svelte's getting-started installs its font from
   `@fontsource-variable/google-sans-flex`, a package. [source: m3s-docs] Its
   components and the stylesheets under `etc/` name no other host; one of
@@ -297,8 +330,13 @@ Nowhere yet: the project has chosen none of these.
 
 ## Not covered
 
-- How any candidate looks or measures in a browser, and its contrast in
-  either theme. Rendering the chosen one settles it.
+- How any candidate but m3-svelte looks or measures in a browser, and its
+  contrast in either theme. Rendering it settles that.
+- m3-svelte's dialog, bottom sheet, menu and snackbar: the trial rendered
+  none of them, so their sizes, focus handling and motion are not known.
+- Whether m3-svelte's type sizes can be changed from the application's
+  stylesheet: its type scale is mixins, and no way to redefine one is
+  documented.
 - Behaviour under a strict content security policy. The notebook sets none
   today.
 - The Material 3 guidelines themselves (m3.material.io): its type scale,
