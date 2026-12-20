@@ -7,7 +7,7 @@ discovery, the key set, the token endpoint (checking the client's secret,
 the code, the redirect URI and the PKCE verifier) and userinfo. A test plays
 the browser: it reads the authorization redirect the notebook sends and
 calls ``authorize`` with its query to get a code, as the provider's login
-page would after the person logged in.
+page would after the user logged in.
 
 There is no real provider to run a contract suite against in a small test;
 what keeps the fake honest is Authlib's own client, which checks every
@@ -55,10 +55,10 @@ class FakeOidcProvider:
     """
 
     def __init__(self, subject: str = "a1b2-c3d4", name: str | None = "Alice") -> None:
-        """Start with one person, logged in at the provider.
+        """Start with one user, logged in at the provider.
 
         Args:
-            subject: The person's subject.
+            subject: The user's subject.
             name: Their ``name`` claim; ``None`` leaves it out.
         """
         self.userinfo: dict[str, Any] = {"sub": subject, "preferred_username": "alice"}
@@ -75,7 +75,7 @@ class FakeOidcProvider:
         self.transport = httpx2.MockTransport(self._handle)
 
     def authorize(self, query: dict[str, str]) -> str:
-        """Do what the login page does once the person logged in: issue a code.
+        """Do what the login page does once the user logged in: issue a code.
 
         Args:
             query: The authorization request's query parameters.

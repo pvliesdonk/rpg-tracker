@@ -12,7 +12,7 @@ def fold(text: str) -> str:
     so "Éowyn", "eowyn" and "EOWYN" all match one another.
 
     Args:
-        text: The text as a person wrote it.
+        text: The text as a user wrote it.
 
     Returns:
         The text case-folded, with compatibility characters expanded and

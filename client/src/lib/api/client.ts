@@ -12,7 +12,7 @@ import createClient from 'openapi-fetch';
 import type { components, paths } from '#lib/api/generated/schema.ts';
 
 export type VersionInfo = components['schemas']['VersionInfo'];
-export type Person = components['schemas']['Person'];
+export type User = components['schemas']['User'];
 
 /**
  * Why there is no usable answer: the login has ended (the server answered
@@ -94,12 +94,12 @@ export function readVersion(api: Api): Promise<Answer<VersionInfo>> {
 }
 
 /** Ask the server who is logged in; a 401 means the login has ended. */
-export function readCurrentPerson(api: Api): Promise<Answer<Person>> {
+export function readCurrentUser(api: Api): Promise<Answer<User>> {
 	return answerOf(api.GET('/api/me'));
 }
 
 /**
- * Ask the server to end this person's session; the login service's own
+ * Ask the server to end this user's login session; the login service's own
  * session stays. A 404 means this login has no logout (a developer's fixed
  * name). The answer has no body, so success is `null`.
  */

@@ -57,7 +57,7 @@ describe('the layout', { tags: ['medium'] }, () => {
 		expect(again.hasAttribute('data-sveltekit-reload')).toBe(true);
 	});
 
-	it('says the person has logged out, and offers to log in again, after logging out', () => {
+	it('says someone has logged out, and offers to log in again, after logging out', () => {
 		render(Layout, { data: {}, params: {}, children });
 
 		login.ended = true;
@@ -100,7 +100,7 @@ describe('the layout', { tags: ['medium'] }, () => {
 		expect(asked).toEqual([]);
 	});
 
-	it('keeps the page’s place when the person goes to log in again', () => {
+	it('keeps the page’s place when someone goes to log in again', () => {
 		location.hash = '#/campaigns/3';
 		render(Layout, { data: {}, params: {}, children });
 		login.ended = true;

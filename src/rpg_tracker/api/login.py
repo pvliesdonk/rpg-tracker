@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Who is asking: the refusal every login shares, and a developer's fixed name.
 
-The notebook's own login names a person from their session
+The notebook's own login names a user from their login session
 (``rpg_tracker.api.oidc``); this module holds what it shares with a
 developer's run: ``RequireLogin``, the open paths, and ``DevLogin``. How the
 parts behave, and why: ``docs/design/login.md``. What the outside pieces do:
@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     from starlette.types import ASGIApp, Receive, Scope, Send
 
 DEV_USER_VARIABLE: Final = "RPG_TRACKER_DEV_USER"
-"""Names the one person every request is from, for a developer's run without a login service."""
+"""Names the one user every request is from, for a developer's run without a login service."""
 
 API_DESCRIPTION_PATH: Final = "/api/openapi.json"
 """Where FastAPI serves the API's description, which the client is generated from."""
@@ -55,10 +55,10 @@ class LoginSettingsError(ValueError):
 
 @dataclass(frozen=True)
 class DevLogin:
-    """A developer's run without a login service: every request is from one person.
+    """A developer's run without a login service: every request is from one user.
 
     Attributes:
-        name: The person every request is from.
+        name: The user every request is from.
     """
 
     name: str
@@ -158,13 +158,13 @@ def _refusal(path: str) -> Response:
 
 
 class FixedNameBackend(AuthenticationBackend):
-    """Names every request as one person: a developer's ``DevLogin``."""
+    """Names every request as one user: a developer's ``DevLogin``."""
 
     def __init__(self, login: DevLogin) -> None:
         """Keep the name.
 
         Args:
-            login: The person every request is from.
+            login: The user every request is from.
         """
         self.login = login
 
@@ -172,13 +172,13 @@ class FixedNameBackend(AuthenticationBackend):
         self,
         conn: HTTPConnection,  # noqa: ARG002 -- the backend interface passes it; the name ignores it
     ) -> tuple[AuthCredentials, SimpleUser]:
-        """Name the person asking: always the same one.
+        """Name the user asking: always the same one.
 
         Args:
             conn: The request or WebSocket being answered; unused.
 
         Returns:
-            The fixed person.
+            The fixed user.
         """
         return AuthCredentials(["authenticated"]), SimpleUser(self.login.name)
 
@@ -191,7 +191,7 @@ def add_dev_login(app: FastAPI, login: DevLogin) -> None:
 
     Args:
         app: The application.
-        login: The person every request is from.
+        login: The user every request is from.
     """
     app.add_middleware(RequireLogin, open_paths=OPEN_PATHS)
     app.add_middleware(AuthenticationMiddleware, backend=FixedNameBackend(login))

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
-import { createApi, logOut, readCurrentPerson, readVersion } from './client.ts';
+import { createApi, logOut, readCurrentUser, readVersion } from './client.ts';
 
 const BASE = 'http://api.test';
 
@@ -77,12 +77,12 @@ describe('readVersion', { tags: ['small'] }, () => {
 	});
 });
 
-describe('readCurrentPerson', { tags: ['small'] }, () => {
+describe('readCurrentUser', { tags: ['small'] }, () => {
 	// Its failures are told apart as readVersion's are: both go through one helper.
 	it('asks who is logged in at the base address and gives the name', async () => {
 		const server = answering(() => Response.json({ name: 'Zoë' }));
 
-		const answer = await readCurrentPerson(createApi({ baseUrl: BASE, fetch: server.fetch }));
+		const answer = await readCurrentUser(createApi({ baseUrl: BASE, fetch: server.fetch }));
 
 		expect(server.requests.map((request) => [request.method, request.url])).toEqual([
 			['GET', 'http://api.test/api/me']
@@ -93,7 +93,7 @@ describe('readCurrentPerson', { tags: ['small'] }, () => {
 	it('says the login has ended when the server answers 401', async () => {
 		const server = answering(() => Response.json({ detail: 'Not logged in' }, { status: 401 }));
 
-		const answer = await readCurrentPerson(createApi({ baseUrl: BASE, fetch: server.fetch }));
+		const answer = await readCurrentUser(createApi({ baseUrl: BASE, fetch: server.fetch }));
 
 		expect(answer).toEqual({ ok: false, reason: 'login-ended' });
 	});
@@ -111,7 +111,7 @@ describe('createApi with onLoginEnded', { tags: ['small'] }, () => {
 		const api = createApi({ baseUrl: BASE, fetch: server.fetch, onLoginEnded });
 
 		await readVersion(api);
-		await readCurrentPerson(api);
+		await readCurrentUser(api);
 
 		expect(calls.count).toBe(2);
 	});
@@ -135,7 +135,7 @@ describe('createApi', { tags: ['small'] }, () => {
 	it("marks every call as the notebook's own, which the server asks of a call that changes something", async () => {
 		const server = answering(() => Response.json({ name: 'Zoë' }));
 
-		await readCurrentPerson(createApi({ baseUrl: BASE, fetch: server.fetch }));
+		await readCurrentUser(createApi({ baseUrl: BASE, fetch: server.fetch }));
 
 		expect(server.requests.map((request) => request.headers.get('X-Requested-With'))).toEqual([
 			'rpg-tracker'
@@ -144,7 +144,7 @@ describe('createApi', { tags: ['small'] }, () => {
 });
 
 describe('logOut', { tags: ['small'] }, () => {
-	it('asks the server to end the session, as the page', async () => {
+	it('asks the server to end the login session, as the page', async () => {
 		const server = answering(() => new Response(null, { status: 204 }));
 
 		const answer = await logOut(createApi({ baseUrl: BASE, fetch: server.fetch }));

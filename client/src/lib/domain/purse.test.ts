@@ -9,11 +9,11 @@ describe('purseTotals', { tags: ['small'] }, () => {
 		expect(purseTotals([])).toEqual({});
 	});
 
-	it('adds the amounts of one denomination over all changes', () => {
+	it('adds the amounts of one coin kind over all changes', () => {
 		expect(purseTotals([{ gp: 12 }, { gp: 30 }])).toEqual({ gp: 42 });
 	});
 
-	it('keeps each denomination apart', () => {
+	it('keeps each coin kind apart', () => {
 		expect(purseTotals([{ gp: 12, sp: 5 }, { cp: 40 }])).toEqual({ gp: 12, sp: 5, cp: 40 });
 	});
 
@@ -21,12 +21,12 @@ describe('purseTotals', { tags: ['small'] }, () => {
 		expect(purseTotals([{ gp: 12 }, { gp: -5 }])).toEqual({ gp: 7 });
 	});
 
-	it('keeps a denomination whose total is zero', () => {
+	it('keeps a coin kind whose total is zero', () => {
 		expect(purseTotals([{ gp: 5 }, { gp: -5 }])).toEqual({ gp: 0 });
 	});
 
 	it.each([1.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 53])(
-		'refuses the amount %s, naming the denomination',
+		'refuses the amount %s, naming the coin kind',
 		(amount) => {
 			expect(() => purseTotals([{ gp: 1 }, { gp: amount }])).toThrow(
 				new RangeError(`the amount of gp must be a whole number, not ${String(amount)}`)
@@ -43,7 +43,7 @@ describe('purseTotals', { tags: ['small'] }, () => {
 		);
 	});
 
-	it('treats a denomination named like a prototype member as any other', () => {
+	it('treats a coin kind named like a prototype member as any other', () => {
 		const change = JSON.parse('{"__proto__": 1, "constructor": 2}') as Record<string, number>;
 
 		const totals = purseTotals([change]);

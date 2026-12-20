@@ -18,7 +18,7 @@ browser ── page and scripts ──> client build (vite dev server, or the se
 browser ── JSON under /api ───> server (uvicorn, FastAPI)
 ```
 
-The slice holds no data and has no database. Every request but a bare health answer, the API's description and its page needs a login ([Login](login.md), What is refused): a session of the notebook's own OpenID Connect login, kept in memory, or, in a developer's run on loopback, a fixed name ([Login](login.md)). Nothing a user writes is stored anywhere.
+The slice holds no data and has no database. Every request but a bare health answer, the API's description and its page needs a login ([Login](login.md), What is refused): a login session of the notebook's own OpenID Connect login, kept in memory, or, in a developer's run on loopback, a fixed name ([Login](login.md)). Nothing a user writes is stored anywhere.
 
 ## Server
 
@@ -26,7 +26,7 @@ The slice holds no data and has no database. Every request but a bare health ans
 
 | Package | Holds | May import |
 |---|---|---|
-| `rpg_tracker.api` | The HTTP layer: the application factory (`app.py`), the shapes of what the API sends and receives (`schemas.py`, Pydantic models), the cache headers of the client's build (`client_files.py`), the login (`login.py`, and the notebook's own OpenID Connect login in `oidc.py` with its sessions in `sessions.py`, and the defence against forged requests in `forgery.py`), and the command that starts the server (`serve.py`) | FastAPI, Pydantic, the domain package |
+| `rpg_tracker.api` | The HTTP layer: the application factory (`app.py`), the shapes of what the API sends and receives (`schemas.py`, Pydantic models), the cache headers of the client's build (`client_files.py`), the login (`login.py`, and the notebook's own OpenID Connect login in `oidc.py` with its login sessions in `login_sessions.py`, and the defence against forged requests in `forgery.py`), and the command that starts the server (`serve.py`) | FastAPI, Pydantic, the domain package |
 | `rpg_tracker.domain` | Domain rules. Today one: `text.fold`, the form of a name used to match and sort it (case-folded, accents removed, compatibility characters expanded) | The standard library and other domain modules |
 
 The import rule for `domain` is written in the package's docstring and checked by `make boundary-server` (`scripts/check_boundary.py`).
@@ -36,7 +36,7 @@ The import rule for `domain` is written in the package's docstring and checked b
 | Path | Answers |
 |---|---|
 | `GET /api/health` | `{"status": "up"}` and nothing else; the image's health check asks it, and it is the one path answered without a login |
-| `GET /api/me` | `{"name": "<name>"}`: the person asking, as the login named them ([Login](login.md)) |
+| `GET /api/me` | `{"name": "<name>"}`: the user asking, as the login named them ([Login](login.md)) |
 | `GET /api/version` | `{"name": "rpg-tracker", "version": "<package version>"}`, the version read from the installed package's metadata |
 | `GET /api/openapi.json` | The OpenAPI description FastAPI generates from the routes and schemas |
 | `GET /api/docs` | FastAPI's interactive page for the description, which loads its scripts and styles from outside hosts ([#42](https://github.com/pvliesdonk/rpg-tracker/issues/42)) and asks for the description under the root path (below) |
@@ -57,7 +57,7 @@ A browser navigation to an unknown `/api` path gets the page too; only an addres
 
 A missing build directory, or one without `index.html`, stops the server from starting (`check_dir=True`). Unset, the server answers only `/api`, as the tests and `make serve-api` run it. The sources for each rule, and why the fallback is named `index.html` against SvelteKit's advice, are in the reference [A SvelteKit single-page build served by a Python server](reference/sveltekit-spa-served-by-python.md).
 
-In front of every path, client files included, the login refuses a request without a live session, sending a browser's page opening to log in: [Login](login.md).
+In front of every path, client files included, the login refuses a request without a live login session, sending a browser's page opening to log in: [Login](login.md).
 
 Behind a proxy that strips a path prefix, `RPG_TRACKER_ROOT_PATH` names that prefix (`/tracker`), and the `rpg-tracker` command passes it to uvicorn as the ASGI root path, as FastAPI documents; the command does not start when it lacks its leading slash or ends with one. uvicorn then puts the prefix in front of every path, also of a request sent straight to the server, such as the image's health check; FastAPI's interactive page asks for `/tracker/api/openapi.json`, and the description lists `/tracker` as its server. The routing, `app.frontend()`, the login and `ClientCacheControl` all match on the path with the prefix taken off, by Starlette's `get_route_path`, so `/api/health` stays open and a refusal under `/api` stays JSON. Unset, nothing changes. The sources: [Serving an ASGI application under a path prefix a proxy strips](reference/asgi-root-path.md).
 
@@ -75,10 +75,10 @@ What it holds:
 | Place | Holds |
 |---|---|
 | `src/routes/` | One layout and one page. The layout sets the document title, says when the login has ended with a link to log in again, and asks who is logged in whenever the page is shown again (login, Telling the client). The page's load function asks the server for its version and for who is logged in (`/api/me`) and passes both answers on unawaited, so the page shows at once; the page shows the version, or why there is none; "Logged in as" the name, or that the server did not say on a failure other than an ended login, in a polite live region apart from the version's status; and the totals of a fixed example purse |
-| `src/lib/login.svelte.ts` | Whether the page's login has ended, and whether the person ended it by logging out, set by the API client's 401s and by the page's logout and read by the layout; the listener that asks again when the page is shown again; and the `#/...` place the page keeps in the tab's session storage while it logs in again |
+| `src/lib/login.svelte.ts` | Whether the page's login has ended, and whether the user ended it by logging out, set by the API client's 401s and by the page's logout and read by the layout; the listener that asks again when the page is shown again; and the `#/...` place the page keeps in the tab's `sessionStorage` while it logs in again |
 | `src/lib/api/` | The API client (`client.ts`): the only way the client's code reaches the server, built with `openapi-fetch` on the generated types in `generated/schema.ts`. A call answers either the value or why there is none: an ended login (401), another error status, a request that never arrived, or an answer that is not JSON; a caller may pass `onLoginEnded`, called on every 401. It stays free of Svelte and browser-only APIs |
 | `src/lib/config.ts` | Settings read at build time. Today one: the API's base address, `VITE_API_BASE_URL`, or `.` when unset, so the client asks `./api/...` beside the page and under the same prefix |
-| `src/lib/domain/` | Domain rules free of Svelte, SvelteKit and browser-only APIs. Today one: `purse.ts`, `purseTotals`, which adds up a list of signed coin changes per denomination and refuses amounts and totals that are not exact whole numbers |
+| `src/lib/domain/` | Domain rules free of Svelte, SvelteKit and browser-only APIs. Today one: `purse.ts`, `purseTotals`, which adds up a list of signed coin changes per coin kind and refuses amounts and totals that are not exact whole numbers |
 | `messages/en.json` | Every text a user reads, compiled by Paraglide into `src/lib/paraglide/` (generated, not committed); components call `m.some_message()`. Only English ships, and the locale is never read from the address or a cookie |
 
 Modules under `src/lib/` are imported as `#lib/...` (a Node subpath import in `package.json`), with the file extension. The import rule for `src/lib/domain/` is checked by `make lint-client` (the domain block of `client/eslint.config.js`) and `make boundary-client` (`client/tsconfig.domain.json`).

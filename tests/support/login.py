@@ -12,12 +12,12 @@ AS_DEVELOPER: Final = DevLogin(name="alice")
 """Every request is from alice, as in a developer's run."""
 
 NOTEBOOK_URL: Final = "https://notebook.example.org"
-"""Where the notebook of ``WITHOUT_A_SESSION`` is reached."""
+"""Where the notebook of ``WITHOUT_A_LOGIN_SESSION`` is reached."""
 
-WITHOUT_A_SESSION: Final = OidcLogin(
+WITHOUT_A_LOGIN_SESSION: Final = OidcLogin(
     issuer=ISSUER, client_id=CLIENT_ID, client_secret=CLIENT_SECRET, public_url=NOTEBOOK_URL
 )
-"""The notebook's own login, for requests that carry no session.
+"""The notebook's own login, for requests that carry no login session.
 
 Nothing reaches the login service until someone logs in, so a test that
 logs nobody in needs no fake of it.

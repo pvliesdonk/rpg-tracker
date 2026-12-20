@@ -23,7 +23,7 @@ const domainImport = /^(?!(?:\.\/|#lib\/domain\/)(?!(?:.*\/)?\.\.(?:\/|$)))/;
 const fromCatalogue =
 	'Text for the user must come from the message catalogue: use {m.some_message()}.';
 
-// The attributes whose value a person reads or hears.
+// The attributes whose value someone reads or hears.
 const readAttribute =
 	'SvelteAttribute[key.name=/^(alt|title|placeholder|label|aria-(label|description|placeholder|roledescription|valuetext))$/]';
 
@@ -143,7 +143,7 @@ export default defineConfig(
 		}
 	},
 	{
-		// Text in a component's markup, and in the attributes a person reads or
+		// Text in a component's markup, and in the attributes someone reads or
 		// hears, must contain no letters of its own. What this does not see is
 		// in issue #49: a string from <script>, an attribute that is not
 		// listed, a prop of a child component.

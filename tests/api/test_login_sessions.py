@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""Tests of the notebook's own sessions: when they end, and who a cookie names."""
+"""Tests of the notebook's own login sessions: when they end, and who a cookie names."""
 
 import time
 from datetime import timedelta
@@ -14,13 +14,13 @@ from starlette.middleware.authentication import AuthenticationMiddleware
 from starlette.responses import PlainTextResponse, Response
 from starlette.routing import Route
 
-from rpg_tracker.api.sessions import (
-    SESSION_COOKIE,
+from rpg_tracker.api.login_sessions import (
+    LOGIN_SESSION_COOKIE,
     Identity,
-    SessionBackend,
-    SessionStore,
-    SessionTimeouts,
-    set_session_cookie,
+    LoginSessionBackend,
+    LoginSessionStore,
+    LoginSessionTimeouts,
+    set_login_session_cookie,
 )
 from tests.fakes.clock import FakeClock
 
@@ -33,15 +33,15 @@ pytestmark = pytest.mark.small
 
 ALICE = Identity(issuer="https://login.example.org", subject="a1b2", name="Alice")
 HOUR = 3600.0
-TIMEOUTS = SessionTimeouts(idle=timedelta(hours=10), absolute=timedelta(hours=24))
+TIMEOUTS = LoginSessionTimeouts(idle=timedelta(hours=10), absolute=timedelta(hours=24))
 
 
-def _store(clock: FakeClock) -> SessionStore:
+def _store(clock: FakeClock) -> LoginSessionStore:
     """A store with a ten-hour idle and a one-day absolute timeout, on ``clock``."""
-    return SessionStore(TIMEOUTS, clock=clock)
+    return LoginSessionStore(TIMEOUTS, clock=clock)
 
 
-def test_a_new_session_is_found_by_its_id() -> None:
+def test_a_new_login_session_is_found_by_its_id() -> None:
     store = _store(FakeClock())
 
     assert store.find(store.create(ALICE)) == ALICE
@@ -64,7 +64,7 @@ def test_an_unknown_id_names_nobody() -> None:
     assert store.find("not-a-session") is None
 
 
-def test_a_session_ends_after_its_idle_time_without_a_request() -> None:
+def test_a_login_session_ends_after_its_idle_time_without_a_request() -> None:
     clock = FakeClock()
     store = _store(clock)
     session_id = store.create(ALICE)
@@ -86,7 +86,7 @@ def test_each_request_starts_the_idle_time_again() -> None:
     assert store.find(session_id) == ALICE
 
 
-def test_a_session_in_use_still_ends_at_its_absolute_time() -> None:
+def test_a_login_session_in_use_still_ends_at_its_absolute_time() -> None:
     clock = FakeClock()
     store = _store(clock)
     session_id = store.create(ALICE)
@@ -98,7 +98,7 @@ def test_a_session_in_use_still_ends_at_its_absolute_time() -> None:
     assert store.find(session_id) is None
 
 
-def test_making_a_session_drops_the_ended_ones() -> None:
+def test_making_a_login_session_drops_the_ended_ones() -> None:
     clock = FakeClock()
     store = _store(clock)
     store.create(ALICE)
@@ -109,7 +109,7 @@ def test_making_a_session_drops_the_ended_ones() -> None:
     assert len(store) == 1
 
 
-def test_finding_an_ended_session_drops_it() -> None:
+def test_finding_an_ended_login_session_drops_it() -> None:
     clock = FakeClock()
     store = _store(clock)
     session_id = store.create(ALICE)
@@ -119,7 +119,7 @@ def test_finding_an_ended_session_drops_it() -> None:
     assert len(store) == 0
 
 
-def test_an_ended_session_is_no_longer_found() -> None:
+def test_an_ended_login_session_is_no_longer_found() -> None:
     store = _store(FakeClock())
     session_id = store.create(ALICE)
 
@@ -129,7 +129,7 @@ def test_an_ended_session_is_no_longer_found() -> None:
     assert len(store) == 0
 
 
-def test_ending_an_unknown_session_does_nothing() -> None:
+def test_ending_an_unknown_login_session_does_nothing() -> None:
     store = _store(FakeClock())
     store.create(ALICE)
 
@@ -139,7 +139,7 @@ def test_ending_an_unknown_session_does_nothing() -> None:
 
 
 def test_the_store_reads_the_monotonic_clock_by_default() -> None:
-    store = SessionStore(TIMEOUTS)
+    store = LoginSessionStore(TIMEOUTS)
 
     assert store.find(store.create(ALICE)) == ALICE
 
@@ -147,31 +147,31 @@ def test_the_store_reads_the_monotonic_clock_by_default() -> None:
 def test_the_cookie_is_secure_httponly_strict_for_the_whole_host_until_the_absolute_time() -> None:
     response = Response()
 
-    set_session_cookie(response, "the-id", TIMEOUTS)
+    set_login_session_cookie(response, "the-id", TIMEOUTS)
 
     attributes = {
         part.strip().split("=")[0].lower() for part in response.headers["set-cookie"].split(";")[1:]
     }
-    assert response.headers["set-cookie"].startswith(f"{SESSION_COOKIE}=the-id;")
+    assert response.headers["set-cookie"].startswith(f"{LOGIN_SESSION_COOKIE}=the-id;")
     assert attributes == {"max-age", "path", "secure", "httponly", "samesite"}
     assert "Max-Age=86400" in response.headers["set-cookie"]
     assert "Path=/;" in response.headers["set-cookie"]
     assert "SameSite=strict" in response.headers["set-cookie"]
 
 
-def _app(store: SessionStore) -> Starlette:
-    """An application that answers who the session backend names."""
+def _app(store: LoginSessionStore) -> Starlette:
+    """An application that answers who the login session backend names."""
 
     async def who(request: Request) -> PlainTextResponse:
         user = request.user
         name = user.display_name if user.is_authenticated else "anonymous"
         return PlainTextResponse(name)
 
-    middleware = [Middleware(AuthenticationMiddleware, backend=SessionBackend(store))]
+    middleware = [Middleware(AuthenticationMiddleware, backend=LoginSessionBackend(store))]
     return Starlette(routes=[Route("/", who)], middleware=middleware)
 
 
-async def _who(store: SessionStore, cookies: dict[str, str]) -> str:
+async def _who(store: LoginSessionStore, cookies: dict[str, str]) -> str:
     """Ask the application who is asking, with ``cookies``."""
     transport = httpx2.ASGITransport(app=_app(store))
     async with httpx2.AsyncClient(
@@ -181,19 +181,19 @@ async def _who(store: SessionStore, cookies: dict[str, str]) -> str:
 
 
 @pytest.mark.anyio
-async def test_the_backend_names_the_person_whose_session_the_cookie_holds() -> None:
+async def test_the_backend_names_the_user_whose_login_session_the_cookie_holds() -> None:
     store = _store(FakeClock())
 
-    assert await _who(store, {SESSION_COOKIE: store.create(ALICE)}) == "Alice"
+    assert await _who(store, {LOGIN_SESSION_COOKIE: store.create(ALICE)}) == "Alice"
 
 
 @pytest.mark.anyio
 @pytest.mark.parametrize(
     "cookies",
-    [{}, {SESSION_COOKIE: ""}, {SESSION_COOKIE: "not-a-session"}],
+    [{}, {LOGIN_SESSION_COOKIE: ""}, {LOGIN_SESSION_COOKIE: "not-a-session"}],
     ids=["no cookie", "empty cookie", "unknown id"],
 )
-async def test_the_backend_leaves_a_request_without_a_live_session_anonymous(
+async def test_the_backend_leaves_a_request_without_a_live_login_session_anonymous(
     cookies: dict[str, str],
 ) -> None:
     store = _store(FakeClock())
@@ -203,13 +203,13 @@ async def test_the_backend_leaves_a_request_without_a_live_session_anonymous(
 
 
 @pytest.mark.anyio
-async def test_the_backend_leaves_an_ended_session_anonymous() -> None:
+async def test_the_backend_leaves_an_ended_login_session_anonymous() -> None:
     clock = FakeClock()
     store = _store(clock)
     session_id = store.create(ALICE)
     clock.advance(24 * HOUR)
 
-    assert await _who(store, {SESSION_COOKIE: session_id}) == "anonymous"
+    assert await _who(store, {LOGIN_SESSION_COOKIE: session_id}) == "anonymous"
 
 
 @pytest.mark.parametrize("clock", [time.monotonic, FakeClock()], ids=["monotonic", "fake"])

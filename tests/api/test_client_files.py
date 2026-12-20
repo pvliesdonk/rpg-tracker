@@ -22,7 +22,7 @@ from rpg_tracker.api.client_files import (
     cache_control,
 )
 from rpg_tracker.api.forgery import REQUEST_HEADER
-from tests.support.login import AS_DEVELOPER, NOTEBOOK_URL, WITHOUT_A_SESSION
+from tests.support.login import AS_DEVELOPER, NOTEBOOK_URL, WITHOUT_A_LOGIN_SESSION
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -254,7 +254,7 @@ async def test_the_page_is_not_served_without_a_login(
     build: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv(CLIENT_DIR_VARIABLE, str(build))
-    transport = httpx2.ASGITransport(app=create_app(WITHOUT_A_SESSION))
+    transport = httpx2.ASGITransport(app=create_app(WITHOUT_A_LOGIN_SESSION))
     async with httpx2.AsyncClient(transport=transport, base_url=NOTEBOOK_URL) as http:
         response = await http.get("/", headers=NAVIGATION)
     assert response.status_code == 303

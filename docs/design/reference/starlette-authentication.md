@@ -61,7 +61,7 @@ note (the login refuses in a layer of its own, not per route), sessions.
   `scope["auth"]` becomes `AuthCredentials()` and `scope["user"]`
   `UnauthenticatedUser()`, and the request goes on to the application. The
   middleware refuses nothing by itself. [source: st-auth-mw]
-  [pins: tests/api/test_oidc_login.py::test_the_api_without_a_session_is_refused_never_redirected]
+  [pins: tests/api/test_oidc_login.py::test_the_api_without_a_login_session_is_refused_never_redirected]
 - A backend that raises `AuthenticationError` gets the `on_error` answer
   instead; the default is a plain-text 400 with the error's text, and a
   WebSocket is closed with code 1000. [source: st-auth-mw]

@@ -74,8 +74,8 @@ SPDX-License-Identifier: MIT
 		{/await}
 	</p>
 	<ul>
-		{#each Object.entries(totals) as [denomination, amount] (denomination)}
-			<li>{m.purse_total({ amount, denomination })}</li>
+		{#each Object.entries(totals) as [coinKind, amount] (coinKind)}
+			<li>{m.purse_total({ amount, coinKind })}</li>
 		{/each}
 	</ul>
 </main>

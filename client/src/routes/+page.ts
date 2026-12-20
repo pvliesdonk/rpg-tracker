@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-import { createApi, readCurrentPerson, readVersion } from '#lib/api/client.ts';
+import { createApi, readCurrentUser, readVersion } from '#lib/api/client.ts';
 import { apiBaseUrl } from '#lib/config.ts';
 import { endLogin } from '#lib/login.svelte.ts';
 import type { PageLoad } from './$types';
@@ -11,5 +11,5 @@ import type { PageLoad } from './$types';
 // shape of the data, which the page's props are typed from.
 export const load = (({ fetch }) => {
 	const api = createApi({ baseUrl: apiBaseUrl(), fetch, onLoginEnded: endLogin });
-	return { version: readVersion(api), me: readCurrentPerson(api) };
+	return { version: readVersion(api), me: readCurrentUser(api) };
 }) satisfies PageLoad;

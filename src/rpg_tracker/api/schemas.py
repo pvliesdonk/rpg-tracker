@@ -13,8 +13,8 @@ class Health(BaseModel):
     status: Literal["up"]
 
 
-class Person(BaseModel):
-    """The person asking, named as the login names them."""
+class User(BaseModel):
+    """The user asking, named as the login names them."""
 
     name: str
 

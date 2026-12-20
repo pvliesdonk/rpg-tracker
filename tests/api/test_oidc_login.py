@@ -17,8 +17,8 @@ import pytest
 
 from rpg_tracker.api.app import CLIENT_DIR_VARIABLE, create_app
 from rpg_tracker.api.forgery import REQUEST_HEADER
+from rpg_tracker.api.login_sessions import LOGIN_SESSION_COOKIE
 from rpg_tracker.api.oidc import CALLBACK_PATH, LOGIN_COOKIE, LOGIN_PATH, OidcLogin
-from rpg_tracker.api.sessions import SESSION_COOKIE
 from tests.fakes.clock import FakeClock
 from tests.fakes.oidc_provider import CLIENT_ID, CLIENT_SECRET, ISSUER, FakeOidcProvider
 
@@ -84,7 +84,7 @@ def provider() -> FakeOidcProvider:
 
 @pytest.fixture
 def clock() -> FakeClock:
-    """The clock the notebook's sessions and loop guard read."""
+    """The clock the notebook's login sessions and loop guard read."""
     return FakeClock()
 
 
@@ -99,7 +99,7 @@ async def browser(
         yield Browser(http, provider)
 
 
-async def test_a_person_who_logs_in_is_recognised_by_name(browser: Browser) -> None:
+async def test_a_user_who_logs_in_is_recognised_by_name(browser: Browser) -> None:
     await browser.log_in()
 
     answer = await browser.http.get("/api/me")
@@ -118,11 +118,13 @@ async def test_the_callback_moves_on_to_the_notebook_with_a_page_not_a_redirect(
     assert answer.headers["cache-control"] == "no-store"
 
 
-async def test_the_session_cookie_is_strict_and_for_the_whole_host(browser: Browser) -> None:
+async def test_the_login_session_cookie_is_strict_and_for_the_whole_host(browser: Browser) -> None:
     answer = await browser.log_in()
 
     cookie = next(
-        value for value in answer.headers.get_list("set-cookie") if value.startswith(SESSION_COOKIE)
+        value
+        for value in answer.headers.get_list("set-cookie")
+        if value.startswith(LOGIN_SESSION_COOKIE)
     )
     assert "SameSite=strict" in cookie
     assert "Path=/;" in cookie
@@ -155,14 +157,14 @@ async def test_the_login_asks_for_the_code_flow_with_pkce_and_a_nonce(browser: B
     assert query["state"]
 
 
-async def test_each_login_begins_a_new_session(browser: Browser, clock: FakeClock) -> None:
+async def test_each_login_begins_a_new_login_session(browser: Browser, clock: FakeClock) -> None:
     await browser.log_in()
-    first = browser.http.cookies[SESSION_COOKIE]
+    first = browser.http.cookies[LOGIN_SESSION_COOKIE]
     clock.advance(120)
 
     await browser.log_in()
 
-    assert browser.http.cookies[SESSION_COOKIE] != first
+    assert browser.http.cookies[LOGIN_SESSION_COOKIE] != first
 
 
 async def test_the_name_falls_back_to_the_username(
@@ -204,7 +206,7 @@ async def test_a_wrong_id_token_logs_nobody_in(
 
     assert answer.status_code == 400, reason
     assert "answer is invalid" in answer.text
-    assert SESSION_COOKIE not in browser.http.cookies
+    assert LOGIN_SESSION_COOKIE not in browser.http.cookies
 
 
 async def test_an_answer_without_an_id_token_logs_nobody_in(
@@ -314,7 +316,7 @@ async def test_a_new_login_a_minute_after_one_goes_ahead(
     assert (await browser.start()).status_code == 302
 
 
-async def test_a_navigation_without_a_session_is_sent_to_log_in(browser: Browser) -> None:
+async def test_a_navigation_without_a_login_session_is_sent_to_log_in(browser: Browser) -> None:
     answer = await browser.http.get("/", headers=NAVIGATION)
 
     assert answer.status_code == 303
@@ -322,14 +324,18 @@ async def test_a_navigation_without_a_session_is_sent_to_log_in(browser: Browser
     assert answer.headers["cache-control"] == "no-store"
 
 
-async def test_the_api_without_a_session_is_refused_never_redirected(browser: Browser) -> None:
+async def test_the_api_without_a_login_session_is_refused_never_redirected(
+    browser: Browser,
+) -> None:
     answer = await browser.http.get("/api/me", headers=NAVIGATION)
 
     assert answer.status_code == 401
     assert answer.json() == {"detail": "Not logged in"}
 
 
-async def test_a_session_past_its_idle_time_is_refused(browser: Browser, clock: FakeClock) -> None:
+async def test_a_login_session_past_its_idle_time_is_refused(
+    browser: Browser, clock: FakeClock
+) -> None:
     await browser.log_in()
     clock.advance(7 * 24 * 3600)
 
@@ -368,7 +374,7 @@ async def test_an_id_token_from_the_issuer_discovery_names_instead_of_the_config
     answer = await browser.log_in()
 
     assert answer.status_code == 400
-    assert SESSION_COOKIE not in browser.http.cookies
+    assert LOGIN_SESSION_COOKIE not in browser.http.cookies
 
 
 async def test_a_callback_used_twice_logs_in_only_once(browser: Browser) -> None:
@@ -376,7 +382,7 @@ async def test_a_callback_used_twice_logs_in_only_once(browser: Browser) -> None
     query = dict(parse_qsl(urlsplit(start.headers["location"]).query))
     back = {"code": browser.provider.authorize(query), "state": query["state"]}
     await browser.http.get(CALLBACK_PATH, params=back)
-    del browser.http.cookies[SESSION_COOKIE]
+    del browser.http.cookies[LOGIN_SESSION_COOKIE]
 
     again = await browser.http.get(CALLBACK_PATH, params=back)
 
@@ -396,7 +402,7 @@ async def test_a_callback_in_a_browser_that_started_no_login_is_refused(
     answer = await browser.http.get(CALLBACK_PATH, params=back)
 
     assert answer.status_code == 400
-    assert SESSION_COOKIE not in browser.http.cookies
+    assert LOGIN_SESSION_COOKIE not in browser.http.cookies
 
 
 async def test_a_callback_without_a_code_is_refused(browser: Browser) -> None:
@@ -516,31 +522,33 @@ async def test_only_the_latest_login_in_progress_can_finish(browser: Browser) ->
     assert "mismatching_state" in answer.text
 
 
-async def test_logging_out_ends_the_session_in_the_server(browser: Browser) -> None:
+async def test_logging_out_ends_the_login_session_in_the_server(browser: Browser) -> None:
     await browser.log_in()
-    session_id = browser.http.cookies[SESSION_COOKIE]
+    session_id = browser.http.cookies[LOGIN_SESSION_COOKIE]
 
     answer = await browser.http.post("/api/logout", headers=FROM_PAGE)
 
     assert answer.status_code == 204
     assert answer.headers["cache-control"] == "no-store"
     # The old id is refused even when a browser sends it again.
-    browser.http.cookies.set(SESSION_COOKIE, session_id)
+    browser.http.cookies.set(LOGIN_SESSION_COOKIE, session_id)
     assert (await browser.http.get("/api/me")).status_code == 401
 
 
-async def test_logging_out_clears_the_session_cookie(browser: Browser) -> None:
+async def test_logging_out_clears_the_login_session_cookie(browser: Browser) -> None:
     await browser.log_in()
 
     answer = await browser.http.post("/api/logout", headers=FROM_PAGE)
 
     cookie = next(
-        value for value in answer.headers.get_list("set-cookie") if value.startswith(SESSION_COOKIE)
+        value
+        for value in answer.headers.get_list("set-cookie")
+        if value.startswith(LOGIN_SESSION_COOKIE)
     )
     assert "Max-Age=0" in cookie
     assert "Path=/;" in cookie
     assert "Secure" in cookie
-    assert SESSION_COOKIE not in browser.http.cookies
+    assert LOGIN_SESSION_COOKIE not in browser.http.cookies
 
 
 async def test_logging_in_again_right_after_logging_out_is_no_loop(
@@ -564,7 +572,9 @@ async def test_logging_out_leaves_the_login_services_session_alone(
     assert len(provider.requests) == requests_before
 
 
-async def test_logging_out_without_a_session_is_refused_as_not_logged_in(browser: Browser) -> None:
+async def test_logging_out_without_a_login_session_is_refused_as_not_logged_in(
+    browser: Browser,
+) -> None:
     answer = await browser.http.post("/api/logout", headers=FROM_PAGE)
 
     assert answer.status_code == 401
@@ -580,7 +590,7 @@ async def test_a_forged_log_out_is_refused(browser: Browser) -> None:
 
 
 @pytest.mark.parametrize("path", ["/api/openapi.json", "/api/docs"])
-async def test_the_api_description_and_docs_answer_without_a_session(
+async def test_the_api_description_and_docs_answer_without_a_login_session(
     browser: Browser, path: str
 ) -> None:
     answer = await browser.http.get(path)

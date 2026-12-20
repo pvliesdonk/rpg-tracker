@@ -6,14 +6,14 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Answer, Person, VersionInfo } from '#lib/api/client.ts';
+import type { Answer, User, VersionInfo } from '#lib/api/client.ts';
 import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
 import Page from './+page.svelte';
 
-const zoe = Promise.resolve<Answer<Person>>({ ok: true, value: { name: 'Zoë' } });
+const zoe = Promise.resolve<Answer<User>>({ ok: true, value: { name: 'Zoë' } });
 
-function renderWith(version: Promise<Answer<VersionInfo>>, me: Promise<Answer<Person>> = zoe) {
+function renderWith(version: Promise<Answer<VersionInfo>>, me: Promise<Answer<User>> = zoe) {
 	// The page reads only its own data; the rest of PageProps is SvelteKit's.
 	return render(Page, { props: { data: { version, me }, params: {} } });
 }
@@ -78,7 +78,7 @@ describe('the page', { tags: ['medium'] }, () => {
 		expect(await screen.findByText(m.server_unreadable())).toBeTruthy();
 	});
 
-	it('shows the name the person is logged in as', async () => {
+	it('shows the name the user is logged in as', async () => {
 		renderWith(answered);
 
 		expect(await screen.findByText('Logged in as Zoë')).toBeTruthy();

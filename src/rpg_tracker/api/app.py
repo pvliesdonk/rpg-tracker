@@ -16,7 +16,7 @@ from rpg_tracker.api.client_files import CLIENT_DIR_VARIABLE, FALLBACK_PAGE, Cli
 from rpg_tracker.api.forgery import RefuseForgedRequests
 from rpg_tracker.api.login import API_DESCRIPTION_PATH, API_DOCS_PATH, DevLogin, add_dev_login
 from rpg_tracker.api.oidc import OidcLogin, add_oidc_login
-from rpg_tracker.api.schemas import Health, Person, VersionInfo
+from rpg_tracker.api.schemas import Health, User, VersionInfo
 
 _NAME = "rpg-tracker"
 
@@ -49,12 +49,12 @@ def create_app(login: AnyLogin) -> FastAPI:
     ``app.frontend()`` answers every request no route matched from it, and
     ``ClientCacheControl`` says how long a browser may keep each answer.
     In front of everything, the notebook's own ``OidcLogin`` refuses every
-    request without a session, except the health answer and the API
+    request without a login session, except the health answer and the API
     description and its page, and sends a browser's navigation to log in;
     a developer's ``DevLogin`` names every request instead.
     Inside the login, ``RefuseForgedRequests`` refuses a request that may
     change something unless the notebook's page sent it. ``/api/logout``
-    ends the session under the notebook's own login, and answers 404 under
+    ends the login session under the notebook's own login, and answers 404 under
     a developer's fixed name.
 
     Args:
@@ -85,9 +85,9 @@ def create_app(login: AnyLogin) -> FastAPI:
         return Health(status="up")
 
     @app.get("/api/me")
-    async def read_current_person(request: Request) -> Person:
-        """Name the person asking, as the login named them."""
-        return Person(name=request.user.display_name)
+    async def read_current_user(request: Request) -> User:
+        """Name the user asking, as the login named them."""
+        return User(name=request.user.display_name)
 
     @app.get("/api/version")
     async def read_version() -> VersionInfo:
@@ -102,9 +102,9 @@ def create_app(login: AnyLogin) -> FastAPI:
 
     # Inside the login, so a request without one is still refused for that.
     app.add_middleware(RefuseForgedRequests)
-    end_session: Callable[[Request], Awaitable[Response]] = _no_log_out
+    end_login_session: Callable[[Request], Awaitable[Response]] = _no_log_out
     if isinstance(login, OidcLogin):
-        end_session = add_oidc_login(app, login)
+        end_login_session = add_oidc_login(app, login)
     else:
         add_dev_login(app, login)
 
@@ -114,12 +114,12 @@ def create_app(login: AnyLogin) -> FastAPI:
         responses={HTTP_404_NOT_FOUND: {"description": "This login has no logout"}},
     )
     async def log_out(request: Request) -> Response:
-        """Log the person out: end their session in the notebook.
+        """Log the user out: end their login session in the notebook.
 
         The login service's own session stays. Only the notebook's own login
-        has a session to end; under a developer's fixed name the answer is 404.
+        has a login session to end; under a developer's fixed name the answer is 404.
         """
-        return await end_session(request)
+        return await end_login_session(request)
 
     return app
 

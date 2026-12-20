@@ -174,7 +174,7 @@ behaviour, not this project's choice between them.
   registration, token formats), CSRF protection for cookie sessions, refresh
   tokens, logout beyond a note, `python-jose`.
 - Depended on by: `src/rpg_tracker/api/oidc.py` and
-  `src/rpg_tracker/api/sessions.py` (the notebook's own login, #280), and
+  `src/rpg_tracker/api/login_sessions.py` (the notebook's own login, #280), and
   `docs/design/login.md`; it informed the authentication decision of issue
   #267. Related pages: [the ASGI root path](asgi-root-path.md),
   [uvicorn's proxy headers](uvicorn-proxy-headers.md),
@@ -380,7 +380,7 @@ behaviour, not this project's choice between them.
   a caller can pass a transport of its own, such as an in-memory one.
   [source: authlib-src] (`base_client/sync_app.py` `_get_session`,
   `_get_oauth_client`; `httpx_client/utils.py` `HTTPX_CLIENT_KWARGS`)
-  [pins: tests/api/test_oidc_login.py::test_a_person_who_logs_in_is_recognised_by_name]
+  [pins: tests/api/test_oidc_login.py::test_a_user_who_logs_in_is_recognised_by_name]
 - `authorize_access_token` raises `OAuthError` with the callback's `error`
   and `error_description` when the redirect back carries `error`, before
   any token request; a `state` with no stored flow data raises
