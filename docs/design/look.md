@@ -14,7 +14,7 @@ One seed colour gives every colour: copper, `#A0522D` (design page, section 6).
 Two tests hold the colours:
 
 - `client/tests/scripts/generate-theme.test.ts` fails when the committed stylesheet differs from what the seed gives.
-- `client/src/lib/theme/contrast.test.ts` measures, in the stylesheet that ships, every text colour against every ground the design page draws it on, in light and in dark, and fails below WCAG's AA level for text, 4.5:1. The pairs are on-primary, on-primary-container and on-secondary-container on their containers; on-surface and on-surface-variant on the surface and its low, default and highest containers; and primary on the surface and its low and default containers.
+- `client/src/lib/theme/contrast.test.ts` measures, in the stylesheet that ships, every text colour against every ground the design page draws it on, in light and in dark, and fails below WCAG's AA level for text, 4.5:1. The pairs are on-primary, on-primary-container and on-secondary-container on their containers; on-surface and on-surface-variant on the surface and its low, default and highest containers; primary on the surface and its low and default containers; and on-tertiary-container on tertiary-container, which m3-svelte's recommended styles use for selected text.
 
 ## The theme
 
