@@ -63,6 +63,9 @@ export default defineConfig({
 			{ name: 'large', description: 'A browser, or anything beyond one machine.' }
 		],
 		strictTags: true,
+		// Vitest hands a test an empty string for a stylesheet; the theme's
+		// colours are read whole, to check what ships.
+		css: { include: [/src\/lib\/theme\/colours\.css/] },
 		runner: './tests/support/size-runner.ts',
 		// Around every test: a small test may not sleep, start a process or a
 		// thread, or open a network socket; no test may log a warning or an error.

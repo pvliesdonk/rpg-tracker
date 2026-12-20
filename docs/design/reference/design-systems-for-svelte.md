@@ -356,7 +356,10 @@ repository's browser test uses.
 
 ## Where this project departs from the subject
 
-Nowhere yet: the project has chosen none of these.
+The client is built on m3-svelte ([decision 0008](../../decisions/0008-material-look.md); [the look](../look.md)). It departs from m3-svelte's documentation in two places:
+
+- Its theme script (`client/scripts/generate-theme.ts`) passes `specVersion: "2021"`, where the documentation's example passes `"2025"`. With the seed `#A0522D`, tonal spot and contrast level 0, the fork gives different colours under the two specifications. Under 2021, and with no `specVersion` at all, it gives the values the owner approved on #309. Under 2025, `--m3c-on-surface` is `#3e2f29` on a light surface of `#fff8f6`, against 2021's `#231a16`. [observed: package, `@ktibow/material-color-utilities-nightly` 0.4.1772748028000 with m3-svelte 7.3.0, 20 December 2026]
+- It installs no font package. The documentation's getting-started installs `@fontsource-variable/google-sans-flex`. The client uses the phone's own typeface instead (design page, section 7).
 
 ## Not covered
 
