@@ -171,6 +171,7 @@ This is not design. It stands in until the roster has a screen (section 8), and 
 - **The server reads it when it starts** and adds to, or renames in, the roster in its database. It never removes a member. The roster's home is the database from the first day; the file is only how it gets there.
 - **The file names a user by the login service's subject**, never by username or email (Q24). Authelia's subject is a random identifier per user, made at their first login, and Authelia gives a username or an email no guarantee of staying the same, so neither may be what links a member to a user ([reference](../../design/reference/authelia.md), Claims and the subject). The operator learns a subject from Authelia's export (`authelia storage user identifiers export`), or from the user, who sees their own on the line above.
 - **A changed roster needs a restart**, which logs everyone out until login sessions survive one ([#279](https://github.com/pvliesdonk/rpg-tracker/issues/279)).
+- **So a member is prepared in three steps**, since a subject exists only once the user has logged in: the user logs in once, the operator adds them to the file, and the server is restarted. Only then can they write. This sentence is the agent's, from the reference page; the owner was not asked.
 
 It is marked temporary in three places (Q30):
 
@@ -206,6 +207,7 @@ The pull request that adds this page makes these changes with it.
 - **The notebook itself may make a change** (Q31). The campaign, its five lists and the roster from the file are written by the server, not by a user. Each is a change like any other, with no user: the campaign's making in the notebook's own history, its lists and its members in the campaign's. Everything in the database is then made by a change. The ontology's Change said "one thing a user did" and "the user who made it"; it now allows for none.
 - **"Anyone can become one" is gone** (Q32). The ontology's Member now says: "Reading needs none. Who gives a user a member is open."
 - **A write needs a member, so the roster now decides who writes.** This follows from Q13 and Q25, and the owner agreed to the behaviour, not to a rewording. The ontology, the model page and the roadmap said that membership gates nothing and that "every user reads and writes every campaign", which is the owner's answer to #310's fourth question. They now say that every user reads every campaign, and writes in those they have a member in. The pull request lists these rewordings for the owner to confirm.
+- **Whether that makes the roster a permission is the owner's to say.** The product spec's non-goals and the roadmap's "Not on the roadmap" rule out roles and permissions, and the threat model tells a user that everyone who is logged in can change everything. This page changes none of the three. If the roster is a permission, all three change; if it only makes sure every write has a member's name, the threat model should say that nobody may rely on it for protection. The pull request asks.
 - **The roster's screen belongs to Campaigns and their setup**, whose acceptance already asks that the group "shapes its lists and roster" (Q33). The roadmap records that the owner expects it soon; Capture at the table's acceptance does not change.
 
 Decision [0006](../../decisions/0006-one-change-log.md) still calls a change "one thing a user did". Rewording an accepted record needs the owner's approval, so the pull request proposes it and does not do it.
@@ -229,13 +231,15 @@ The owner agreed that these are left out (Q34). The place that answers each is t
 The owner was not asked these. Each is the agent's reading, for the feature that meets it to confirm or change.
 
 - **The top bar shows the campaign's name**, as the prototype does. The owner was asked about the session label and about search, not about the name.
+- **Titles and summaries keep the spec's warning.** The owner was asked about a corrected entry (Q15) and agreed to the row in the table of departures (Q35); the title and the summary were no question of their own.
+- **"Add to session N" holds for at most 20 hours from the answer.** The owner agreed to "at most 20 hours"; counting from the answer is the agent's reading.
 - **The first start names no session.** With no session at all, two phones may both save a first entry. Each start then says that it follows none, and the server makes session 1 only if the campaign still has none.
 - **A session started at the table comes last among the sessions of its date.** The model records a session's place among those of the same date, and a start follows the latest.
 - **A starting phone whose date is earlier than the latest session's date** would put the new session before the one it follows, since sessions are in the order of their dates. The agent's lean: the new session takes the later of the two dates. The feature's design decides.
 - **A save that is under way when another phone starts a session goes where the phone said.** The server does not move text to the newer session; the phone learns of it from the answer.
 - **"Who wrote it" may be several members**, since several users may write one entry.
 - **The developer's fixed name has no subject.** That login names a user by a name only (`rpg_tracker.api.login.FixedNameBackend`), so the file cannot link it as it links a user of the login service. How a developer's run and the browser tests get a member is the feature's design.
-- **The threat model changes when these are built**, not with this page, since it describes the notebook as built. It gains the roster file, which decides who may write, and the text a phone keeps until it is saved; and its line that everyone who is logged in can change everything then needs the member.
+- **The threat model gains entries when these are built**, not with this page: the roster file, which decides who may write, and the text a phone keeps until it is saved. Its line on what a user may expect from other users waits for the owner's answer in section 8.
 
 ## 11. Reference pages owed
 

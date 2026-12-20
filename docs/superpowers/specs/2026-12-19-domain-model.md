@@ -168,7 +168,7 @@ Each line is a proposal to change the spec, which this page leaves untouched.
 
 The model keeps these rules of the spec as they are: a parent is in the same list and never in a cycle; a move takes the subtree along and clears the parent; a mention names an entity by identity; the purse's totals are the sum of its transactions and none goes below nothing; nothing a user does removes information.
 
-Two rules of the spec's section 6 are neither kept nor replaced. Section 10 leaves them open: that the children of a deleted parent move up to its parent, and that the last save wins per field, with a warning when a title or summary changed meanwhile.
+Two rules of the spec's section 6 were neither kept nor replaced here. That the children of a deleted parent move up to its parent is still open (section 10). That the last save wins per field, with a warning when a title or summary changed meanwhile, was answered with #311: the flow keeps the warning for a title and a summary, and gives a corrected entry the same ([flow page](2026-12-20-capture-flow.md), section 2).
 
 ## 10. Left open
 
