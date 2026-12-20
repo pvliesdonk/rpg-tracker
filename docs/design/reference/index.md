@@ -116,6 +116,12 @@ frontmatter of every page and of this bundle.
   coverage formats for Python and TypeScript, pull-request analysis, and how
   a failed quality gate fails the job. Read it before changing the `sonar`
   job in `.github/workflows/ci.yml` or `sonar-project.properties`.
+- [Renaming a GitHub repository, and what it does to ghcr.io, SonarQube Cloud, Renovate, Scorecard and the Claude app](github-repository-rename.md):
+  what GitHub redirects and keeps, why the image's name follows the
+  repository's, what becomes of the old package, and what each service
+  attached to the repository needs afterwards, with the checks after a
+  rename. Read it before renaming the repository or changing how the image
+  is named.
 - [Renovate's auto-merge, release age, custom managers and commit author](renovate.md):
   how an update merges itself through GitHub, how long a release is held,
   how a regex manager finds a version, and who authors the hosted app's
