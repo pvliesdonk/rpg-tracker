@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 19 December 2026
-- Reworded: 20 December 2026: "the session" in which the owner decided became the conversation, since "session" is a term of the ontology. Approved with the pull request that closes #319, whose description asks for it. The decision is unchanged
+- Reworded: 20 December 2026: "the session" in which the owner decided became the conversation, since "session" is a term of the ontology. Proposed in [#325](https://github.com/pvliesdonk/rpg-tracker/pull/325), which closes #319 without naming this record; the owner's merge of it is the approval. The decision is unchanged
 - Decided by: the owner, on 19 December 2026, in the conversation that researched issue [#310](https://github.com/pvliesdonk/rpg-tracker/issues/310), answering the question "Shall the notebook store its data in SQLite?" with "Agreed to all"; recorded by the agent
 
 ## Context

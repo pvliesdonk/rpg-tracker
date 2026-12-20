@@ -176,7 +176,7 @@ Search and export add no concept: both are worked out from the concepts above.
 
 ## Words no longer used
 
-Texts written before a term was decided use older words, and are read with this table: the product spec and the other dated plans in `docs/superpowers/`, the roadmap's dated history entries, the decision records' earlier wordings, and issues, pull requests and commits written before 19 December 2026. The pages under `docs/design/`, the decision records and the code were reworded on 20 December 2026 (#318, #319).
+Texts written before a term was decided use older words, and are read with this table: the product spec and the other dated plans in `docs/superpowers/`, the roadmap's dated history entries, the decision records' earlier wordings and their dated status lines, and issues, pull requests and commits written before 19 December 2026. The pages under `docs/design/`, the bodies of the decision records, and the code were reworded on 20 December 2026 (#318, #319); a reference page keeps the words of the outside thing it describes.
 
 | Older word | Now |
 |---|---|

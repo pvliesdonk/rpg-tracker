@@ -1,7 +1,7 @@
 # 0005. The notebook logs its users in itself, with OpenID Connect
 
 - Status: Accepted
-- Reworded: 20 December 2026, in the ontology's terms ([`ontology.md`](../design/ontology.md)): "person" and "people" for those who log in became user and users, and a bare "session" the login session. Approved with the pull request that closes #319, whose description asks for it. The decision is unchanged
+- Reworded: 20 December 2026, in the ontology's terms ([`ontology.md`](../design/ontology.md)): "person" and "people" for those who log in became user and users, and a bare "session" the login session. Proposed in [#325](https://github.com/pvliesdonk/rpg-tracker/pull/325), which closes #319 without naming this record; the owner's merge of it is the approval. The decision is unchanged
 - Date: 19 December 2026
 - Decided by: the owner, on 19 December 2026, in refining A login of its own ([#275](https://github.com/pvliesdonk/rpg-tracker/issues/275), [#280](https://github.com/pvliesdonk/rpg-tracker/issues/280)); recorded by the agent
 

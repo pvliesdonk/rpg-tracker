@@ -190,7 +190,7 @@ Unknowns:
 Unknowns:
 
 - The same research question as Capture at the table. `derived` — Answered by [#13](https://github.com/pvliesdonk/rpg-tracker/issues/13): one history, which the history view, Recently deleted, undo and restore read and add to.
-- What a restore from backup does to devices that are already open. `derived` — A restore rewinds the log's numbering, so a device's position may name a different change afterwards ([#13](https://github.com/pvliesdonk/rpg-tracker/issues/13)). Resolved by: refining this milestone.
+- What a restore from backup does to devices that are already open. `derived` — A restore rewinds the history's numbering, so a device's position may name a different change afterwards ([#13](https://github.com/pvliesdonk/rpg-tracker/issues/13)). Resolved by: refining this milestone.
 - Whether restoring a deleted parent with moved children, as the spec describes it, is understandable in use. Resolved by: refining this milestone. `derived` — [#310](https://github.com/pvliesdonk/rpg-tracker/issues/310) left the rule itself here too: what happens to the children of a deleted entity, and what restoring brings back.
 
 ### Live between devices
