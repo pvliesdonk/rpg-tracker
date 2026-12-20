@@ -118,7 +118,7 @@ this page is due for review after three months, not six.
   technology a design is made of. [source: help-start] [source: product]
   Asking for both themes in the brief, and reading the standalone HTML
   export, would settle both.
-- A design has no saved versions: "Claude Design doesn't have version history
+- A design keeps no earlier states: "Claude Design doesn't have version history
   yet". [source: help-start]
 
 ### Design systems

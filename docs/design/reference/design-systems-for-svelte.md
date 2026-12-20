@@ -227,7 +227,7 @@ repository's browser test uses.
   21 January 2026, Apache-2.0) builds a colour scheme from one source colour.
   [source: npm-registry] [source: mcu-repo]
 - It also builds colours a scheme has no role for: `themeFromSourceColor`
-  takes a list of custom colours, and for each gives four roles in light
+  takes an array of custom colours, and for each gives four roles in light
   (tones 40, 100, 90 and 10 of its palette) and four in dark (tones 80, 20,
   30 and 90): the colour, the colour on it, a container, and the colour on
   the container. With `blend: true` the colour is first shifted towards the
