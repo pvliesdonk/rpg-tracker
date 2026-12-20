@@ -2,6 +2,19 @@
 
 ## 2026-12-20
 
+- For #50 (the tab's icon): added [a browser tab's icon](browser-tab-icon.md),
+  from the WHATWG HTML standard, Chrome Platform Status, Chromium, Firefox
+  and WebKit source at the commits on main that day, Safari 26's release
+  notes and WebKit's post on it, MDN and its compatibility data, and
+  SvelteKit 3.5.3 as installed, with a build in a scratch copy of the
+  client. Two findings shaped the change: the fallback page writes
+  `%sveltekit.assets%` as a root path, so the link is `./favicon.svg`; and
+  WebKit fetches icons with credentials "omit", so the icon answers without
+  a login. A second reading by another agent re-found the quotes and
+  narrowed about ten claims; it also found that WebKit's source suggests
+  the cookie goes along anyway. Whether Safari on an iPhone shows the tab
+  icon, and sends the cookie, stays `[unverified]` until a phone shows it.
+
 - After the repository was renamed to `whatshisname` (#330): added the
   observations of the checks after a rename to
   [renaming a GitHub repository](github-repository-rename.md). Secrets, the

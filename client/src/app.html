@@ -8,6 +8,10 @@ SPDX-License-Identifier: MIT
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="text-scale" content="scale" />
+		<!-- Relative, not %sveltekit.assets%, which the fallback page writes as
+		     /favicon.svg and so misses under a path prefix
+		     (docs/design/reference/browser-tab-icon.md). -->
+		<link rel="icon" href="./favicon.svg" type="image/svg+xml" />
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">

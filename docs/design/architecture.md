@@ -37,7 +37,7 @@ The import rule for `domain` is written in the package's docstring and checked b
 
 | Path | Answers |
 |---|---|
-| `GET /api/health` | `{"status": "up"}` and nothing else; the image's health check asks it, and it is the one path answered without a login |
+| `GET /api/health` | `{"status": "up"}` and nothing else; the image's health check asks it, and it is the one route answered without a login (the API's description, its page and the tab's icon are the other open paths: [Login](login.md)) |
 | `GET /api/me` | `{"name": "<name>"}`: the user asking, as the login named them ([Login](login.md)) |
 | `GET /api/version` | `{"name": "Whatshisname", "version": "<package version>"}`, the version read from the installed package's metadata |
 | `GET /api/openapi.json` | The OpenAPI description FastAPI generates from the routes and schemas |
@@ -83,6 +83,7 @@ What it holds:
 | `src/lib/view/` | The shapes the screens take as input (`types.ts`): a list's rows, an entity's panel with its journal's entries, and the campaign's sessions. What they carry that is worked out, such as a session's number or who wrote an entry, the server works out; the client works out nothing from them |
 | `src/lib/sample/` | A sample campaign in those shapes (`campaign.json`, typed by `campaign.ts`), for designing and checking the screens before the API serves campaigns (#332). It is data, so no code names a list; a test holds its promises and the awkward cases a screen must survive. No screen shows it yet, and it gives way to the API's data |
 | `src/lib/domain/` | Domain rules free of Svelte, SvelteKit and browser-only APIs. Today one: `purse.ts`, `purseTotals`, which adds up a list of signed coin changes per coin kind and refuses amounts and totals that are not exact whole numbers |
+| `static/favicon.svg` | The tab's icon, the hooded stranger (#50; design page, section 12), linked from `src/app.html` as `./favicon.svg` so that it resolves under any path prefix. One SVG and no ICO or PNG: Chrome shows SVG icons from 80, Firefox from 41, Safari from 26; an older Safari shows none ([reference](reference/browser-tab-icon.md)). The server answers it without a login (login, The login layer), since Safari's engine may ask for it without the login's cookie. The home-screen icons and the manifest are #296 |
 | `messages/en.json` | Every text a user reads, compiled by Paraglide into `src/lib/paraglide/` (generated, not committed); components call `m.some_message()`. Only English ships, and the locale is never read from the address or a cookie |
 
 Modules under `src/lib/` are imported as `#lib/...` (a Node subpath import in `package.json`), with the file extension. The import rule for `src/lib/domain/` is checked by `make lint-client` (the domain block of `client/eslint.config.js`) and `make boundary-client` (`client/tsconfig.domain.json`).

@@ -42,6 +42,24 @@ test(
 const PREFIXED_PAGE = 'http://127.0.0.1:4791/tracker/';
 
 test(
+	"the tab icon is the notebook's own, also under a path prefix",
+	{ tag: '@large' },
+	async ({ page, request }) => {
+		for (const base of ['/', PREFIXED_PAGE]) {
+			await page.goto(base);
+			// The link's address as the browser resolved it against the page.
+			const href = await page
+				.locator('link[rel="icon"]')
+				.evaluate((link: HTMLLinkElement) => link.href);
+			expect(href).toBe(new URL('favicon.svg', page.url()).href);
+			const icon = await request.get(href);
+			expect(icon.ok()).toBe(true);
+			expect(icon.headers()['content-type']).toMatch(/^image\/svg\+xml/);
+		}
+	}
+);
+
+test(
 	'the same build works under a path prefix and asks for nothing outside it',
 	{ tag: '@large' },
 	async ({ page, request }) => {

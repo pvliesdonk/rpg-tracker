@@ -101,6 +101,13 @@ async def test_an_open_path_is_passed_on_without_a_login(path: str) -> None:
     assert len(called) == 1
 
 
+async def test_the_tab_icon_is_passed_on_without_a_login() -> None:
+    # The path the client's build and its link give the icon: a browser may
+    # ask for it without the login's cookie (#50).
+    called, _sent = await _guard(_scope("/favicon.svg"))
+    assert len(called) == 1
+
+
 async def test_under_a_root_path_an_open_path_is_still_open_and_a_refusal_still_json() -> None:
     # uvicorn puts the root path in front of the request's path
     # (docs/design/reference/asgi-root-path.md).

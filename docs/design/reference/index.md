@@ -116,6 +116,12 @@ frontmatter of every page and of this bundle.
   coverage formats for Python and TypeScript, pull-request analysis, and how
   a failed quality gate fails the job. Read it before changing the `sonar`
   job in `.github/workflows/ci.yml` or `sonar-project.properties`.
+- [A browser tab's icon: SVG support, how a browser picks and fetches it, and SvelteKit's static files](browser-tab-icon.md):
+  which browsers show an SVG icon, how a browser chooses among icon links
+  and when it asks for `/favicon.ico`, whether the icon request carries the
+  login's cookie, and why the link in the fallback page must be relative.
+  Read it before changing the icon, its link, or the paths open without a
+  login.
 - [Renaming a GitHub repository, and what it does to ghcr.io, SonarQube Cloud, Renovate, Scorecard and the Claude app](github-repository-rename.md):
   what GitHub redirects and keeps, why the image's name follows the
   repository's, what becomes of the old package, and what each service

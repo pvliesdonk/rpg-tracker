@@ -24,14 +24,14 @@ A 401 to any call the page makes means its login has ended ([#282](https://githu
 
 ## What is refused
 
-`RequireLogin`, inside the authentication layer and outside everything else, refuses every anonymous request except to `/api/health`, `/api/openapi.json` and `/api/docs` (`OPEN_PATHS`):
+`RequireLogin`, inside the authentication layer and outside everything else, refuses every anonymous request except to `/api/health`, `/api/openapi.json`, `/api/docs` and the tab's icon, `/favicon.svg` (`OPEN_PATHS`):
 
 - under `/api`: 401, `{"detail": "Not logged in"}`, JSON;
 - outside `/api` (the client's page and files): 401, `Not logged in`, plain text;
 - both with `Cache-Control: no-store`, and never a redirect, so that the client tells a missing or ended login by its 401; under the notebook's own login a browser's page opening is the one exception (Without a login session, below);
 - a WebSocket is closed with code 1008.
 
-The API description (`/api/openapi.json`) and its page (`/api/docs`) answer without a login, under every login ([#266](https://github.com/pvliesdonk/whatshisname/issues/266), the owner's choice): they list routes and shapes that are public in the repository anyway, and no campaign data, and a program writing its own client can read them. Every route they list still needs a login. Lifespan events pass through.
+The API description (`/api/openapi.json`) and its page (`/api/docs`) answer without a login, under every login ([#266](https://github.com/pvliesdonk/whatshisname/issues/266), the owner's choice): they list routes and shapes that are public in the repository anyway, and no campaign data, and a program writing its own client can read them. Every route they list still needs a login. The tab's icon answers without a login too (#50, the owner's choice): Safari's engine asks for it with credentials "omit", so it may arrive without the login's cookie, and the icon is public in the repository ([reference](reference/browser-tab-icon.md)). Lifespan events pass through.
 
 ## Forged requests
 
