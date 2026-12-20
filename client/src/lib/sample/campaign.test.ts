@@ -88,3 +88,59 @@ describe('sampleCampaign', { tags: ['small'] }, () => {
 		}
 	});
 });
+
+/** The text of an entry, its mentions shown by their titles. */
+function entryText(entry: EntryView): string {
+	return entry.parts.map((part) => ('text' in part ? part.text : part.mention.title)).join('');
+}
+
+const listOf = new Map(entities.map((entity) => [entity.id, entity.listId]));
+
+// The cases a real campaign produces and a screen must survive (design, "The awkward cases").
+const awkwardCases: readonly (readonly [string, () => boolean])[] = [
+	['a title of at least 60 characters', () => entities.some((e) => e.title.length >= 60)],
+	[
+		'a title with a word of at least 30 letters',
+		() => entities.some((e) => e.title.split(/\s+/).some((word) => word.length >= 30))
+	],
+	['a title with an accented letter', () => entities.some((e) => /[À-ÿ]/.test(e.title))],
+	['a summary of at least 120 characters', () => entities.some((e) => e.summary.length >= 120)],
+	['an entity with an empty summary', () => entities.some((e) => e.summary === '')],
+	[
+		'an entry of at least three paragraphs',
+		() => allEntries.some(([, entry]) => entryText(entry).split('\n\n').length >= 3)
+	],
+	[
+		'a text with an ampersand',
+		() => allEntries.some(([, entry]) => entryText(entry).includes('&'))
+	],
+	['a list with no entities', () => lists.some((list) => list.rows.length === 0)],
+	['an entity with no entry', () => entities.some((e) => e.entries.length === 0)],
+	[
+		'an entry written by two members',
+		() => allEntries.some(([, entry]) => entry.writtenBy.length >= 2)
+	],
+	[
+		'a mention of an entity in another list',
+		() =>
+			allEntries.some(([entity, entry]) =>
+				entry.parts.some(
+					(part) => 'mention' in part && listOf.get(part.mention.id) !== entity.listId
+				)
+			)
+	],
+	[
+		'a session with a title and one without',
+		() => sessions.some((s) => s.title !== undefined) && sessions.some((s) => s.title === undefined)
+	],
+	[
+		'three sessions and at least twelve entities',
+		() => sessions.length >= 3 && entities.length >= 12
+	]
+];
+
+describe('sampleCampaign, the awkward cases', { tags: ['small'] }, () => {
+	it.each(awkwardCases)('holds %s', (_name, holds) => {
+		expect(holds()).toBe(true);
+	});
+});
