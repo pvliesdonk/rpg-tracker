@@ -2,7 +2,7 @@
 
 The words of the notebook's domain: what each concept is, what it belongs to and holds, and what makes two of them the same one. Use each word with the meaning given here, and no other word for its concept, in domain code, API shapes, interface text and documents (`AGENTS.md`, Design).
 
-This page governs words from the day the owner decides a term, so it runs ahead of the rest of `docs/design/`: none of these concepts is built yet, and [`architecture.md`](architecture.md) says what is. The owner decided the terms on 19 December 2026, in the conversation that researched the domain model ([#310](https://github.com/pvliesdonk/rpg-tracker/issues/310)); the wording of each definition, and each list of words to avoid, is the agent's, written from the owner's answers there. What the data model records for each concept is that research's to say, not this page's.
+This page governs words from the day the owner decides a term, so it runs ahead of the rest of `docs/design/`: none of these concepts is built yet, and [`architecture.md`](architecture.md) says what is. The owner decided the terms on 19 December 2026, in the conversation that researched the domain model ([#310](https://github.com/pvliesdonk/rpg-tracker/issues/310)); the wording of each definition, and each list of words to avoid, is the agent's, written from the owner's answers there. What the data model records for each concept is that research's to say, not this page's. Two rules changed on 20 December 2026, with the answer to how capturing at the table works ([#311](https://github.com/pvliesdonk/rpg-tracker/issues/311), [flow page](../superpowers/specs/2026-12-20-capture-flow.md), section 8): a write needs a member, and the notebook itself may make a change.
 
 ## Reading this page
 
@@ -114,11 +114,11 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 - Belongs to: one campaign, which has exactly one.
 - Holds: members.
 
-**Member**: one human in a campaign's group. A member need not ever log in. Being a member gives no rights: every user reads and writes every campaign. The owner means to change that later (Open, below).
+**Member**: one human in a campaign's group. A member need not ever log in. Every user reads every campaign, and writes in the ones they have a member in: being a member is the notebook's one permission. The owner means to restrict reading later, and has postponed a fuller model of who may do what (Open, below).
 
 - Belongs to: one roster.
 - May be linked to one user; a user has at most one member in a campaign.
-- A user has a member in a campaign before their first write there, so that every write has a member's name. Anyone can become one, and reading needs none.
+- A user has a member in a campaign before their first write there, so that every write has a member's name. Reading needs none. Who gives a user a member is open (Open, below).
 - The same one: it stays itself through a rename.
 - Avoid: player (a member may run the game), roster member.
 
@@ -144,10 +144,10 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 
 ## What changed
 
-**Change**: one thing a user did, which may touch several things, recorded as one.
+**Change**: one thing a user did, or the notebook itself did, which may touch several things, recorded as one.
 
 - Belongs to: one history.
-- Has: the user who made it, the moment, its place in the order, and the versions it made. It carries no label for what it did ("done", "moved", "restored"): that is read from its versions. Its session is worked out from the moment.
+- Has: the user who made it, or none when the notebook itself made it; the moment; its place in the order; and the versions it made. It carries no label for what it did ("done", "moved", "restored"): that is read from its versions. Its session is worked out from the moment.
 - Undoing or restoring is a new change that brings an earlier version back.
 - The same one: its place in the order.
 - Avoid: change set.
@@ -199,10 +199,10 @@ Texts written before a term was decided use older words, and are read with this 
 
 ## Open
 
-Research issue #310 has not settled these, so no term here answers them. The owner left both for later:
+These are not settled, so no term here answers them. The owner left the first for later when answering research issue #310; the second was found while answering #311. What happens when two users change one entry, title or summary at the same moment was open here too, and the [flow page](../superpowers/specs/2026-12-20-capture-flow.md) answers it (section 2).
 
-- what happens when two users change one entry, title or summary at the same moment;
-- whether a user sees only the campaigns they have a member in. Until that is built, every user reads and writes every campaign, of every group in the notebook. Who links a user to a member, and who may make a campaign, are open with it.
+- whether a user sees only the campaigns they have a member in. Until that is built, every user reads every campaign, of every group in the notebook, and writes in the ones they have a member in. Who links a user to a member, and who may make a campaign, are open with it; research issue [#328](https://github.com/pvliesdonk/rpg-tracker/issues/328) holds them;
+- how a session that was started by mistake is taken back. No state here fits it: only an entity is deleted, and only a campaign, list, member or mark is archived.
 
 ## Choosing or changing a term
 
