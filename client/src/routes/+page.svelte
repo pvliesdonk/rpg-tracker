@@ -36,7 +36,9 @@ SPDX-License-Identifier: MIT
 
 <TopBar title={m.app_title()} menuLabel={m.menu()}>
 	{#snippet menu(menuId)}
-		<!-- Announced when it fills in, without a second status beside the version's. -->
+		<!-- Announced when it fills in while the menu is open, without a second
+		     status beside the version's; a closed menu is out of the
+		     accessibility tree (docs/design/reference/popover-menu.md). -->
 		<p class="line type-body-medium" aria-live="polite">
 			{#await data.me then answer}
 				<!-- The name is the load's answer: once a later call finds the login
