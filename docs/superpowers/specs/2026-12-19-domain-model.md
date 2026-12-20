@@ -2,6 +2,8 @@
 
 Status: agent-authored, 19 December 2026, from the owner's answers in the conversation that researched it. The agent put numbered questions to the owner; some were withdrawn or replaced after the owner objected, and the owner agreed to the ones that stand and confirmed the whole ("Yes to all"). The wording is the agent's, and a line that is the agent's own lean says so. Issue: [#310](https://github.com/pvliesdonk/rpg-tracker/issues/310), milestone Capture at the table.
 
+Sections 2 to 6 and 10 were brought in line with the answer to [#311](https://github.com/pvliesdonk/rpg-tracker/issues/311) on 20 December 2026 ([flow page](2026-12-20-capture-flow.md), section 8).
+
 This page answers #310 together with three others, and repeats none of them:
 
 - **The terms and their rules:** the [ontology](../../design/ontology.md). Every concept below is defined there, with what it belongs to, what it holds and what makes two of them the same one.
@@ -42,7 +44,7 @@ A fact this page does not mention, such as a list's colour or a picture's sizes,
 | Character | the member and the entity it joins |
 | Mark | its campaign, its name, its scope and whether it is archived |
 | A mark held | the mark, the member and, for a mark with session scope, the session |
-| Change | its history, the user who made it, the moment and its place in the order |
+| Change | its history, the user who made it if a user did, the moment and its place in the order |
 | Version | the thing, the change that made it, and what the thing was once that change had touched it |
 | History | nothing of its own; a campaign has one, and so has the notebook |
 
@@ -62,6 +64,7 @@ None of these is recorded. Each follows from the facts above.
 | Where an entity is mentioned | the texts of entries, summaries and transactions |
 | The lines of a timeline ("Done", "Moved") | the history |
 | When an entity was made and last changed | the history |
+| When a session started | the history: the moment of the change that made it |
 | Who wrote an entry | the changes that touched it, since several users may write one |
 | Who held a campaign mark at a given session | the changes that gave and took it |
 | The session a change belongs to | the moment it was made |
@@ -73,8 +76,8 @@ A session is recorded as a fact in three places: it is part of what an entry is,
 
 - **A user is the login.** The login service's issuer and subject identify a user ([`login.md`](../../design/login.md)). The name it gives may change and is no part of who the user is.
 - **A member is the human in a campaign's group.** A member need not ever log in.
-- **The two are linked.** A user has at most one member in a campaign, and has one before their first write there, so that every write has a member's name. How a user gets one is [#311](https://github.com/pvliesdonk/rpg-tracker/issues/311)'s.
-- **Membership gates nothing, for now.** Reading needs no member and anyone can become one, so every user reads and writes every campaign. Section 10 says what the owner means to change.
+- **The two are linked.** A user has at most one member in a campaign, and has one before their first write there, so that every write has a member's name. A user is given one beforehand, never at the table: by the operator's temporary file in Capture at the table, and by a screen later ([flow page](2026-12-20-capture-flow.md), section 6).
+- **Membership gates writing and not reading, for now.** Reading needs no member, so every user reads every campaign; a write needs one, so a user writes in the campaigns they have a member in. Section 10 says what the owner means to change.
 
 The acceptance of Capture at the table asks that a note "carries who wrote it and in which session". In this model the session is part of what an entry is, and who wrote it is worked out from the changes to it.
 
@@ -83,6 +86,7 @@ The acceptance of Capture at the table asks that a note "carries who wrote it an
 Decision [0006](../../decisions/0006-one-change-log.md) settled the mechanism: every write is one transaction of the database that also records its change, in commit order. It left to #310 what a change holds. The answer:
 
 - **A change holds** the user who made it, the moment, its place in the order, and the versions it made. One change may touch several things.
+- **The notebook itself may make a change**, which then has no user: the one campaign, its lists, and the roster read from the operator's file ([flow page](2026-12-20-capture-flow.md), section 8).
 - **It carries no label for what it did.** "Done", "moved" or "restored" is read from its versions.
 - **Undoing or restoring is a new change** that brings an earlier version back.
 - **Every earlier version stays available.**
@@ -105,7 +109,7 @@ The milestone builds this part of the model:
 
 It does not build: marks and Present, characters, parents, done, deleting, archiving, the campaign's own journal, a second campaign, the purse, or pictures.
 
-Four things wait on #311: mentions, how a session starts, what a new campaign starts with, and how a user gets a member.
+Four things waited on #311, which answered them ([flow page](2026-12-20-capture-flow.md)): mentions, how a session starts, what a new campaign starts with, and how a user gets a member.
 
 ## 7. What the model asks of storage
 
@@ -172,17 +176,18 @@ None of these is decided here. Each has the place that answers it.
 
 | Open | Answered by |
 |---|---|
-| Two users changing one entry, title or summary at the same moment. The model only asks that neither version is lost | the design of Capture at the table's entry editing |
+| Two users changing one entry, title or summary at the same moment. The model only asks that neither version is lost | answered: the [flow page](2026-12-20-capture-flow.md), section 2: adding never overwrites, and a correction is refused when the text changed meanwhile |
 | The children of a deleted entity, and what restoring brings back | Nothing is lost |
 | A hint for who was probably present. Not a fact in the model | the feature that builds Present |
-| How two phones starting today's session get one session, and whose clock decides "today" | #311 |
-| What a new campaign starts with, how a mention is typed, and how a user gets a member in the one campaign Capture at the table builds | #311 |
+| How two phones starting a session get one session, and whose clock gives its date | answered: the [flow page](2026-12-20-capture-flow.md), section 3 |
+| What a new campaign starts with, how a mention is typed, and how a user gets a member in the one campaign Capture at the table builds | answered: the [flow page](2026-12-20-capture-flow.md), sections 4 and 6 |
+| How a session started by mistake is taken back | Nothing is lost |
 | Whether the export carries the history | Taking it with you |
 | A picture in the database or in a file beside it | Pictures |
 | How SQLite enforces links between tables, how strictly it types values, and text search that ignores accents | a reference page before the feature that depends on each (decision 0007) |
 | Whether a user sees only the campaigns they have a member in, with who may link a user to a member once that matters, who may make a campaign, what a user with no member sees, and whether every user may see the list of users | the feature that makes a second campaign possible |
 
-Until the last one is built, a second group on a notebook can read and change the first group's campaigns. Capture at the table builds one campaign, so the limit cannot bite before then.
+Until the last one is built, a second group on a notebook can read the first group's campaigns, and change them once one of its users has a member there. Capture at the table builds one campaign, so the limit cannot bite before then.
 
 ## 11. Older words
 
