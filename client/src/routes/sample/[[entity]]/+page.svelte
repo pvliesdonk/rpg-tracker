@@ -9,9 +9,9 @@ SPDX-License-Identifier: MIT
 	// gives the screens real data.
 	//
 	// An entity's panel is at #/sample/<its id>, over the main screen on a
-	// phone and beside its list from 840 px; a row links there. Both addresses are this one page, so the main screen stays
-	// as it was left while the panel covers it
-	// (docs/design/reference/sveltekit-hash-navigation.md).
+	// phone and beside its list from 840 px; a row links there. Both addresses
+	// are this one page, so the main screen stays as it was left while the
+	// panel covers it (docs/design/reference/sveltekit-hash-navigation.md).
 	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -122,7 +122,8 @@ SPDX-License-Identifier: MIT
 	</div>
 
 	{#if shown !== undefined}
-		<!-- A panel of its own for each entity, so another row starts it afresh: its bar empty, scrolled to its top. -->
+		<!-- A panel of its own for each entity, so another row starts it
+		     afresh: its bar empty, scrolled to its top. -->
 		{#key shown.entity.id}
 			<EntityPanel
 				entity={shown.entity}

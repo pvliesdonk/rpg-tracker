@@ -15,9 +15,9 @@ SPDX-License-Identifier: MIT
 	/**
 	 * One entity full screen (capture flow, section 2), or in a pane beside the
 	 * list from 840 px (the look's design page, section 9): a bar with Back, Edit
-	 * and More, Back only full screen; the name of the entity's list, its title and its summary; then its
-	 * journal's entries in session order, each with its session, who wrote it,
-	 * its text and Correct. A mention in the text shows in the accent. At its
+	 * and More, Back only full screen; the name of the entity's list, its title
+	 * and its summary; then its journal's entries in session order, each with its
+	 * session, who wrote it, its text and Correct. A mention in the text shows in the accent. At its
 	 * foot, a bar adds to tonight's entry, when the campaign has a session for it
 	 * or asks which session it is.
 	 *
