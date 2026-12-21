@@ -13,7 +13,7 @@ Branch `feat/338-sheet`, base `feat/337-add-button`. Refs #338. Done: [#370](htt
 
 ## 2. feat(client): keep the sheet above the on-screen keyboard
 
-Branch `feat/338-keyboard`, base `feat/338-sheet`. Closes #338, with what waits for a phone said in the pull request.
+Branch `feat/338-keyboard`, base `feat/338-sheet`. Closes #338, with what waits for a phone said in the pull request. Done: [#371](https://github.com/pvliesdonk/whatshisname/pull/371).
 
 - The sheet placed and sized from `visualViewport` (`height`, `offsetTop`), on its `resize` and `scroll`, so its fields and Add stay above the keyboard.
 - Tests: a stubbed `visualViewport` for the placing code; in Chromium, a smaller visual viewport through page scale 2.

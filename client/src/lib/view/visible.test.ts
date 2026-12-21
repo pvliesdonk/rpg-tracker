@@ -4,26 +4,8 @@
 // @vitest-environment jsdom
 
 import { afterEach, describe, expect, it } from 'vitest';
+import { FakeVisualViewport as Viewport } from '../../../tests/support/viewport.ts';
 import { followVisualViewport } from './visible.ts';
-
-// A visual viewport as a test sets it: the part of the page on screen.
-class Viewport extends EventTarget {
-	height: number;
-	offsetTop: number;
-
-	constructor(height: number, offsetTop = 0) {
-		super();
-		this.height = height;
-		this.offsetTop = offsetTop;
-	}
-
-	// Moves it as the keyboard or a pan does, and says so as a browser does.
-	move(height: number, offsetTop: number, event: 'resize' | 'scroll'): void {
-		this.height = height;
-		this.offsetTop = offsetTop;
-		this.dispatchEvent(new Event(event));
-	}
-}
 
 function sheet(): HTMLElement {
 	// A plain box: jsdom does not focus a field inside a dialog that is not open.
@@ -88,6 +70,23 @@ describe('following the visual viewport', { tags: ['medium'] }, () => {
 		viewport.move(500, 0, 'resize');
 
 		expect(brought).toEqual([entry]);
+	});
+
+	it('leaves the focused field where it is when the visual viewport is only panned', () => {
+		const element = sheet();
+		const viewport = new Viewport(500);
+		followVisualViewport(element, { innerHeight: 839, visualViewport: viewport });
+		const entry = element.querySelector('textarea');
+		if (!entry) throw new Error('the sheet has no textarea');
+		const brought: Element[] = [];
+		entry.scrollIntoView = function (this: Element) {
+			brought.push(this);
+		};
+		entry.focus();
+
+		viewport.move(500, 200, 'scroll');
+
+		expect(brought).toEqual([]);
 	});
 
 	it('stops following once asked', () => {

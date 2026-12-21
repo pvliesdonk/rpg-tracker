@@ -22,8 +22,9 @@ export interface ViewportWindow {
  *
  * Sets `--visible-height`, the visual viewport's height, and `--visible-bottom`,
  * how far its bottom edge lies above the layout viewport's, for the element's CSS
- * to place itself with. Once they change, a focused field inside the element is
- * brought back into view. Without the API the properties stay unset, and the
+ * to place itself with. Once the visual viewport is resized, as the keyboard
+ * does, a focused field inside the element is brought back into view; a pan
+ * only moves the element, so it does not pull someone back who pans away. Without the API the properties stay unset, and the
  * element's CSS falls back to the whole window.
  *
  * Args:
@@ -43,6 +44,9 @@ export function followVisualViewport(element: HTMLElement, view: ViewportWindow)
 	};
 	const follow = (): void => {
 		place();
+		bringFocusedIntoView();
+	};
+	const bringFocusedIntoView = (): void => {
 		const focused = element.ownerDocument.activeElement;
 		if (focused !== element && focused instanceof HTMLElement && element.contains(focused)) {
 			focused.scrollIntoView({ block: 'nearest' });
@@ -50,9 +54,9 @@ export function followVisualViewport(element: HTMLElement, view: ViewportWindow)
 	};
 	place();
 	viewport.addEventListener('resize', follow);
-	viewport.addEventListener('scroll', follow);
+	viewport.addEventListener('scroll', place);
 	return () => {
 		viewport.removeEventListener('resize', follow);
-		viewport.removeEventListener('scroll', follow);
+		viewport.removeEventListener('scroll', place);
 	};
 }
