@@ -2,6 +2,16 @@
 
 ## 2026-12-21
 
+- For #337 (the lists as tabs): extended [checking the quality floor in a
+  browser](quality-floor-checks.md) with what the floor met in m3-svelte's
+  `VariableTabs`: a tab is a transparent radio button behind its label,
+  which the target and focus checks now read through, and a field check that
+  had counted radio buttons; and the ripple, animated by SMIL, which
+  `getAnimations()` does not return and axe takes for an overlap. Marked the
+  indicator's run under reduced motion in [looking at home on iPhone,
+  Android and tablets](cross-platform-look.md) as observed, with Svelte's
+  delegation of `oninput`. All observed in Chromium on the sample's page.
+
 - For #335 (the look's separation): added [refusing colours and typefaces in
   Svelte components](stylelint-separation.md), from stylelint 18.2.0's rule
   pages, source and user guide at the tag, postcss-html 2.0.1 at its tag, and

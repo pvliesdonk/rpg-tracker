@@ -28,14 +28,27 @@ const CONTROLS =
 	'a[href], button, input:not([type="hidden"]), select, textarea, summary, [tabindex]:not([tabindex="-1"]), ' +
 	'[role="button"], [role="link"], [role="tab"], [role="checkbox"], [role="radio"], [role="switch"], [role="menuitem"], [role="option"]';
 
-// What someone types into.
+// What someone types into: not an input that is a button, a box to tick, a slider or a picker.
 const FIELDS =
-	'input:not([type="hidden"]), select, textarea, [contenteditable=""], [contenteditable="true"]';
+	'input:not([type="hidden"], [type="radio"], [type="checkbox"], [type="range"], [type="color"], [type="file"], ' +
+	'[type="button"], [type="submit"], [type="reset"], [type="image"]), ' +
+	'select, textarea, [contenteditable=""], [contenteditable="true"]';
 
-/** Every visible control smaller than a touch target, with its size. */
+/**
+ * Every visible control smaller than a touch target, with its size. A control drawn transparent
+ * behind its label is measured by its label, which is what a finger taps.
+ */
 export async function smallTargets(page: Page): Promise<string[]> {
 	return page.evaluate(
 		([selector, least]) => {
+			// A radio button or checkbox drawn transparent behind its label, as m3-svelte's tabs
+			// draw theirs, is seen and tapped as its label.
+			const standsFor = (element: Element): Element =>
+				element instanceof HTMLInputElement &&
+				!element.checkVisibility({ opacityProperty: true }) &&
+				element.labels?.[0]
+					? element.labels[0]
+					: element;
 			const name = (element: Element) =>
 				element.tagName.toLowerCase() +
 				' "' +
@@ -43,6 +56,7 @@ export async function smallTargets(page: Page): Promise<string[]> {
 				'"';
 			return [...document.querySelectorAll(selector)]
 				.filter((element) => element.checkVisibility())
+				.map((control) => standsFor(control))
 				.map((element) => ({ element, box: element.getBoundingClientRect() }))
 				.filter(({ box }) => Math.min(box.width, box.height) < least)
 				.map(({ element, box }) => `${name(element)} ${String(box.width)}×${String(box.height)}`);
@@ -88,7 +102,8 @@ async function settled(page: Page): Promise<void> {
 /**
  * Every visible control that keyboard Tab should reach and does not, or that, once reached, does
  * not match :focus-visible or draws no ring of its own: an outline, or a box shadow's spread, of
- * at least FOCUS_RING that the control does not show while unfocused. Tab passes over a disabled
+ * at least FOCUS_RING that the control does not show while unfocused. A control drawn transparent
+ * behind its label shows its ring on the label, so the label's ring is the one read. Tab passes over a disabled
  * control, one inside an inert subtree, and every radio button of a group but one (the checked
  * one, or the first), so those are not expected.
  */
@@ -98,12 +113,20 @@ export async function focusWithoutRing(page: Page): Promise<string[]> {
 	});
 	await settled(page);
 	const controls = await page.evaluate((selector) => {
+		// A radio button or checkbox drawn transparent behind its label, as m3-svelte's tabs
+		// draw theirs, is seen and tapped as its label.
+		const standsFor = (element: Element): Element =>
+			element instanceof HTMLInputElement &&
+			!element.checkVisibility({ opacityProperty: true }) &&
+			element.labels?.[0]
+				? element.labels[0]
+				: element;
 		// Marks from an earlier call, on what may since have been hidden.
 		for (const marked of document.querySelectorAll<HTMLElement>('[data-floor-index]')) {
 			delete marked.dataset['floorIndex'];
 			delete marked.dataset['floorUnfocused'];
 		}
-		const ring = (element: HTMLElement) => {
+		const ring = (element: Element) => {
 			const style = getComputedStyle(element);
 			return `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor} | ${style.boxShadow}`;
 		};
@@ -127,12 +150,13 @@ export async function focusWithoutRing(page: Page): Promise<string[]> {
 					!(element instanceof HTMLInputElement && element.type === 'radio' && !radioStop(element))
 			)
 			.map((element, index) => {
+				const shown = standsFor(element);
 				element.dataset['floorIndex'] = String(index);
-				element.dataset['floorUnfocused'] = ring(element);
+				element.dataset['floorUnfocused'] = ring(shown);
 				return (
-					element.tagName.toLowerCase() +
+					shown.tagName.toLowerCase() +
 					' "' +
-					(element.getAttribute('aria-label') ?? element.textContent).trim() +
+					(shown.getAttribute('aria-label') ?? shown.textContent).trim() +
 					'"'
 				);
 			});
@@ -143,10 +167,18 @@ export async function focusWithoutRing(page: Page): Promise<string[]> {
 		await page.keyboard.press('Tab');
 		await settled(page);
 		const reached = await page.evaluate((thinnest) => {
+			// A radio button or checkbox drawn transparent behind its label, as m3-svelte's tabs
+			// draw theirs, is seen and tapped as its label.
+			const standsFor = (element: Element): Element =>
+				element instanceof HTMLInputElement &&
+				!element.checkVisibility({ opacityProperty: true }) &&
+				element.labels?.[0]
+					? element.labels[0]
+					: element;
 			const element = document.activeElement as HTMLElement | null;
 			const index = element?.dataset['floorIndex'];
 			if (index === undefined || !element) return null;
-			const style = getComputedStyle(element);
+			const style = getComputedStyle(standsFor(element));
 			const outline = style.outlineStyle !== 'none' ? parseFloat(style.outlineWidth) : 0;
 			// The widest spread among the element's shadows: m3-svelte draws its ring as one.
 			const spreads = [

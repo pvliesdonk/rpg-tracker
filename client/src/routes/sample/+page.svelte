@@ -9,19 +9,15 @@ SPDX-License-Identifier: MIT
 	// gives the screens real data.
 	import { m } from '#lib/paraglide/messages.js';
 	import { sampleCampaign } from '#lib/sample/campaign.ts';
-	import EntityList from '#lib/view/EntityList.svelte';
+	import MainScreen from '#lib/view/MainScreen.svelte';
 	import TopBar from '#lib/view/TopBar.svelte';
-
-	const [firstList] = sampleCampaign.lists;
 </script>
 
 <TopBar title={sampleCampaign.name} />
 
 <main>
 	<p class="notice type-body-medium">{m.sample_notice()}</p>
-	{#if firstList}
-		<EntityList list={firstList} />
-	{/if}
+	<MainScreen lists={sampleCampaign.lists} />
 </main>
 
 <style>

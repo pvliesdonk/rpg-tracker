@@ -26,6 +26,24 @@ async function openMenu(page: Page): Promise<void> {
 	await expect(page.getByRole('button', { name: m.log_out() })).toBeVisible();
 }
 
+/**
+ * Taps a list's tab, its label, which m3-svelte draws over the radio button it stands for, and
+ * waits for the tabs to come to rest. Until then two things lie across the label, and axe cannot
+ * decide its contrast: the indicator, moving, and the ripple of the tap. m3-svelte draws the ripple
+ * as an SVG (its class active-ripple) animated by SMIL, which getAnimations() does not return, and
+ * removes it once it has faded.
+ */
+async function chooseList(page: Page, name: string): Promise<void> {
+	await page
+		.locator('label')
+		.filter({ has: page.getByText(name, { exact: true }) })
+		.click();
+	await expect(page.locator('.active-ripple')).toHaveCount(0);
+	await page.evaluate(() =>
+		Promise.all(document.getAnimations().map((animation) => animation.finished))
+	);
+}
+
 const STATES: State[] = [
 	{
 		name: "today's page",
@@ -57,6 +75,22 @@ const STATES: State[] = [
 		reach: async (page) => {
 			await page.goto('/#/sample');
 			await expect(page.getByRole('list', { name: 'Quests' })).toBeVisible();
+		}
+	},
+	{
+		name: "the sample campaign's second list",
+		reach: async (page) => {
+			await page.goto('/#/sample');
+			await chooseList(page, 'Places');
+			await expect(page.getByRole('list', { name: 'Places' })).toBeVisible();
+		}
+	},
+	{
+		name: "the sample campaign's empty list",
+		reach: async (page) => {
+			await page.goto('/#/sample');
+			await chooseList(page, 'Loot');
+			await expect(page.getByText(m.list_empty({ list: 'Loot' }))).toBeVisible();
 		}
 	},
 	{

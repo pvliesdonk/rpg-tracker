@@ -136,6 +136,9 @@ What the browser, Playwright, axe-core and m3-svelte do underneath the quality-f
 
 - The floor holds every control to 44 px each way, without 2.5.5's inline and spacing exceptions, and not to Material's 48 dp ([The look](../look.md), The quality floor).
 - The focus check asks for a ring on the focused element itself. A component that draws focus on another element (m3-svelte's checkbox, radio, switch and slider) fails it until the check learns that component.
+- It has learnt one: a radio button or checkbox drawn transparent behind its label, as m3-svelte's `Tabs` and `VariableTabs` draw their tabs (`opacity: 0`, `position: absolute`, `pointer-events: none`), is measured and read for its ring on its label (`checkVisibility({ opacityProperty: true })` is false for it, and `labels[0]` is the label). [observed: package, m3-svelte 7.3.0, `nav/VariableTabs.svelte`] The label draws focus only as a change of colour, so the theme gives it m3-svelte's inward ring. Held by `client/e2e/floor-checks.spec.ts`, the two "drawn transparent" tests.
+- The field check counts only what is typed into: a radio button, a checkbox, a slider, a picker and an input that is a button are left out, since a 13 px radio button behind a tab's label has no text.
+- m3-svelte's ripple, the circle a tap spreads over a control, is an SVG (class `active-ripple`) animated by SMIL `<animate>`, which it removes once faded. [observed: package, m3-svelte 7.3.0, `etc/layer.js`] `document.getAnimations()` returned nothing while it lay across a tapped tab's label, and axe left that label's contrast undecided ("overlapped by another element") until it was gone. [observed: a probe spec, Chromium, 2026-12-21] A state reached by a tap waits for the ripple to go before the checks run. m3-svelte draws no ripple under reduced motion.
 
 ## Not covered
 
