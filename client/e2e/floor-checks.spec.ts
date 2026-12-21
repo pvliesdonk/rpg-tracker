@@ -34,6 +34,20 @@ test('the target check names a control smaller than 44 px', { tag: '@large' }, a
 });
 
 test(
+	'the target check measures a radio button drawn transparent by its label',
+	{ tag: '@large' },
+	async ({ page }) => {
+		// As m3-svelte draws a tab: the radio button 13 px and invisible, its label the target.
+		const tab = (id: string, height: number) =>
+			`<input type="radio" name="tabs" id="${id}" style="opacity: 0; position: absolute">` +
+			`<label for="${id}" style="display: inline-block; width: 120px; height: ${String(height)}px">${id}</label>`;
+		await page.setContent(PAGE(tab('Tall', 48) + tab('Short', 30)));
+
+		expect(await smallTargets(page)).toEqual(['label "Short" 120×30']);
+	}
+);
+
+test(
 	'the field check names a field whose text is under 16 px',
 	{ tag: '@large' },
 	async ({ page }) => {
@@ -47,11 +61,46 @@ test(
 	}
 );
 
+test(
+	'the field check passes over a radio button and a checkbox, which take no typing',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.setContent(
+			PAGE(
+				'<label><input type="radio" style="font-size: 13px"> One</label>' +
+					'<label><input type="checkbox" style="font-size: 13px"> Two</label>'
+			)
+		);
+
+		expect(await smallFields(page)).toEqual([]);
+	}
+);
+
 test('the focus check names a control that shows no ring', { tag: '@large' }, async ({ page }) => {
 	await page.setContent(PAGE('<button>Ring</button><button class="bare">Bare</button>'));
 
 	expect(await focusWithoutRing(page)).toEqual(['button "Bare" shows a ring of 0px']);
 });
+
+test(
+	'the focus check reads the ring of a radio button drawn transparent on its label',
+	{ tag: '@large' },
+	async ({ page }) => {
+		// The page's style rings the focused radio button itself, where it cannot be seen.
+		const tab = (name: string, id: string) =>
+			`<input type="radio" name="${name}" id="${id}" style="opacity: 0; position: absolute">` +
+			`<label for="${id}">${id}</label>`;
+		await page.setContent(
+			PAGE(
+				'<style>.ringed:focus-visible + label { outline: 3px solid; }</style>' +
+					tab('one', 'Unringed') +
+					tab('two', 'Ringed').replace('<input', '<input class="ringed"')
+			)
+		);
+
+		expect(await focusWithoutRing(page)).toEqual(['label "Unringed" shows a ring of 0px']);
+	}
+);
 
 test('the focus check takes a box shadow as a ring', { tag: '@large' }, async ({ page }) => {
 	await page.setContent(PAGE('<button class="shadow">Ring</button>'));

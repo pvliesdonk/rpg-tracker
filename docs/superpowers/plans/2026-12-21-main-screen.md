@@ -6,6 +6,8 @@ Every section ends with the same task: pass the gates in `AGENTS.md`, run the `s
 
 ## 1. feat(client): show the sample campaign's first list at an address of its own
 
+Done: [#364](https://github.com/pvliesdonk/whatshisname/pull/364).
+
 Branch `feat/337-sample-list`, base `main`.
 
 - `#/sample` (`client/src/routes/sample/+page.svelte`): the top bar with the campaign's name, a line saying the campaign is a sample, and the first list's rows. Not linked from the menu (the issue's agent's call).

@@ -404,8 +404,16 @@ npm, unpacked and read without installing or running it.
 - `VariableTabs` moves its indicator with the Web Animations API from
   script, 350 ms; a stylesheet rule that stops transitions under reduced
   motion does not reach it. [observed: package,
-  `package/nav/VariableTabs.svelte`] [unverified] Not run under reduced
-  motion.
+  `package/nav/VariableTabs.svelte`] Run under reduced motion in
+  Chromium, the animation was still running right after a tab was chosen;
+  finishing it from the application held the floor's motion check.
+  [observed: `client/e2e/sample.spec.ts`, the reduced-motion test, which
+  failed without `src/lib/view/still.ts`, Chromium, 2026-12-21]
+- Its `oninput` on each radio is a Svelte event attribute, which Svelte 5
+  delegates to the document's root, so a listener for `input` on an
+  ancestor runs before it; the `change` that follows runs after it.
+  [observed: the same test, which still failed with the listener on
+  `input`, Chromium, 2026-12-21]
 - Its font is the custom property `--m3-font`, by default `"Google Sans
   Flex", "Google Sans Flex Variable", Roboto, system-ui`, so the
   application can set it to the system's typeface.
