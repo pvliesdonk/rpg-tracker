@@ -65,30 +65,70 @@ export async function smallFields(page: Page): Promise<string[]> {
 }
 
 /**
- * Waits until every animation on the page that ends has ended or stopped, so what is drawn is its
- * end state. One that repeats for ever, as a spinner does, is not waited for.
+ * Waits until every animation on the page that is playing towards an end has reached it, so what
+ * is drawn is its end state. One that repeats for ever, as a spinner does, and one that is paused
+ * would never end, and are not waited for.
  */
 async function settled(page: Page): Promise<void> {
 	await page.evaluate(() =>
 		Promise.all(
 			document
 				.getAnimations()
-				.filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+				.filter(
+					// A pending play reads as running too; a pending pause would wait for ever.
+					(animation) =>
+						animation.playState === 'running' &&
+						animation.effect?.getComputedTiming().endTime !== Infinity
+				)
 				.map((animation) => animation.finished.catch(() => undefined))
 		)
 	);
 }
 
-/** Every visible control the keyboard does not reach with Tab, or that shows no ring when it does. */
+/**
+ * Every visible control that keyboard Tab should reach and does not, or that, once reached, does
+ * not match :focus-visible or draws no ring of its own: an outline, or a box shadow's spread, of
+ * at least FOCUS_RING that the control does not show while unfocused. Tab passes over a disabled
+ * control, one inside an inert subtree, and every radio button of a group but one (the checked
+ * one, or the first), so those are not expected.
+ */
 export async function focusWithoutRing(page: Page): Promise<string[]> {
+	await page.evaluate(() => {
+		(document.activeElement as HTMLElement | null)?.blur();
+	});
+	await settled(page);
 	const controls = await page.evaluate((selector) => {
 		// Marks from an earlier call, on what may since have been hidden.
-		for (const marked of document.querySelectorAll<HTMLElement>('[data-floor-index]'))
+		for (const marked of document.querySelectorAll<HTMLElement>('[data-floor-index]')) {
 			delete marked.dataset['floorIndex'];
+			delete marked.dataset['floorUnfocused'];
+		}
+		const ring = (element: HTMLElement) => {
+			const style = getComputedStyle(element);
+			return `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor} | ${style.boxShadow}`;
+		};
+		// The one radio button of a group Tab stops at: the checked one, or else the first.
+		const radioStop = (radio: HTMLInputElement) => {
+			if (!radio.name) return true;
+			const group = [
+				...(radio.form ?? document).querySelectorAll<HTMLInputElement>(
+					`input[type="radio"][name="${CSS.escape(radio.name)}"]`
+				)
+			];
+			return radio === (group.find((other) => other.checked) ?? group[0]);
+		};
 		return [...document.querySelectorAll<HTMLElement>(selector)]
-			.filter((element) => element.checkVisibility() && element.tabIndex >= 0)
+			.filter(
+				(element) =>
+					element.checkVisibility() &&
+					element.tabIndex >= 0 &&
+					!element.matches(':disabled') &&
+					!element.closest('[inert]') &&
+					!(element instanceof HTMLInputElement && element.type === 'radio' && !radioStop(element))
+			)
 			.map((element, index) => {
 				element.dataset['floorIndex'] = String(index);
+				element.dataset['floorUnfocused'] = ring(element);
 				return (
 					element.tagName.toLowerCase() +
 					' "' +
@@ -113,11 +153,14 @@ export async function focusWithoutRing(page: Page): Promise<string[]> {
 				...style.boxShadow.matchAll(/(-?[\d.]+)px\s+(-?[\d.]+)px\s+(-?[\d.]+)px\s+(-?[\d.]+)px/g)
 			].map((shadow) => parseFloat(shadow[4] ?? '0'));
 			const ring = Math.max(outline, ...spreads, 0);
+			const drawn = `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor} | ${style.boxShadow}`;
 			const problem = !element.matches(':focus-visible')
 				? 'does not match :focus-visible'
 				: ring < thinnest
 					? `shows a ring of ${String(ring)}px`
-					: null;
+					: drawn === element.dataset['floorUnfocused']
+						? 'looks the same focused as unfocused'
+						: null;
 			return { index: Number(index), problem };
 		}, FOCUS_RING);
 		if (reached) shown.set(reached.index, reached.problem);
@@ -131,8 +174,9 @@ export async function focusWithoutRing(page: Page): Promise<string[]> {
 
 /**
  * Every element that would still move under reduced motion: a CSS transition or animation that
- * takes time, on the element or the boxes CSS draws before and after it, and any animation running
- * now, a Web Animation started by script included. Call it with reduced motion emulated.
+ * takes time, on the element or the boxes CSS draws before and after it, smooth scrolling, and any
+ * animation running or about to run, a Web Animation started by script included. Call it with
+ * reduced motion emulated.
  */
 export async function movingUnderReducedMotion(page: Page): Promise<string[]> {
 	return page.evaluate(() => {
@@ -142,7 +186,8 @@ export async function movingUnderReducedMotion(page: Page): Promise<string[]> {
 				const style = getComputedStyle(element, pseudo);
 				const moves =
 					takesTime(style.transitionDuration) ||
-					(style.animationName !== 'none' && takesTime(style.animationDuration));
+					(style.animationName !== 'none' && takesTime(style.animationDuration)) ||
+					style.scrollBehavior === 'smooth';
 				return moves
 					? [
 							element.tagName.toLowerCase() +
@@ -155,7 +200,7 @@ export async function movingUnderReducedMotion(page: Page): Promise<string[]> {
 		);
 		const running = document
 			.getAnimations()
-			.filter((animation) => animation.playState === 'running')
+			.filter((animation) => animation.playState === 'running' || animation.pending)
 			.map((animation) => `a running ${animation.constructor.name}`);
 		return [...styled, ...running];
 	});
@@ -169,7 +214,8 @@ export async function accessibilityProblems(page: Page): Promise<string[]> {
 	const { violations, incomplete } = await new AxeBuilder({ page }).withTags(WCAG_AA).analyze();
 	return [
 		...violations.map(
-			({ id, nodes }) => `${id}: ${nodes.map((node) => node.target.join(' ')).join(', ')}`
+			({ id, help, nodes }) =>
+				`${id} (${help}): ${nodes.map((node) => node.target.join(' ')).join(', ')}`
 		),
 		...incomplete
 			.filter(({ id }) => id === 'color-contrast')
