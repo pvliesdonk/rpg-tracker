@@ -53,8 +53,9 @@ OPEN_PATHS: Final = frozenset(
     {"/api/health", API_DESCRIPTION_PATH, API_DOCS_PATH, TAB_ICON_PATH, TOUCH_ICON_PATH}
 )
 """The only paths answered without a login: the bare health answer, the API's
-description and its page, which hold no campaign data (#266), and the tab's
-and the home screen's icons, which are public in the repository (#50, #296)."""
+description and its page, which hold no campaign data (#266), and the two
+icons, of the tab and of an iPhone's home screen, which are public in the
+repository (#50, #296)."""
 
 NOT_LOGGED_IN: Final = "Not logged in"
 

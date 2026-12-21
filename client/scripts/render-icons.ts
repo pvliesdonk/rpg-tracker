@@ -3,9 +3,9 @@
 
 // Renders the notebook's icon, static/favicon.svg, as the PNG files a phone
 // installs it with: 192 and 512 px for the manifest, and 180 px for an
-// iPhone's home screen (#296; design page, section 12). Run it after the drawing changes and commit what it writes; it
-// draws with the Chromium the browser tests use, so `make install-browser`
-// first.
+// iPhone's home screen (#296; design page, section 12). Run it after the
+// drawing changes and commit what it writes; it draws with the Chromium the
+// browser tests use, so `make install-browser` first.
 //
 // Usage: node scripts/render-icons.ts (it takes no arguments: it always reads
 // static/favicon.svg and writes the files of ICONS into static/)
