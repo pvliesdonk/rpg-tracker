@@ -36,7 +36,8 @@ SPDX-License-Identifier: MIT
 
 	let text = $state('');
 	// Whether the question was answered here, so the field takes focus in place
-	// of the button that went.
+	// of the button that went: the field's attachment re-runs when this flips,
+	// and focuses it then.
 	let answered = $state(false);
 
 	function send(): void {

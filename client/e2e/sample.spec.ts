@@ -457,7 +457,9 @@ test(
 		expect(stillClear.y + stillClear.height).toBeLessThanOrEqual(grown.y);
 
 		// Answered: the question goes, and the bar still sits at the foot with the journal above it.
-		await panel.getByRole('button', { name: m.session_add({ number: 3 }) }).click();
+		const answer = panel.getByRole('button', { name: m.session_add({ number: 3 }) });
+		await answer.click();
+		await expect(answer).toBeHidden();
 		await panel.evaluate((element) => {
 			element.scrollTop = element.scrollHeight;
 		});
