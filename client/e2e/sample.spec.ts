@@ -6,7 +6,7 @@
 
 import { m } from '#lib/paraglide/messages.js';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { movingUnderReducedMotion } from './floor.ts';
+import { movingUnderReducedMotion, settled } from './floor.ts';
 
 // What the page shows is src/routes/sample/[[entity]]/page.svelte.test.ts's; this checks
 // that the address reaches it in the built client.
@@ -204,6 +204,8 @@ test(
 		await page.getByRole('button', { name: m.add_entity() }).click();
 		const sheet = page.getByRole('dialog', { name: m.sheet_heading() });
 		await expect(sheet).toBeVisible();
+		// Measured once it has risen: mid-way, the sheet and its title would be read at different moments.
+		await settled(page);
 
 		const box = await sheet.boundingBox();
 		const title = await sheet.getByRole('textbox', { name: m.sheet_title() }).boundingBox();
