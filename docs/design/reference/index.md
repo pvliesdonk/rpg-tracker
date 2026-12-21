@@ -191,3 +191,12 @@ frontmatter of every page and of this bundle.
   keyboard-focusable scrollers and axe-core's `scrollable-region-focusable`,
   and driving a touch swipe from Playwright over CDP. Read it before
   changing how the main screen pages between lists.
+- [The on-screen keyboard and a popup that must stay in view on a phone](on-screen-keyboard.md):
+  what the keyboard does to the layout and visual viewports, `position:
+  fixed` and `vh`/`svh`/`lvh`/`dvh` in iOS Safari, Chrome for Android
+  (before and after 108) and Firefox for Android; `interactive-widget`
+  (iOS only from Safari 27.3), the Chromium-only VirtualKeyboard API and the
+  Visual Viewport API; focus, `autofocus` and `showModal()`, and when iOS
+  raises the keyboard; how m3-svelte's `BottomSheet` sits and drags; and what
+  headless Chromium can stand in for a keyboard. Read it before building or
+  changing the sheet ＋ opens, or the viewport meta in `client/src/app.html`.
