@@ -34,7 +34,8 @@ SPDX-License-Identifier: MIT
 	const menuId = `${barId}-menu`;
 </script>
 
-<header>
+<!-- With a menu, its button's own padding sets the bar's trailing edge. -->
+<header class={{ 'with-menu': menu !== undefined }}>
 	<h1 class="type-title-large">{title}</h1>
 	{#if menu}
 		<!-- type="button": without an onclick, m3-svelte's Button is a submit
@@ -62,9 +63,13 @@ SPDX-License-Identifier: MIT
 		align-items: center;
 		gap: 0.25rem;
 		min-height: var(--bar-height);
-		padding-inline: 1rem 0.25rem;
+		padding-inline: 1rem;
 		background-color: var(--m3c-surface);
 		color: var(--m3c-on-surface);
+	}
+
+	.with-menu {
+		padding-inline-end: 0.25rem;
 	}
 
 	h1 {

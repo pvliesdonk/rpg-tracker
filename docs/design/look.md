@@ -40,7 +40,7 @@ Log in again, in the layout's notice that a login has ended, is a filled m3-svel
 
 ## Top bar
 
-`client/src/lib/view/TopBar.svelte` is the app's top bar (design page, section 9), built for [#334](https://github.com/pvliesdonk/whatshisname/issues/334). The page renders it and fills its menu:
+`client/src/lib/view/TopBar.svelte` is the app's top bar (design page, section 9), built for [#334](https://github.com/pvliesdonk/whatshisname/issues/334). The front page renders it and fills its menu:
 
 - The title is the page's one heading (`h1`), in Material's title large. Until Capture at the table brings campaigns, it is the notebook's name; the campaign's name and the session button come with [#3](https://github.com/pvliesdonk/whatshisname/issues/3).
 - A caller that gives the bar no menu gets a bar with its title only, as the sample's address does (Main screen).
@@ -61,7 +61,7 @@ The main screen (design page, section 9; capture flow, section 2) is built on th
 - **Rows open nothing yet.** They are not controls until the panel comes with [#339](https://github.com/pvliesdonk/whatshisname/issues/339), so no row is a button that does nothing.
 - **For now the page shows the first list.** The lists as tabs, swiping between them and ＋ follow, each in a pull request of its own.
 
-`client/src/lib/view/EntityList.svelte.test.ts` checks the rows' order and content, and the empty list. `client/e2e/sample.spec.ts` checks in Chromium that the address shows the campaign's name, the notice and the first list, and that a long title wraps while a long summary keeps to one line, with nothing wider than the screen. The quality floor holds the sample's first list in light and dark.
+`client/src/lib/view/EntityList.svelte.test.ts` checks the rows' order and content, and the empty list. `client/src/routes/sample/page.svelte.test.ts` checks that the page is headed by the campaign's name, says it is a sample and shows the first list. `client/e2e/sample.spec.ts` checks in Chromium that the address reaches the page, and that a long title wraps while a long summary keeps to one line, with nothing wider than the screen. The quality floor holds the sample's first list in light and dark.
 
 ## The quality floor
 
