@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // The contrast of every pair of colours the design page names (section 6),
-// in the stylesheet that ships, light and dark, against WCAG 2.2's AA level
+// and of selected text, in the stylesheet that ships, light and dark, against WCAG 2.2's AA level
 // for text: 4.5:1.
 
 import { describe, expect, it } from 'vitest';
@@ -22,7 +22,9 @@ const PAIRS: [text: string, grounds: string[]][] = [
 		['surface', 'surface-container-low', 'surface-container', 'surface-container-highest']
 	],
 	// The selected tab, text buttons, and Add and send.
-	['primary', ['surface', 'surface-container-low', 'surface-container']]
+	['primary', ['surface', 'surface-container-low', 'surface-container']],
+	// Selected text, as m3-svelte's recommended styles draw it.
+	['on-tertiary-container', ['tertiary-container']]
 ];
 
 const AA_TEXT = 4.5;
