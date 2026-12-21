@@ -140,4 +140,14 @@ describe('the main screen', { tags: ['medium'] }, () => {
 		expect(screen.getByRole('radio', { name: 'Quests' })).toHaveProperty('checked', true);
 		expect(panelOf('Quests')?.inert).toBe(false);
 	});
+
+	it("brings the entity's list back when its panel opens again after another list was chosen", async () => {
+		const { rerender } = render(MainScreen, { href, lists, onadd: vi.fn(), current: 'inn' });
+		await rerender({ current: undefined });
+		await fireEvent.click(screen.getByRole('radio', { name: 'Quests' }));
+
+		await rerender({ current: 'inn' });
+
+		expect(screen.getByRole('radio', { name: 'Places' })).toHaveProperty('checked', true);
+	});
 });

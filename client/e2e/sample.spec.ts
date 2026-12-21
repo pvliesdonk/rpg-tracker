@@ -624,6 +624,9 @@ test(
 	{ tag: '@large' },
 	async ({ page }) => {
 		await page.goto('/#/sample/brackwater');
+		// The row opens on Places at once, with no scroll to watch.
+		await expect(page.getByRole('article', { name: 'Brackwater' })).toBeVisible();
+		expect(await page.locator('.row').evaluate((row) => row.scrollLeft / row.clientWidth)).toBe(1);
 		await page.getByRole('button', { name: m.panel_back({ list: 'Places' }) }).click();
 
 		await expect(page.getByRole('radio', { name: 'Places' })).toBeChecked();

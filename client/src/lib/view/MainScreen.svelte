@@ -37,13 +37,6 @@ SPDX-License-Identifier: MIT
 		onadd: (list: string) => void;
 	} = $props();
 
-	// The first list until a tab or a swipe chooses another, and again if the chosen list is gone.
-	let chosen: string | undefined = $state();
-	let selected = $derived(lists.find((list) => list.id === chosen) ?? lists[0]);
-
-	let row: HTMLElement | undefined;
-	const panelScroll = new PanelScroll();
-
 	// The list of the entity in view, which comes into view when that entity
 	// changes, so its marked row shows and can take focus.
 	const currentList = $derived(
@@ -51,6 +44,15 @@ SPDX-License-Identifier: MIT
 			? undefined
 			: lists.find((list) => list.rows.some((each) => each.id === current))?.id
 	);
+
+	// The entity in view's list, or else the first, until a tab or a swipe
+	// chooses another, and the first again if the chosen list is gone. Chosen
+	// from the start, so the row opens on it before any effect runs.
+	let chosen: string | undefined = $state(untrack(() => currentList));
+	let selected = $derived(lists.find((list) => list.id === chosen) ?? lists[0]);
+
+	let row: HTMLElement | undefined;
+	const panelScroll = new PanelScroll();
 	$effect(() => {
 		if (currentList !== undefined)
 			untrack(() => {
