@@ -2,6 +2,12 @@
 
 ## 2026-12-21
 
+- For #336 (the floor in WebKit): extended [checking the quality floor in a
+  browser](quality-floor-checks.md) with what Playwright's WebKit 27.2
+  does differently, observed with probe specs: sizes in 64ths of a pixel,
+  no box shadow on a button the platform draws, `:focus-visible` on the
+  control a dialog focuses after a click, and the contrast axe leaves
+  undecided under a sticky bar or a state layer, in both engines.
 - For #339 (rows open the panel): extended [moving between a screen and
   an entity's panel](sveltekit-hash-navigation.md) with how SvelteKit
   3.5.3 resets focus after a navigation (only from `<body>`, before

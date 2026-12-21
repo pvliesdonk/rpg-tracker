@@ -373,6 +373,8 @@ for (const [way, goBack] of [
 				.click();
 			const places = listInView(page);
 			await expect(page.getByRole('list', { name: 'Places' })).toBeVisible();
+			// Once the slide to Places has ended: a click during it can move the list.
+			await expect.poll(() => inViewAt(page)).toBe(0);
 			await places.evaluate((element) => {
 				element.scrollTop = element.scrollHeight;
 			});
