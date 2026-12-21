@@ -49,6 +49,15 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 		expect(covered?.classList.contains('covered')).toBe(true);
 	});
 
+	it("adds to the entry of the campaign's session from the panel's bar", () => {
+		address.params = { entity: 'brackwater' };
+		render(Page);
+
+		expect(screen.getByRole('textbox', { name: m.bar_label() }).getAttribute('placeholder')).toBe(
+			m.bar_placeholder({ number: sampleCampaign.entrySession ?? 0 })
+		);
+	});
+
 	it('shows the main screen alone for an address that names no entity of the sample', () => {
 		address.params = { entity: 'nobody' };
 		const { container } = render(Page);

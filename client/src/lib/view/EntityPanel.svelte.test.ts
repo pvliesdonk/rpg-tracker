@@ -29,7 +29,7 @@ const stranger: Entity = {
 };
 
 function panel(entity: Entity = stranger, onback: () => void = vi.fn()): HTMLElement {
-	render(EntityPanel, { entity, listName: 'People & things', onback });
+	render(EntityPanel, { entity, listName: 'People & things', session: 13, onback });
 	return screen.getByRole('article', { name: entity.title });
 }
 
@@ -84,6 +84,25 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 
 		expect(screen.getByText(m.panel_no_entries())).toBeTruthy();
 		expect(screen.queryAllByRole('heading', { level: 3 })).toEqual([]);
+	});
+
+	it("ends with the bar that adds to tonight's entry, naming its session", () => {
+		const shown = panel();
+
+		expect(
+			within(shown).getByRole('textbox', { name: m.bar_label() }).getAttribute('placeholder')
+		).toBe(m.bar_placeholder({ number: 13 }));
+	});
+
+	it('has no bar when the campaign has no session for a new entry', () => {
+		render(EntityPanel, {
+			entity: stranger,
+			listName: 'People & things',
+			session: undefined,
+			onback: vi.fn()
+		});
+
+		expect(screen.queryByRole('textbox')).toBeNull();
 	});
 
 	it('takes focus as it opens, so a screen reader starts at its title', () => {

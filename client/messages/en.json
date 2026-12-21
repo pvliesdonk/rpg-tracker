@@ -34,5 +34,8 @@
 	"panel_no_entries": "No entries yet.",
 	"entry_session": "Session {number}",
 	"entry_correct": "Correct",
-	"entry_correct_session": "Correct the entry of Session {number}"
+	"entry_correct_session": "Correct the entry of Session {number}",
+	"bar_label": "Add to tonight’s entry",
+	"bar_placeholder": "Add to Session {number}…",
+	"bar_send": "Add to the entry"
 }

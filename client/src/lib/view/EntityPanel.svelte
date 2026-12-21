@@ -8,6 +8,7 @@ SPDX-License-Identifier: MIT
 	import iconMore from '@ktibow/iconset-material-symbols/more-vert';
 	import { Button, Icon } from 'm3-svelte';
 	import { m } from '#lib/paraglide/messages.js';
+	import EntryBar from './EntryBar.svelte';
 	import { paragraphs } from './entry.ts';
 	import type { EntityPanel } from './types.ts';
 
@@ -15,7 +16,8 @@ SPDX-License-Identifier: MIT
 	 * One entity full screen (capture flow, section 2): a bar with Back, Edit and
 	 * More; the name of the entity's list, its title and its summary; then its
 	 * journal's entries in session order, each with its session, who wrote it,
-	 * its text and Correct. A mention in the text shows in the accent.
+	 * its text and Correct. A mention in the text shows in the accent. At its
+	 * foot, a bar adds to tonight's entry, when the campaign has a session for it.
 	 *
 	 * Edit, More and Correct do nothing yet: what they open comes with Capture at
 	 * the table (#3).
@@ -23,12 +25,15 @@ SPDX-License-Identifier: MIT
 	let {
 		entity,
 		listName,
+		session,
 		onback
 	}: {
 		/** The entity, with its journal's entries as the server gives them. */
 		entity: EntityPanel;
 		/** The name of the list the entity is in. */
 		listName: string;
+		/** The number of the session a new entry goes into, if the campaign has one. */
+		session: number | undefined;
 		/** Called when Back is chosen. */
 		onback: () => void;
 	} = $props();
@@ -48,7 +53,12 @@ SPDX-License-Identifier: MIT
 
 <!-- The panel takes focus when it opens, so a screen reader starts at its
      title and Tab at Back; it is no control, so it takes no ring. -->
-<article class="panel" aria-labelledby={titleId} tabindex="-1" {@attach takeFocus}>
+<article
+	class={{ panel: true, 'with-bar': session !== undefined }}
+	aria-labelledby={titleId}
+	tabindex="-1"
+	{@attach takeFocus}
+>
 	<header>
 		<Button
 			variant="text"
@@ -108,6 +118,9 @@ SPDX-License-Identifier: MIT
 			<p class="empty type-body-large">{m.panel_no_entries()}</p>
 		{/each}
 	</section>
+	{#if session !== undefined}
+		<EntryBar {session} />
+	{/if}
 </article>
 
 <style>
@@ -125,6 +138,15 @@ SPDX-License-Identifier: MIT
 
 	.panel:focus {
 		outline: none;
+	}
+
+	/* With the bar, the panel is a column the bar ends: at the window's foot
+	   when the journal is short, and held there when it is long. The bar keeps
+	   clear of the home bar itself. */
+	.with-bar {
+		display: flex;
+		flex-direction: column;
+		padding-block-end: 0;
 	}
 
 	/* Back at the leading edge, Edit and More at the trailing edge. */

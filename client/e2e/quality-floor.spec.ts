@@ -128,6 +128,16 @@ const STATES: State[] = [
 		}
 	},
 	{
+		name: "an entity's panel with text in its bar",
+		reach: async (page) => {
+			await page.goto('/#/sample/find-the-ferryman');
+			await page
+				.getByRole('textbox', { name: m.bar_label() })
+				.fill('Found his coat by the floodgate.');
+			await expect(page.getByRole('button', { name: m.bar_send() })).toBeEnabled();
+		}
+	},
+	{
 		name: "an entity's panel with a long title",
 		reach: async (page) => {
 			await page.goto('/#/sample/salt-tithe');

@@ -418,6 +418,79 @@ test(
 );
 
 test(
+	"the bar that adds to tonight's entry sits at the panel's foot, and the last entry scrolls clear of it, however tall it grows",
+	{ tag: '@large' },
+	async ({ page }) => {
+		// A short window, so the journal is longer than the room it has.
+		await page.setViewportSize({ width: 412, height: 500 });
+		await page.goto('/#/sample/find-the-ferryman');
+		const panel = page.getByRole('article', { name: 'Find the missing ferryman' });
+		const field = panel.getByRole('textbox', { name: m.bar_label() });
+		await expect(field).toHaveAttribute('placeholder', m.bar_placeholder({ number: 3 }));
+		const bar = field.locator('..');
+
+		const atFoot = await bar.boundingBox();
+		if (!atFoot) throw new Error('the bar has no box');
+		expect(atFoot.y + atFoot.height).toBeCloseTo(500, 0);
+		expect(atFoot.width).toBe(412);
+		await panel.evaluate((element) => {
+			element.scrollTop = element.scrollHeight;
+		});
+		const last = panel.getByRole('button', { name: /^Correct/ }).last();
+		const clear = await last.boundingBox();
+		if (!clear) throw new Error('the last entry has no Correct');
+		expect(clear.y + clear.height).toBeLessThanOrEqual(atFoot.y);
+
+		// Five lines typed: the bar grows, its foot stays, and the journal still ends above it.
+		await field.fill('One\nTwo\nThree\nFour\nFive');
+		await panel.evaluate((element) => {
+			element.scrollTop = element.scrollHeight;
+		});
+		const grown = await bar.boundingBox();
+		const stillClear = await last.boundingBox();
+		if (!grown || !stillClear) throw new Error('the bar or the last entry has no box');
+		expect(grown.height).toBeGreaterThan(atFoot.height + 50);
+		expect(grown.y + grown.height).toBeCloseTo(500, 0);
+		expect(stillClear.y + stillClear.height).toBeLessThanOrEqual(grown.y);
+
+		// A journal shorter than the window: the bar still sits at its foot.
+		await page.goto('/#/sample/ferry-landing');
+		const short = await page
+			.getByRole('textbox', { name: m.bar_label() })
+			.locator('..')
+			.boundingBox();
+		if (!short) throw new Error('the bar has no box');
+		expect(short.y + short.height).toBeCloseTo(500, 0);
+	}
+);
+
+test(
+	"with the visual viewport halved, as the on-screen keyboard does, the panel's bar stays inside it",
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.goto('/#/sample/find-the-ferryman');
+		const field = page.getByRole('textbox', { name: m.bar_label() });
+		await field.focus();
+
+		// Page scale 2 halves the visual viewport and leaves the layout viewport whole,
+		// as a phone's keyboard does (docs/design/reference/on-screen-keyboard.md).
+		const cdp = await page.context().newCDPSession(page);
+		await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2 });
+		await page.waitForFunction(() => window.visualViewport?.scale === 2);
+
+		await expect
+			.poll(async () => {
+				const { bottom, visibleBottom } = await againstVisualViewport(field.locator('..'));
+				return Math.abs(bottom - visibleBottom) <= 0.5;
+			})
+			.toBe(true);
+		const shown = await againstVisualViewport(field);
+		expect(shown.top).toBeGreaterThanOrEqual(shown.visibleTop);
+		expect(shown.bottom).toBeLessThanOrEqual(shown.visibleBottom);
+	}
+);
+
+test(
 	'a panel keeps a long title and long words inside the window, an entry its paragraphs',
 	{ tag: '@large' },
 	async ({ page }) => {

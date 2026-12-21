@@ -84,7 +84,12 @@ SPDX-License-Identifier: MIT
 </div>
 
 {#if shown !== undefined}
-	<EntityPanel entity={shown.entity} listName={shown.listName} onback={back} />
+	<EntityPanel
+		entity={shown.entity}
+		listName={shown.listName}
+		session={sampleCampaign.entrySession}
+		onback={back}
+	/>
 {/if}
 
 {#if adding !== undefined}
