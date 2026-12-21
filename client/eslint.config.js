@@ -165,6 +165,20 @@ export default defineConfig(
 		}
 	},
 	{
+		// The look's separation, for markup (design page, section 11): a style
+		// attribute or a style: directive would let a component set a colour
+		// or a typeface the theme does not give, from a literal or from script.
+		// stylelint.config.js holds the half for stylesheets, and reads a
+		// <style> block only in plain CSS, so another language is refused here
+		// (block-lang requires a lang option for scripts too: TypeScript, as
+		// every component is written).
+		files: ['src/**/*.svelte'],
+		rules: {
+			'svelte/no-inline-styles': 'error',
+			'svelte/block-lang': ['error', { script: 'ts', style: null }]
+		}
+	},
+	{
 		// Runes ($state, $derived) need no import, so the rules above do not
 		// see them: no Svelte module or component lives in the domain module.
 		// Last, so that no later block's no-restricted-syntax replaces this one.

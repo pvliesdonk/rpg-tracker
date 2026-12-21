@@ -110,7 +110,8 @@ time, or as a stack of dependent pull requests (`AGENTS.md`, PR Discipline).
 - **Python** (the server): Ruff with every rule selected and Google-style
   docstrings, and mypy in strict mode; settings in `pyproject.toml`.
 - **TypeScript and Svelte** (the client): ESLint with no warnings allowed,
-  Prettier, and `svelte-check`; settings in `client/`.
+  Prettier, `svelte-check`, and stylelint on components' styles, which
+  takes colours and typefaces from the theme only; settings in `client/`.
 - **Both**: a type hint on every signature, a docstring on every public
   function, and the SPDX header lines `AGENTS.md` ("Conventions") names.
 - Silence a finding only on the one line or file that needs it, with the

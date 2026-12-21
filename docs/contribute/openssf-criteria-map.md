@@ -98,8 +98,8 @@ not meet falls in four groups:
 | `test_policy` | MUST | Met | `CONTRIBUTING.md`, Tests |
 | `tests_are_added` | MUST | Met | CI fails a pull request whose changed lines are under 90 % covered (`make coverage`) |
 | `tests_documented_added` | SUGGESTED | Met | `CONTRIBUTING.md`, Tests; `AGENTS.md`, Hard PR Acceptance Gates |
-| `warnings` | MUST | Met | Ruff, mypy, ESLint, `svelte-check` (`CONTRIBUTING.md`, Coding standards) |
-| `warnings_fixed` | MUST | Met | CI fails on any finding (`eslint --max-warnings=0`, `svelte-check --fail-on-warnings`); a silenced finding carries its reason (`AGENTS.md`, Conventions) |
+| `warnings` | MUST | Met | Ruff, mypy, ESLint, `svelte-check`, stylelint (`CONTRIBUTING.md`, Coding standards) |
+| `warnings_fixed` | MUST | Met | CI fails on any finding (`eslint --max-warnings=0`, `svelte-check --fail-on-warnings`, `stylelint --max-warnings=0`); a silenced finding carries its reason (`AGENTS.md`, Conventions) |
 | `warnings_strict` | SUGGESTED | Met | Ruff with every rule selected; mypy strict (`pyproject.toml`); `typescript-eslint`'s strict type-checked rules (`client/eslint.config.js`) |
 | `know_secure_design` | MUST | Met | The maintainer, a security professional certified CISSP, ISSAP, CISM and CSSLP (`GOVERNANCE.md`, Roles); applied in `docs/design/threat-model.md`, Design rules and Trade-offs |
 | `know_common_errors` | MUST | Met | As `know_secure_design`; the threats and their counters are in `docs/design/threat-model.md`, Threats |

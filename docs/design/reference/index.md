@@ -167,6 +167,11 @@ frontmatter of every page and of this bundle.
   `popover="auto"`, browser support, what a closed popover hides from
   assistive technology, and jsdom. Read it before changing the top bar's
   menu or adding another popover.
+- [Refusing colours and typefaces in Svelte components](stylelint-separation.md):
+  stylelint 18's colour and property rules, postcss-html on `.svelte` files
+  (style blocks and attributes, not directives; a scss block read only when
+  `postcss-scss` resolves), and eslint-plugin-svelte's `no-inline-styles`
+  and `block-lang`. Read it before changing `client/stylelint.config.js`.
 - [Checking the quality floor in a browser](quality-floor-checks.md):
   emulated colour scheme and reduced motion, when `:focus-visible` matches,
   what `getAnimations()` returns, axe-core's `target-size` and

@@ -100,7 +100,7 @@ Both sides are built and checked from the repository root with `make` (`make hel
 | | Server | Client |
 |---|---|---|
 | Toolchain | Python 3.14, `uv` with `uv.lock` | Node.js 26, npm with `package-lock.json` |
-| Lint and format | Ruff, every rule set, complexity limits from the first line | ESLint, Prettier |
+| Lint and format | Ruff, every rule set, complexity limits from the first line | ESLint, Prettier, and stylelint on the components' styles: no colour or typeface but the theme's ([The look](look.md), The quality floor) |
 | Types | mypy, strict | `svelte-check`, TypeScript strict |
 | Boundary | `make boundary-server` (`scripts/check_boundary.py`) | `make boundary-client` (`tsconfig.domain.json`); its import rules run in `make lint-client`, and `client/tests/boundary/` tests both halves |
 | Tests | pytest with size marks and the size guard | Vitest with size tags, the small-test guard and the warnings check; component tests in jsdom |
