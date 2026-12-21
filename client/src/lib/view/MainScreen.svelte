@@ -6,11 +6,14 @@ SPDX-License-Identifier: MIT
 	import { VariableTabs } from 'm3-svelte';
 	import EntityList from './EntityList.svelte';
 	import { stillUnderReducedMotion } from './still.ts';
+	import { PanelScroll, nearestPanel } from './swipe.ts';
 	import type { ListView } from './types.ts';
 
 	/**
-	 * The main screen: the campaign's lists as tabs, and the rows of the list
-	 * whose tab is selected. It opens on the first list.
+	 * The main screen: the campaign's lists as tabs, and under them the lists
+	 * side by side, one in view, so a swipe sideways brings the next. Choosing a
+	 * tab scrolls to its list; a swipe chooses the tab of the list it brings. It
+	 * opens on the first list, and fills the height it is given.
 	 */
 	let {
 		lists
@@ -19,19 +22,108 @@ SPDX-License-Identifier: MIT
 		lists: readonly ListView[];
 	} = $props();
 
-	// The first list until a tab is chosen, and again if the chosen list is gone.
+	// The first list until a tab or a swipe chooses another, and again if the chosen list is gone.
 	let chosen: string | undefined = $state();
 	let selected = $derived(lists.find((list) => list.id === chosen) ?? lists[0]);
+
+	let row: HTMLElement | undefined;
+	const panelScroll = new PanelScroll();
+
+	function shownPanel(): number {
+		return row ? nearestPanel(row.scrollLeft, row.clientWidth, lists.length) : 0;
+	}
+
+	// A tab: scroll to its list, smoothly unless the device asks for reduced
+	// motion (the row's scroll-behavior, which the theme sets to auto then).
+	function chooseTab(id: string): void {
+		chosen = id;
+		const panel = lists.findIndex((list) => list.id === id);
+		if (row && panelScroll.request(panel, shownPanel()))
+			row.scrollTo({ left: panel * row.clientWidth });
+	}
+
+	// A swipe, or a tab's scroll arriving: choose the list in view. A finger
+	// or a wheel on the row takes over from a scroll a tab started.
+	function followRow(element: HTMLElement): () => void {
+		row = element;
+		const scrolled = () => {
+			const panel = panelScroll.scrolled(shownPanel());
+			if (panel !== undefined) chosen = lists[panel]?.id;
+		};
+		const released = () => {
+			panelScroll.release();
+		};
+		element.addEventListener('scroll', scrolled, { passive: true });
+		element.addEventListener('pointerdown', released, { passive: true });
+		element.addEventListener('wheel', released, { passive: true });
+		return () => {
+			element.removeEventListener('scroll', scrolled);
+			element.removeEventListener('pointerdown', released);
+			element.removeEventListener('wheel', released);
+		};
+	}
 </script>
 
 {#if selected}
-	<!-- VariableTabs moves its indicator by script, which the theme's
-	     reduced-motion rule does not reach. -->
-	<div {@attach stillUnderReducedMotion}>
-		<VariableTabs
-			bind:tab={() => selected.id, (id) => (chosen = id)}
-			items={lists.map((list) => ({ name: list.name, value: list.id }))}
-		/>
+	<div class="main-screen">
+		<!-- VariableTabs moves its indicator by script, which the theme's
+		     reduced-motion rule does not reach. -->
+		<div {@attach stillUnderReducedMotion}>
+			<VariableTabs
+				bind:tab={() => selected.id, chooseTab}
+				items={lists.map((list) => ({ name: list.name, value: list.id }))}
+			/>
+		</div>
+		<div class="row" {@attach followRow}>
+			{#each lists as list (list.id)}
+				<!-- A list out of view takes no focus and is out of the accessibility
+				     tree. The list in view takes keyboard focus, so a keyboard can
+				     scroll it, as a tab panel does in the ARIA tabs pattern; without it
+				     the row is a scrollable region no key reaches (axe's
+				     scrollable-region-focusable). -->
+				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+				<section class="panel" inert={list.id !== selected.id} tabindex="0">
+					<EntityList {list} />
+				</section>
+			{/each}
+		</div>
 	</div>
-	<EntityList list={selected} />
 {/if}
+
+<style>
+	.main-screen {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-height: 0;
+	}
+
+	/* The lists side by side, one in view; a swipe snaps to the next. */
+	.row {
+		display: flex;
+		flex: 1;
+		min-height: 0;
+		overflow-x: auto;
+		overflow-y: hidden;
+		overscroll-behavior-x: contain;
+		scroll-snap-type: x mandatory;
+		scroll-behavior: smooth;
+		scrollbar-width: none;
+	}
+
+	/* Each list as wide as the row, scrolling down on its own; a fling stops at the next. */
+	.panel {
+		flex: 0 0 100%;
+		overflow-y: auto;
+		scroll-snap-align: start;
+		scroll-snap-stop: always;
+	}
+
+	/* Keyboard focus as a ring inside the list's edge: m3-svelte's outward
+	   ring would fall outside the row, which clips it. */
+	.panel:focus-visible {
+		animation: none;
+		outline: 3px solid var(--m3c-secondary);
+		outline-offset: -3px;
+	}
+</style>

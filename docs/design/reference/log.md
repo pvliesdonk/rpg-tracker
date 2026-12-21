@@ -2,6 +2,22 @@
 
 ## 2026-12-21
 
+- For #337 (swiping between lists): added [swiping between
+  lists](swipe-between-lists.md), from CSS Scroll Snap 1 and 2, CSSOM View,
+  CSS Overflow 3, Media Queries 5 and the HTML standard's inert subtrees,
+  MDN's browser-compat-data and web-features' Baseline data, the WebKit
+  blog for Safari 26.2, Chrome Platform Status, WebKit bug 190870,
+  axe-core 4.14.1 at its tag, the DevTools protocol and Playwright's API
+  pages. A scratch Playwright script observed the rest in Chromium 161
+  at Pixel 7 size. Findings that bear on the plan: `scrollend` reaches
+  Safari only in 26.2; a swipe starting over an inert panel still scrolls
+  the container, but an in-view panel left inert cannot be scrolled
+  vertically; a tapped tab's smooth scroll reports the lists in between;
+  axe fails the container and the panel in view when that panel holds
+  nothing tabbable, which `tabindex="0"` on each panel clears; and `Input.synthesizeScrollGesture` with touch input
+  scrolls nothing in the headless shell, so tests swipe with
+  `Input.dispatchTouchEvent`.
+
 - For #337 (the lists as tabs): extended [checking the quality floor in a
   browser](quality-floor-checks.md) with what the floor met in m3-svelte's
   `VariableTabs`: a tab is a transparent radio button behind its label,
