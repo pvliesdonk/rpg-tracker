@@ -65,6 +65,11 @@ SPDX-License-Identifier: MIT
 		list-style: none;
 	}
 
+	/* Full width on a phone; inset and rounded where the page sets these, beside a panel. */
+	li {
+		margin-inline: var(--row-inset, 0);
+	}
+
 	/* The whole row is the link: the title and the session on the first line,
 	   the summary under them. m3-svelte's state layer tints it under a pointer
 	   and a press. */
@@ -74,6 +79,7 @@ SPDX-License-Identifier: MIT
 		column-gap: 1rem;
 		align-items: baseline;
 		padding: 0.75rem 1rem;
+		border-radius: var(--row-corner, 0);
 		color: inherit;
 		text-decoration: none;
 	}

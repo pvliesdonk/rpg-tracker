@@ -251,3 +251,55 @@ for (const { name, reach } of STATES) {
 		expect(await movingUnderReducedMotion(page)).toEqual([]);
 	});
 }
+
+// The tablet layout, from 840 px: the list beside the entity (#341).
+const TABLET_STATES: State[] = [
+	{
+		name: 'a tablet before an entity is chosen',
+		reach: async (page) => {
+			await page.goto('/#/sample');
+			await expect(page.getByText(m.pane_choose())).toBeVisible();
+			await settled(page);
+		}
+	},
+	{
+		name: 'a tablet with an entity chosen, its row marked',
+		reach: async (page) => {
+			await page.goto('/#/sample/hooded-stranger');
+			await expect(page.locator('a[data-entity="hooded-stranger"]')).toHaveAttribute(
+				'aria-current',
+				'page'
+			);
+			await settled(page);
+		}
+	},
+	{
+		name: 'a tablet with an entity chosen, its bar answered',
+		reach: async (page) => {
+			await page.goto('/#/sample/find-the-ferryman');
+			await page.getByRole('button', { name: m.session_add({ number: 3 }) }).click();
+			await page
+				.getByRole('textbox', { name: m.bar_label() })
+				.fill('Found his coat by the floodgate.');
+			await settled(page);
+		}
+	}
+];
+
+test.describe('from 840 px wide', () => {
+	test.use({ viewport: { width: 1280, height: 800 } });
+
+	for (const { name, reach } of TABLET_STATES) {
+		for (const scheme of ['light', 'dark'] as const) {
+			test(`${name} meets the quality floor in ${scheme}`, { tag: '@large' }, async ({ page }) => {
+				await page.emulateMedia({ colorScheme: scheme });
+				await reach(page);
+
+				expect(await smallTargets(page), 'touch targets').toEqual([]);
+				expect(await smallFields(page), 'fields').toEqual([]);
+				expect(await accessibilityProblems(page), 'axe, WCAG AA').toEqual([]);
+				expect(await focusWithoutRing(page), 'keyboard focus').toEqual([]);
+			});
+		}
+	}
+});

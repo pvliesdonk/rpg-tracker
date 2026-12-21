@@ -215,7 +215,10 @@ the design page for #309 does.
   this page), motion beyond one line, icons, Android's own Home Screen
   install criteria (#296 owes that page), and the HIG's diagrams.
 - Depended on by: the design page that answers #309 under
-  `docs/superpowers/specs/`. No code depends on it yet.
+  `docs/superpowers/specs/`, and the tablet layout from 840 px in
+  `client/src/routes/sample/[[entity]]/+page.svelte` with the panel
+  without Back beside the list (#341; [The look](../look.md), On a
+  tablet).
 
 The HIG was read through the JSON variant of each page
 (`https://developer.apple.com/tutorials/data/design/human-interface-guidelines/<page>.json`);
