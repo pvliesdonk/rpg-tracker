@@ -200,3 +200,9 @@ frontmatter of every page and of this bundle.
   raises the keyboard; how m3-svelte's `BottomSheet` sits and drags; and what
   headless Chromium can stand in for a keyboard. Read it before building or
   changing the sheet ＋ opens, or the viewport meta in `client/src/app.html`.
+- [Moving between a screen and an entity's panel in SvelteKit's hash
+  router](sveltekit-hash-navigation.md): one page at two addresses through
+  an optional parameter, what stays mounted across a link and the back
+  button, `goto`'s `replace`, what `afterNavigate` reports on the first
+  load, shallow routing weighed, and the reload an address changed from
+  script causes. Read it before changing how the panel opens or closes.

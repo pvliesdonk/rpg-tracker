@@ -121,6 +121,27 @@ const STATES: State[] = [
 		}
 	},
 	{
+		name: "an entity's panel, with mentions",
+		reach: async (page) => {
+			await page.goto('/#/sample/find-the-ferryman');
+			await expect(page.getByRole('article', { name: 'Find the missing ferryman' })).toBeVisible();
+		}
+	},
+	{
+		name: "an entity's panel with a long title",
+		reach: async (page) => {
+			await page.goto('/#/sample/salt-tithe');
+			await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+		}
+	},
+	{
+		name: "an entity's panel with no entry",
+		reach: async (page) => {
+			await page.goto('/#/sample/ferry-landing');
+			await expect(page.getByText(m.panel_no_entries())).toBeVisible();
+		}
+	},
+	{
 		name: 'the notice that the login has ended',
 		reach: async (page) => {
 			// What the server answers once a login has ended.
