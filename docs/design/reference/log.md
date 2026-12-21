@@ -7,7 +7,10 @@
   post on them, the HTML standard, the manifest's Editor's Draft, Chromium's
   manifest and icon fetchers, WebKit's touch-icon links and the DevTools
   protocol. Finding: Chromium fetches the manifest without cookies unless
-  the link says `use-credentials`, and its icons with them.
+  the link says `use-credentials`, and its icons with them. After
+  Claude's review of #386, added how Chrome on Android sends the icons
+  for a WebAPK: their bytes, read with the cookie when its own fetch
+  without one fails (Chromium's WebAPK proto builder and icon hashers).
 - For #336 (WebKit locally): added how Playwright's WebKit runs on a Linux
   it does not support, from Playwright 1.66.1's Docker and system
   requirements pages and a run on Arch Linux. Corrected the same day:
