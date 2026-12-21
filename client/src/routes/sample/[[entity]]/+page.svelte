@@ -31,8 +31,9 @@ SPDX-License-Identifier: MIT
 	const latest = sampleCampaign.sessions.at(-1);
 	let sessionOpen = $state(false);
 
-	// This phone's answer to the question a while after the latest session
-	// started: the session its new entries go into. It lasts as long as the page;
+	// This phone's answer: the session its new entries go into, chosen by the
+	// question a while after the latest session started or by a start from the
+	// session sheet, which both give the next session. It lasts as long as the page;
 	// keeping it, for at most 20 hours, comes with Capture at the table (#3).
 	let answer: number | undefined = $state();
 	const entryTo = $derived(answer ?? sampleCampaign.entrySession);
@@ -118,6 +119,9 @@ SPDX-License-Identifier: MIT
 		next={sampleCampaign.nextSession}
 		today={dateOn(new Date())}
 		takesEntries={entryTo === latest.number}
+		onstart={() => {
+			answer = sampleCampaign.nextSession;
+		}}
 		onclose={() => {
 			sessionOpen = false;
 		}}

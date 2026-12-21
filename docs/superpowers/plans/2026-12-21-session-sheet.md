@@ -27,13 +27,13 @@ It ships as a stack on top of #339's (`stacking-prs`), each pull request one beh
 
 ## 4. feat(client): ask a while later on the new entity's session line
 
-Branch `feat/340-ask-sheet`, base `feat/340-start`. Refs #340.
+#378, branch `feat/340-ask-sheet`, base `feat/340-start`. Refs #340.
 
 - The view gains `askSession`; `SessionQuestion.svelte` asks with the session's date and two buttons; the sheet that adds an entity shows it in place of its session line. The sample's page keeps this phone's answer and gives it to the sheet, the panel's bar and the session sheet. The sample does not ask yet.
 
 ## 5. feat(client): a start from the session sheet settles where this phone adds
 
-Refs #340.
+Branch `feat/340-start-answers`, base `feat/340-ask-sheet`. Refs #340.
 
 - The session sheet's confirmed Start gives the same answer as the question's Start, so the two agree on the sample.
 

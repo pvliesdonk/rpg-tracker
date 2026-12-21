@@ -203,6 +203,27 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 		}
 	});
 
+	it('a start from the session sheet settles where this phone adds, as the question does', async () => {
+		address.params = { entity: 'brackwater' };
+		const takeAway = standInForDialogs();
+		onTestFinished(takeAway);
+		render(Page);
+		const next = sampleCampaign.nextSession;
+
+		await fireEvent.click(screen.getByRole('button', { name: m.session_name({ number: 3 }) }));
+		await fireEvent.click(screen.getByRole('button', { name: m.session_start({ number: next }) }));
+		await fireEvent.click(screen.getByRole('button', { name: m.session_start({ number: next }) }));
+
+		expect(screen.getByRole('textbox', { name: m.bar_label() }).getAttribute('placeholder')).toBe(
+			m.bar_placeholder({ number: next })
+		);
+		await fireEvent.click(screen.getByRole('button', { name: m.add_entity() }));
+		expect(screen.getByText(m.sheet_session({ number: next }))).toBeTruthy();
+		await fireEvent.click(screen.getByRole('button', { name: m.sheet_cancel() }));
+		await fireEvent.click(screen.getByRole('button', { name: m.session_name({ number: 3 }) }));
+		expect(screen.queryByText(m.session_takes_entries())).toBeNull();
+	});
+
 	describe('a while after the latest session started', () => {
 		// The server asks about session 3, and gives no session for a new entry.
 		function asking(): void {
