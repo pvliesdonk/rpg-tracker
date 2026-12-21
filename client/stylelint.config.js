@@ -34,7 +34,13 @@ export default {
 			'light-dark',
 			'color-contrast',
 			'contrast-color',
-			'device-cmyk'
+			'device-cmyk',
+			// CSS Color HDR's, and its colour made from another's alpha.
+			'ictcp',
+			'jzazbz',
+			'jzczhz',
+			'hdr-color',
+			'alpha'
 		],
 		// A typeface, named or set through m3-svelte's font properties
 		// (--m3-font, --m3-font-body, --m3-font-mono).

@@ -47,6 +47,12 @@ describe("a component's styles", { tags: ['medium'] }, () => {
 			'color: contrast-color(var(--m3c-surface));',
 			'function-disallowed-list'
 		],
+		['a colour from CSS Color HDR', 'color: jzczhz(0.5 0.1 30);', 'function-disallowed-list'],
+		[
+			'a theme colour made translucent',
+			'color: alpha(from var(--m3c-primary) / 50%);',
+			'function-disallowed-list'
+		],
 		[
 			'a typeface in the font shorthand',
 			'font: 12px serif;',

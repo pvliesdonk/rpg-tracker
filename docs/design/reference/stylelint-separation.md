@@ -49,6 +49,10 @@ sources:
     title: postcss-html 2.0.1, README and lib/html/extract-styles.js, lib/syntax/build-syntax-resolver.js at the tag
     resource: https://github.com/ota-meshi/postcss-html/tree/v2.0.1
     accessed: 2026-12-21
+  - id: css-color-hdr
+    title: CSS Color HDR Module Level 1, Editor's Draft
+    resource: https://drafts.csswg.org/css-color-hdr-1/
+    accessed: 2026-12-21
   - id: eps-no-inline-styles
     title: eslint-plugin-svelte 3.24.1, rule svelte/no-inline-styles (docs and source)
     resource: https://sveltejs.github.io/eslint-plugin-svelte/rules/no-inline-styles/
@@ -78,7 +82,7 @@ How the tools behind the look's separation check behave (`client/stylelint.confi
 - `color-named: 'never'` reports a word only if it is in stylelint's list of the 148 named colours of CSS Color 4, which holds neither `transparent` nor `currentcolor`. So both stay allowed. [source: sl-color-named] Held by `client/tests/separation.test.ts`, "allows a keyword that names no colour".
 - `color-named` skips the properties whose values are custom identifiers: `animation`, `animation-name`, `font`, `font-family`, `counter-increment`, `grid-row`, `grid-column`, `grid-area`, `list-style`, `list-style-type`. [source: sl-color-named]
 - None of the five rules skips custom properties: each walks every declaration. [source: sl-color-named] `--m3c-primary: blue` is refused. [observed: `client/tests/separation.test.ts`, "refuses a named colour given to a theme property", stylelint 18.2.0]
-- `function-disallowed-list` takes function names or `/regex/`. [source: sl-function-disallowed-list]
+- `function-disallowed-list` takes function names or `/regex/`. [source: sl-function-disallowed-list] The list refuses CSS Color 4 and 5's colour functions and CSS Color HDR's (`ictcp()`, `jzazbz()`, `jzczhz()`, `hdr-color()`, `alpha()`). [source: css-color-hdr]
 - `property-disallowed-list` matches a property exactly unless the entry is a regular expression: "Any strings starting and ending with `/` are interpreted as regular expressions", otherwise a strict comparison. So `font` does not catch `font-family`; the docs use `"/^background/"` for a family of properties, and list `"--foo"` as a custom property. [source: sl-property-disallowed-list]
 - In `declaration-property-value-disallowed-list`, "a regular expression value is matched against the entire value of the declaration, not specific parts of it." [source: sl-declaration-value] The `font` entry refuses any value but a global keyword or one starting `var(`.
 - `customSyntax` "should be a string that resolves to a JS module that exports a PostCSS-compatible syntax". [source: sl-options]
