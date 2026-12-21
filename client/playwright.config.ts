@@ -9,6 +9,7 @@
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { defineConfig, devices } from '@playwright/test';
+import { webkitContainer } from './e2e/webkit-teardown.ts';
 
 // Not the usual 8000 and 4173, so a run never talks to a server left running there.
 const API_URL = 'http://127.0.0.1:8790';
@@ -39,6 +40,8 @@ export default defineConfig({
 	timeout: 300_000,
 	retries: 0,
 	forbidOnly: !!process.env['CI'],
+	// Removes WebKit's container, by its name, before the web servers stop.
+	...(WEBKIT_IN_DOCKER && { globalTeardown: './e2e/webkit-teardown.ts' }),
 	reporter: process.env['CI'] ? [['list'], ['github']] : 'list',
 	use: {
 		baseURL: PAGE_URL,
@@ -99,15 +102,16 @@ export default defineConfig({
 			? [
 					{
 						command:
-							'docker run --rm --init --network host --user pwuser ' +
+							`docker run --rm --init --name ${webkitContainer(WEBKIT_SERVER_PATH)} ` +
+							'--network host --user pwuser ' +
 							'--volume ./node_modules:/client/node_modules:ro ' +
 							`mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-noble ` +
 							'node /client/node_modules/playwright/cli.js run-server ' +
 							`--host 127.0.0.1 --port ${String(WEBKIT_SERVER_PORT)} --path /${WEBKIT_SERVER_PATH}`,
 						port: WEBKIT_SERVER_PORT,
 						reuseExistingServer: false,
-						// SIGTERM, which docker passes on to the server, so the container ends
-						// with the run; the default SIGKILL would leave it running.
+						// Ends `docker run` once the teardown has removed its container;
+						// the default SIGKILL would leave a container it still runs.
 						gracefulShutdown: { signal: 'SIGTERM' as const, timeout: 10_000 },
 						// The first run pulls the image.
 						timeout: 600_000
