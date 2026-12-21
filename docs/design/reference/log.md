@@ -1,5 +1,20 @@
 # Reference research log
 
+## 2026-12-21
+
+- For #335 (the quality floor's browser checks): added [checking the quality
+  floor in a browser](quality-floor-checks.md), from Playwright's API pages,
+  Selectors 4, the HTML standard's `focus()`, Web Animations 1, CSS
+  Animations 2 and CSS Transitions 2, axe-core 4.14.1 at its tag, WCAG 2.2,
+  Material's structure page and MDN. A sub-agent swept the sources; the
+  quotes the checks depend on were re-found in the saved pages (axe's 24 px
+  `minSize` and its disabled-by-default WCAG 2.2 rules still run by tag, the
+  keyboard heuristic for `:focus-visible`, a finished animation kept in
+  effect still being relevant, 2.4.13's 2 px perimeter). One finding changed
+  the theme: m3-svelte draws keyboard focus as an animation's end state, so
+  the reduced-motion rule now zeroes durations instead of removing
+  animations, which had left a focused control with no ring.
+
 ## 2026-12-20
 
 - For #334 (the top bar's menu): added [a menu opened from a button](popover-menu.md),

@@ -188,7 +188,10 @@ repository's browser test uses.
   of more than zero seconds, as many as with it off; a rule in the
   application's stylesheet under `prefers-reduced-motion: reduce` setting
   `transition: none !important` and `animation: none !important` on every
-  element brought that to none. [observed: trial]
+  element brought that to none. [observed: trial] That rule also takes away
+  m3-svelte's keyboard focus ring, which is an animation's end state; the
+  theme makes durations zero instead ([checking the quality floor in a
+  browser](quality-floor-checks.md), How m3-svelte draws keyboard focus).
 - The trial page followed the colour scheme with no script of its own, had
   no axe violation in either scheme with the generated theme, and asked no
   host but its own for anything, fonts included. [observed: trial] The

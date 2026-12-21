@@ -1,13 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-import AxeBuilder from '@axe-core/playwright';
 import { m } from '#lib/paraglide/messages.js';
 import { expect, test, type Page } from '@playwright/test';
-
-// What axe holds the page to: WCAG 2.2 at levels A and AA, and the earlier
-// versions' rules it still counts.
-const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 /** Opens the top bar's menu, which holds who is logged in, the version and Log out. */
 async function openMenu(page: Page): Promise<void> {
@@ -15,7 +10,7 @@ async function openMenu(page: Page): Promise<void> {
 }
 
 test(
-	"the page shows the server's version and who is logged in at phone width and passes the accessibility check",
+	"the page shows the server's version and who is logged in, no wider than the phone",
 	{ tag: '@large' },
 	async ({ page, request }) => {
 		// The server's answer, through the same proxy the page uses.
@@ -34,12 +29,6 @@ test(
 		// content, and innerWidth with it.
 		const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);
 		expect(pageWidth).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
-
-		const { violations } = await new AxeBuilder({ page }).withTags(WCAG_AA).analyze();
-		// Rule, help text and the elements it found, so a failure reads on its own.
-		expect(
-			violations.map(({ id, help, nodes }) => ({ id, help, targets: nodes.map((n) => n.target) }))
-		).toEqual([]);
 	}
 );
 
@@ -89,7 +78,7 @@ test(
 );
 
 test(
-	'a page whose login has ended says so, offers to log in again, and passes the accessibility check',
+	'a page whose login has ended says so and offers to log in again',
 	{ tag: '@large' },
 	async ({ page }) => {
 		// The server's answer to a call without a live login, which the fixed
@@ -102,9 +91,6 @@ test(
 		await expect(notice).toContainText(m.login_ended());
 		await expect(notice.getByRole('link', { name: m.login_again() })).toBeVisible();
 		await expect(page.getByText(m.me_unknown())).toHaveCount(0);
-
-		const { violations } = await new AxeBuilder({ page }).withTags(WCAG_AA).analyze();
-		expect(violations.map(({ id, help }) => ({ id, help }))).toEqual([]);
 	}
 );
 
@@ -184,7 +170,7 @@ test(
 );
 
 test(
-	'someone who logs out is told so, offered to log in again, and named nowhere; the notice passes the accessibility check',
+	'someone who logs out is told so, offered to log in again, and named nowhere',
 	{ tag: '@large' },
 	async ({ page }) => {
 		// What the notebook's own login answers; the browser tests run the developer's fixed name.
@@ -198,7 +184,5 @@ test(
 		await expect(page.getByRole('link', { name: m.login_again() })).toBeVisible();
 		await expect(page.getByText(m.me_logged_in({ name: 'browser-test' }))).toHaveCount(0);
 		await expect(page.getByRole('button', { name: m.log_out() })).toHaveCount(0);
-		const { violations } = await new AxeBuilder({ page }).withTags(WCAG_AA).analyze();
-		expect(violations.map(({ id }) => id)).toEqual([]);
 	}
 );

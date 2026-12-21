@@ -54,14 +54,22 @@ body {
 	min-height: 2.75rem;
 }
 
-/* m3-svelte stops only its ripple for reduced motion; this stops every CSS
-   transition and animation. A Web Animation started by script (VariableTabs'
+/* m3-svelte stops only its ripple for reduced motion; this takes the motion
+   out of every CSS transition and animation. They take no time, rather than
+   none at all, so an animation still leaves its end state: m3-svelte draws
+   keyboard focus as one (focus-outward, a 3 px ring kept by fill-mode
+   forwards), and with animation: none a focused control shows no ring. Smooth
+   scrolling jumps instead. A Web Animation started by script (VariableTabs'
    indicator) is not reached. */
 @media (prefers-reduced-motion: reduce) {
 	*,
 	*::before,
 	*::after {
-		transition: none !important;
-		animation: none !important;
+		transition-duration: 0s !important;
+		transition-delay: 0s !important;
+		animation-duration: 0s !important;
+		animation-delay: 0s !important;
+		animation-iteration-count: 1 !important;
+		scroll-behavior: auto !important;
 	}
 }
