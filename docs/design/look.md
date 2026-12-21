@@ -64,6 +64,6 @@ The milestone's acceptance asks for 44 px touch targets, 16 px inputs, visible k
 
 `client/e2e/quality-floor.spec.ts` runs the checks on each state the client shows, each reached from a fresh page: today's page, its open menu, the alert that logging out is not possible, the notice that the login has ended, and the notice that someone has logged out. Each state is checked in light and in dark, and once under reduced motion. A screen adds its states to the list.
 
-`client/e2e/floor-checks.spec.ts` runs each check on a page written to fall below the floor, plain markup without the theme, so that a check's silence on the client means something: a button 30 px high, a field in 14 px type, a button without an outline, a button that lets go of focus, a transition and a script's animation under reduced motion, and grey text on white.
+`client/e2e/floor-checks.spec.ts` runs each check on a page written to fall below the floor, plain markup without the theme, so that a check's silence on the client means something: a button 30 px high, a field in 14 px type, a button without an outline, a button that lets go of focus, a transition and a script's animation under reduced motion, and grey text on white; and that the focus check does not wait for an animation that repeats for ever.
 
 Not covered yet: Safari's engine, [#336](https://github.com/pvliesdonk/whatshisname/issues/336); a check that no component names a colour or a font of its own (design page, section 11), the next pull request for #335.

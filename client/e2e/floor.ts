@@ -14,10 +14,10 @@ import type { Page } from '@playwright/test';
 /** What axe holds the page to: WCAG 2.2 at levels A and AA, and the earlier versions' rules it still counts. */
 export const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
-/** The smallest a touch target may measure, either way, in CSS pixels (design page, section 5). */
+/** The smallest a touch target may measure, either way, in CSS pixels (the milestone's acceptance). */
 export const TOUCH_TARGET = 44;
 
-/** The smallest font size a field may have, in CSS pixels, below which iOS zooms the page in on it. */
+/** The smallest font size a field may have, in CSS pixels (the milestone's acceptance). */
 export const FIELD_FONT = 16;
 
 /** The thinnest ring that counts as visible keyboard focus, in CSS pixels. */
@@ -64,11 +64,17 @@ export async function smallFields(page: Page): Promise<string[]> {
 	);
 }
 
-/** Waits until every animation on the page has ended or stopped, so what is drawn is its end state. */
+/**
+ * Waits until every animation on the page that ends has ended or stopped, so what is drawn is its
+ * end state. One that repeats for ever, as a spinner does, is not waited for.
+ */
 async function settled(page: Page): Promise<void> {
 	await page.evaluate(() =>
 		Promise.all(
-			document.getAnimations().map((animation) => animation.finished.catch(() => undefined))
+			document
+				.getAnimations()
+				.filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+				.map((animation) => animation.finished.catch(() => undefined))
 		)
 	);
 }

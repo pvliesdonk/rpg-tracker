@@ -73,6 +73,26 @@ test('the focus check names a control Tab does not reach', { tag: '@large' }, as
 });
 
 test(
+	'the focus check does not wait for an animation that never ends',
+	{ tag: '@large' },
+	async ({ page }) => {
+		// Well inside the test's own bound, so a check that waits fails here rather than hangs.
+		test.setTimeout(20_000);
+		await page.setContent(
+			PAGE('<button style="outline: 3px solid">Ring</button><p id="spins">Spins</p>')
+		);
+		await page.evaluate(() => {
+			document.querySelector('#spins')?.animate([{ rotate: '0turn' }, { rotate: '1turn' }], {
+				duration: 1000,
+				iterations: Infinity
+			});
+		});
+
+		expect(await focusWithoutRing(page)).toEqual([]);
+	}
+);
+
+test(
 	'the motion check names a transition and an animation started by script',
 	{ tag: '@large' },
 	async ({ page }) => {
