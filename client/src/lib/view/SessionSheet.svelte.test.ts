@@ -27,6 +27,7 @@ describe('the session sheet', { tags: ['medium'] }, () => {
 			session?: SessionView;
 			today?: string;
 			takesEntries?: boolean;
+			onstart?: () => void;
 			onclose?: () => void;
 		} = {}
 	): HTMLElement {
@@ -35,6 +36,7 @@ describe('the session sheet', { tags: ['medium'] }, () => {
 			next: 4,
 			today: props.today ?? '2026-12-21',
 			takesEntries: props.takesEntries ?? true,
+			onstart: props.onstart ?? vi.fn(),
 			onclose: props.onclose ?? vi.fn()
 		});
 		return screen.getByRole('dialog', { name: m.session_name({ number: 3 }) });
@@ -64,6 +66,7 @@ describe('the session sheet', { tags: ['medium'] }, () => {
 			next: 4,
 			today: '2026-12-21',
 			takesEntries: false,
+			onstart: vi.fn(),
 			onclose: vi.fn()
 		});
 
@@ -107,8 +110,9 @@ describe('the session sheet', { tags: ['medium'] }, () => {
 	});
 
 	it('goes back to the session on Cancel, with Start focused again', async () => {
+		const onstart = vi.fn();
 		const onclose = vi.fn();
-		sheet({ onclose });
+		sheet({ onstart, onclose });
 		await fireEvent.click(screen.getByRole('button', { name: m.session_start({ number: 4 }) }));
 
 		await fireEvent.click(screen.getByRole('button', { name: m.session_start_cancel() }));
@@ -116,16 +120,19 @@ describe('the session sheet', { tags: ['medium'] }, () => {
 		expect(screen.getByRole('dialog', { name: m.session_name({ number: 3 }) })).toBeTruthy();
 		const start = screen.getByRole('button', { name: m.session_start({ number: 4 }) });
 		expect(document.activeElement).toBe(start);
+		expect(onstart).not.toHaveBeenCalled();
 		expect(onclose).not.toHaveBeenCalled();
 	});
 
-	it('closes once the start is confirmed, and says so', async () => {
+	it('says the start once it is confirmed, and only then, and closes', async () => {
+		const onstart = vi.fn();
 		const onclose = vi.fn();
-		const dialog = sheet({ onclose });
+		const dialog = sheet({ onstart, onclose });
 		await fireEvent.click(screen.getByRole('button', { name: m.session_start({ number: 4 }) }));
 
 		await fireEvent.click(screen.getByRole('button', { name: m.session_start({ number: 4 }) }));
 
+		expect(onstart).toHaveBeenCalledOnce();
 		expect(dialog.hasAttribute('open')).toBe(false);
 		expect(onclose).toHaveBeenCalledOnce();
 	});

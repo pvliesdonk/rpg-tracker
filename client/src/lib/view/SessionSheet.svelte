@@ -14,15 +14,16 @@ SPDX-License-Identifier: MIT
 	 * 3): the latest session's number, its title if it has one, and its date,
 	 * with "today" beside the phone's today, whether new entries go into it, and
 	 * one action, "Start session N+1". Start asks once, in the same sheet, since
-	 * a session started by mistake cannot be removed; confirming closes the
-	 * sheet and saves nothing yet. It calls onclose when it closes: by Close,
-	 * the confirmed Start, Esc or a tap on the scrim.
+	 * a session started by mistake cannot be removed; confirming calls onstart
+	 * and closes the sheet, and saves nothing yet. It calls onclose when it
+	 * closes: by Close, the confirmed Start, Esc or a tap on the scrim.
 	 */
 	let {
 		session,
 		next,
 		today,
 		takesEntries,
+		onstart,
 		onclose
 	}: {
 		/** The campaign's latest session. */
@@ -33,6 +34,8 @@ SPDX-License-Identifier: MIT
 		today: string;
 		/** Whether a new entry goes into this session, as the server says. */
 		takesEntries: boolean;
+		/** Called when the start is confirmed, before the sheet closes. */
+		onstart: () => void;
 		/** Called once the sheet has closed, whichever way. */
 		onclose: () => void;
 	} = $props();
@@ -54,7 +57,7 @@ SPDX-License-Identifier: MIT
 		: m.session_name({ number: session.number })}
 	{onclose}
 >
-	{#snippet children(close)}
+	{#snippet children(close: () => void)}
 		{#if confirming}
 			<p class="type-body-large">{m.session_start_warning({ number: next })}</p>
 			<div class="actions">
@@ -68,7 +71,15 @@ SPDX-License-Identifier: MIT
 				>
 					{m.session_start_cancel()}
 				</Button>
-				<Button variant="filled" onclick={close}>{m.session_start({ number: next })}</Button>
+				<Button
+					variant="filled"
+					onclick={() => {
+						onstart();
+						close();
+					}}
+				>
+					{m.session_start({ number: next })}
+				</Button>
 			</div>
 		{:else}
 			{#if session.title}
