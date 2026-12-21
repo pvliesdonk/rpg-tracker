@@ -20,13 +20,16 @@ const places: ListView = {
 	]
 };
 
+/** An entity's address, as the page would give it. */
+const href = (entity: string): string => `#/sample/${entity}`;
+
 function rows() {
 	return within(screen.getByRole('list', { name: 'Places' })).getAllByRole('listitem');
 }
 
 describe("a list's rows", { tags: ['medium'] }, () => {
 	it('shows each entity in the order the list gives, named by the list', () => {
-		render(EntityList, { list: places });
+		render(EntityList, { list: places, href });
 
 		expect(rows().map((row) => row.querySelector('.title')?.textContent)).toEqual([
 			'The Bitter Cup',
@@ -36,7 +39,7 @@ describe("a list's rows", { tags: ['medium'] }, () => {
 	});
 
 	it('shows the title, the latest session and the summary of a row', () => {
-		render(EntityList, { list: places });
+		render(EntityList, { list: places, href });
 
 		const [inn] = rows();
 		expect(inn?.textContent.replace(/\s+/g, ' ').trim()).toBe(
@@ -45,14 +48,27 @@ describe("a list's rows", { tags: ['medium'] }, () => {
 	});
 
 	it('shows no session and no summary for an entity that has neither', () => {
-		render(EntityList, { list: places });
+		render(EntityList, { list: places, href });
 
 		const jetty = rows()[1];
 		expect(jetty?.textContent.trim()).toBe('The ferry landing');
 	});
 
+	it("links each row, the whole of it, to its entity's address", () => {
+		render(EntityList, { list: places, href });
+
+		const links = screen.getAllByRole('link');
+		expect(links.map((link) => link.getAttribute('href'))).toEqual([
+			'#/sample/inn',
+			'#/sample/jetty',
+			'#/sample/village'
+		]);
+		expect(rows()[0]?.firstElementChild).toBe(links[0]);
+		expect(links[0]?.textContent).toBe(rows()[0]?.textContent);
+	});
+
 	it('says that a list with no entities is empty', () => {
-		render(EntityList, { list: { ...places, rows: [] } });
+		render(EntityList, { list: { ...places, rows: [] }, href });
 
 		expect(screen.queryByRole('list')).toBeNull();
 		expect(screen.getByText(m.list_empty({ list: 'Places' }))).toBeTruthy();

@@ -8,10 +8,11 @@ SPDX-License-Identifier: MIT
 	// screen). Nothing links here; it goes when Capture at the table (#3)
 	// gives the screens real data.
 	//
-	// An entity's panel is at #/sample/<its id>, over the main screen. Both
-	// addresses are this one page, so the main screen stays as it was left
-	// while the panel covers it (docs/design/reference/sveltekit-hash-navigation.md).
-	import { goto } from '$app/navigation';
+	// An entity's panel is at #/sample/<its id>, over the main screen; a row
+	// links there. Both addresses are this one page, so the main screen stays
+	// as it was left while the panel covers it
+	// (docs/design/reference/sveltekit-hash-navigation.md).
+	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { m } from '#lib/paraglide/messages.js';
@@ -33,9 +34,37 @@ SPDX-License-Identifier: MIT
 		return entity && list ? { entity, listName: list.name } : undefined;
 	});
 
-	// Back to the main screen, in place of the panel's entry in the history.
+	// The main screen, for giving a row focus again.
+	let mainScreen: { focusRow: (entity: string) => void } | undefined = $state();
+
+	// Whether the entry before the panel's in the history is the main screen:
+	// a row opened the panel, or the browser's forward brought it back.
+	let screenBehind = $state(false);
+
+	afterNavigate((navigation) => {
+		// Where this page was, if it came from itself: the main screen, or a panel.
+		const { from } = navigation;
+		const left = from?.route.id === page.route.id ? from.params : null;
+		if (page.params.entity === undefined) leftPanel(left?.entity);
+		else screenBehind = stepForward(navigation) && left !== null && left.entity === undefined;
+	});
+
+	// Whether a navigation went one step forward in the history: a link, or the browser's forward.
+	function stepForward(navigation: Parameters<Parameters<typeof afterNavigate>[0]>[0]): boolean {
+		return navigation.type === 'link' || (navigation.type === 'popstate' && navigation.delta === 1);
+	}
+
+	// Back on the main screen: focus goes back to the row of the panel it left.
+	function leftPanel(entity: string | undefined): void {
+		if (entity !== undefined) mainScreen?.focusRow(entity);
+	}
+
+	// Back to the main screen: back in the history when the main screen is
+	// behind the panel, and otherwise in place of the panel's entry, so Back
+	// stays in the app.
 	function back(): void {
-		void goto(resolve('/sample/[[entity]]', {}), { replace: true });
+		if (screenBehind) history.back();
+		else void goto(resolve('/sample/[[entity]]', {}), { replace: true });
 	}
 </script>
 
@@ -44,7 +73,9 @@ SPDX-License-Identifier: MIT
 	<main>
 		<p class="notice type-body-medium">{m.sample_notice()}</p>
 		<MainScreen
+			bind:this={mainScreen}
 			lists={sampleCampaign.lists}
+			href={(entity: string) => resolve('/sample/[[entity]]', { entity })}
 			onadd={(list: string) => {
 				adding = list;
 			}}
