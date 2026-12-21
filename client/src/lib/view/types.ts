@@ -73,6 +73,13 @@ export interface CampaignView {
 	 */
 	readonly entrySession?: number;
 	/**
+	 * The number of the latest session when a new entry asks whether it still
+	 * goes into it: from 20 hours after that session started, as the server works
+	 * it out (capture flow, section 3). Absent otherwise, and always when
+	 * entrySession is present.
+	 */
+	readonly askSession?: number;
+	/**
 	 * The number a session started now takes, as the server works it out: the
 	 * one after the latest, or 1 for a campaign with none.
 	 */

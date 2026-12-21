@@ -45,5 +45,7 @@
 	"session_start": "Start session {number}",
 	"session_start_question": "Start session {number}?",
 	"session_start_warning": "New entries go into session {number}, on every phone. A session cannot be removed once it is started.",
-	"session_start_cancel": "Cancel"
+	"session_start_cancel": "Cancel",
+	"session_question": "Session {number} was on {date}. Is this still session {number}?",
+	"session_add": "Add to session {number}"
 }

@@ -31,6 +31,17 @@ SPDX-License-Identifier: MIT
 	const latest = sampleCampaign.sessions.at(-1);
 	let sessionOpen = $state(false);
 
+	// This phone's answer to the question a while after the latest session
+	// started: the session its new entries go into. It lasts as long as the page;
+	// keeping it, for at most 20 hours, comes with Capture at the table (#3).
+	let answer: number | undefined = $state();
+	const entryTo = $derived(answer ?? sampleCampaign.entrySession);
+	const asks = $derived(
+		sampleCampaign.askSession !== undefined && answer === undefined && latest
+			? { latest, next: sampleCampaign.nextSession }
+			: undefined
+	);
+
 	// The panel the address names: the sample's entity with that identity and
 	// its list, looked up by the list's identity, since the panel names it.
 	// Without both the main screen shows alone, never a blank page.
@@ -98,12 +109,7 @@ SPDX-License-Identifier: MIT
 </div>
 
 {#if shown !== undefined}
-	<EntityPanel
-		entity={shown.entity}
-		listName={shown.listName}
-		session={sampleCampaign.entrySession}
-		onback={back}
-	/>
+	<EntityPanel entity={shown.entity} listName={shown.listName} session={entryTo} onback={back} />
 {/if}
 
 {#if sessionOpen && latest}
@@ -111,7 +117,7 @@ SPDX-License-Identifier: MIT
 		session={latest}
 		next={sampleCampaign.nextSession}
 		today={dateOn(new Date())}
-		takesEntries={sampleCampaign.entrySession === latest.number}
+		takesEntries={entryTo === latest.number}
 		onclose={() => {
 			sessionOpen = false;
 		}}
@@ -122,7 +128,11 @@ SPDX-License-Identifier: MIT
 	<NewEntitySheet
 		lists={sampleCampaign.lists}
 		list={adding}
-		session={sampleCampaign.entrySession}
+		session={entryTo}
+		{asks}
+		onanswer={(session: number) => {
+			answer = session;
+		}}
 		onclose={() => {
 			adding = undefined;
 		}}
