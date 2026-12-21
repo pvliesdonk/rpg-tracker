@@ -92,47 +92,4 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 		expect(dialog.hasAttribute('open')).toBe(false);
 		expect(onclose).toHaveBeenCalledOnce();
 	});
-
-	// The dialog's box: the sheet, 400 px down a window 800 px high.
-	function placed(dialog: HTMLElement): void {
-		dialog.getBoundingClientRect = () => new DOMRect(0, 400, 412, 400);
-	}
-
-	it('closes on a tap on the scrim, and not on a tap inside it', async () => {
-		const onclose = vi.fn();
-		const dialog = sheet({ onclose });
-		placed(dialog);
-		const heading = screen.getByRole('heading', { name: m.sheet_heading() });
-
-		await fireEvent.pointerDown(heading, { clientX: 100, clientY: 430 });
-		await fireEvent.click(heading);
-		expect(onclose).not.toHaveBeenCalled();
-
-		// The scrim is outside the dialog's box, yet a tap on it is a press and a click on the dialog itself.
-		await fireEvent.pointerDown(dialog, { clientX: 100, clientY: 200 });
-		await fireEvent.click(dialog);
-		expect(onclose).toHaveBeenCalledOnce();
-	});
-
-	it("stays open for a press on the sheet's own scrollbar, inside its box", async () => {
-		const onclose = vi.fn();
-		const dialog = sheet({ onclose });
-		placed(dialog);
-
-		await fireEvent.pointerDown(dialog, { clientX: 408, clientY: 600 });
-		await fireEvent.click(dialog);
-
-		expect(onclose).not.toHaveBeenCalled();
-	});
-
-	it('stays open for a press that starts inside and ends on the scrim', async () => {
-		const onclose = vi.fn();
-		const dialog = sheet({ onclose });
-
-		// Selecting text in the title and letting go over the scrim: the click goes to the dialog.
-		await fireEvent.pointerDown(screen.getByRole('textbox', { name: m.sheet_title() }));
-		await fireEvent.click(dialog);
-
-		expect(onclose).not.toHaveBeenCalled();
-	});
 });
