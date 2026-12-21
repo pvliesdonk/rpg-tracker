@@ -162,6 +162,11 @@ frontmatter of every page and of this bundle.
   and Radix Colors: status, theming, how each follows the device's light or
   dark setting, and default control sizes. Read it before choosing or
   changing what the client's look is built on.
+- [A menu opened from a button: the popover attribute against details and summary](popover-menu.md):
+  light dismiss, Escape, top layer, focus and `aria-expanded` for
+  `popover="auto"`, browser support, what a closed popover hides from
+  assistive technology, and jsdom. Read it before changing the top bar's
+  menu or adding another popover.
 - [Looking at home on iPhone, Android and tablets](cross-platform-look.md):
   what Apple's guidelines and Material 3 ask of type, touch targets,
   switching between lists, back, dark mode and tablet layouts; the phone's

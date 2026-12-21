@@ -1,0 +1,81 @@
+<!--
+SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+SPDX-License-Identifier: MIT
+-->
+<script lang="ts">
+	import iconMore from '@ktibow/iconset-material-symbols/more-vert';
+	import { Button, Icon, Menu } from 'm3-svelte';
+	import type { Snippet } from 'svelte';
+
+	/**
+	 * The app's top bar: a title, and at its trailing edge a button that opens
+	 * a menu the caller fills. The menu is a popover (docs/design/reference/popover-menu.md):
+	 * the browser closes it on Escape and on a tap outside, with no script.
+	 */
+	let {
+		title,
+		menuLabel,
+		menu
+	}: {
+		/** The bar's heading. */
+		title: string;
+		/** What the menu's button is called to assistive technology. */
+		menuLabel: string;
+		/** The menu's content, given the menu's id, so a control in it can close it. */
+		menu: Snippet<[menuId: string]>;
+	} = $props();
+
+	const barId = $props.id();
+	const menuId = `${barId}-menu`;
+</script>
+
+<header>
+	<h1 class="type-title-large">{title}</h1>
+	<!-- type="button": without an onclick, m3-svelte's Button is a submit
+	     button, and a submit button in a form opens no popover. -->
+	<Button
+		variant="text"
+		iconType="full"
+		type="button"
+		popovertarget={menuId}
+		aria-label={menuLabel}
+	>
+		<Icon icon={iconMore} />
+	</Button>
+	<div id={menuId} popover="auto" class="menu">
+		<Menu>{@render menu(menuId)}</Menu>
+	</div>
+</header>
+
+<style>
+	header {
+		/* The bar's height, which the menu opens below. */
+		--bar-height: 4rem;
+		display: flex;
+		align-items: center;
+		gap: 0.25rem;
+		min-height: var(--bar-height);
+		padding-inline: 1rem 0.25rem;
+		background-color: var(--m3c-surface);
+		color: var(--m3c-on-surface);
+	}
+
+	h1 {
+		flex: 1;
+		margin: 0;
+	}
+
+	/* A popover is centred in the viewport by default; the menu opens under
+	   the bar, at its trailing edge. */
+	.menu {
+		inset: auto;
+		inset-block-start: var(--bar-height);
+		inset-inline-end: 0.5rem;
+		margin: 0;
+		padding: 0;
+		border: none;
+		background: transparent;
+		color: inherit;
+		overflow: visible;
+	}
+</style>

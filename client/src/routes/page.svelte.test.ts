@@ -18,6 +18,11 @@ function renderWith(version: Promise<Answer<VersionInfo>>, me: Promise<Answer<Us
 	return render(Page, { props: { data: { version, me }, params: {} } });
 }
 
+// The name, the version and Log out are in the top bar's menu, which is
+// closed: jsdom implements no popover, so it cannot open it, and a role query
+// has to include what is hidden.
+const inMenu = { hidden: true };
+
 const answered = Promise.resolve<Answer<VersionInfo>>({
 	ok: true,
 	value: { name: 'Whatshisname', version: '1.2.3' }
@@ -49,7 +54,7 @@ describe('the page', { tags: ['medium'] }, () => {
 	it('says it is asking the server until the server answers', () => {
 		renderWith(new Promise(() => undefined));
 
-		expect(screen.getByRole('status').textContent.trim()).toBe(m.server_asking());
+		expect(screen.getByRole('status', inMenu).textContent.trim()).toBe(m.server_asking());
 	});
 
 	it("shows the server's name and version once it answers", async () => {
@@ -89,9 +94,10 @@ describe('the page', { tags: ['medium'] }, () => {
 		renderWith(ended, ended);
 		await ended;
 
-		const texts = [screen.getByRole('status'), ...screen.getAllByRole('paragraph')].map((p) =>
-			p.textContent.trim()
-		);
+		const texts = [
+			screen.getByRole('status', inMenu),
+			...screen.getAllByRole('paragraph', inMenu)
+		].map((p) => p.textContent.trim());
 		expect(texts.filter((text) => text !== '')).toEqual([]);
 	});
 
@@ -114,31 +120,31 @@ describe('the page', { tags: ['medium'] }, () => {
 	it('offers to log out while someone is logged in', async () => {
 		renderWith(answered);
 
-		expect(await screen.findByRole('button', { name: m.log_out() })).toBeTruthy();
+		expect(await screen.findByRole('button', { name: m.log_out(), ...inMenu })).toBeTruthy();
 	});
 
 	it('offers no logout once the login has ended', async () => {
 		renderWith(answered);
-		await screen.findByRole('button', { name: m.log_out() });
+		await screen.findByRole('button', { name: m.log_out(), ...inMenu });
 
 		login.ended = true;
 		flushSync();
 
-		expect(screen.queryByRole('button', { name: m.log_out() })).toBeNull();
+		expect(screen.queryByRole('button', { name: m.log_out(), ...inMenu })).toBeNull();
 	});
 
 	it('offers no logout when it does not know who is logged in', async () => {
 		renderWith(answered, Promise.resolve({ ok: false, reason: 'unreachable' }));
 		await screen.findByText(m.me_unknown());
 
-		expect(screen.queryByRole('button', { name: m.log_out() })).toBeNull();
+		expect(screen.queryByRole('button', { name: m.log_out(), ...inMenu })).toBeNull();
 	});
 
 	it('logs out when asked, and then names nobody', async () => {
 		const asked = answerLogOut(204);
 		renderWith(answered);
 
-		await fireEvent.click(await screen.findByRole('button', { name: m.log_out() }));
+		await fireEvent.click(await screen.findByRole('button', { name: m.log_out(), ...inMenu }));
 
 		await vi.waitFor(() => {
 			expect(login.loggedOut).toBe(true);
@@ -151,7 +157,7 @@ describe('the page', { tags: ['medium'] }, () => {
 		answerLogOut(404);
 		renderWith(answered);
 
-		await fireEvent.click(await screen.findByRole('button', { name: m.log_out() }));
+		await fireEvent.click(await screen.findByRole('button', { name: m.log_out(), ...inMenu }));
 
 		expect((await screen.findByRole('alert')).textContent).toBe(m.log_out_not_possible());
 		expect(login.ended).toBe(false);
@@ -161,16 +167,29 @@ describe('the page', { tags: ['medium'] }, () => {
 		answerLogOut(500);
 		renderWith(answered);
 
-		await fireEvent.click(await screen.findByRole('button', { name: m.log_out() }));
+		await fireEvent.click(await screen.findByRole('button', { name: m.log_out(), ...inMenu }));
 
 		expect((await screen.findByRole('alert')).textContent).toBe(m.log_out_failed());
+	});
+
+	it('clears what a failed logout said when someone tries again', async () => {
+		answerLogOut(500);
+		renderWith(answered);
+		const logOutButton = await screen.findByRole('button', { name: m.log_out(), ...inMenu });
+		await fireEvent.click(logOutButton);
+		await screen.findByRole('alert');
+		vi.stubGlobal('fetch', () => new Promise(() => undefined));
+
+		await fireEvent.click(logOutButton);
+
+		expect(screen.queryByRole('alert')).toBeNull();
 	});
 
 	it('leaves an ended login to the layout when logging out finds it ended', async () => {
 		answerLogOut(401);
 		renderWith(answered);
 
-		await fireEvent.click(await screen.findByRole('button', { name: m.log_out() }));
+		await fireEvent.click(await screen.findByRole('button', { name: m.log_out(), ...inMenu }));
 
 		await vi.waitFor(() => {
 			expect(login.ended).toBe(true);

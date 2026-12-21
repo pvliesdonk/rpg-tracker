@@ -1,0 +1,67 @@
+/*
+SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+SPDX-License-Identifier: MIT
+*/
+
+/* The client's look: m3-svelte's styles, the colours generated from the seed,
+   and what the project sets on top of them (docs/design/look.md). The root
+   layout imports it once. */
+
+@import 'm3-svelte/etc/styles.css';
+@import 'm3-svelte/etc/recommended-styles.css';
+@import './colours.css';
+
+/* Every size m3-svelte writes through this function grows by 0.25rem: its
+   buttons measure 44 px and its text fields 60 px (design page, section 5). */
+@function --m3-density(--size) {
+	result: calc(var(--size) + 0.25rem);
+}
+
+:root {
+	/* The phone's own typeface: no font file ships (design page, section 7). */
+	--m3-font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+	@apply --m3-body-large;
+	background-color: var(--m3c-surface);
+	color: var(--m3c-on-surface);
+}
+
+/* The bar and the screens reach the edges of the window. */
+body {
+	margin: 0;
+}
+
+/* Material's type roles as classes, for the project's own components:
+   svelte-check does not know @apply, so a component cannot apply a role in
+   its own style. */
+.type-title-large {
+	@apply --m3-title-large;
+}
+.type-body-medium {
+	@apply --m3-body-medium;
+}
+
+/* An icon-only button is written 2.5rem wide, not through --m3-density, so it
+   is widened here, to 44 px like its height. This reaches into m3-svelte's
+   markup (its icon-full class) and can break when the library changes. */
+.m3-container.icon-full {
+	min-width: 2.75rem;
+}
+
+/* A chip's height is written as 2rem, not through --m3-density, so it is
+   raised here, to 44 px. This reaches into m3-svelte's markup (its chips'
+   variant classes) and can break when the library changes. */
+.m3-container:is(.input, .assist, .general) {
+	min-height: 2.75rem;
+}
+
+/* m3-svelte stops only its ripple for reduced motion; this stops every CSS
+   transition and animation. A Web Animation started by script (VariableTabs'
+   indicator) is not reached. */
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		transition: none !important;
+		animation: none !important;
+	}
+}
