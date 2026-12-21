@@ -88,7 +88,9 @@ SPDX-License-Identifier: MIT
 
 <style>
 	/* The panel's last part, held to the foot of the part of the window on
-	   screen while the journal scrolls under it, clear of the phone's home bar.
+	   screen while the journal scrolls under it, clear of the phone's home bar;
+	   on the on-screen keyboard, which covers the home bar, it takes no room
+	   for it.
 	   In the panel's flow, so the journal ends above it however tall it grows.
 	   The question, when there is one, spans the bar above the field and send. */
 	.bar {
@@ -99,7 +101,8 @@ SPDX-License-Identifier: MIT
 		grid-template-columns: 1fr auto;
 		align-items: end;
 		gap: 0.75rem 0.5rem;
-		padding: 0.75rem var(--panel-inset, 1rem) calc(1.25rem + env(safe-area-inset-bottom));
+		padding: 0.75rem var(--panel-inset, 1rem)
+			calc(1.25rem + max(0px, env(safe-area-inset-bottom) - var(--visible-bottom, 0px)));
 		/* The panel's pane gives its own colour and inset beside the list. */
 		background-color: var(--bar-background, var(--m3c-surface-container));
 	}

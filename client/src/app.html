@@ -6,7 +6,10 @@ SPDX-License-Identifier: MIT
 <html lang="en" dir="ltr">
 	<head>
 		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<!-- viewport-fit=cover: the page reaches under the status bar, the home
+		     indicator and a notch, and the layout pads its bars with
+		     env(safe-area-inset-*) (docs/design/reference/web-app-install.md). -->
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 		<meta name="text-scale" content="scale" />
 		<!-- Light or dark as the device is set, before the stylesheet loads; the
 		     browser's own bar takes the theme's ground, --m3c-surface. -->
