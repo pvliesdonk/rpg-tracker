@@ -18,6 +18,8 @@ Branch `feat/296-manifest`, base `test/336-webkit`. Refs #296.
 
 ## 2. feat: an iPhone's home-screen icon, answered without a login
 
+Branch `feat/296-touch-icon`, base `feat/296-manifest`.
+
 Refs #296.
 
 - `apple-touch-icon.png` at 180 px, linked from the page and among the server's open paths, with the threat model and the login page saying so.

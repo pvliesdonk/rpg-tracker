@@ -20,6 +20,9 @@ SPDX-License-Identifier: MIT
 		<!-- With the login's cookie: Chrome fetches a manifest without one unless
 		     asked (docs/design/reference/web-app-install.md). -->
 		<link rel="manifest" href="./manifest.webmanifest" crossorigin="use-credentials" />
+		<!-- An iPhone's home-screen icon; the server answers it without a login,
+		     since Safari's engine fetches icons without the login's cookie. -->
+		<link rel="apple-touch-icon" href="./apple-touch-icon.png" />
 		%sveltekit.head%
 	</head>
 	<body data-sveltekit-preload-data="hover">

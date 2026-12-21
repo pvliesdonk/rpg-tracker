@@ -7,7 +7,8 @@
   post on them, the HTML standard, the manifest's Editor's Draft, Chromium's
   manifest and icon fetchers, WebKit's touch-icon links and the DevTools
   protocol. Finding: Chromium fetches the manifest without cookies unless
-  the link says `use-credentials`, and its icons with them. After
+  the link says `use-credentials`, and its icons with them. Added Apple's
+  guide to Web Clip icons for the iPhone's icon and its size. After
   Claude's review of #386, added how Chrome on Android sends the icons
   for a WebAPK (Chromium's WebAPK proto builder, icon hashers and
   SimpleURLLoader): the launcher icon's bytes, from the bitmap it holds;
