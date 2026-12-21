@@ -12,8 +12,9 @@ SPDX-License-Identifier: MIT
 	/**
 	 * The app's top bar: a title, then the session button, "Session N", when the
 	 * caller gives a session, and at its trailing edge a button that opens a menu
-	 * the caller fills; a caller that gives no menu gets a bar without one. The menu is a popover (docs/design/reference/popover-menu.md):
-	 * the browser closes it on Escape and on a tap outside, with no script.
+	 * the caller fills; a caller that gives no menu gets a bar without one. The
+	 * menu is a popover (docs/design/reference/popover-menu.md): the browser
+	 * closes it on Escape and on a tap outside, with no script.
 	 */
 	let {
 		title,

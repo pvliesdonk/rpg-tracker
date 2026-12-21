@@ -36,7 +36,7 @@ SPDX-License-Identifier: MIT
 
 <Sheet heading={m.session_name({ number: session.number })} {onclose}>
 	{#snippet children(close)}
-		{#if session.title !== undefined}
+		{#if session.title}
 			<p class="title type-body-large">{session.title}</p>
 		{/if}
 		<p class="type-body-large">

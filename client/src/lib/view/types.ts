@@ -68,7 +68,8 @@ export interface CampaignView {
 	readonly sessions: readonly SessionView[];
 	/**
 	 * The number of the session a new entry goes into, as the server works it out
-	 * (capture flow, section 3); absent when a new entry would start a session.
+	 * (capture flow, section 3): the latest session's, less than 20 hours after it
+	 * started; absent when a new entry would start a session.
 	 */
 	readonly entrySession?: number;
 	readonly lists: readonly ListView[];

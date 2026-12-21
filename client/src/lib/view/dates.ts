@@ -10,7 +10,8 @@
  * A calendar date in the phone's own format: its weekday, day and month.
  *
  * Args:
- *     date: The date as YYYY-MM-DD.
+ *     date: The date as YYYY-MM-DD, as the server gives it; a date in another
+ *         form is not checked, and shows as some other day.
  *     locale: The locale to format it in; the phone's own when absent.
  *
  * Returns:

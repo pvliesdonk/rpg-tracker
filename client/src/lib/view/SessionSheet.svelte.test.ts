@@ -57,6 +57,17 @@ describe('the session sheet', { tags: ['medium'] }, () => {
 		expect(screen.getByText('Fog over the ferry')).toBeTruthy();
 	});
 
+	it('shows no title for a session whose title is empty', () => {
+		const { container } = render(SessionSheet, {
+			session: { ...third, title: '' },
+			today: '2026-12-21',
+			takesEntries: false,
+			onclose: vi.fn()
+		});
+
+		expect(container.ownerDocument.querySelectorAll('dialog p')).toHaveLength(1);
+	});
+
 	it('says that new entries go into the session when they do', () => {
 		sheet();
 
