@@ -35,7 +35,7 @@ SPDX-License-Identifier: MIT
 
 	// A tab: scroll to its list, smoothly unless the device asks for reduced
 	// motion (the row's scroll-behavior, which the theme sets to auto then).
-	function chooseTab(id: string) {
+	function chooseTab(id: string): void {
 		chosen = id;
 		const panel = lists.findIndex((list) => list.id === id);
 		if (row && panelScroll.request(panel, shownPanel()))
@@ -44,7 +44,7 @@ SPDX-License-Identifier: MIT
 
 	// A swipe, or a tab's scroll arriving: choose the list in view. A finger
 	// or a wheel on the row takes over from a scroll a tab started.
-	function followRow(element: HTMLElement) {
+	function followRow(element: HTMLElement): () => void {
 		row = element;
 		const scrolled = () => {
 			const panel = panelScroll.scrolled(shownPanel());

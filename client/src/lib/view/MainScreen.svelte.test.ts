@@ -41,7 +41,7 @@ describe('the main screen', { tags: ['medium'] }, () => {
 	});
 
 	/** The panel that holds a list, which is inert while the list is out of view. */
-	function panelOf(name: string) {
+	function panelOf(name: string): HTMLElement | null {
 		return screen.getByRole('list', { name }).closest('section');
 	}
 

@@ -5,7 +5,7 @@
 // (docs/design/look.md, Main screen).
 
 import { m } from '#lib/paraglide/messages.js';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { movingUnderReducedMotion } from './floor.ts';
 
 // What the page shows is src/routes/sample/page.svelte.test.ts's; this checks
@@ -63,7 +63,7 @@ test(
 );
 
 /** The list in view: the one panel of the row that is not inert. */
-function listInView(page: Page) {
+function listInView(page: Page): Locator {
 	return page.locator('section[tabindex="0"]:not([inert])');
 }
 
