@@ -180,11 +180,12 @@ SPDX-License-Identifier: MIT
 		scroll-snap-stop: always;
 	}
 
-	/* ＋ at the bottom trailing corner, clear of the phone's home bar and rounded corners. */
+	/* ＋ at the bottom trailing corner, clear of the phone's home bar and rounded
+	   corners; the body's padding keeps it clear of a notch at the side. */
 	.add {
 		position: absolute;
 		inset-block-end: calc(1rem + env(safe-area-inset-bottom));
-		inset-inline-end: calc(1rem + env(safe-area-inset-right));
+		inset-inline-end: 1rem;
 	}
 
 	/* Keyboard focus as a ring inside the list's edge: m3-svelte's outward

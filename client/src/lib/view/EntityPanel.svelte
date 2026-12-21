@@ -137,13 +137,15 @@ SPDX-License-Identifier: MIT
 </article>
 
 <style>
-	/* Over the whole window, scrolling on its own; clear of the phone's home bar
-	   once the page reaches it (#296). */
+	/* Over the whole window, scrolling on its own; clear of the status bar, a
+	   notch and the home bar once the page reaches them (#296). */
 	.panel {
 		position: fixed;
 		inset: 0;
 		overflow-y: auto;
 		overscroll-behavior: contain;
+		padding-block-start: env(safe-area-inset-top);
+		padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
 		padding-block-end: calc(1rem + env(safe-area-inset-bottom));
 		background-color: var(--m3c-surface);
 		color: var(--m3c-on-surface);
@@ -158,11 +160,14 @@ SPDX-License-Identifier: MIT
 
 	/* Beside the list, from 840 px: a pane in the rest of the window, rounded,
 	   in the colour the canvas gives it, its text further in from its edges,
-	   and its bar on the pane's colour. */
+	   and its bar on the pane's colour. The top bar above it and the body's
+	   padding keep it clear of the safe areas, so it pads for none. */
 	.beside {
 		--panel-inset: 2rem;
 		--bar-background: var(--m3c-surface-container-low);
 		position: static;
+		padding-block-start: 0;
+		padding-inline: 0;
 		min-height: 0;
 		margin: 0 1.5rem 1.5rem 0;
 		border-radius: 1.5rem;

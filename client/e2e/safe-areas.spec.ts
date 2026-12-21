@@ -72,6 +72,56 @@ test(
 );
 
 test(
+	"an entity's panel over the window keeps clear of the status bar and of a notch, and ＋ of the notch once",
+	{ tag: '@large' },
+	async ({ page, browserName }) => {
+		// Skipped in WebKit, which has no DevTools protocol in Playwright: see CHROMIUM_ONLY.
+		test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
+		await page.goto('/#/sample/find-the-ferryman');
+		await withSafeAreas(page, PORTRAIT);
+		const back = page.getByRole('button', { name: m.panel_back({ list: 'Quests' }) });
+
+		await expect
+			.poll(async () => (await back.boundingBox())?.y)
+			.toBeGreaterThanOrEqual(PORTRAIT.top);
+
+		// On its side, narrower than the list beside the panel: a notch at either edge.
+		await page.setViewportSize({ width: 812, height: 375 });
+		await withSafeAreas(page, { top: 0, right: 50, bottom: 21, left: 50 });
+		const more = await page.getByRole('button', { name: m.panel_more() }).boundingBox();
+
+		expect((await back.boundingBox())?.x).toBeGreaterThanOrEqual(50);
+		expect((more?.x ?? 0) + (more?.width ?? 0)).toBeLessThanOrEqual(812 - 50);
+
+		// ＋ keeps 1rem from the notch's edge, the inset counted once.
+		await page.goto('/#/sample');
+		const add = await page.getByRole('button', { name: m.add_entity() }).boundingBox();
+		expect((add?.x ?? 0) + (add?.width ?? 0)).toBeCloseTo(812 - 50 - 16, 0);
+	}
+);
+
+test(
+	'beside the list, the panel takes no room for the status bar, which the top bar takes',
+	{ tag: '@large' },
+	async ({ page, browserName }) => {
+		// Skipped in WebKit, which has no DevTools protocol in Playwright: see CHROMIUM_ONLY.
+		test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
+		await page.setViewportSize({ width: 1024, height: 1366 });
+		await page.goto('/#/sample/find-the-ferryman');
+		const panel = page.getByRole('article');
+		const edit = page.getByRole('button', { name: m.panel_edit() });
+		const editFromTop = async () =>
+			((await edit.boundingBox())?.y ?? 0) - ((await panel.boundingBox())?.y ?? 0);
+		const without = await editFromTop();
+
+		// A tablet's status bar.
+		await withSafeAreas(page, { top: 24, right: 0, bottom: 20, left: 0 });
+
+		await expect.poll(editFromTop).toBeCloseTo(without, 0);
+	}
+);
+
+test(
 	"the panel's bar and the sheet keep clear of the home indicator, and take no room for it on the keyboard",
 	{ tag: '@large' },
 	async ({ page, browserName }) => {
