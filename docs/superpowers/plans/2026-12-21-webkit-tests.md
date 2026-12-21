@@ -8,12 +8,12 @@ It ships as a stack (`stacking-prs`), each pull request one behaviour.
 
 ## 1. test(client): ready the floor's checks for WebKit's engine
 
-Branch `fix/336-floor-checks-webkit`, base `main`. Refs #336.
+#383, branch `fix/336-floor-checks-webkit`, base `main`. Refs #336.
 
 - The checks and their tests pass in both engines before WebKit runs in CI: sizes to the hundredth of a pixel, fixtures that draw their own shadow ring, contrast measured under a bar or a state layer, and a test that waits for the slide to end.
 
 ## 2. test(client): run the browser tests in WebKit at an iPhone's size
 
-Closes #336.
+Branch `test/336-webkit`, base `fix/336-floor-checks-webkit`. Closes #336.
 
 - A WebKit project on an iPhone, in CI on Ubuntu with its system libraries, and locally in Playwright's own image where the machine cannot run WebKit itself. The four tests on Chromium's DevTools protocol are skipped in WebKit, named in the design page as not covered there.

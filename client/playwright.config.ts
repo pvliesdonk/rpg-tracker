@@ -1,10 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// Browser tests in Chromium at a phone's size: the built client served by
-// Vite's preview in front of the real server, and the build served by the
-// server itself under a path prefix. `make test-browser` runs them.
+// Browser tests in Chromium on an Android phone and in WebKit on an iPhone:
+// the built client served by Vite's preview in front of the real server, and
+// the build served by the server itself under a path prefix.
+// `make test-browser` runs them.
 
+import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { defineConfig, devices } from '@playwright/test';
 
 // Not the usual 8000 and 4173, so a run never talks to a server left running there.
@@ -14,6 +17,20 @@ const PAGE_URL = 'http://127.0.0.1:4790';
 // by e2e/prefix-proxy.ts (#262).
 const IMAGE_LIKE_URL = 'http://127.0.0.1:8791';
 const PREFIX_PROXY_URL = 'http://127.0.0.1:4791';
+
+// WebKit in Playwright's own image, on a machine whose system Playwright's WebKit
+// does not run on (any Linux but Debian and Ubuntu): WEBKIT_IN_DOCKER=1. Its server
+// takes the client's own locked Playwright, mounted read-only, at an address only
+// this machine reaches, under a path made for the run: it has no login
+// (docs/design/reference/quality-floor-checks.md, Running WebKit).
+const WEBKIT_IN_DOCKER = process.env['WEBKIT_IN_DOCKER'] === '1';
+const PLAYWRIGHT_VERSION = (
+	createRequire(import.meta.url)('@playwright/test/package.json') as { version: string }
+).version;
+const WEBKIT_SERVER_PORT = 8792;
+// Made once, in the run's first process, so every worker it starts reads the same.
+process.env['WEBKIT_SERVER_PATH'] ??= randomUUID();
+const WEBKIT_SERVER_PATH = process.env['WEBKIT_SERVER_PATH'];
 
 export default defineConfig({
 	testDir: './e2e',
@@ -27,7 +44,21 @@ export default defineConfig({
 		baseURL: PAGE_URL,
 		trace: 'retain-on-failure'
 	},
-	projects: [{ name: 'phone', use: { ...devices['Pixel 7'] } }],
+	projects: [
+		{ name: 'phone', use: { ...devices['Pixel 7'] } },
+		{
+			// Safari's engine, which every browser on an iPhone uses (#336).
+			name: 'iphone',
+			use: {
+				...devices['iPhone 17'],
+				...(WEBKIT_IN_DOCKER && {
+					connectOptions: {
+						wsEndpoint: `ws://127.0.0.1:${String(WEBKIT_SERVER_PORT)}/${WEBKIT_SERVER_PATH}`
+					}
+				})
+			}
+		}
+	],
 	webServer: [
 		{
 			command: 'uv run whatshisname --port 8790',
@@ -63,6 +94,25 @@ export default defineConfig({
 			url: `${PREFIX_PROXY_URL}/tracker/`,
 			reuseExistingServer: false,
 			timeout: 180_000
-		}
+		},
+		...(WEBKIT_IN_DOCKER
+			? [
+					{
+						command:
+							'docker run --rm --init --network host --user pwuser ' +
+							'--volume ./node_modules:/client/node_modules:ro ' +
+							`mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-noble ` +
+							'node /client/node_modules/playwright/cli.js run-server ' +
+							`--host 127.0.0.1 --port ${String(WEBKIT_SERVER_PORT)} --path /${WEBKIT_SERVER_PATH}`,
+						port: WEBKIT_SERVER_PORT,
+						reuseExistingServer: false,
+						// SIGTERM, which docker passes on to the server, so the container ends
+						// with the run; the default SIGKILL would leave it running.
+						gracefulShutdown: { signal: 'SIGTERM' as const, timeout: 10_000 },
+						// The first run pulls the image.
+						timeout: 600_000
+					}
+				]
+			: [])
 	]
 });
