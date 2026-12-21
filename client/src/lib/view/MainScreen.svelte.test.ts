@@ -78,6 +78,22 @@ describe('the main screen', { tags: ['medium'] }, () => {
 		expect(panelOf('Places')?.inert).toBe(false);
 	});
 
+	it("lets a finger on the row take over from a tab's scroll", async () => {
+		render(MainScreen, { lists });
+		const row = panelOf('Quests')?.parentElement;
+		if (!row) throw new Error('the lists have no row');
+		Object.defineProperty(row, 'clientWidth', { value: 400 });
+		// A tab: the row sets off towards its list.
+		await fireEvent.click(screen.getByRole('radio', { name: 'Places' }));
+
+		// A finger takes the row back to the first list before it arrives.
+		await fireEvent.pointerDown(row);
+		row.scrollLeft = 0;
+		await fireEvent.scroll(row);
+
+		expect(screen.getByRole('radio', { name: 'Quests' })).toHaveProperty('checked', true);
+	});
+
 	it('shows nothing for a campaign with no lists', () => {
 		render(MainScreen, { lists: [] });
 
