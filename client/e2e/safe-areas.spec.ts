@@ -81,9 +81,11 @@ test(
 		await withSafeAreas(page, PORTRAIT);
 		const back = page.getByRole('button', { name: m.panel_back({ list: 'Quests' }) });
 
+		// The panel itself starts below the status bar, so what scrolls in it never passes under it.
 		await expect
-			.poll(async () => (await back.boundingBox())?.y)
-			.toBeGreaterThanOrEqual(PORTRAIT.top);
+			.poll(async () => (await page.getByRole('article').boundingBox())?.y)
+			.toBeCloseTo(PORTRAIT.top, 0);
+		expect((await back.boundingBox())?.y).toBeGreaterThanOrEqual(PORTRAIT.top);
 
 		// On its side, narrower than the list beside the panel: a notch at either edge.
 		await page.setViewportSize({ width: 812, height: 375 });
@@ -95,8 +97,13 @@ test(
 
 		// ＋ keeps 1rem from the notch's edge, the inset counted once.
 		await page.goto('/#/sample');
-		const add = await page.getByRole('button', { name: m.add_entity() }).boundingBox();
-		expect((add?.x ?? 0) + (add?.width ?? 0)).toBeCloseTo(812 - 50 - 16, 0);
+		const add = page.getByRole('button', { name: m.add_entity() });
+		await expect
+			.poll(async () => {
+				const box = await add.boundingBox();
+				return (box?.x ?? 0) + (box?.width ?? 0);
+			})
+			.toBeCloseTo(812 - 50 - 16, 0);
 	}
 );
 
