@@ -317,6 +317,38 @@ test(
 );
 
 test(
+	'the accessibility check measures past a pseudo-element that is not drawn',
+	{ tag: '@large' },
+	async ({ page }) => {
+		// A gradient it could not measure, on a pseudo-element hidden with display: none.
+		const hidden =
+			'<style>.layered::before { content: ""; display: none; background-image: linear-gradient(red, blue) }</style>';
+		await page.setContent(PAGE(LAYERED('#8e4d2f') + hidden));
+
+		expect(await accessibilityProblems(page)).toEqual([]);
+	}
+);
+
+test(
+	'the accessibility check leaves text undecided under a layer over half of it, or faded',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const corner = '<style>.layered::after { inset: 0 50% 0 0 }</style>';
+		for (const html of [
+			LAYERED('#8e4d2f') + corner,
+			`<div style="opacity: 0.5">${LAYERED('#8e4d2f')}</div>`
+		]) {
+			await page.setContent(PAGE(html));
+
+			// axe names the button by whichever selector is shortest in each page.
+			expect(await accessibilityProblems(page)).toEqual([
+				expect.stringMatching(/^color-contrast undecided: (button|\.layered)$/)
+			]);
+		}
+	}
+);
+
+test(
 	'the accessibility check measures text a bar lies over against its own background',
 	{ tag: '@large' },
 	async ({ page }) => {

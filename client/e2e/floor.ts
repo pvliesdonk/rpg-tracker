@@ -284,8 +284,9 @@ const MEASURED = new Set(['bgOverlap', 'elmPartiallyObscuring', 'pseudoContent']
 /**
  * The contrast of an element's text against what it and its ancestors paint behind it, or null
  * where that is not plain colour: a background image, a colour written other than rgb(), text
- * that is not opaque, or no opaque background up to the root. A pseudo-element of the element
- * that is drawn, such as m3-svelte's state layer, counts as one more layer at its opacity.
+ * that is not opaque, the element or an ancestor faded by opacity, or no opaque background up to
+ * the root. A pseudo-element of the element that is drawn over all of it, such as m3-svelte's
+ * state layer, counts as one more layer at its opacity; one drawn over only part of it gives null.
  * Another element drawn over the text is not counted: axe leaves such text undecided when a
  * sticky bar lies over a list scrolled under it (bgOverlap, elmPartiallyObscuring), and that bar
  * scrolls away from it.
@@ -305,15 +306,19 @@ function ownContrast(element: Element): number | null {
 		);
 		return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 	};
+	// Whether a pseudo-element is laid over the whole element, as a state layer is.
+	const coversElement = (style: CSSStyleDeclaration): boolean =>
+		style.position === 'absolute' &&
+		[style.top, style.right, style.bottom, style.left].every((side) => side === '0px');
 	// The element's drawn pseudo-elements, the top one first, each at its opacity; null for one
-	// that is not plain colour.
+	// that is not plain colour or does not cover the element.
 	const pseudoLayers = (): number[][] | null => {
 		const layers: number[][] = [];
 		for (const pseudo of ['::after', '::before']) {
 			const style = getComputedStyle(element, pseudo);
-			if (style.content === 'none') continue;
+			if (style.content === 'none' || style.display === 'none') continue;
 			const colour = style.backgroundImage === 'none' ? channels(style.backgroundColor) : null;
-			if (!colour) return null;
+			if (!colour || !coversElement(style)) return null;
 			layers.push([...colour.slice(0, 3), (colour[3] ?? 0) * Number(style.opacity)]);
 		}
 		return layers;
@@ -331,10 +336,18 @@ function ownContrast(element: Element): number | null {
 		}
 		return null;
 	};
+	// Whether the element or an ancestor is faded, which fades its text and backgrounds together
+	// over whatever lies under them.
+	const faded = (): boolean => {
+		for (let at: Element | null = element; at; at = at.parentElement) {
+			if (Number(getComputedStyle(at).opacity) < 1) return true;
+		}
+		return false;
+	};
 	const over = pseudoLayers();
 	const under = backgrounds();
 	const text = channels(getComputedStyle(element).color);
-	if (!over || !under || text?.[3] !== 1) return null;
+	if (!over || !under || text?.[3] !== 1 || faded()) return null;
 	const ground = [...over, ...under].reduceRight<number[]>(
 		(beneath, [r = 0, g = 0, b = 0, alpha = 0]) =>
 			[r, g, b].map((value, index) => value * alpha + (beneath[index] ?? 0) * (1 - alpha)),
