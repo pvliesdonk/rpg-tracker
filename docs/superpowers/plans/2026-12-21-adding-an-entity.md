@@ -4,7 +4,7 @@
 
 ## 1. feat(client): open the sheet from ＋
 
-Branch `feat/338-sheet`, base `feat/337-add-button`. Refs #338.
+Branch `feat/338-sheet`, base `feat/337-add-button`. Refs #338. Done: [#370](https://github.com/pvliesdonk/whatshisname/pull/370).
 
 - The reference page on the keyboard.
 - The sheet as the project's own modal dialog (m3-svelte's `BottomSheet` cuts off a form and shrinks under a drag on a field): title (focused), list (the list in view), first entry, the session line, Cancel and Add, both closing it.

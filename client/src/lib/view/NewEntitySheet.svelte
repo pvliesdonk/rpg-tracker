@@ -6,6 +6,7 @@ SPDX-License-Identifier: MIT
 	import { Button, Select, TextField, TextFieldMultiline } from 'm3-svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { ListView } from './types.ts';
+	import { followVisualViewport } from './visible.ts';
 
 	/**
 	 * The sheet that ＋ opens to add an entity (capture flow, section 2): a modal
@@ -15,8 +16,9 @@ SPDX-License-Identifier: MIT
 	 * by Add, Cancel, Esc or a tap on the scrim. Adding saves nothing yet.
 	 *
 	 * The project's own dialog, not m3-svelte's BottomSheet, which cuts off what
-	 * does not fit in 480 px and shrinks under a drag that starts on a field
-	 * (docs/design/reference/on-screen-keyboard.md).
+	 * does not fit in 480 px and shrinks under a drag that starts on a field. It
+	 * keeps to the visual viewport, so a phone's on-screen keyboard does not cover
+	 * it (docs/design/reference/on-screen-keyboard.md).
 	 */
 	let {
 		lists,
@@ -66,9 +68,11 @@ SPDX-License-Identifier: MIT
 		};
 		element.addEventListener('pointerdown', pressed);
 		element.addEventListener('click', tapped);
+		const stopFollowing = followVisualViewport(element, window);
 		return () => {
 			element.removeEventListener('pointerdown', pressed);
 			element.removeEventListener('click', tapped);
+			stopFollowing();
 		};
 	}
 
@@ -101,15 +105,17 @@ SPDX-License-Identifier: MIT
 </dialog>
 
 <style>
-	/* At the bottom of the window, as wide as it up to Material's 640 px, below a
-	   margin at the top that keeps the page behind in sight; what does not fit
-	   scrolls inside it. */
+	/* At the bottom of the part of the window on screen, the visual viewport (set
+	   by followVisualViewport; the whole window without it), so the on-screen
+	   keyboard does not cover it. As wide as the window up to Material's 640 px,
+	   below a margin at the top that keeps the page behind in sight; what does not
+	   fit scrolls inside it. */
 	.sheet {
 		box-sizing: border-box;
 		width: 100%;
 		max-width: 40rem;
-		max-height: calc(100% - 4.5rem);
-		margin: auto auto 0;
+		max-height: calc(var(--visible-height, 100%) - 4.5rem);
+		margin: auto auto var(--visible-bottom, 0);
 		padding: 0;
 		overflow-y: auto;
 		overscroll-behavior: contain;

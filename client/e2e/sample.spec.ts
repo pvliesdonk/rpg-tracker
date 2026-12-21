@@ -240,3 +240,56 @@ test(
 		await expect(sheet).toBeHidden();
 	}
 );
+
+// Where a box lies against the visual viewport, all in the layout viewport's CSS pixels.
+async function againstVisualViewport(locator: Locator) {
+	return locator.evaluate((element) => {
+		const viewport = window.visualViewport;
+		if (!viewport) throw new Error('no visual viewport');
+		const box = element.getBoundingClientRect();
+		return {
+			top: box.top,
+			bottom: box.bottom,
+			visibleTop: viewport.offsetTop,
+			visibleBottom: viewport.offsetTop + viewport.height
+		};
+	});
+}
+
+test(
+	'with the visual viewport halved, as the on-screen keyboard does, the sheet stays inside it',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.goto('/#/sample');
+		await page.getByRole('button', { name: m.add_entity() }).click();
+		const sheet = page.getByRole('dialog', { name: m.sheet_heading() });
+		const title = sheet.getByRole('textbox', { name: m.sheet_title() });
+		await expect(title).toBeFocused();
+
+		// Page scale 2 halves the visual viewport and leaves the layout viewport whole,
+		// as a phone's keyboard does (docs/design/reference/on-screen-keyboard.md).
+		const cdp = await page.context().newCDPSession(page);
+		await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2 });
+		await page.waitForFunction(() => window.visualViewport?.scale === 2);
+
+		await expect
+			.poll(async () => {
+				const { top, bottom, visibleTop, visibleBottom } = await againstVisualViewport(sheet);
+				return top >= visibleTop && bottom <= visibleBottom + 0.5;
+			})
+			.toBe(true);
+		const shown = await againstVisualViewport(title);
+		expect(shown.top).toBeGreaterThanOrEqual(shown.visibleTop);
+		expect(shown.bottom).toBeLessThanOrEqual(shown.visibleBottom);
+
+		// A field further down, once focused, is brought into view inside the sheet.
+		const entry = sheet.getByRole('textbox', { name: m.sheet_first_entry() });
+		await entry.focus();
+		await expect
+			.poll(async () => {
+				const { top, bottom, visibleTop, visibleBottom } = await againstVisualViewport(entry);
+				return top >= visibleTop && bottom <= visibleBottom + 0.5;
+			})
+			.toBe(true);
+	}
+);
