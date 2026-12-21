@@ -38,6 +38,8 @@ Branch `feat/337-swipe`, base `feat/337-list-tabs`.
 
 ## 4. feat(client): put ＋ on the main screen
 
+Done: [#368](https://github.com/pvliesdonk/whatshisname/pull/368).
+
 Branch `feat/337-add-button`, base `feat/337-swipe`.
 
 - m3-svelte's `FAB` at the bottom trailing corner, clear of the safe area's bottom inset; the last row scrolls clear of it. It opens the sheet with #338; until then it takes an `onadd` the sample page leaves empty.

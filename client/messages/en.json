@@ -19,5 +19,12 @@
 	"sample_notice": "A sample campaign, made up to try the screens on. Nothing here is saved.",
 	"list_empty": "Nothing in {list} yet.",
 	"row_latest_session": "Session {number}",
-	"add_entity": "Add an entity"
+	"add_entity": "Add an entity",
+	"sheet_heading": "New entity",
+	"sheet_title": "Title",
+	"sheet_list": "List",
+	"sheet_first_entry": "First entry (optional)",
+	"sheet_session": "Goes into Session {number}",
+	"sheet_cancel": "Cancel",
+	"sheet_add": "Add"
 }

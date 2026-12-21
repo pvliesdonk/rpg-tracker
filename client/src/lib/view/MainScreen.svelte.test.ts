@@ -104,12 +104,13 @@ describe('the main screen', { tags: ['medium'] }, () => {
 		expect(screen.queryByRole('button', { name: m.add_entity() })).toBeNull();
 	});
 
-	it('asks to add an entity when ＋ is chosen', async () => {
+	it('asks to add an entity to the list in view when ＋ is chosen', async () => {
 		const onadd = vi.fn();
 		render(MainScreen, { lists, onadd });
 
+		await fireEvent.click(screen.getByRole('radio', { name: 'Places' }));
 		await fireEvent.click(screen.getByRole('button', { name: m.add_entity() }));
 
-		expect(onadd).toHaveBeenCalledOnce();
+		expect(onadd).toHaveBeenCalledExactlyOnceWith('places');
 	});
 });

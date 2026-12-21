@@ -135,7 +135,7 @@ What a phone's on-screen keyboard does to a page, as far as a modal bottom sheet
 
 - Covers: the layout and visual viewports under the three resize behaviours; `vh`, `svh`, `lvh`, `dvh`; iOS Safari 18, 26 and 27, Chrome for Android before and after 108, Firefox for Android; `interactive-widget`; the VirtualKeyboard API; `window.visualViewport`; `focus()`, `autofocus` and `showModal()`; m3-svelte 7.3.0's `BottomSheet`; CDP stand-ins in Playwright.
 - Does not cover: iPad (floating and split keyboards, the hardware keyboard's shortcut bar); Home Screen web apps beyond naming their open bugs; safe-area insets and `viewport-fit=cover` (#296); Android WebView and in-app browsers; landscape; screen readers.
-- Depended on by: the sheet that ＋ opens on a phone (#338, not built yet) and the viewport meta in `client/src/app.html`; the capture flow spec, `docs/superpowers/specs/2026-12-20-capture-flow.md` §11, owes this page.
+- Depended on by: the sheet that ＋ opens on a phone, `client/src/lib/view/NewEntitySheet.svelte` (#338), and the viewport meta in `client/src/app.html`; [The look](../look.md), The sheet. The capture flow spec, `docs/superpowers/specs/2026-12-20-capture-flow.md` §11, owes this page. The claims the client depends on say which test holds them; a pin names pytest tests only, so they say it in words.
 
 Observations ran on 2026-12-21 in Chromium headless shell 161.0.8219.4 under Playwright 1.66.1, Pixel 7 context (412 × 839 CSS px), page served from `http://localhost/` by `page.route`. "Probe 1" measured viewports, units, events and `navigator.virtualKeyboard` under each CDP stand-in; "probe 2" opened a replica of the `BottomSheet` (its CSS and drag code in plain JavaScript; Name, a list chooser, a 160 px First entry, a session line, Cancel/Add). No real keyboard was shown: every keyboard claim rests on a source or is unverified.
 
@@ -223,7 +223,12 @@ Observations ran on 2026-12-21 in Chromium headless shell 161.0.8219.4 under Pla
 
 ## Where this project departs from the subject
 
-Nothing yet: the sheet (#338) is not built. `client/src/app.html` sets `width=device-width, initial-scale=1`, no `interactive-widget`, no `viewport-fit` (#296): the keyboard resizes only the visual viewport in current iOS Safari, Chrome and Firefox for Android, and both viewports in Chrome for Android before 108 and Firefox for Android before 132.
+What the client does, as built ([The look](../look.md), The sheet):
+
+- The sheet is the project's own `<dialog>`, opened with `showModal()`, not m3-svelte's `BottomSheet`. With the sheet's fields inside it, the `BottomSheet` stopped at 480 px on a 412 × 915 window and cut off Add below it, put its top 80 px above a 412 × 400 window, shrank to 280 px under a touch drag that started on the first entry, still ran an animation right after opening under reduced motion, and gave the dialog no accessible name. [observed: a throwaway probe spec, `client/e2e`, Chromium headless shell, m3-svelte 7.3.0, 2026-12-21] The project's sheet scrolls what does not fit inside itself, below a top margin of 4.5rem, and takes no drag.
+- `showModal()` focuses the title, which carries `autofocus`. Held by `client/e2e/sample.spec.ts`, "＋ opens the sheet on the list in view with its title focused, and Esc closes it back to ＋". Whether that raises the keyboard on an iPhone, inside the click handler of a tap on ＋, stays unverified (#336).
+- Until the second step of #338, the sheet sits at the bottom of the layout viewport, so on a phone the keyboard covers its lower part while a field is focused: the browser scrolls the focused field into view inside the sheet, but Add stays below the keyboard. The second step places the sheet from `visualViewport`. The browser test of a short window models `resizes-content`, which no current phone does by default, so it holds the sheet's scrolling, not its place above the keyboard.
+- `client/src/app.html` sets `width=device-width, initial-scale=1`, no `interactive-widget`, no `viewport-fit` (#296): the keyboard resizes only the visual viewport in current iOS Safari, Chrome and Firefox for Android, and both viewports in Chrome for Android before 108 and Firefox for Android before 132.
 
 ## Not covered
 

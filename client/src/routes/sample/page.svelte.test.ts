@@ -3,8 +3,9 @@
 
 // @vitest-environment jsdom
 
-import { render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
+import { standInForDialogs } from '../../../tests/support/dialog.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { sampleCampaign } from '#lib/sample/campaign.ts';
 import Page from './+page.svelte';
@@ -23,5 +24,25 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 		const [first] = sampleCampaign.lists;
 		if (!first) throw new Error('the sample has no list');
 		expect(screen.getByRole('list', { name: first.name }).children).toHaveLength(first.rows.length);
+	});
+
+	it('opens the sheet from ＋ on the first list, and takes it away once closed', async () => {
+		const takeAway = standInForDialogs();
+		try {
+			render(Page);
+			const [first] = sampleCampaign.lists;
+			if (!first) throw new Error('the sample has no list');
+
+			await fireEvent.click(screen.getByRole('button', { name: m.add_entity() }));
+			expect(screen.getByRole('combobox', { name: m.sheet_list() })).toHaveProperty(
+				'value',
+				first.id
+			);
+
+			await fireEvent.click(screen.getByRole('button', { name: m.sheet_cancel() }));
+			expect(screen.queryByRole('dialog')).toBeNull();
+		} finally {
+			takeAway();
+		}
 	});
 });
