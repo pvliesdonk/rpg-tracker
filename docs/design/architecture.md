@@ -134,4 +134,4 @@ CI's `image` job always runs and first decides whether there is anything to buil
 
 ## Not built yet
 
-Tests generated from the API description ([#22](https://github.com/pvliesdonk/whatshisname/issues/22)) wait for the first real routes, in the "Capture at the table" milestone. The product's own parts (storage, live updates, pictures) belong to later milestones in [the roadmap](roadmap.md).
+Tests generated from the API description ([#22](https://github.com/pvliesdonk/whatshisname/issues/22)) belong to the "Storage and the API" milestone, which designs how the domain is stored and the conventions every route follows before any product milestone adds a route. The product's own parts (storage, live updates, pictures) belong to later milestones in [the roadmap](roadmap.md).
