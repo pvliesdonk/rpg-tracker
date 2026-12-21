@@ -2,6 +2,11 @@
 
 ## 2026-12-21
 
+- For #336 (WebKit locally): added how Playwright's WebKit runs on a Linux
+  it does not support, from Playwright 1.66.1's Docker and system
+  requirements pages and a run on Arch Linux. Corrected the same day:
+  `SIGTERM` did not end the container after the whole suite, so the run
+  removes it by name.
 - For #336 (the floor in WebKit): extended [checking the quality floor in a
   browser](quality-floor-checks.md) with what Playwright's WebKit 27.2
   does differently, observed with probe specs: sizes in 64ths of a pixel,

@@ -57,6 +57,14 @@ sources:
     title: axe-core v4.14.1, doc/rule-descriptions.md
     resource: https://github.com/dequelabs/axe-core/blob/v4.14.1/doc/rule-descriptions.md
     accessed: 2026-12-21
+  - id: pw-docker
+    title: Playwright 1.66.1, docs/src/docker.md (Remote Connection)
+    resource: https://github.com/microsoft/playwright/blob/v1.66.1/docs/src/docker.md
+    accessed: 2026-12-21
+  - id: pw-requirements
+    title: Playwright 1.66.1, docs/src/intro-js.md (System requirements)
+    resource: https://github.com/microsoft/playwright/blob/v1.66.1/docs/src/intro-js.md
+    accessed: 2026-12-21
   - id: axe-color-contrast
     title: axe-core v4.14.1, lib/checks/color/color-contrast.json and color-contrast-evaluate.js
     resource: https://github.com/dequelabs/axe-core/blob/v4.14.1/lib/checks/color/color-contrast.json
@@ -81,7 +89,7 @@ sources:
 
 # Checking the quality floor in a browser
 
-What the browser, Playwright, axe-core and m3-svelte do underneath the quality-floor checks (`client/e2e/floor.ts`, #335), and where the floor's numbers come from. It leaves out Safari's engine (#336), screen readers, and a static check of the components' stylesheets.
+What the browser, Playwright, axe-core and m3-svelte do underneath the quality-floor checks (`client/e2e/floor.ts`, #335), and where the floor's numbers come from, with how WebKit runs them (#336). It leaves out Safari itself, screen readers, and a static check of the components' stylesheets.
 
 ## Scope
 
@@ -131,6 +139,14 @@ What the browser, Playwright, axe-core and m3-svelte do underneath the quality-f
 - Material: "For most platforms, consider making touch targets at least 48 x 48dp", and "Consider making pointer targets minimums 44 x 44dp". [source: m3-structure]
 - WCAG 1.4.3 asks for 4.5:1 (3:1 for large text) and 1.4.11 for 3:1 for user-interface components against adjacent colours; 2.3.3 (AAA) asks that "Motion animation triggered by interaction can be disabled". [source: wcag22]
 - The 16 px floor for fields is the size below which Safari on iOS zooms in on a field when it is focused. [unverified] Known from developer reports, not from Apple's documentation; verify in WebKit with #336.
+
+### Running WebKit
+
+- Playwright 1.66.1 supports Debian 12 and 13 and Ubuntu 22.04, 24.04 and 26.04 among Linux systems. [source: pw-requirements] On Arch Linux `playwright install webkit` downloads the Ubuntu 24.04 build and refuses to finish, naming the missing `libicu74` and `libxml2` (Arch has ICU 78 and libxml2 2.15); the build also lacks `libjxl.so.0.8` and `libbacktrace.so.0`. [observed: `ldd` on the downloaded MiniBrowser, 2026-12-21]
+- Playwright documents running its server in its Docker image, for "unsupported Linux distributions", with the tests on the host connecting to it: `run-server`, and `connectOptions` or `PW_TEST_CONNECT_WS_ENDPOINT` in the tests. The server's Playwright version must match the tests'. [source: pw-docker]
+- The server has no authentication: any client that can reach its port controls its browsers. Playwright advises publishing the port only to trusted clients and, against other local users, serving it at an unguessable path with `--path`. [source: pw-docker]
+- The image `mcr.microsoft.com/playwright:v1.66.1-noble` holds the browsers in `/ms-playwright` and Node 26, but not the `playwright` package; Playwright's own example fetches that with `npx -y`. [observed: `docker run` listing `/usr/local/lib/node_modules` and `/ms-playwright`, 2026-12-21] This project mounts the client's locked `node_modules` read-only instead and runs its `playwright/cli.js run-server` on 127.0.0.1 with the host's network, under a path made for the run (`client/playwright.config.ts`, `WEBKIT_IN_DOCKER=1`).
+- Ended with `SIGKILL`, Playwright's default for a web server, `docker run` left the container running. `SIGTERM` (`gracefulShutdown`) ended it after a short run, but not after the whole suite: the server had not ended within the 10 seconds, Playwright then killed `docker run`, and the container kept the port, which failed the next run. Sent to the container itself (`docker kill --signal TERM`), the same signal ended it within a second. [observed: `docker ps` and `DEBUG=pw:webserver` after runs, 2026-12-21] So the run names its container and removes it with `docker rm --force` in a global teardown (`client/e2e/webkit-teardown.ts`), which Playwright runs before it stops its web servers [observed: Playwright 1.66.1's `lib/runner/index.js`, `createGlobalSetupTasks`, 2026-12-21]; after the whole suite, no container was left.
 
 ### In WebKit
 

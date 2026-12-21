@@ -422,7 +422,8 @@ jobs:
   test-browser:
     name: Browser tests (client)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Each test twice: in Chromium and in WebKit.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -433,9 +434,9 @@ jobs:
         with:
           node-version-file: client/.node-version
       - run: make install-server install-client
-      # The browser with the system libraries it needs, which
+      # The browsers with the system libraries they need, which
       # `make install-browser` leaves to the machine.
-      - run: cd client && npx --no-install playwright install --with-deps --only-shell chromium
+      - run: cd client && npx --no-install playwright install --with-deps --only-shell chromium webkit
       - run: make test-browser
       # The trace of a failed test: open it with `npx playwright show-trace`.
       - if: ${{ failure() }}
