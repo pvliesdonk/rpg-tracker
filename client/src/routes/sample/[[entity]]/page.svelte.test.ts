@@ -11,15 +11,31 @@ import { sampleCampaign } from '#lib/sample/campaign.ts';
 import Page from './+page.svelte';
 
 // The address the page is at: #/sample, or an entity's #/sample/<id>.
-const address = vi.hoisted((): { params: { entity?: string } } => ({ params: {} }));
+const address = vi.hoisted((): { params: { entity?: string }; route: { id: string } } => ({
+	params: {},
+	route: { id: '/sample/[[entity]]' }
+}));
 vi.mock('$app/state', () => ({ page: address }));
-const navigation = vi.hoisted(() => ({ goto: vi.fn(() => Promise.resolve()) }));
+// The page's afterNavigate callbacks, called as SvelteKit calls them once a navigation ends.
+type Arrived = (navigation: {
+	from: { route: { id: string }; params: { entity?: string } } | null;
+	type: string;
+}) => void;
+const navigation = vi.hoisted(() => ({
+	goto: vi.fn(() => Promise.resolve()),
+	arrived: [] as Arrived[],
+	afterNavigate(callback: Arrived) {
+		navigation.arrived.push(callback);
+	}
+}));
 vi.mock('$app/navigation', () => navigation);
 
 describe("the sample's page", { tags: ['medium'] }, () => {
 	afterEach(() => {
 		address.params = {};
 		navigation.goto.mockClear();
+		navigation.arrived.length = 0;
+		vi.restoreAllMocks();
 	});
 
 	it('shows the panel of the entity its address names, over the main screen it keeps', () => {
@@ -39,6 +55,34 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 
 		expect(screen.queryByRole('article')).toBeNull();
 		expect(container.querySelector<HTMLElement>('.screen')?.inert).toBe(false);
+	});
+
+	/** Ends a navigation to the page's address now, from where the page was before. */
+	function arrive(from: { entity?: string } | null, type: string): void {
+		for (const callback of navigation.arrived)
+			callback({ from: from && { route: { id: '/sample/[[entity]]' }, params: from }, type });
+	}
+
+	it('goes back in the history to the main screen when a row opened the panel', async () => {
+		address.params = { entity: 'brackwater' };
+		render(Page);
+		const back = vi.spyOn(history, 'back').mockImplementation(() => undefined);
+		arrive({}, 'link');
+
+		await fireEvent.click(screen.getByRole('button', { name: m.panel_back({ list: 'Places' }) }));
+
+		expect(back).toHaveBeenCalledOnce();
+		expect(navigation.goto).not.toHaveBeenCalled();
+	});
+
+	it('gives focus back to the row of the panel it leaves', () => {
+		render(Page);
+
+		arrive({ entity: 'find-the-ferryman' }, 'popstate');
+
+		expect(document.activeElement).toBe(
+			screen.getByRole('link', { name: /^Find the missing ferryman/ })
+		);
 	});
 
 	it("goes back to the main screen in the panel's place in the history", async () => {

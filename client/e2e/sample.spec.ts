@@ -339,6 +339,61 @@ test(
 	}
 );
 
+test("a row opens its entity's panel, which takes focus", { tag: '@large' }, async ({ page }) => {
+	await page.goto('/#/sample');
+
+	await page.getByRole('link', { name: /^Find the missing ferryman/ }).click();
+
+	const panel = page.getByRole('article', { name: 'Find the missing ferryman' });
+	await expect(panel).toBeVisible();
+	await expect(panel).toBeFocused();
+	expect(new URL(page.url()).hash).toBe('#/sample/find-the-ferryman');
+});
+
+// The panel's own Back, and the browser's, which a phone's back gesture is.
+for (const [way, goBack] of [
+	[
+		'its Back',
+		(page: Page) => page.getByRole('button', { name: m.panel_back({ list: 'Places' }) }).click()
+	],
+	["the browser's back", (page: Page) => page.goBack()]
+] as const) {
+	test(
+		`${way} on a panel a row opened shows the main screen as it was left, focus on the row`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			// A short window, so the list scrolls.
+			await page.setViewportSize({ width: 412, height: 400 });
+			await page.goto('/#/sample');
+			await page
+				.locator('label')
+				.filter({ has: page.getByText('Places', { exact: true }) })
+				.click();
+			const places = listInView(page);
+			await expect(page.getByRole('list', { name: 'Places' })).toBeVisible();
+			await places.evaluate((element) => {
+				element.scrollTop = element.scrollHeight;
+			});
+			const scrolled = await places.evaluate((element) => element.scrollTop);
+			expect(scrolled).toBeGreaterThan(0);
+			const row = places.getByRole('link').last();
+			await row.click();
+			await expect(page.getByRole('article')).toBeVisible();
+
+			await goBack(page);
+
+			await expect(page.getByRole('article')).toBeHidden();
+			expect(new URL(page.url()).hash).toBe('#/sample');
+			await expect(page.getByRole('radio', { name: 'Places' })).toBeChecked();
+			expect(await places.evaluate((element) => element.scrollTop)).toBe(scrolled);
+			await expect(row).toBeFocused();
+			// Back went back in the history: forward opens the panel again.
+			await page.goForward();
+			await expect(page.getByRole('article')).toBeVisible();
+		}
+	);
+}
+
 test(
 	"Back on a panel opened at its address shows the main screen, in the panel's place in the history",
 	{ tag: '@large' },

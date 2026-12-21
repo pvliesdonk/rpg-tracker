@@ -4,7 +4,7 @@
 
 ## 1. feat(client): show an entity's panel at its address
 
-Branch `feat/339-panel`, base `feat/338-keyboard`. Refs #339.
+#372, branch `feat/339-panel`, base `feat/338-keyboard`. Refs #339.
 
 - The reference page on the hash router.
 - The panel (`EntityPanel.svelte`, with `entry.ts` for paragraphs): Back, Edit, More; the list's name, the title, the summary; the journal's entries with their session, writers, text and Correct; mentions in the accent, as text.
@@ -13,9 +13,10 @@ Branch `feat/339-panel`, base `feat/338-keyboard`. Refs #339.
 
 ## 2. feat(client): open the panel from a row
 
-Refs #339.
+Branch `feat/339-rows`, base `feat/339-panel`. Refs #339.
 
 - Each row a link to its entity's panel; Back after a row goes back in the history, so the main screen is as it was left (its list, its scroll).
+- Focus: the panel takes it as it opens; Back gives it to the row of the panel left.
 - Floor: the rows as links, in every list state.
 
 ## 3. feat(client): add to tonight's entry from the panel

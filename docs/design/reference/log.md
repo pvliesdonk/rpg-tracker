@@ -2,6 +2,11 @@
 
 ## 2026-12-21
 
+- For #339 (rows open the panel): extended [moving between a screen and
+  an entity's panel](sveltekit-hash-navigation.md) with how SvelteKit
+  3.5.3 resets focus after a navigation (only from `<body>`, before
+  `afterNavigate`), read in its client source, and the panel's Back going
+  back in the history after a row opened it.
 - For #339 (the panel): added [moving between a screen and an entity's
   panel in SvelteKit's hash router](sveltekit-hash-navigation.md), from
   SvelteKit 3.5.3's types and its docs on optional parameters and shallow

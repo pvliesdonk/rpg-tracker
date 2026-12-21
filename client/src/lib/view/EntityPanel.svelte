@@ -39,9 +39,16 @@ SPDX-License-Identifier: MIT
 	function notYet(): void {
 		// Nothing: the sample saves nothing and opens nothing.
 	}
+
+	// Focus on the panel itself as it opens, without scrolling it.
+	function takeFocus(panel: HTMLElement): void {
+		panel.focus({ preventScroll: true });
+	}
 </script>
 
-<article class="panel" aria-labelledby={titleId}>
+<!-- The panel takes focus when it opens, so a screen reader starts at its
+     title and Tab at Back; it is no control, so it takes no ring. -->
+<article class="panel" aria-labelledby={titleId} tabindex="-1" {@attach takeFocus}>
 	<header>
 		<Button
 			variant="text"
@@ -114,6 +121,10 @@ SPDX-License-Identifier: MIT
 		padding-block-end: calc(1rem + env(safe-area-inset-bottom));
 		background-color: var(--m3c-surface);
 		color: var(--m3c-on-surface);
+	}
+
+	.panel:focus {
+		outline: none;
 	}
 
 	/* Back at the leading edge, Edit and More at the trailing edge. */

@@ -21,6 +21,10 @@ sources:
     title: "SvelteKit docs, Page state & shallow routing"
     resource: https://svelte.dev/docs/kit/shallow-routing
     accessed: 2026-12-21
+  - id: kit-client
+    title: "SvelteKit 3.5.3, src/runtime/client/client.js (finish_navigation) and focus.js (reset_focus), read in client/node_modules"
+    resource: https://github.com/sveltejs/kit/tree/main/packages/kit/src/runtime/client
+    accessed: 2026-12-21
   - id: kit-types
     title: "SvelteKit 3.5.3, types/index.d.ts: GotoOptions and NavigationType (read in client/node_modules)"
     resource: https://github.com/sveltejs/kit/blob/main/packages/kit/types/index.d.ts
@@ -47,6 +51,11 @@ The sample's main screen and an entity's panel are one page at two addresses, `#
 - `goto`'s `replace: true` replaces the current history entry instead of adding one; `replaceState` is its deprecated name. Its `reset`, true by default except for a shallow navigation, puts the scroll position back to the top and focus on `<body>` once the navigation completes. [source: kit-types] (`GotoOptions`)
 - Back on a panel opened at its own address left `history.length` as it was and showed `#/sample`. [observed: `client/e2e/sample.spec.ts`] Held by `client/e2e/sample.spec.ts`, "Back on a panel opened at its address shows the main screen, in the panel's place in the history".
 
+### Focus after a navigation
+
+- Once a navigation has updated the page, SvelteKit resets focus only when it is on `<body>`: to the element with `autofocus` if there is one, and otherwise to `<body>` (or the element the address's fragment names). The `afterNavigate` callbacks run after that. [source: kit-client] (`finish_navigation`, `reset_focus`)
+- So an element that takes focus as the page updates keeps it, and a callback in `afterNavigate` can move focus after the reset. A panel that focused itself on mounting kept focus after a link opened it, and a row given focus in `afterNavigate` kept it after the browser's back. [observed: `client/e2e/sample.spec.ts`, Chromium] Held by `client/e2e/sample.spec.ts`, "a row opens its entity's panel, which takes focus" and "… on a panel a row opened shows the main screen as it was left, focus on the row".
+
 ### Shallow routing, weighed
 
 - `goto(url, { shallow: true, state })` adds a history entry and sets `page.state` without navigating, so a modal closes on the back gesture; the docs recommend it for a modal a user may swipe back from. Without `persistState`, `page.state` is not restored after a reload, and a reload lands on the URL given to `goto`, not on the page shown. [source: kit-shallow]
@@ -54,8 +63,8 @@ The sample's main screen and an entity's panel are one page at two addresses, `#
 ## Where this project departs from the subject
 
 - The panel is at an address of its own, `#/sample/<id>`, not in `page.state` with shallow routing. A reload and the return from logging in again keep only the address (the layout keeps `location.hash`), so an entity's identity must be in it; the optional parameter keeps the main screen mounted under the panel, which shallow routing was the other way to get. Held by `client/e2e/sample.spec.ts`, "an entity's address shows its panel over the main screen, and a reload keeps it".
-- The panel's Back replaces the panel's entry with `#/sample` (`replace: true`), so Back on a panel the app opened on does not leave the app, as `history.back()` would. When a row in the app opens the panel (#339's next pull request), Back will need to go back in the history instead.
+- The panel's Back goes back in the history (`history.back()`) when a link from the main screen opened it, which `afterNavigate` reports as a navigation of type `link` from the same route without an entity; the main screen is then as it was left, and forward opens the panel again. Otherwise it replaces the panel's entry with `#/sample` (`replace: true`), so Back on a panel the app opened on does not leave the app, as `history.back()` would. After a reload on a panel a row opened, the page cannot tell, and Back replaces: the history then holds `#/sample` twice. Held by `client/e2e/sample.spec.ts`, "its Back on a panel a row opened shows the main screen as it was left, focus on the row".
 
 ## Not covered
 
-Safari's engine (#336); the back gesture on a phone, which a test stands in for with Playwright's `goBack`; scroll positions of the main screen's lists across a panel, which the next pull request checks once rows are links.
+Safari's engine (#336); the back gesture on a phone, which a test stands in for with Playwright's `goBack`; the scroll position of the window itself, which the sample's page never scrolls (its lists scroll inside it).

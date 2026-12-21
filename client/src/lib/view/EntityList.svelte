@@ -3,19 +3,25 @@ SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
+	// m3-svelte's state layer, the m3-layer class its own list items take.
+	import 'm3-svelte/etc/layer';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { ListView } from './types.ts';
 
 	/**
 	 * A list's rows, as the main screen shows them: each entity's title, its
 	 * summary on one line and its latest session. The rows come in the order the
-	 * list gives them; nothing here sorts them.
+	 * list gives them; nothing here sorts them. Each row is a link to its
+	 * entity's panel, at the address `href` gives it.
 	 */
 	let {
-		list
+		list,
+		href
 	}: {
 		/** The list to show, with its name and its rows. */
 		list: ListView;
+		/** The address of an entity's panel, given the entity's id. */
+		href: (entity: string) => string;
 	} = $props();
 </script>
 
@@ -25,15 +31,18 @@ SPDX-License-Identifier: MIT
 	<ul aria-label={list.name}>
 		{#each list.rows as row (row.id)}
 			<li>
-				<span class="title">{row.title}</span>
-				{#if row.latestSession !== undefined}
-					<span class="session type-label-medium">
-						{m.row_latest_session({ number: row.latestSession })}
-					</span>
-				{/if}
-				{#if row.summary}
-					<span class="summary type-body-medium">{row.summary}</span>
-				{/if}
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- href is the caller's, which passes an address from resolve() -->
+				<a class="m3-layer" href={href(row.id)} data-entity={row.id}>
+					<span class="title">{row.title}</span>
+					{#if row.latestSession !== undefined}
+						<span class="session type-label-medium">
+							{m.row_latest_session({ number: row.latestSession })}
+						</span>
+					{/if}
+					{#if row.summary}
+						<span class="summary type-body-medium">{row.summary}</span>
+					{/if}
+				</a>
 			</li>
 		{/each}
 	</ul>
@@ -46,13 +55,23 @@ SPDX-License-Identifier: MIT
 		list-style: none;
 	}
 
-	/* The title and the session on the first line, the summary under them. */
-	li {
+	/* The whole row is the link: the title and the session on the first line,
+	   the summary under them. m3-svelte's state layer tints it under a pointer
+	   and a press. */
+	a {
 		display: grid;
 		grid-template-columns: 1fr auto;
 		column-gap: 1rem;
 		align-items: baseline;
 		padding: 0.75rem 1rem;
+		color: inherit;
+		text-decoration: none;
+	}
+
+	/* Keyboard focus as a ring inside the row, as on the list around it. */
+	a:focus-visible {
+		outline: 3px solid var(--m3c-secondary);
+		outline-offset: -3px;
 	}
 
 	/* A long title wraps, and a word too long for the row breaks. */

@@ -16,14 +16,18 @@ SPDX-License-Identifier: MIT
 	 * side by side, one in view, so a swipe sideways brings the next. Choosing a
 	 * tab scrolls to its list; a swipe chooses the tab of the list it brings. It
 	 * opens on the first list, and fills the height it is given. ＋ in its
-	 * bottom trailing corner asks to add an entity.
+	 * bottom trailing corner asks to add an entity. Each row links to its
+	 * entity's panel.
 	 */
 	let {
 		lists,
+		href,
 		onadd
 	}: {
 		/** The campaign's lists, in the campaign's order. */
 		lists: readonly ListView[];
+		/** The address of an entity's panel, given the entity's id. */
+		href: (entity: string) => string;
 		/** Called when ＋ is chosen, to add an entity, with the id of the list in view. */
 		onadd: (list: string) => void;
 	} = $props();
@@ -34,6 +38,16 @@ SPDX-License-Identifier: MIT
 
 	let row: HTMLElement | undefined;
 	const panelScroll = new PanelScroll();
+
+	/**
+	 * Gives keyboard focus to an entity's row, as when its panel closes. A row
+	 * in a list out of view takes none.
+	 *
+	 * @param entity - The id of the entity whose row takes focus.
+	 */
+	export function focusRow(entity: string): void {
+		row?.querySelector<HTMLElement>(`a[data-entity="${CSS.escape(entity)}"]`)?.focus();
+	}
 
 	function shownPanel(): number {
 		return row ? nearestPanel(row.scrollLeft, row.clientWidth, lists.length) : 0;
@@ -89,7 +103,7 @@ SPDX-License-Identifier: MIT
 				     scrollable-region-focusable). -->
 				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 				<section class="panel" inert={list.id !== selected.id} tabindex="0">
-					<EntityList {list} />
+					<EntityList {list} {href} />
 				</section>
 			{/each}
 		</div>

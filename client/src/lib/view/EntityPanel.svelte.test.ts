@@ -86,6 +86,12 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 		expect(screen.queryAllByRole('heading', { level: 3 })).toEqual([]);
 	});
 
+	it('takes focus as it opens, so a screen reader starts at its title', () => {
+		const shown = panel();
+
+		expect(document.activeElement).toBe(shown);
+	});
+
 	it('goes back to its list when Back is chosen', async () => {
 		const onback = vi.fn();
 		panel(stranger, onback);
