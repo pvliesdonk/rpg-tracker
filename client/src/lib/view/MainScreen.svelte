@@ -5,6 +5,7 @@ SPDX-License-Identifier: MIT
 <script lang="ts">
 	import iconAdd from '@ktibow/iconset-material-symbols/add';
 	import { FAB, VariableTabs } from 'm3-svelte';
+	import { untrack } from 'svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import EntityList from './EntityList.svelte';
 	import { stillUnderReducedMotion } from './still.ts';
@@ -17,27 +18,47 @@ SPDX-License-Identifier: MIT
 	 * tab scrolls to its list; a swipe chooses the tab of the list it brings. It
 	 * opens on the first list, and fills the height it is given. ＋ in its
 	 * bottom trailing corner asks to add an entity. Each row links to its
-	 * entity's panel.
+	 * entity's panel; the row of the entity in view is marked, and its list
+	 * comes into view.
 	 */
 	let {
 		lists,
 		href,
+		current,
 		onadd
 	}: {
 		/** The campaign's lists, in the campaign's order. */
 		lists: readonly ListView[];
 		/** The address of an entity's panel, given the entity's id. */
 		href: (entity: string) => string;
+		/** The id of the entity whose panel is in view, if any. */
+		current: string | undefined;
 		/** Called when ＋ is chosen, to add an entity, with the id of the list in view. */
 		onadd: (list: string) => void;
 	} = $props();
 
-	// The first list until a tab or a swipe chooses another, and again if the chosen list is gone.
-	let chosen: string | undefined = $state();
+	// The list of the entity in view, which comes into view when that entity
+	// changes, so its marked row shows and can take focus.
+	const currentList = $derived(
+		current === undefined
+			? undefined
+			: lists.find((list) => list.rows.some((each) => each.id === current))?.id
+	);
+
+	// The entity in view's list, or else the first, until a tab or a swipe
+	// chooses another, and the first again if the chosen list is gone. Chosen
+	// from the start, so the row opens on it before any effect runs.
+	let chosen: string | undefined = $state(untrack(() => currentList));
 	let selected = $derived(lists.find((list) => list.id === chosen) ?? lists[0]);
 
 	let row: HTMLElement | undefined;
 	const panelScroll = new PanelScroll();
+	$effect(() => {
+		if (currentList !== undefined)
+			untrack(() => {
+				chooseTab(currentList);
+			});
+	});
 
 	/**
 	 * Gives keyboard focus to an entity's row, as when its panel closes. A row
@@ -66,6 +87,10 @@ SPDX-License-Identifier: MIT
 	// or a wheel on the row takes over from a scroll a tab started.
 	function followRow(element: HTMLElement): () => void {
 		row = element;
+		// Opening on a list other than the first: there at once, with no scroll to watch.
+		// Read once, untracked: the attachment must not re-run when the list in view changes.
+		const opening = untrack(() => lists.findIndex((list) => list.id === selected?.id));
+		if (opening > 0) element.scrollTo({ left: opening * element.clientWidth, behavior: 'instant' });
 		const scrolled = () => {
 			const panel = panelScroll.scrolled(shownPanel());
 			if (panel !== undefined) chosen = lists[panel]?.id;
@@ -103,7 +128,7 @@ SPDX-License-Identifier: MIT
 				     scrollable-region-focusable). -->
 				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 				<section class="panel" inert={list.id !== selected.id} tabindex="0">
-					<EntityList {list} {href} />
+					<EntityList {list} {href} {current} />
 				</section>
 			{/each}
 		</div>

@@ -4,7 +4,7 @@
 // @vitest-environment jsdom
 
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
-import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { standInForDialogs } from '../../../../tests/support/dialog.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { sampleCampaign } from '#lib/sample/campaign.ts';
@@ -47,7 +47,20 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 		sample.changes = { entrySession: 3, askSession: undefined };
 	}
 
+	// jsdom has no Web Animations and does not scroll: the main screen's tabs
+	// animate, ask for reduced motion, and scroll to the list of the entity in view.
+	beforeEach(() => {
+		Element.prototype.animate = vi.fn();
+		Element.prototype.scrollTo = vi.fn();
+		vi.stubGlobal('matchMedia', () => ({ matches: false }));
+	});
+
 	afterEach(() => {
+		// @ts-expect-error -- jsdom's Element has no animate of its own; the stub goes with the test.
+		delete Element.prototype.animate;
+		// @ts-expect-error -- nor a scrollTo that scrolls; the stub goes with the test.
+		delete Element.prototype.scrollTo;
+		vi.unstubAllGlobals();
 		sample.changes = {};
 		address.params = {};
 		navigation.goto.mockClear();
@@ -73,6 +86,15 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 		expect(screen.getByRole('textbox', { name: m.bar_label() }).getAttribute('placeholder')).toBe(
 			m.bar_placeholder({ number: sampleCampaign.entrySession ?? 0 })
 		);
+	});
+
+	it('marks the row of the entity whose panel is in view, in its list', () => {
+		address.params = { entity: 'brackwater' };
+		const { container } = render(Page);
+
+		const marked = container.querySelectorAll('a[aria-current="page"]');
+		expect([...marked].map((link) => link.getAttribute('data-entity'))).toEqual(['brackwater']);
+		expect(screen.getByRole('radio', { name: 'Places' })).toHaveProperty('checked', true);
 	});
 
 	it('shows the main screen alone for an address that names no entity of the sample', () => {

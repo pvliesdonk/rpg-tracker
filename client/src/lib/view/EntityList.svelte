@@ -12,16 +12,20 @@ SPDX-License-Identifier: MIT
 	 * A list's rows, as the main screen shows them: each entity's title, its
 	 * summary on one line and its latest session. The rows come in the order the
 	 * list gives them; nothing here sorts them. Each row is a link to its
-	 * entity's panel, at the address `href` gives it.
+	 * entity's panel, at the address `href` gives it. The row of the entity in
+	 * view, if it is in this list, is marked.
 	 */
 	let {
 		list,
-		href
+		href,
+		current
 	}: {
 		/** The list to show, with its name and its rows. */
 		list: ListView;
 		/** The address of an entity's panel, given the entity's id. */
 		href: (entity: string) => string;
+		/** The id of the entity whose panel is in view, if any. */
+		current: string | undefined;
 	} = $props();
 </script>
 
@@ -31,8 +35,14 @@ SPDX-License-Identifier: MIT
 	<ul aria-label={list.name}>
 		{#each list.rows as row (row.id)}
 			<li>
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- href is the caller's, which passes an address from resolve() -->
-				<a class="m3-layer" href={href(row.id)} data-entity={row.id}>
+				<!-- eslint-disable svelte/no-navigation-without-resolve -- href is the caller's, which passes an address from resolve() -->
+				<a
+					class="m3-layer"
+					href={href(row.id)}
+					data-entity={row.id}
+					aria-current={row.id === current ? 'page' : undefined}
+				>
+					<!-- eslint-enable svelte/no-navigation-without-resolve -->
 					<span class="title">{row.title}</span>
 					{#if row.latestSession !== undefined}
 						<span class="session type-label-medium">
@@ -72,6 +82,15 @@ SPDX-License-Identifier: MIT
 	a:focus-visible {
 		outline: 3px solid var(--m3c-secondary);
 		outline-offset: -3px;
+	}
+
+	/* The row of the entity in view, in the colour the canvas gives a marked row. */
+	a[aria-current='page'] {
+		background-color: var(--m3c-secondary-container);
+	}
+
+	a[aria-current='page'] > * {
+		color: var(--m3c-on-secondary-container);
 	}
 
 	/* A long title wraps, and a word too long for the row breaks. */

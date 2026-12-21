@@ -618,3 +618,19 @@ test(
 		await expect(sheet.getByRole('button', { name: m.sheet_add(), exact: true })).toBeEnabled();
 	}
 );
+
+test(
+	"Back from a panel opened at its address shows the entity's own list, its row focused",
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.goto('/#/sample/brackwater');
+		// The row opens on Places at once, with no scroll to watch.
+		await expect(page.getByRole('article', { name: 'Brackwater' })).toBeVisible();
+		expect(await page.locator('.row').evaluate((row) => row.scrollLeft / row.clientWidth)).toBe(1);
+		await page.getByRole('button', { name: m.panel_back({ list: 'Places' }) }).click();
+
+		await expect(page.getByRole('radio', { name: 'Places' })).toBeChecked();
+		await expect(page.locator('a[data-entity="brackwater"]')).toBeFocused();
+		await expect(page.getByRole('list', { name: 'Places' })).toBeInViewport();
+	}
+);
