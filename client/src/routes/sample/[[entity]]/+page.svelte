@@ -37,26 +37,33 @@ SPDX-License-Identifier: MIT
 	// The main screen, for giving a row focus again.
 	let mainScreen: { focusRow: (entity: string) => void } | undefined = $state();
 
-	// Whether a row here opened the panel, so the main screen is the entry
-	// before it in the history.
-	let openedFromRow = $state(false);
+	// Whether the entry before the panel's in the history is the main screen:
+	// a row opened the panel, or the browser's forward brought it back.
+	let screenBehind = $state(false);
 
-	afterNavigate(({ from, type }) => {
+	afterNavigate((navigation) => {
 		// Where this page was, if it came from itself: the main screen, or a panel.
+		const { from } = navigation;
 		const left = from?.route.id === page.route.id ? from.params : null;
 		if (page.params.entity === undefined) leftPanel(left?.entity);
-		else openedFromRow = type === 'link' && left !== null && left.entity === undefined;
+		else screenBehind = stepForward(navigation) && left !== null && left.entity === undefined;
 	});
+
+	// Whether a navigation went one step forward in the history: a link, or the browser's forward.
+	function stepForward(navigation: Parameters<Parameters<typeof afterNavigate>[0]>[0]): boolean {
+		return navigation.type === 'link' || (navigation.type === 'popstate' && navigation.delta === 1);
+	}
 
 	// Back on the main screen: focus goes back to the row of the panel it left.
 	function leftPanel(entity: string | undefined): void {
 		if (entity !== undefined) mainScreen?.focusRow(entity);
 	}
 
-	// Back to the main screen: back in the history when a row opened the panel,
-	// and otherwise in place of the panel's entry, so Back stays in the app.
+	// Back to the main screen: back in the history when the main screen is
+	// behind the panel, and otherwise in place of the panel's entry, so Back
+	// stays in the app.
 	function back(): void {
-		if (openedFromRow) history.back();
+		if (screenBehind) history.back();
 		else void goto(resolve('/sample/[[entity]]', {}), { replace: true });
 	}
 </script>

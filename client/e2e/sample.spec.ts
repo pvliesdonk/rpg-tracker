@@ -387,7 +387,12 @@ for (const [way, goBack] of [
 			await expect(page.getByRole('radio', { name: 'Places' })).toBeChecked();
 			expect(await places.evaluate((element) => element.scrollTop)).toBe(scrolled);
 			await expect(row).toBeFocused();
-			// Back went back in the history: forward opens the panel again.
+			// Back went back in the history: forward opens the panel again,
+			// and its Back then goes back once more.
+			await page.goForward();
+			await expect(page.getByRole('article')).toBeVisible();
+			await page.getByRole('button', { name: m.panel_back({ list: 'Places' }) }).click();
+			await expect(page.getByRole('article')).toBeHidden();
 			await page.goForward();
 			await expect(page.getByRole('article')).toBeVisible();
 		}

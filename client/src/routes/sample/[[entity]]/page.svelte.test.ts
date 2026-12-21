@@ -4,7 +4,7 @@
 // @vitest-environment jsdom
 
 import { fireEvent, render, screen } from '@testing-library/svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { standInForDialogs } from '../../../../tests/support/dialog.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { sampleCampaign } from '#lib/sample/campaign.ts';
@@ -20,6 +20,7 @@ vi.mock('$app/state', () => ({ page: address }));
 type Arrived = (navigation: {
 	from: { route: { id: string }; params: { entity?: string } } | null;
 	type: string;
+	delta?: number | undefined;
 }) => void;
 const navigation = vi.hoisted(() => ({
 	goto: vi.fn(() => Promise.resolve()),
@@ -35,7 +36,6 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 		address.params = {};
 		navigation.goto.mockClear();
 		navigation.arrived.length = 0;
-		vi.restoreAllMocks();
 	});
 
 	it('shows the panel of the entity its address names, over the main screen it keeps', () => {
@@ -58,22 +58,41 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 	});
 
 	/** Ends a navigation to the page's address now, from where the page was before. */
-	function arrive(from: { entity?: string } | null, type: string): void {
+	function arrive(from: { entity?: string } | null, type: string, delta?: number): void {
 		for (const callback of navigation.arrived)
-			callback({ from: from && { route: { id: '/sample/[[entity]]' }, params: from }, type });
+			callback({
+				from: from && { route: { id: '/sample/[[entity]]' }, params: from },
+				type,
+				delta
+			});
 	}
 
-	it('goes back in the history to the main screen when a row opened the panel', async () => {
-		address.params = { entity: 'brackwater' };
-		render(Page);
+	/** Stands in for the browser's history.back, for this test only. */
+	function spyOnBack() {
 		const back = vi.spyOn(history, 'back').mockImplementation(() => undefined);
-		arrive({}, 'link');
+		onTestFinished(() => {
+			back.mockRestore();
+		});
+		return back;
+	}
 
-		await fireEvent.click(screen.getByRole('button', { name: m.panel_back({ list: 'Places' }) }));
+	// A row's link, and the browser's forward from the main screen, each leave the main screen behind the panel.
+	for (const [way, type, delta] of [
+		['a row opened the panel', 'link', undefined],
+		["the browser's forward brought it back", 'popstate', 1]
+	] as const) {
+		it(`goes back in the history to the main screen when ${way}`, async () => {
+			address.params = { entity: 'brackwater' };
+			render(Page);
+			const back = spyOnBack();
+			arrive({}, type, delta);
 
-		expect(back).toHaveBeenCalledOnce();
-		expect(navigation.goto).not.toHaveBeenCalled();
-	});
+			await fireEvent.click(screen.getByRole('button', { name: m.panel_back({ list: 'Places' }) }));
+
+			expect(back).toHaveBeenCalledOnce();
+			expect(navigation.goto).not.toHaveBeenCalled();
+		});
+	}
 
 	it('gives focus back to the row of the panel it leaves', () => {
 		render(Page);
