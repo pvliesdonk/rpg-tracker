@@ -25,7 +25,7 @@ Two tests hold the colours:
 - `--m3-font`, the phone's own typeface: `system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif` (design page, section 7). The theme sets no font file, and none ships.
 - The page's ground and text on `:root`: `--m3c-surface` behind `--m3c-on-surface`, in Material's body large type (16 px).
 - `body` without the browser's margin, so the bar and the screens reach the window's edges.
-- Material's type roles as classes for the project's own components (`type-title-large`, `type-body-medium`). `svelte-check` does not know `@apply`, so a component cannot apply a role in its own style.
+- Material's type roles as classes for the project's own components (`type-title-large`, `type-body-medium`, `type-label-medium`). `svelte-check` does not know `@apply`, so a component cannot apply a role in its own style.
 - One rule widening every icon-only button (`icon-full`) to at least 44 px (`min-width: 2.75rem`). m3-svelte writes its width as `2.5rem`, not through `--m3-density`. Like the chips' rule below, this reaches into the library's markup.
 - One rule raising every chip to at least 44 px (`min-height: 2.75rem`). m3-svelte writes a chip's height as `2rem`, not through `--m3-density`. The rule picks the chips out by their variant classes (`input`, `assist`, `general`), which reaches into the library's markup and can break when it changes. No page shows a chip yet.
 - Under `prefers-reduced-motion: reduce`, one rule that makes every CSS transition and animation take no time (durations and delays of `0s`, one iteration), and scrolling jump rather than glide. An animation still leaves its end state. That matters because m3-svelte draws keyboard focus as an animation, `focus-outward`, a 3 px ring in `--m3c-secondary` that `fill-mode: forwards` keeps; stopping animations outright (`animation: none`, as this rule did until [#335](https://github.com/pvliesdonk/whatshisname/issues/335)) left a focused control with no ring. m3-svelte itself stops only its ripple. A Web Animation started by script, such as the indicator of `VariableTabs`, is not reached; the quality floor's motion check fails one.
@@ -40,15 +40,28 @@ Log in again, in the layout's notice that a login has ended, is a filled m3-svel
 
 ## Top bar
 
-`client/src/lib/view/TopBar.svelte` is the app's top bar (design page, section 9), built for [#334](https://github.com/pvliesdonk/whatshisname/issues/334). The page renders it and fills its menu:
+`client/src/lib/view/TopBar.svelte` is the app's top bar (design page, section 9), built for [#334](https://github.com/pvliesdonk/whatshisname/issues/334). The front page renders it and fills its menu:
 
 - The title is the page's one heading (`h1`), in Material's title large. Until Capture at the table brings campaigns, it is the notebook's name; the campaign's name and the session button come with [#3](https://github.com/pvliesdonk/whatshisname/issues/3).
+- A caller that gives the bar no menu gets a bar with its title only, as the sample's address does (Main screen).
 - At the trailing edge, an icon-only m3-svelte `Button` ("Menu", from the message catalogue) opens the menu. It is 44 px each way.
 - The menu is a `popover="auto"` placed right after the button, which points at it with `popovertarget` ([reference](reference/popover-menu.md)). The browser closes it on Escape, on a tap outside and on the button, and draws it in the top layer, under the bar at its trailing edge. Inside is m3-svelte's `Menu` box. The component gives the menu's id to its content, so a control in it can close it.
 - The page's menu holds who is logged in, the server's version, and Log out, the three things the page showed before. Log out is a text button that closes the menu as it logs out (`popovertargetaction="hide"`). What logging out says, an alert, shows in the page, not in the menu, so it is seen once the menu has closed.
 - The name and the version keep their polite live region and status. While the menu is closed they are out of the accessibility tree, so what they say is reached by opening the menu ([reference](reference/popover-menu.md), What a hidden popover hides).
 
 `client/e2e/top-bar.spec.ts` checks in Chromium that the menu opens and holds the three, that Escape closes it and gives focus back to its button, that a tap outside closes it, and that choosing Log out closes it while its alert shows. `client/src/lib/view/TopBar.svelte.test.ts` checks the heading, the button's name and target, and the id given to the menu's content.
+
+## Main screen
+
+The main screen (design page, section 9; capture flow, section 2) is built on the sample campaign ([#332](https://github.com/pvliesdonk/whatshisname/issues/332)) for [#337](https://github.com/pvliesdonk/whatshisname/issues/337), in steps; the plan is `docs/superpowers/plans/2026-12-21-main-screen.md`. Its parts take their data as input (`ListView`, `src/lib/view/types.ts`), so Capture at the table ([#3](https://github.com/pvliesdonk/whatshisname/issues/3)) connects them to the API without redesigning them.
+
+- **Where it is.** At `#/sample` (`src/routes/sample/+page.svelte`), the only place that reads the sample. Nothing links to it, and a line under the bar says the campaign is a sample and nothing is saved, so it can be tried on the group's phones (agent's call, open to the owner). The page goes when Capture at the table gives the screens real data.
+- **The bar** shows the campaign's name and no menu: the menu's content is the front page's, from its own load. The session button comes with [#340](https://github.com/pvliesdonk/whatshisname/issues/340).
+- **A list's rows** (`src/lib/view/EntityList.svelte`): a list named by the list's name, each row with the entity's title, the latest session at the trailing edge ("Session 3"), and the summary under them on one line, cut with an ellipsis. A long title wraps, and a word too long for the row breaks (`overflow-wrap: anywhere`), so nothing is wider than the screen. A row with no summary or no session shows neither. A list with no entities says "Nothing in Loot yet." The rows are in the list's order, as given; nothing sorts them. The markup is the project's own, not m3-svelte's `ListItem`, whose rows have a fixed height and take only text.
+- **Rows open nothing yet.** They are not controls until the panel comes with [#339](https://github.com/pvliesdonk/whatshisname/issues/339), so no row is a button that does nothing.
+- **For now the page shows the first list.** The lists as tabs, swiping between them and ＋ follow, each in a pull request of its own.
+
+`client/src/lib/view/EntityList.svelte.test.ts` checks the rows' order and content, and the empty list. `client/src/routes/sample/page.svelte.test.ts` checks that the page is headed by the campaign's name, says it is a sample and shows the first list. `client/e2e/sample.spec.ts` checks in Chromium that the address reaches the page, and that a long title wraps while a long summary keeps to one line, with nothing wider than the screen. The quality floor holds the sample's first list in light and dark.
 
 ## The quality floor
 
@@ -62,7 +75,7 @@ The milestone's acceptance asks for 44 px touch targets, 16 px inputs, visible k
 - **Keyboard focus:** keyboard Tab reaches every control it stops at, and each one, once its animations have ended, matches `:focus-visible` and shows a ring of at least 2 px that it does not show unfocused: an outline, or a box shadow's spread, which is how m3-svelte draws it. Tab passes over a disabled control, one inside an `inert` subtree, and all but one radio button of a group, so those are not expected. A control that draws its ring on another element (m3-svelte's checkbox, radio, switch and slider do) would fail; none is on a page yet.
 - **Reduced motion:** with reduced motion emulated, no element or the boxes CSS draws before and after it has a transition or a CSS animation that takes time, or smooth scrolling, and no animation runs, a Web Animation started by script included. The check runs after keyboard focus has moved, so m3-svelte's focus animation has run.
 
-`client/e2e/quality-floor.spec.ts` runs the checks on each state the client shows, each reached from a fresh page: today's page, its open menu, the alert that logging out is not possible, the notice that the login has ended, and the notice that someone has logged out. Each state is checked in light and in dark, and once under reduced motion. A screen adds its states to the list.
+`client/e2e/quality-floor.spec.ts` runs the checks on each state the client shows, each reached from a fresh page: today's page, its open menu, the alert that logging out is not possible, the notice that the login has ended, the notice that someone has logged out, and the sample campaign's first list (Main screen). Each state is checked in light and in dark, and once under reduced motion. A screen adds its states to the list.
 
 `client/e2e/floor-checks.spec.ts` runs each check on a page written to fall below the floor, plain markup without the theme, so that a check's silence on the client means something: a button 30 px high, a field in 14 px type, a button whose focus shows no ring, one whose ring is there unfocused too, a button that lets go of focus, a transition, smooth scrolling and a script's animation under reduced motion, and grey text on white. It also checks that the focus check expects no stop Tab passes over, and waits neither for an animation that repeats for ever nor for a paused one.
 

@@ -33,6 +33,13 @@ describe('the top bar', { tags: ['medium'] }, () => {
 		expect(popover?.textContent).toBe('in the menu');
 	});
 
+	it('has no menu, and no button for one, when it is given none', () => {
+		render(TopBar, { title: 'The Salt Road' });
+
+		expect(screen.queryByRole('button', { hidden: true })).toBeNull();
+		expect(document.querySelector('[popover]')).toBeNull();
+	});
+
 	it("gives the menu's content the menu's id, so a control in it can close it", () => {
 		renderBar();
 

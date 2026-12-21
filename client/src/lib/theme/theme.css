@@ -39,6 +39,9 @@ body {
 .type-body-medium {
 	@apply --m3-body-medium;
 }
+.type-label-medium {
+	@apply --m3-label-medium;
+}
 
 /* An icon-only button is written 2.5rem wide, not through --m3-density, so it
    is widened here, to 44 px like its height. This reaches into m3-svelte's
