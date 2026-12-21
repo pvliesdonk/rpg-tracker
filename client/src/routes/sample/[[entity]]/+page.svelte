@@ -110,7 +110,16 @@ SPDX-License-Identifier: MIT
 </div>
 
 {#if shown !== undefined}
-	<EntityPanel entity={shown.entity} listName={shown.listName} session={entryTo} onback={back} />
+	<EntityPanel
+		entity={shown.entity}
+		listName={shown.listName}
+		session={entryTo}
+		{asks}
+		onanswer={(session: number) => {
+			answer = session;
+		}}
+		onback={back}
+	/>
 {/if}
 
 {#if sessionOpen && latest}

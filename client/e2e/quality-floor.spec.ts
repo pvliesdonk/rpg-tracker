@@ -116,6 +116,18 @@ const STATES: State[] = [
 		}
 	},
 	{
+		name: 'the session sheet once this phone adds to its session',
+		reach: async (page) => {
+			await page.goto('/#/sample/find-the-ferryman');
+			await page.getByRole('button', { name: m.session_add({ number: 3 }) }).click();
+			await page.getByRole('button', { name: m.panel_back({ list: 'Quests' }) }).click();
+			await page.getByRole('button', { name: m.session_name({ number: 3 }) }).click();
+			const sheet = page.getByRole('dialog', { name: m.session_name({ number: 3 }) });
+			await expect(sheet.getByText(m.session_takes_entries())).toBeVisible();
+			await settled(page);
+		}
+	},
+	{
 		name: 'the session sheet asking before it starts a session',
 		reach: async (page) => {
 			await page.goto('/#/sample');
@@ -128,11 +140,23 @@ const STATES: State[] = [
 		}
 	},
 	{
+		name: 'the sheet asking a while after the latest session',
+		reach: async (page) => {
+			await page.goto('/#/sample');
+			await page.getByRole('button', { name: m.add_entity() }).click();
+			const sheet = page.getByRole('dialog', { name: m.sheet_heading() });
+			await sheet.getByRole('textbox', { name: m.sheet_title() }).fill('The hooded stranger');
+			await expect(sheet.getByRole('button', { name: m.session_add({ number: 3 }) })).toBeVisible();
+			await settled(page);
+		}
+	},
+	{
 		name: 'the sheet filled in',
 		reach: async (page) => {
 			await page.goto('/#/sample');
 			await page.getByRole('button', { name: m.add_entity() }).click();
 			const sheet = page.getByRole('dialog', { name: m.sheet_heading() });
+			await sheet.getByRole('button', { name: m.session_add({ number: 3 }) }).click();
 			await sheet.getByRole('textbox', { name: m.sheet_title() }).fill('The hooded stranger');
 			await sheet
 				.getByRole('textbox', { name: m.sheet_first_entry() })
@@ -149,9 +173,20 @@ const STATES: State[] = [
 		}
 	},
 	{
+		name: "an entity's panel asking a while after the latest session, with text in its bar",
+		reach: async (page) => {
+			await page.goto('/#/sample/find-the-ferryman');
+			await page
+				.getByRole('textbox', { name: m.bar_label() })
+				.fill('Found his coat by the floodgate.');
+			await expect(page.getByRole('button', { name: m.session_add({ number: 3 }) })).toBeVisible();
+		}
+	},
+	{
 		name: "an entity's panel with text in its bar",
 		reach: async (page) => {
 			await page.goto('/#/sample/find-the-ferryman');
+			await page.getByRole('button', { name: m.session_add({ number: 3 }) }).click();
 			await page
 				.getByRole('textbox', { name: m.bar_label() })
 				.fill('Found his coat by the floodgate.');

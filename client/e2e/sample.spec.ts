@@ -428,7 +428,8 @@ test(
 		await page.goto('/#/sample/find-the-ferryman');
 		const panel = page.getByRole('article', { name: 'Find the missing ferryman' });
 		const field = panel.getByRole('textbox', { name: m.bar_label() });
-		await expect(field).toHaveAttribute('placeholder', m.bar_placeholder({ number: 3 }));
+		// The sample asks whether it is still session 3, so the bar is at its tallest.
+		await expect(panel.getByRole('button', { name: m.session_add({ number: 3 }) })).toBeVisible();
 		const bar = field.locator('..');
 
 		const atFoot = await bar.boundingBox();
@@ -454,6 +455,20 @@ test(
 		expect(grown.height).toBeGreaterThan(atFoot.height + 50);
 		expect(grown.y + grown.height).toBeCloseTo(500, 0);
 		expect(stillClear.y + stillClear.height).toBeLessThanOrEqual(grown.y);
+
+		// Answered: the question goes, and the bar still sits at the foot with the journal above it.
+		const answer = panel.getByRole('button', { name: m.session_add({ number: 3 }) });
+		await answer.click();
+		await expect(answer).toBeHidden();
+		await panel.evaluate((element) => {
+			element.scrollTop = element.scrollHeight;
+		});
+		const answered = await bar.boundingBox();
+		const clearOfAnswered = await last.boundingBox();
+		if (!answered || !clearOfAnswered) throw new Error('the bar or the last entry has no box');
+		expect(answered.height).toBeLessThan(grown.height);
+		expect(answered.y + answered.height).toBeCloseTo(500, 0);
+		expect(clearOfAnswered.y + clearOfAnswered.height).toBeLessThanOrEqual(answered.y);
 
 		// A journal shorter than the window: the bar still sits at its foot.
 		await page.goto('/#/sample/ferry-landing');
@@ -559,5 +574,47 @@ test(
 
 		await expect(question).toBeHidden();
 		await expect(button).toBeFocused();
+	}
+);
+
+test(
+	"a while after the latest session, the panel's bar asks, and the answer settles the sheet's session line too",
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.goto('/#/sample/find-the-ferryman');
+		const panel = page.getByRole('article', { name: 'Find the missing ferryman' });
+		const field = panel.getByRole('textbox', { name: m.bar_label() });
+		await field.fill('Found his coat by the floodgate.');
+		await expect(panel.getByRole('button', { name: m.bar_send() })).toBeDisabled();
+
+		await panel.getByRole('button', { name: m.session_add({ number: 3 }) }).click();
+
+		await expect(field).toBeFocused();
+		await expect(field).toHaveAttribute('placeholder', m.bar_placeholder({ number: 3 }));
+		await expect(panel.getByRole('button', { name: m.bar_send() })).toBeEnabled();
+		await panel.getByRole('button', { name: m.panel_back({ list: 'Quests' }) }).click();
+		await page.getByRole('button', { name: m.add_entity() }).click();
+		const sheet = page.getByRole('dialog', { name: m.sheet_heading() });
+		await expect(sheet.getByText(m.sheet_session({ number: 3 }))).toBeVisible();
+	}
+);
+
+test(
+	'a while after the latest session, the sheet asks on its session line, and the answer gives the first entry focus',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.goto('/#/sample');
+		await page.getByRole('button', { name: m.add_entity() }).click();
+		const sheet = page.getByRole('dialog', { name: m.sheet_heading() });
+		await sheet.getByRole('textbox', { name: m.sheet_title() }).fill('The hooded stranger');
+		const entry = sheet.getByRole('textbox', { name: m.sheet_first_entry() });
+		await entry.fill('Waiting at the ferry landing.');
+		await expect(sheet.getByRole('button', { name: m.sheet_add(), exact: true })).toBeDisabled();
+
+		await sheet.getByRole('button', { name: m.session_start({ number: 4 }) }).click();
+
+		await expect(entry).toBeFocused();
+		await expect(sheet.getByText(m.sheet_session({ number: 4 }))).toBeVisible();
+		await expect(sheet.getByRole('button', { name: m.sheet_add(), exact: true })).toBeEnabled();
 	}
 );

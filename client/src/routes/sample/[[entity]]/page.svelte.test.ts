@@ -3,7 +3,7 @@
 
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { standInForDialogs } from '../../../../tests/support/dialog.ts';
 import { m } from '#lib/paraglide/messages.js';
@@ -42,6 +42,11 @@ vi.mock('#lib/sample/campaign.ts', async (importOriginal) => {
 });
 
 describe("the sample's page", { tags: ['medium'] }, () => {
+	// Less than 20 hours after session 3 started: a new entry goes into it, and nothing asks.
+	function inSession(): void {
+		sample.changes = { entrySession: 3, askSession: undefined };
+	}
+
 	afterEach(() => {
 		sample.changes = {};
 		address.params = {};
@@ -61,6 +66,7 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 	});
 
 	it("adds to the entry of the campaign's session from the panel's bar", () => {
+		inSession();
 		address.params = { entity: 'brackwater' };
 		render(Page);
 
@@ -151,6 +157,7 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 	});
 
 	it('opens the sheet from ＋ on the first list, and takes it away once closed', async () => {
+		inSession();
 		const takeAway = standInForDialogs();
 		try {
 			render(Page);
@@ -175,6 +182,7 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 	});
 
 	it("opens the session sheet on the campaign's latest session from the top bar", async () => {
+		inSession();
 		const takeAway = standInForDialogs();
 		try {
 			render(Page);
@@ -211,8 +219,9 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 		const next = sampleCampaign.nextSession;
 
 		await fireEvent.click(screen.getByRole('button', { name: m.session_name({ number: 3 }) }));
-		await fireEvent.click(screen.getByRole('button', { name: m.session_start({ number: next }) }));
-		await fireEvent.click(screen.getByRole('button', { name: m.session_start({ number: next }) }));
+		const sheet = within(screen.getByRole('dialog'));
+		await fireEvent.click(sheet.getByRole('button', { name: m.session_start({ number: next }) }));
+		await fireEvent.click(sheet.getByRole('button', { name: m.session_start({ number: next }) }));
 
 		expect(screen.getByRole('textbox', { name: m.bar_label() }).getAttribute('placeholder')).toBe(
 			m.bar_placeholder({ number: next })
@@ -243,7 +252,9 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 				render(Page);
 
 				await fireEvent.click(screen.getByRole('button', { name: m.add_entity() }));
-				await fireEvent.click(screen.getByRole('button', { name: answer }));
+				await fireEvent.click(
+					within(screen.getByRole('dialog')).getByRole('button', { name: answer })
+				);
 
 				// The question is answered for every place this phone adds from.
 				expect(screen.queryByRole('button', { name: answer })).toBeNull();
@@ -256,5 +267,22 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 				expect(screen.queryByText(m.session_takes_entries()) !== null).toBe(intoLatest);
 			}
 		);
+
+		it("asks in the panel's bar, and the answer there settles the sheet too", async () => {
+			asking();
+			address.params = { entity: 'brackwater' };
+			const takeAway = standInForDialogs();
+			onTestFinished(takeAway);
+			render(Page);
+			const field = screen.getByRole('textbox', { name: m.bar_label() });
+			expect(field.getAttribute('placeholder')).toBe(m.bar_placeholder_asking());
+
+			await fireEvent.click(screen.getByRole('button', { name: m.session_add({ number: 3 }) }));
+
+			expect(field.getAttribute('placeholder')).toBe(m.bar_placeholder({ number: 3 }));
+			await fireEvent.click(screen.getByRole('button', { name: m.add_entity() }));
+			expect(screen.queryByRole('button', { name: m.session_add({ number: 3 }) })).toBeNull();
+			expect(screen.getByText(m.sheet_session({ number: 3 }))).toBeTruthy();
+		});
 	});
 });
