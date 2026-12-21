@@ -13,16 +13,27 @@ SPDX-License-Identifier: MIT
 	import TopBar from '#lib/view/TopBar.svelte';
 </script>
 
-<TopBar title={sampleCampaign.name} />
-
-<main>
-	<p class="notice type-body-medium">{m.sample_notice()}</p>
-	<MainScreen lists={sampleCampaign.lists} />
-</main>
+<div class="screen">
+	<TopBar title={sampleCampaign.name} />
+	<main>
+		<p class="notice type-body-medium">{m.sample_notice()}</p>
+		<MainScreen lists={sampleCampaign.lists} />
+	</main>
+</div>
 
 <style>
+	/* The screen fills the window, and its lists scroll inside it. */
+	.screen {
+		display: flex;
+		flex-direction: column;
+		height: 100dvh;
+	}
+
 	main {
-		margin: 0;
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-height: 0;
 	}
 
 	.notice {

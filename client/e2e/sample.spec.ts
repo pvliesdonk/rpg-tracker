@@ -5,7 +5,7 @@
 // (docs/design/look.md, Main screen).
 
 import { m } from '#lib/paraglide/messages.js';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { movingUnderReducedMotion } from './floor.ts';
 
 // What the page shows is src/routes/sample/page.svelte.test.ts's; this checks
@@ -61,3 +61,80 @@ test(
 		expect(sideways).toBe(false);
 	}
 );
+
+/** The list in view: the one panel of the row that is not inert. */
+function listInView(page: Page) {
+	return page.locator('section[tabindex="0"]:not([inert])');
+}
+
+/** Where the list in view starts, from the left edge of the window. */
+async function inViewAt(page: Page): Promise<number | undefined> {
+	return (await listInView(page).boundingBox())?.x;
+}
+
+test(
+	'a swipe to the left brings the next list and chooses its tab',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.goto('/#/sample');
+		await expect(page.getByRole('list', { name: 'Quests' })).toBeVisible();
+		const box = await page.getByRole('list', { name: 'Quests' }).boundingBox();
+		if (!box) throw new Error('the first list has no box');
+		const y = box.y + box.height / 2;
+
+		// A finger moving 300 px to the left over the list, as touch events: Chromium's own
+		// synthesized touch gesture (Input.synthesizeScrollGesture) left the row where it was.
+		const devtools = await page.context().newCDPSession(page);
+		await devtools.send('Input.dispatchTouchEvent', {
+			type: 'touchStart',
+			touchPoints: [{ x: 350, y }]
+		});
+		for (let step = 1; step <= 10; step++)
+			await devtools.send('Input.dispatchTouchEvent', {
+				type: 'touchMove',
+				touchPoints: [{ x: 350 - 30 * step, y }]
+			});
+		await devtools.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+
+		await expect(page.getByRole('radio', { name: 'Places' })).toBeChecked();
+		await expect.poll(() => inViewAt(page)).toBe(0);
+		await expect(listInView(page).getByRole('list')).toHaveAccessibleName('Places');
+	}
+);
+
+test(
+	'a tab scrolls its list into view, and the lists out of view are out of reach',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.goto('/#/sample');
+		await expect(page.getByRole('list', { name: 'Quests' })).toBeVisible();
+
+		await page
+			.locator('label')
+			.filter({ has: page.getByText('Lore & rumours', { exact: true }) })
+			.click();
+
+		await expect.poll(() => inViewAt(page)).toBe(0);
+		await expect(listInView(page).getByRole('list')).toHaveAccessibleName('Lore & rumours');
+		await expect(page.getByRole('radio', { name: 'Lore & rumours' })).toBeChecked();
+		// Inert: no focus, and out of the accessibility tree.
+		await expect(
+			page.locator('section', { has: page.getByRole('list', { name: 'Quests' }) })
+		).toHaveAttribute('inert', '');
+	}
+);
+
+test('under reduced motion a tab jumps to its list', { tag: '@large' }, async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.goto('/#/sample');
+	await expect(page.getByRole('list', { name: 'Quests' })).toBeVisible();
+
+	await page
+		.locator('label')
+		.filter({ has: page.getByText('Loot', { exact: true }) })
+		.click();
+
+	// Read at once: a smooth scroll would still be on its way.
+	expect(await inViewAt(page)).toBe(0);
+	await expect(page.getByText(m.list_empty({ list: 'Loot' }))).toBeVisible();
+});

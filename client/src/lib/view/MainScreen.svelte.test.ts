@@ -24,17 +24,26 @@ const lists: ListView[] = [
 ];
 
 describe('the main screen', { tags: ['medium'] }, () => {
-	// jsdom has no Web Animations: m3-svelte's tabs move their indicator with
-	// element.animate, and the screen asks for reduced motion on a change.
+	// jsdom has no Web Animations and does not scroll: m3-svelte's tabs move
+	// their indicator with element.animate, the screen asks for reduced motion
+	// on a change, and a tab scrolls the row with scrollTo.
 	beforeEach(() => {
 		Element.prototype.animate = vi.fn();
+		Element.prototype.scrollTo = vi.fn();
 		vi.stubGlobal('matchMedia', () => ({ matches: false }));
 	});
 	afterEach(() => {
 		// @ts-expect-error -- jsdom's Element has no animate of its own; the stub goes with the test.
 		delete Element.prototype.animate;
+		// @ts-expect-error -- nor a scrollTo that scrolls; the stub goes with the test.
+		delete Element.prototype.scrollTo;
 		vi.unstubAllGlobals();
 	});
+
+	/** The panel that holds a list, which is inert while the list is out of view. */
+	function panelOf(name: string) {
+		return screen.getByRole('list', { name }).closest('section');
+	}
 
 	it('names each list in a tab, in order, and opens on the first', () => {
 		render(MainScreen, { lists });
@@ -42,7 +51,8 @@ describe('the main screen', { tags: ['medium'] }, () => {
 		const tabs = screen.getAllByRole('radio');
 		expect(tabs.map((tab) => tab.getAttribute('value'))).toEqual(['quests', 'places']);
 		expect(screen.getByRole('radio', { name: 'Quests' })).toHaveProperty('checked', true);
-		expect(screen.getByRole('list', { name: 'Quests' })).toBeTruthy();
+		expect(panelOf('Quests')?.inert).toBe(false);
+		expect(panelOf('Places')?.inert).toBe(true);
 	});
 
 	it("shows a list's rows once its tab is chosen", async () => {
@@ -50,8 +60,22 @@ describe('the main screen', { tags: ['medium'] }, () => {
 
 		await fireEvent.click(screen.getByRole('radio', { name: 'Places' }));
 
-		expect(screen.getByRole('list', { name: 'Places' }).textContent).toContain('The Bitter Cup');
-		expect(screen.queryByRole('list', { name: 'Quests' })).toBeNull();
+		expect(panelOf('Places')?.inert).toBe(false);
+		expect(panelOf('Quests')?.inert).toBe(true);
+	});
+
+	it('chooses the tab of the list a swipe brings into view', async () => {
+		render(MainScreen, { lists });
+		const row = panelOf('Quests')?.parentElement;
+		if (!row) throw new Error('the lists have no row');
+
+		// The row scrolled one panel's width, as a swipe leaves it.
+		Object.defineProperty(row, 'clientWidth', { value: 400 });
+		row.scrollLeft = 400;
+		await fireEvent.scroll(row);
+
+		expect(screen.getByRole('radio', { name: 'Places' })).toHaveProperty('checked', true);
+		expect(panelOf('Places')?.inert).toBe(false);
 	});
 
 	it('shows nothing for a campaign with no lists', () => {

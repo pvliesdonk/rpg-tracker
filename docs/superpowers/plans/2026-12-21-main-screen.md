@@ -19,6 +19,8 @@ Branch `feat/337-sample-list`, base `main`.
 
 ## 2. feat(client): show the lists as tabs
 
+Done: [#365](https://github.com/pvliesdonk/whatshisname/pull/365).
+
 Branch `feat/337-list-tabs`, base `feat/337-sample-list`.
 
 - m3-svelte's `VariableTabs` over the lists, the first selected; the selected tab's rows show.

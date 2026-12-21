@@ -184,3 +184,10 @@ frontmatter of every page and of this bundle.
   own typeface on the web; Home Screen web apps on iOS; and m3-svelte's
   tabs, Konsta UI and Framework7 against those. Read it before choosing a
   layout, a typeface or a navigation pattern for the client.
+- [Swiping between lists](swipe-between-lists.md): CSS scroll snap
+  (`mandatory`, `scroll-snap-stop`, re-snapping), `scroll`, `scrollend`
+  (Safari 26.2) and the Chromium-only snap events, `scrollTo()` under
+  reduced motion, `inert` panels and where a touch on them lands,
+  keyboard-focusable scrollers and axe-core's `scrollable-region-focusable`,
+  and driving a touch swipe from Playwright over CDP. Read it before
+  changing how the main screen pages between lists.

@@ -32,7 +32,7 @@ async function openMenu(page: Page): Promise<void> {
  * waits for the tabs to come to rest. Until then two things lie across the label, and axe cannot
  * decide its contrast: the indicator, moving, and the ripple of the tap. m3-svelte draws the ripple
  * as an SVG (its class active-ripple) animated by SMIL, which getAnimations() does not return, and
- * removes it once it has faded.
+ * removes it once it has faded. The row then scrolls to the tab's list, smoothly.
  */
 async function chooseList(page: Page, name: string): Promise<void> {
 	await page
@@ -40,6 +40,10 @@ async function chooseList(page: Page, name: string): Promise<void> {
 		.filter({ has: page.getByText(name, { exact: true }) })
 		.click();
 	await expect(page.locator('.active-ripple')).toHaveCount(0);
+	// The list in view, the one panel that is not inert, has reached the window's edge.
+	await expect
+		.poll(async () => (await page.locator('section[tabindex="0"]:not([inert])').boundingBox())?.x)
+		.toBe(0);
 	await settled(page);
 }
 
