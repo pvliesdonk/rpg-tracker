@@ -80,7 +80,7 @@ How the tools behind the look's separation check behave (`client/stylelint.confi
 - None of the five rules skips custom properties: each walks every declaration. [source: sl-color-named] `--m3c-primary: blue` is refused. [observed: `client/tests/separation.test.ts`, "refuses a named colour given to a theme property", stylelint 18.2.0]
 - `function-disallowed-list` takes function names or `/regex/`. [source: sl-function-disallowed-list]
 - `property-disallowed-list` matches a property exactly unless the entry is a regular expression: "Any strings starting and ending with `/` are interpreted as regular expressions", otherwise a strict comparison. So `font` does not catch `font-family`; the docs use `"/^background/"` for a family of properties, and list `"--foo"` as a custom property. [source: sl-property-disallowed-list]
-- In `declaration-property-value-disallowed-list`, "a regular expression value is matched against the entire value of the declaration, not specific parts of it." [source: sl-declaration-value] The `font` entry refuses any value but a global keyword.
+- In `declaration-property-value-disallowed-list`, "a regular expression value is matched against the entire value of the declaration, not specific parts of it." [source: sl-declaration-value] The `font` entry refuses any value but a global keyword or one starting `var(`.
 - `customSyntax` "should be a string that resolves to a JS module that exports a PostCSS-compatible syntax". [source: sl-options]
 - Exit codes: `1` fatal error, `2` lint problem, `64` invalid CLI usage, `78` invalid configuration file. With `--max-warnings`, more warnings than allowed also exit `2`. [source: sl-cli] [source: sl-options]
 

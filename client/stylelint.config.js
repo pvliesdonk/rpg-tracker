@@ -31,13 +31,18 @@ export default {
 			'oklch',
 			'color',
 			'color-mix',
-			'light-dark'
+			'light-dark',
+			'color-contrast',
+			'contrast-color',
+			'device-cmyk'
 		],
-		// A typeface, named or set through m3-svelte's --m3-font.
-		'property-disallowed-list': ['font-family', '/^--m3-font$/'],
-		// The font shorthand names a typeface too; its global keywords do not.
+		// A typeface, named or set through m3-svelte's font properties
+		// (--m3-font, --m3-font-body, --m3-font-mono).
+		'property-disallowed-list': ['font-family', '/^--m3-font/'],
+		// The font shorthand names a typeface too; its global keywords and a
+		// value taken whole from the theme (var(...)) do not.
 		'declaration-property-value-disallowed-list': {
-			font: ['/^(?!(?:inherit|initial|unset|revert|revert-layer)$)/']
+			font: ['/^(?!(?:inherit|initial|unset|revert|revert-layer)$|var\\()/']
 		}
 	}
 };

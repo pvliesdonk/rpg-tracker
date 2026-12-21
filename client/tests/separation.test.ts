@@ -38,6 +38,16 @@ describe("a component's styles", { tags: ['medium'] }, () => {
 		['a typeface', 'font-family: serif;', 'property-disallowed-list'],
 		["m3-svelte's typeface property", '--m3-font: serif;', 'property-disallowed-list'],
 		[
+			"another of m3-svelte's typeface properties",
+			'--m3-font-mono: monospace;',
+			'property-disallowed-list'
+		],
+		[
+			'a colour chosen for contrast',
+			'color: contrast-color(var(--m3c-surface));',
+			'function-disallowed-list'
+		],
+		[
 			'a typeface in the font shorthand',
 			'font: 12px serif;',
 			'declaration-property-value-disallowed-list'
@@ -56,7 +66,8 @@ describe("a component's styles", { tags: ['medium'] }, () => {
 			"one of the theme's colours given to another of its properties",
 			'--m3c-primary: var(--m3c-tertiary);'
 		],
-		["the font shorthand's keywords", 'font: inherit;']
+		["the font shorthand's keywords", 'font: inherit;'],
+		['a font taken whole from the theme', 'font: var(--m3-font-body-large);']
 	])('allows %s', async (_, css) => {
 		expect(await styleRules(css)).toEqual([]);
 	});
