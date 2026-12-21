@@ -63,7 +63,8 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 
 	it('names no session for a campaign that has none', () => {
 		sheet();
-		expect(screen.queryByText(/13/)).toBeNull();
+		const [sessionWords = ''] = m.sheet_session({ number: 0 }).split('0');
+		expect(screen.queryByText(new RegExp(sessionWords.trim()))).toBeNull();
 	});
 
 	it('adds only once there is a title', async () => {
