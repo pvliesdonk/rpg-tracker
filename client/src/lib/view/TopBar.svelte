@@ -9,7 +9,8 @@ SPDX-License-Identifier: MIT
 
 	/**
 	 * The app's top bar: a title, and at its trailing edge a button that opens
-	 * a menu the caller fills. The menu is a popover (docs/design/reference/popover-menu.md):
+	 * a menu the caller fills; a caller that gives no menu gets a bar
+	 * without one. The menu is a popover (docs/design/reference/popover-menu.md):
 	 * the browser closes it on Escape and on a tap outside, with no script.
 	 */
 	let {
@@ -19,11 +20,15 @@ SPDX-License-Identifier: MIT
 	}: {
 		/** The bar's heading. */
 		title: string;
-		/** What the menu's button is called to assistive technology. */
-		menuLabel: string;
-		/** The menu's content, given the menu's id, so a control in it can close it. */
-		menu: Snippet<[menuId: string]>;
-	} = $props();
+	} & (
+		| {
+				/** What the menu's button is called to assistive technology. */
+				menuLabel: string;
+				/** The menu's content, given the menu's id, so a control in it can close it. */
+				menu: Snippet<[menuId: string]>;
+		  }
+		| { menuLabel?: undefined; menu?: undefined }
+	) = $props();
 
 	const barId = $props.id();
 	const menuId = `${barId}-menu`;
@@ -31,20 +36,22 @@ SPDX-License-Identifier: MIT
 
 <header>
 	<h1 class="type-title-large">{title}</h1>
-	<!-- type="button": without an onclick, m3-svelte's Button is a submit
-	     button, and a submit button in a form opens no popover. -->
-	<Button
-		variant="text"
-		iconType="full"
-		type="button"
-		popovertarget={menuId}
-		aria-label={menuLabel}
-	>
-		<Icon icon={iconMore} />
-	</Button>
-	<div id={menuId} popover="auto" class="menu">
-		<Menu>{@render menu(menuId)}</Menu>
-	</div>
+	{#if menu}
+		<!-- type="button": without an onclick, m3-svelte's Button is a submit
+		     button, and a submit button in a form opens no popover. -->
+		<Button
+			variant="text"
+			iconType="full"
+			type="button"
+			popovertarget={menuId}
+			aria-label={menuLabel}
+		>
+			<Icon icon={iconMore} />
+		</Button>
+		<div id={menuId} popover="auto" class="menu">
+			<Menu>{@render menu(menuId)}</Menu>
+		</div>
+	{/if}
 </header>
 
 <style>

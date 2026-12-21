@@ -15,5 +15,8 @@
 	"log_out": "Log out",
 	"logged_out": "You have logged out.",
 	"log_out_not_possible": "Logging out is not possible with this login.",
-	"log_out_failed": "Logging out failed."
+	"log_out_failed": "Logging out failed.",
+	"sample_notice": "A sample campaign, made up to try the screens on. Nothing here is saved.",
+	"list_empty": "Nothing in {list} yet.",
+	"row_latest_session": "Session {number}"
 }

@@ -53,6 +53,13 @@ const STATES: State[] = [
 		}
 	},
 	{
+		name: "the sample campaign's first list",
+		reach: async (page) => {
+			await page.goto('/#/sample');
+			await expect(page.getByRole('list', { name: 'Quests' })).toBeVisible();
+		}
+	},
+	{
 		name: 'the notice that the login has ended',
 		reach: async (page) => {
 			// What the server answers once a login has ended.
