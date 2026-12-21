@@ -13,7 +13,7 @@
 
 ## 2. feat(client): open the panel from a row
 
-Branch `feat/339-rows`, base `feat/339-panel`. Refs #339.
+#373, branch `feat/339-rows`, base `feat/339-panel`. Refs #339.
 
 - Each row a link to its entity's panel; Back after a row goes back in the history, so the main screen is as it was left (its list, its scroll).
 - Focus: the panel takes it as it opens; Back gives it to the row of the panel left.
@@ -21,10 +21,11 @@ Branch `feat/339-rows`, base `feat/339-panel`. Refs #339.
 
 ## 3. feat(client): add to tonight's entry from the panel
 
-Closes #339.
+Branch `feat/339-bar`, base `feat/339-rows`. Closes #339.
 
 - The bar at the bottom: a field "Add to Session N…" (`entrySession`) and send, kept above the on-screen keyboard (`visible.ts`); send clears the field and saves nothing yet.
 
 ## Waiting on the owner
 
-- A mention as a link that opens its entity (capture flow, section 4): an inline link would be held to the floor's 44 px. Either the floor takes WCAG 2.5.8's exception for a target in a sentence, or mentions stay text until Capture at the table (#3).
+- A mention as a link that opens its entity (capture flow, section 4): an inline link would be held to the floor's 44 px. Either the floor takes WCAG 2.5.8's exception for a target in a sentence, or mentions stay text until Capture at the table (#3). Asked on #372.
+- With mentions as links, one panel opens another: what the second panel's Back does (back to the first, or to the main screen) is decided with them, with a test (#373's review).

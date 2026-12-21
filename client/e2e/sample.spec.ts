@@ -418,6 +418,60 @@ test(
 );
 
 test(
+	"the bar that adds to tonight's entry sits at the panel's foot, and the last entry scrolls clear of it",
+	{ tag: '@large' },
+	async ({ page }) => {
+		// A short window, so the journal is longer than the room it has.
+		await page.setViewportSize({ width: 412, height: 500 });
+		await page.goto('/#/sample/find-the-ferryman');
+		const panel = page.getByRole('article', { name: 'Find the missing ferryman' });
+		const field = panel.getByRole('textbox', { name: m.bar_label() });
+		await expect(field).toHaveAttribute('placeholder', m.bar_placeholder({ number: 3 }));
+		const bar = field.locator('..');
+
+		const atFoot = await bar.boundingBox();
+		if (!atFoot) throw new Error('the bar has no box');
+		expect(atFoot.y + atFoot.height).toBeCloseTo(500, 0);
+		expect(atFoot.width).toBe(412);
+		await panel.evaluate((element) => {
+			element.scrollTop = element.scrollHeight;
+		});
+		const last = await panel
+			.getByRole('button', { name: /^Correct/ })
+			.last()
+			.boundingBox();
+		if (!last) throw new Error('the last entry has no Correct');
+		expect(last.y + last.height).toBeLessThanOrEqual(atFoot.y);
+	}
+);
+
+test(
+	"with the visual viewport halved, as the on-screen keyboard does, the panel's bar stays inside it",
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.goto('/#/sample/find-the-ferryman');
+		const field = page.getByRole('textbox', { name: m.bar_label() });
+		await field.focus();
+
+		// Page scale 2 halves the visual viewport and leaves the layout viewport whole,
+		// as a phone's keyboard does (docs/design/reference/on-screen-keyboard.md).
+		const cdp = await page.context().newCDPSession(page);
+		await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2 });
+		await page.waitForFunction(() => window.visualViewport?.scale === 2);
+
+		await expect
+			.poll(async () => {
+				const { bottom, visibleBottom } = await againstVisualViewport(field.locator('..'));
+				return Math.abs(bottom - visibleBottom) <= 0.5;
+			})
+			.toBe(true);
+		const shown = await againstVisualViewport(field);
+		expect(shown.top).toBeGreaterThanOrEqual(shown.visibleTop);
+		expect(shown.bottom).toBeLessThanOrEqual(shown.visibleBottom);
+	}
+);
+
+test(
 	'a panel keeps a long title and long words inside the window, an entry its paragraphs',
 	{ tag: '@large' },
 	async ({ page }) => {
