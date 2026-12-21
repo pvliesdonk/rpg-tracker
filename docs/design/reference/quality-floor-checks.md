@@ -2,7 +2,7 @@
 type: Reference
 title: "Checking the quality floor in a browser: emulated preferences, keyboard focus, animations, axe and the sizes behind the floor"
 description: How Playwright emulates colour scheme and reduced motion, when :focus-visible matches, what getAnimations() returns, what axe-core's target-size and color-contrast rules check and leave undecided, how m3-svelte draws keyboard focus, and the WCAG and Material sizes the floor's numbers come from.
-subject_version: "Playwright 1.66.1; axe-core 4.14.1 with @axe-core/playwright 4.14.1; Selectors 4 ED 10 Nov 2026; Web Animations 1 ED 15 Dec 2026; CSS Animations 2 ED 18 Dec 2026; CSS Transitions 2 ED 22 Apr 2026; WCAG 2.2 (Rec. 12 Dec 2024); m3-svelte 7.3.0"
+subject_version: "Playwright 1.66.1 (Chromium 161, WebKit 27.2); axe-core 4.14.1 with @axe-core/playwright 4.14.1; Selectors 4 ED 10 Nov 2026; Web Animations 1 ED 15 Dec 2026; CSS Animations 2 ED 18 Dec 2026; CSS Transitions 2 ED 22 Apr 2026; WCAG 2.2 (Rec. 12 Dec 2024); m3-svelte 7.3.0"
 valid_for: "Playwright 1.x; axe-core 4.x; m3-svelte 7.x"
 generated:
   by: process:researching-references
@@ -132,6 +132,15 @@ What the browser, Playwright, axe-core and m3-svelte do underneath the quality-f
 - WCAG 1.4.3 asks for 4.5:1 (3:1 for large text) and 1.4.11 for 3:1 for user-interface components against adjacent colours; 2.3.3 (AAA) asks that "Motion animation triggered by interaction can be disabled". [source: wcag22]
 - The 16 px floor for fields is the size below which Safari on iOS zooms in on a field when it is focused. [unverified] Known from developer reports, not from Apple's documentation; verify in WebKit with #336.
 
+### In WebKit
+
+Observed with Playwright 1.66.1's WebKit 27.2 (Linux, iPhone 17 emulated), on 21 December 2026; not Safari on an iPhone.
+
+- WebKit lays out in 64ths of a pixel: a button styled 44 px high measured 43.999996185302734 px with `getBoundingClientRect()` at a device scale of 3. [observed: a probe spec, WebKit 27.2] The target check rounds each size to the hundredth of a pixel, so 44 passes and 43.5 still fails. Held by `client/e2e/floor-checks.spec.ts`, "the target check names a control smaller than 44 px".
+- A button the platform draws (`appearance: auto`) computes `box-shadow: none` whatever its style says; with `appearance: none` it computes the shadow it was given. [observed: a probe spec, WebKit 27.2; Chromium computes the shadow either way] m3-svelte's controls draw their own, and the focus check finds their rings in WebKit. The check's fixtures with a shadow ring set `appearance: none`.
+- After a click opens a modal dialog with `showModal()`, the control the dialog focuses matches `:focus-visible` in WebKit and not in Chromium: the session sheet opens with a ring on Close and its state layer at 12%. [observed: `#/sample`, Session 3 clicked, WebKit 27.2 and Chromium 161] Whether Safari on an iPhone does the same after a tap is not settled here.
+- axe found the question above the panel's bar partly hidden ("elmPartiallyObscuring") in WebKit only; its box runs under the answer buttons below it, in both engines. [observed: `elementFromPoint` at its corners, WebKit 27.2 and Chromium 161]
+
 ## Where this project departs from the subject
 
 - The floor holds every control to 44 px each way, without 2.5.5's inline and spacing exceptions, and not to Material's 48 dp ([The look](../look.md), The quality floor).
@@ -142,10 +151,11 @@ What the browser, Playwright, axe-core and m3-svelte do underneath the quality-f
 - The sheet rises from the bottom edge by a transform. Measured mid-way, Cancel and Add came out at 43.99993896484375 px high, under the 44 px floor; once risen they measure 44 [observed: `make test-browser`, "the sheet that adds an entity meets the quality floor in light", Chromium, 2026-12-21]. Each state that opens the sheet waits for its animations to end (`settled`) before the checks run. Held by `client/e2e/quality-floor.spec.ts`, the two sheet states, which passed 30 of 30 runs repeated so.
 - While a modal dialog is open (`:modal`), the focus check expects Tab to reach only the controls inside it: `showModal()` makes the rest of the page inert without an `inert` attribute, so `closest('[inert]')` does not see it. Held by `client/e2e/floor-checks.spec.ts`, "the focus check expects no stop outside an open modal dialog", which named the button behind the dialog before the check learnt it.
 - m3-svelte's filled text field draws its label, and a transparent layer for its states (`.layer`), over the input. [observed: package, m3-svelte 7.3.0, `forms/TextField.svelte`] axe leaves the contrast of the field's text and of its label undecided ("bgOverlap"), and an empty field's undecided ("emptyValue"). [observed: a probe spec on the sheet, Chromium, axe-core 4.14.1, 2026-12-21] Lifting the label above the layer let axe decide the label, but not the field's own text. So the check passes an empty field, which has no text, and measures the text of a field or of its label against the field's background colour, when both are opaque, with WCAG 2.2's relative luminance and contrast ratio, failing below 4.5:1; anything else stays undecided and fails. Held by `client/e2e/floor-checks.spec.ts`, the three tests on a field, and by the sheet filled in among the floor's states.
+- axe also leaves undecided text that another element lies over where the text is scrolled under it: at an iPhone's height (402 × 681), Correct on the last entry of a panel, under the panel's sticky bar ("bgOverlap"). [observed: a probe spec on `#/sample/find-the-ferryman`, Chromium 161 and WebKit 27.2, axe-core 4.14.1, 2026-12-21] And text a drawn pseudo-element lies over, as m3-svelte's state layer does at 12% on a focused control ("pseudoContent"). [source: axe-color-contrast] So the check measures such text, and text axe finds partly hidden ("elmPartiallyObscuring"), against the backgrounds of the text's element and its ancestors, with the element's drawn pseudo-elements laid over them at their opacity, when every one is a plain rgb() colour and one is opaque; anything else stays undecided and fails. The element lying over the text is not counted, since the page scrolls it away. Held by `client/e2e/floor-checks.spec.ts`, the two tests on a state layer and the one on a bar, each failing without it.
 - m3-svelte's text field takes the focus ring away (`--m3-focus-none`) and shows focus only as a thicker underline and the label's colour [observed: package, m3-svelte 7.3.0, `forms/TextField.svelte`], so the focus check finds no ring on it. The theme gives it m3-svelte's inward ring, as it does the tabs' labels.
 
 ## Not covered
 
-- WebKit (#336) and Firefox: every observation here ran in Chromium.
+- Firefox. WebKit only as Playwright builds it for Linux, never Safari on an iPhone (In WebKit, above).
 - Whether the 2 px ring meets 1.4.11's 3:1 against its surroundings: the check measures the ring's width, not its colour.
 - `forced-colors` (Windows high contrast), where outlines and box shadows behave differently.

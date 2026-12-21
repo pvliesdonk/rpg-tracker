@@ -15,9 +15,11 @@ import {
 } from './floor.ts';
 
 // A ring on keyboard focus only, as a component draws it; the classes below take it away or move it.
+// A shadow only on a button the page draws itself: WebKit draws none on a button the platform draws.
 const FOCUS_STYLE =
 	':focus-visible { outline: 3px solid; } ' +
 	'.bare:focus-visible { outline: none; } ' +
+	'.shadow { appearance: none; } ' +
 	'.shadow:focus-visible { outline: none; box-shadow: 0 0 0 3px black; }';
 
 const PAGE = (body: string) =>
@@ -26,11 +28,13 @@ const PAGE = (body: string) =>
 test('the target check names a control smaller than 44 px', { tag: '@large' }, async ({ page }) => {
 	await page.setContent(
 		PAGE(
-			'<button style="width: 120px; height: 44px">Big</button><button style="width: 120px; height: 30px">Small</button>'
+			'<button style="width: 120px; height: 44px">Big</button>' +
+				'<button style="width: 120px; height: 43.5px">Short</button>' +
+				'<button style="width: 120px; height: 30px">Small</button>'
 		)
 	);
 
-	expect(await smallTargets(page)).toEqual(['button "Small" 120×30']);
+	expect(await smallTargets(page)).toEqual(['button "Short" 120×43.5', 'button "Small" 120×30']);
 });
 
 test(
@@ -126,7 +130,9 @@ test(
 	{ tag: '@large' },
 	async ({ page }) => {
 		await page.setContent(
-			PAGE('<button style="outline: none; box-shadow: 0 0 0 3px black">Always</button>')
+			PAGE(
+				'<button style="appearance: none; outline: none; box-shadow: 0 0 0 3px black">Always</button>'
+			)
 		);
 
 		expect(await focusWithoutRing(page)).toEqual([
@@ -252,7 +258,9 @@ test(
 	async ({ page }) => {
 		await page.setContent(PAGE(FIELD('The hooded stranger', '#aaa')));
 
-		expect(await accessibilityProblems(page)).toEqual(['color-contrast in a field: label 2.32:1']);
+		expect(await accessibilityProblems(page)).toEqual([
+			'color-contrast measured here: label 2.32:1'
+		]);
 	}
 );
 
@@ -275,5 +283,55 @@ test(
 		expect(await accessibilityProblems(page)).toEqual([
 			'color-contrast (Elements must meet minimum color contrast ratio thresholds): p'
 		]);
+	}
+);
+
+// A button as m3-svelte draws one with keyboard focus: its state layer, a pseudo-element in the
+// text's colour at 12%, lies over it, so axe cannot tell its background.
+const LAYERED = (colour: string) =>
+	'<style>.layered { position: relative; appearance: none; border: none; padding: 12px 16px; ' +
+	`background: #fff; color: ${colour}; font-size: 14px } ` +
+	'.layered::after { content: ""; position: absolute; inset: 0; background: currentColor; opacity: 0.12 }</style>' +
+	'<button class="layered">Close</button>';
+
+test(
+	'the accessibility check measures text a state layer lies over, the layer at its opacity',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.setContent(PAGE(LAYERED('#8e4d2f')));
+
+		expect(await accessibilityProblems(page)).toEqual([]);
+	}
+);
+
+test(
+	'the accessibility check names text a state layer lies over below AA contrast',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.setContent(PAGE(LAYERED('#b88a70')));
+
+		expect(await accessibilityProblems(page)).toEqual([
+			'color-contrast measured here: button 2.71:1'
+		]);
+	}
+);
+
+test(
+	'the accessibility check measures text a bar lies over against its own background',
+	{ tag: '@large' },
+	async ({ page }) => {
+		// As the panel's bar lies over the end of its journal, scrolled under it.
+		await page.setContent(
+			PAGE(
+				'<div style="height: 200px; overflow: auto; background: #fff">' +
+					'<div style="height: 150px"></div>' +
+					'<button style="appearance: none; border: none; background: none; color: #8e4d2f; height: 44px">Correct</button>' +
+					'<div style="height: 150px"></div>' +
+					'<div style="position: sticky; bottom: 0; height: 60px; background: #eee"></div>' +
+					'</div>'
+			)
+		);
+
+		expect(await accessibilityProblems(page)).toEqual([]);
 	}
 );

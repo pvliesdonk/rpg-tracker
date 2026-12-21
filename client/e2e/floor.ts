@@ -55,12 +55,18 @@ export async function smallTargets(page: Page): Promise<string[]> {
 				' "' +
 				(element.getAttribute('aria-label') ?? element.textContent).trim() +
 				'"';
+			// To the hundredth of a pixel: WebKit lays out in 64ths of a pixel, and a 44 px
+			// control can measure 43.999996 there.
+			const hundredths = (size: number) => Math.round(size * 100) / 100;
 			return [...document.querySelectorAll(selector)]
 				.filter((element) => element.checkVisibility())
 				.map((control) => standsFor(control))
-				.map((element) => ({ element, box: element.getBoundingClientRect() }))
-				.filter(({ box }) => Math.min(box.width, box.height) < least)
-				.map(({ element, box }) => `${name(element)} ${String(box.width)}×${String(box.height)}`);
+				.map((element) => {
+					const box = element.getBoundingClientRect();
+					return { element, width: hundredths(box.width), height: hundredths(box.height) };
+				})
+				.filter(({ width, height }) => Math.min(width, height) < least)
+				.map(({ element, width, height }) => `${name(element)} ${String(width)}×${String(height)}`);
 		},
 		[CONTROLS, TOUCH_TARGET] as const
 	);
@@ -272,12 +278,91 @@ function fieldContrast(element: Element): number | null {
 	return ((light ?? 0) + 0.05) / ((dark ?? 0) + 0.05);
 }
 
+// What axe leaves undecided that the check measures itself.
+const MEASURED = new Set(['bgOverlap', 'elmPartiallyObscuring', 'pseudoContent']);
+
+/**
+ * The contrast of an element's text against what it and its ancestors paint behind it, or null
+ * where that is not plain colour: a background image, a colour written other than rgb(), text
+ * that is not opaque, or no opaque background up to the root. A pseudo-element of the element
+ * that is drawn, such as m3-svelte's state layer, counts as one more layer at its opacity.
+ * Another element drawn over the text is not counted: axe leaves such text undecided when a
+ * sticky bar lies over a list scrolled under it (bgOverlap, elmPartiallyObscuring), and that bar
+ * scrolls away from it.
+ */
+function ownContrast(element: Element): number | null {
+	const channels = (colour: string): number[] | null => {
+		const match = /^rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)$/.exec(colour);
+		if (!match) return null;
+		return [match[1], match[2], match[3], match[4] ?? '1'].map(
+			(value, index) => Number(value) / (index < 3 ? 255 : 1)
+		);
+	};
+	// Relative luminance and contrast ratio as WCAG 2.2 defines them.
+	const luminance = (rgb: number[]): number => {
+		const [r = 0, g = 0, b = 0] = rgb.map((value) =>
+			value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+		);
+		return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+	};
+	// The element's drawn pseudo-elements, the top one first, each at its opacity; null for one
+	// that is not plain colour.
+	const pseudoLayers = (): number[][] | null => {
+		const layers: number[][] = [];
+		for (const pseudo of ['::after', '::before']) {
+			const style = getComputedStyle(element, pseudo);
+			if (style.content === 'none') continue;
+			const colour = style.backgroundImage === 'none' ? channels(style.backgroundColor) : null;
+			if (!colour) return null;
+			layers.push([...colour.slice(0, 3), (colour[3] ?? 0) * Number(style.opacity)]);
+		}
+		return layers;
+	};
+	// The backgrounds from the element up to the first opaque one; null where one is not plain
+	// colour or none is opaque.
+	const backgrounds = (): number[][] | null => {
+		const layers: number[][] = [];
+		for (let at: Element | null = element; at; at = at.parentElement) {
+			const style = getComputedStyle(at);
+			const colour = style.backgroundImage === 'none' ? channels(style.backgroundColor) : null;
+			if (!colour) return null;
+			layers.push(colour);
+			if (colour[3] === 1) return layers;
+		}
+		return null;
+	};
+	const over = pseudoLayers();
+	const under = backgrounds();
+	const text = channels(getComputedStyle(element).color);
+	if (!over || !under || text?.[3] !== 1) return null;
+	const ground = [...over, ...under].reduceRight<number[]>(
+		(beneath, [r = 0, g = 0, b = 0, alpha = 0]) =>
+			[r, g, b].map((value, index) => value * alpha + (beneath[index] ?? 0) * (1 - alpha)),
+		[0, 0, 0]
+	);
+	const [light, dark] = [luminance(text), luminance(ground)].sort((a, b) => b - a);
+	return ((light ?? 0) + 0.05) / ((dark ?? 0) + 0.05);
+}
+
+/** The contrast the check measures itself for an undecided node, or null where it does not. */
+async function measured(
+	page: Page,
+	target: string,
+	reason: string | undefined
+): Promise<number | null> {
+	if (!MEASURED.has(reason ?? '')) return null;
+	const node = page.locator(target);
+	return (await node.evaluate(fieldContrast)) ?? (await node.evaluate(ownContrast));
+}
+
 /**
  * What axe finds against WCAG AA, and every contrast it could not decide: a colour pair axe
- * cannot read, as in a scheme it does not resolve, would otherwise pass unchecked. Two undecided
- * reasons are settled here instead: an empty field has no text to measure (emptyValue), and the
- * text of a field, or of its label, over that field is measured against the field
- * (fieldContrast); what that cannot measure stays undecided.
+ * cannot read, as in a scheme it does not resolve, would otherwise pass unchecked. Some undecided
+ * reasons are settled here instead: an empty field has no text to measure (emptyValue); the text
+ * of a field, or of its label, over that field is measured against the field (fieldContrast); and
+ * text with another element over it or a pseudo-element drawn on it (bgOverlap,
+ * elmPartiallyObscuring, pseudoContent) is measured against its own backgrounds (ownContrast).
+ * What neither can measure stays undecided.
  */
 export async function accessibilityProblems(page: Page): Promise<string[]> {
 	const { violations, incomplete } = await new AxeBuilder({ page }).withTags(WCAG_AA).analyze();
@@ -289,8 +374,7 @@ export async function accessibilityProblems(page: Page): Promise<string[]> {
 		const target = node.target.join(' ');
 		const reason = (node.any[0]?.data as { messageKey?: string } | undefined)?.messageKey;
 		if (reason === 'emptyValue') continue;
-		const ratio =
-			reason === 'bgOverlap' ? await page.locator(target).evaluate(fieldContrast) : null;
+		const ratio = await measured(page, target, reason);
 		if (ratio === null) undecided.push(target);
 		else if (ratio < TEXT_CONTRAST) faint.push(`${target} ${ratio.toFixed(2)}:1`);
 	}
@@ -299,7 +383,7 @@ export async function accessibilityProblems(page: Page): Promise<string[]> {
 			({ id, help, nodes }) =>
 				`${id} (${help}): ${nodes.map((node) => node.target.join(' ')).join(', ')}`
 		),
-		...(faint.length > 0 ? [`color-contrast in a field: ${faint.join(', ')}`] : []),
+		...(faint.length > 0 ? [`color-contrast measured here: ${faint.join(', ')}`] : []),
 		...(undecided.length > 0 ? [`color-contrast undecided: ${undecided.join(', ')}`] : [])
 	];
 }
