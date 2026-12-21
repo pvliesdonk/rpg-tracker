@@ -3,7 +3,9 @@ SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
-	import { VariableTabs } from 'm3-svelte';
+	import iconAdd from '@ktibow/iconset-material-symbols/add';
+	import { FAB, VariableTabs } from 'm3-svelte';
+	import { m } from '#lib/paraglide/messages.js';
 	import EntityList from './EntityList.svelte';
 	import { stillUnderReducedMotion } from './still.ts';
 	import { PanelScroll, nearestPanel } from './swipe.ts';
@@ -13,13 +15,17 @@ SPDX-License-Identifier: MIT
 	 * The main screen: the campaign's lists as tabs, and under them the lists
 	 * side by side, one in view, so a swipe sideways brings the next. Choosing a
 	 * tab scrolls to its list; a swipe chooses the tab of the list it brings. It
-	 * opens on the first list, and fills the height it is given.
+	 * opens on the first list, and fills the height it is given. ＋ in its
+	 * bottom trailing corner asks to add an entity.
 	 */
 	let {
-		lists
+		lists,
+		onadd
 	}: {
 		/** The campaign's lists, in the campaign's order. */
 		lists: readonly ListView[];
+		/** Called when ＋ is chosen, to add an entity. */
+		onadd: () => void;
 	} = $props();
 
 	// The first list until a tab or a swipe chooses another, and again if the chosen list is gone.
@@ -87,11 +93,17 @@ SPDX-License-Identifier: MIT
 				</section>
 			{/each}
 		</div>
+		<div class="add">
+			<FAB color="primary-container" icon={iconAdd} aria-label={m.add_entity()} onclick={onadd} />
+		</div>
 	</div>
 {/if}
 
 <style>
 	.main-screen {
+		/* ＋'s height (Material's FAB, 3.5rem) and its margin, twice: below it and above the last row. */
+		--add-clearance: 3.5rem + 2rem;
+		position: relative;
 		display: flex;
 		flex-direction: column;
 		flex: 1;
@@ -111,12 +123,22 @@ SPDX-License-Identifier: MIT
 		scrollbar-width: none;
 	}
 
-	/* Each list as wide as the row, scrolling down on its own; a fling stops at the next. */
+	/* Each list as wide as the row, scrolling down on its own; a fling stops at
+	   the next. Its last row scrolls clear of ＋. */
 	.panel {
 		flex: 0 0 100%;
+		padding-block-end: calc(var(--add-clearance) + env(safe-area-inset-bottom));
+		box-sizing: border-box;
 		overflow-y: auto;
 		scroll-snap-align: start;
 		scroll-snap-stop: always;
+	}
+
+	/* ＋ at the bottom trailing corner, clear of the phone's home bar and rounded corners. */
+	.add {
+		position: absolute;
+		inset-block-end: calc(1rem + env(safe-area-inset-bottom));
+		inset-inline-end: calc(1rem + env(safe-area-inset-right));
 	}
 
 	/* Keyboard focus as a ring inside the list's edge: m3-svelte's outward

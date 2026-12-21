@@ -29,6 +29,8 @@ Branch `feat/337-list-tabs`, base `feat/337-sample-list`.
 
 ## 3. feat(client): swipe between lists
 
+Done: [#367](https://github.com/pvliesdonk/whatshisname/pull/367).
+
 Branch `feat/337-swipe`, base `feat/337-list-tabs`.
 
 - A reference page first (`researching-references`): CSS scroll snap, how a page learns which panel a swipe settled on (`scrollend` and its support), `inert`, and scrolling by script under reduced motion.

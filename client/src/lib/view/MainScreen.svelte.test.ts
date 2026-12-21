@@ -5,6 +5,7 @@
 
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { m } from '#lib/paraglide/messages.js';
 import MainScreen from './MainScreen.svelte';
 import type { ListView } from './types.ts';
 
@@ -46,7 +47,7 @@ describe('the main screen', { tags: ['medium'] }, () => {
 	}
 
 	it('names each list in a tab, in order, and opens on the first', () => {
-		render(MainScreen, { lists });
+		render(MainScreen, { lists, onadd: vi.fn() });
 
 		const tabs = screen.getAllByRole('radio');
 		expect(tabs.map((tab) => tab.getAttribute('value'))).toEqual(['quests', 'places']);
@@ -56,7 +57,7 @@ describe('the main screen', { tags: ['medium'] }, () => {
 	});
 
 	it("shows a list's rows once its tab is chosen", async () => {
-		render(MainScreen, { lists });
+		render(MainScreen, { lists, onadd: vi.fn() });
 
 		await fireEvent.click(screen.getByRole('radio', { name: 'Places' }));
 
@@ -65,7 +66,7 @@ describe('the main screen', { tags: ['medium'] }, () => {
 	});
 
 	it('chooses the tab of the list a swipe brings into view', async () => {
-		render(MainScreen, { lists });
+		render(MainScreen, { lists, onadd: vi.fn() });
 		const row = panelOf('Quests')?.parentElement;
 		if (!row) throw new Error('the lists have no row');
 
@@ -79,7 +80,7 @@ describe('the main screen', { tags: ['medium'] }, () => {
 	});
 
 	it("lets a finger on the row take over from a tab's scroll", async () => {
-		render(MainScreen, { lists });
+		render(MainScreen, { lists, onadd: vi.fn() });
 		const row = panelOf('Quests')?.parentElement;
 		if (!row) throw new Error('the lists have no row');
 		Object.defineProperty(row, 'clientWidth', { value: 400 });
@@ -95,9 +96,20 @@ describe('the main screen', { tags: ['medium'] }, () => {
 	});
 
 	it('shows nothing for a campaign with no lists', () => {
-		render(MainScreen, { lists: [] });
+		render(MainScreen, { lists: [], onadd: vi.fn() });
 
 		expect(screen.queryByRole('radio')).toBeNull();
 		expect(screen.queryByRole('list')).toBeNull();
+		// An entity belongs to exactly one list: with none, there is nowhere to add one.
+		expect(screen.queryByRole('button', { name: m.add_entity() })).toBeNull();
+	});
+
+	it('asks to add an entity when ＋ is chosen', async () => {
+		const onadd = vi.fn();
+		render(MainScreen, { lists, onadd });
+
+		await fireEvent.click(screen.getByRole('button', { name: m.add_entity() }));
+
+		expect(onadd).toHaveBeenCalledOnce();
 	});
 });

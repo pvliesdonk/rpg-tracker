@@ -17,7 +17,13 @@ SPDX-License-Identifier: MIT
 	<TopBar title={sampleCampaign.name} />
 	<main>
 		<p class="notice type-body-medium">{m.sample_notice()}</p>
-		<MainScreen lists={sampleCampaign.lists} />
+		<!-- ＋ opens the sheet once it is built (#338); until then it does nothing. -->
+		<MainScreen
+			lists={sampleCampaign.lists}
+			onadd={() => {
+				// The sheet comes with #338.
+			}}
+		/>
 	</main>
 </div>
 

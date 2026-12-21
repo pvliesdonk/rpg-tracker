@@ -138,3 +138,31 @@ test('under reduced motion a tab jumps to its list', { tag: '@large' }, async ({
 	expect(await inViewAt(page)).toBe(0);
 	await expect(page.getByText(m.list_empty({ list: 'Loot' }))).toBeVisible();
 });
+
+test(
+	'＋ sits at the bottom trailing corner, and the last row scrolls clear of it',
+	{ tag: '@large' },
+	async ({ page }) => {
+		// A short window, so the first list is longer than the room it has.
+		await page.setViewportSize({ width: 412, height: 400 });
+		await page.goto('/#/sample');
+		const add = page.getByRole('button', { name: m.add_entity() });
+		await expect(add).toBeVisible();
+		const panel = listInView(page);
+		expect(await panel.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
+			true
+		);
+
+		await panel.evaluate((element) => {
+			element.scrollTop = element.scrollHeight;
+		});
+
+		const plus = await add.boundingBox();
+		const lastRow = await panel.getByRole('listitem').last().boundingBox();
+		if (!plus || !lastRow) throw new Error('＋ or the last row has no box');
+		// 1rem in from the trailing and bottom edges, to within a pixel of rounding.
+		expect(plus.x + plus.width).toBeCloseTo(412 - 16, 0);
+		expect(plus.y + plus.height).toBeCloseTo(400 - 16, 0);
+		expect(lastRow.y + lastRow.height).toBeLessThanOrEqual(plus.y);
+	}
+);

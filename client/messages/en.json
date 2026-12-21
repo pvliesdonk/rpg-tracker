@@ -18,5 +18,6 @@
 	"log_out_failed": "Logging out failed.",
 	"sample_notice": "A sample campaign, made up to try the screens on. Nothing here is saved.",
 	"list_empty": "Nothing in {list} yet.",
-	"row_latest_session": "Session {number}"
+	"row_latest_session": "Session {number}",
+	"add_entity": "Add an entity"
 }
