@@ -2,6 +2,18 @@
 
 ## 2026-12-21
 
+- For #335 (the look's separation): added [refusing colours and typefaces in
+  Svelte components](stylelint-separation.md), from stylelint 18.2.0's rule
+  pages, source and user guide at the tag, postcss-html 2.0.1 at its tag, and
+  eslint-plugin-svelte 3.24.1's rule docs and source. A sub-agent swept the
+  sources and ran stylelint in a clean directory; the claims the
+  configuration depends on were re-found in the saved files (the named-colour
+  list without `transparent`, exact matching in `property-disallowed-list`,
+  postcss-html reading only `style` attributes, the exit codes). The clean
+  run found a `<style lang="scss">` block skipped without `postcss-scss`,
+  which the client only has by way of `svelte-eslint-parser`, so
+  `svelte/block-lang` now requires plain CSS.
+
 - For #335 (the quality floor's browser checks): added [checking the quality
   floor in a browser](quality-floor-checks.md), from Playwright's API pages,
   Selectors 4, the HTML standard's `focus()`, Web Animations 1, CSS
