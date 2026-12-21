@@ -24,12 +24,14 @@ SPDX-License-Identifier: MIT
 	// The list in view when ＋ was tapped, while the sheet is open.
 	let adding: string | undefined = $state();
 
-	// The entity whose panel the address names, if the sample has it.
-	const shown = $derived(
-		sampleCampaign.entities.find((entity) => entity.id === page.params.entity)
-	);
-	// Its list, looked up by its identity: the panel names the list it is in.
-	const shownList = $derived(sampleCampaign.lists.find((list) => list.id === shown?.listId));
+	// The panel the address names: the sample's entity with that identity and
+	// its list, looked up by the list's identity, since the panel names it.
+	// Without both the main screen shows alone, never a blank page.
+	const shown = $derived.by(() => {
+		const entity = sampleCampaign.entities.find((each) => each.id === page.params.entity);
+		const list = sampleCampaign.lists.find((each) => each.id === entity?.listId);
+		return entity && list ? { entity, listName: list.name } : undefined;
+	});
 
 	// Back to the main screen, in place of the panel's entry in the history.
 	function back(): void {
@@ -50,8 +52,8 @@ SPDX-License-Identifier: MIT
 	</main>
 </div>
 
-{#if shown !== undefined && shownList !== undefined}
-	<EntityPanel entity={shown} listName={shownList.name} onback={back} />
+{#if shown !== undefined}
+	<EntityPanel entity={shown.entity} listName={shown.listName} onback={back} />
 {/if}
 
 {#if adding !== undefined}
