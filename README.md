@@ -35,7 +35,7 @@ make serve-api      # in one terminal
 make serve-client   # in another
 ```
 
-`make serve-api` serves <http://127.0.0.1:8000/api/version> with no proxy and no login: every request is from the fixed name `dev` (`make serve-api DEV_USER=zoë` picks another). `make serve-client` serves the client's page and prints its address; it passes `/api` on to the server at `API_PROXY_TARGET` (default `http://127.0.0.1:8000`), and the page's menu shows the server's version and who is logged in. `make check` leaves out the browser tests, which CI runs; to run them locally, `make install-browser` once, then `make test-browser`. They run in Chromium and in WebKit. Playwright's WebKit runs only on Debian and Ubuntu among Linux systems; elsewhere on Linux, with Docker, set `WEBKIT_IN_DOCKER=1` for both commands, and WebKit runs in Playwright's own image. It reaches the tests' servers through the host's network, which Docker Desktop on macOS and Windows does not share, so the option is for Linux. `make help` lists the single checks, and [`AGENTS.md`](AGENTS.md) holds the conventions.
+`make serve-api` serves <http://127.0.0.1:8000/api/version> with no proxy and no login: every request is from the fixed name `dev` (`make serve-api DEV_USER=zoë` picks another). `make serve-client` serves the client's page and prints its address; it passes `/api` on to the server at `API_PROXY_TARGET` (default `http://127.0.0.1:8000`), and the page's menu shows the server's version and who is logged in. After the drawing in `client/static/favicon.svg` changes, `cd client && node scripts/render-icons.ts` renders the icons a phone installs the notebook with. `make check` leaves out the browser tests, which CI runs; to run them locally, `make install-browser` once, then `make test-browser`. They run in Chromium and in WebKit. Playwright's WebKit runs only on Debian and Ubuntu among Linux systems; elsewhere on Linux, with Docker, set `WEBKIT_IN_DOCKER=1` for both commands, and WebKit runs in Playwright's own image. It reaches the tests' servers through the host's network, which Docker Desktop on macOS and Windows does not share, so the option is for Linux. `make help` lists the single checks, and [`AGENTS.md`](AGENTS.md) holds the conventions.
 
 ## Running the image
 
@@ -66,6 +66,8 @@ The notebook logs users in itself: it sends them to your OpenID Connect login se
 - `WHATSHISNAME_OIDC_CLIENT_ID` and `WHATSHISNAME_OIDC_CLIENT_SECRET`: the client id and secret you registered. Keep the secret out of the compose file, in an `.env` file beside it that only you can read.
 - `WHATSHISNAME_PUBLIC_URL`: the `https` address browsers open, with the path prefix if there is one, such as `https://notebook.example.org` or `https://example.org/tracker`.
 - `WHATSHISNAME_SESSION_IDLE_HOURS` and `WHATSHISNAME_SESSION_MAX_HOURS`: when a login session ends, in hours without a request and in hours after the login; 168 (a week) and 720 (30 days) by default.
+
+On an Android phone, once logged in, Chrome's menu installs the notebook as an app that opens without the browser's address bar, under whatever path prefix it is served ([#296](https://github.com/pvliesdonk/whatshisname/issues/296)).
 
 Login sessions live in the server's memory: restarting the container, as an update does, logs everyone out. The login session cookie covers the whole host, whatever the path prefix, so give the notebook a host of its own if anything else you do not trust runs on that host.
 
