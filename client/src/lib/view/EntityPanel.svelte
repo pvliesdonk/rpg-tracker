@@ -1,0 +1,211 @@
+<!--
+SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+SPDX-License-Identifier: MIT
+-->
+<script lang="ts">
+	import iconBack from '@ktibow/iconset-material-symbols/arrow-back';
+	import iconEdit from '@ktibow/iconset-material-symbols/edit-outline';
+	import iconMore from '@ktibow/iconset-material-symbols/more-vert';
+	import { Button, Icon } from 'm3-svelte';
+	import { m } from '#lib/paraglide/messages.js';
+	import { paragraphs } from './entry.ts';
+	import type { EntityPanel } from './types.ts';
+
+	/**
+	 * One entity full screen (capture flow, section 2): a bar with Back, Edit and
+	 * More; the name of the entity's list, its title and its summary; then its
+	 * journal's entries in session order, each with its session, who wrote it,
+	 * its text and Correct. A mention in the text shows in the accent.
+	 *
+	 * Edit, More and Correct do nothing yet: what they open comes with Capture at
+	 * the table (#3).
+	 */
+	let {
+		entity,
+		listName,
+		onback
+	}: {
+		/** The entity, with its journal's entries as the server gives them. */
+		entity: EntityPanel;
+		/** The name of the list the entity is in. */
+		listName: string;
+		/** Called when Back is chosen. */
+		onback: () => void;
+	} = $props();
+
+	const titleId = $props.id();
+
+	// What the actions that come with Capture at the table (#3) do until then.
+	function notYet(): void {
+		// Nothing: the sample saves nothing and opens nothing.
+	}
+</script>
+
+<article class="panel" aria-labelledby={titleId}>
+	<header>
+		<Button
+			variant="text"
+			iconType="full"
+			aria-label={m.panel_back({ list: listName })}
+			onclick={onback}
+		>
+			<Icon icon={iconBack} />
+		</Button>
+		<span class="spacer"></span>
+		<Button variant="text" iconType="full" aria-label={m.panel_edit()} onclick={notYet}>
+			<Icon icon={iconEdit} />
+		</Button>
+		<Button variant="text" iconType="full" aria-label={m.panel_more()} onclick={notYet}>
+			<Icon icon={iconMore} />
+		</Button>
+	</header>
+
+	<div class="about">
+		<p class="list type-label-large">{listName}</p>
+		<h1 id={titleId} class="type-headline-medium">{entity.title}</h1>
+		{#if entity.summary}
+			<p class="summary type-body-large">{entity.summary}</p>
+		{/if}
+	</div>
+
+	<section class="journal" aria-label={m.panel_journal()}>
+		<h2 class="type-title-small">{m.panel_journal()}</h2>
+		{#each entity.entries as entry (entry.session)}
+			<div class="entry">
+				<h3 class="type-title-small">
+					{m.entry_session({ number: entry.session })}
+					<span class="writers">· {entry.writtenBy.join(', ')}</span>
+				</h3>
+				{#each paragraphs(entry.parts) as paragraph, index (index)}
+					<p class="type-body-large">
+						{#each paragraph as part, at (at)}
+							{#if 'mention' in part}
+								<span class="mention">{part.mention.title}</span>
+							{:else}
+								{part.text}
+							{/if}
+						{/each}
+					</p>
+				{/each}
+				<div class="correct">
+					<Button
+						variant="text"
+						aria-label={m.entry_correct_session({ number: entry.session })}
+						onclick={notYet}
+					>
+						{m.entry_correct()}
+					</Button>
+				</div>
+			</div>
+		{:else}
+			<p class="empty type-body-large">{m.panel_no_entries()}</p>
+		{/each}
+	</section>
+</article>
+
+<style>
+	/* Over the whole window, scrolling on its own; clear of the phone's home bar
+	   once the page reaches it (#296). */
+	.panel {
+		position: fixed;
+		inset: 0;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		padding-block-end: calc(1rem + env(safe-area-inset-bottom));
+		background-color: var(--m3c-surface);
+		color: var(--m3c-on-surface);
+	}
+
+	/* Back at the leading edge, Edit and More at the trailing edge. */
+	header {
+		display: flex;
+		align-items: center;
+		min-height: 4rem;
+		padding-inline: 0.25rem;
+	}
+
+	.spacer {
+		flex: 1;
+	}
+
+	.about {
+		padding-inline: 1rem;
+	}
+
+	.list,
+	h1,
+	.summary,
+	h2,
+	h3 {
+		margin: 0;
+	}
+
+	.list,
+	.summary,
+	.writers,
+	.empty {
+		color: var(--m3c-on-surface-variant);
+	}
+
+	/* A long title wraps, and a word too long for the window breaks. */
+	h1 {
+		margin-block: 0.25rem 0.5rem;
+		overflow-wrap: anywhere;
+	}
+
+	/* A divider inset from both edges, as on the canvas. */
+	.journal {
+		margin-block-start: 1.25rem;
+	}
+
+	.journal::before {
+		content: '';
+		display: block;
+		height: 1px;
+		margin: 0 1rem 0.25rem;
+		background-color: var(--m3c-outline-variant);
+	}
+
+	h2 {
+		padding: 0.5rem 1rem 0;
+		color: var(--m3c-on-surface-variant);
+	}
+
+	.entry {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		padding: 0.75rem 1rem 0;
+	}
+
+	.writers {
+		font-weight: normal;
+	}
+
+	/* A line break the writer typed stays; a word too long for the window breaks. */
+	.entry p {
+		margin: 0;
+		white-space: pre-line;
+		overflow-wrap: anywhere;
+	}
+
+	/* A mention shows in the accent: the tint behind, its text on it (design page, section 6). */
+	.mention {
+		padding-inline: 0.25rem;
+		border-radius: var(--m3-shape-extra-small);
+		background-color: var(--m3c-primary-container);
+		color: var(--m3c-on-primary-container);
+		font-weight: 500;
+		box-decoration-break: clone;
+	}
+
+	.correct {
+		display: flex;
+		justify-content: flex-end;
+	}
+
+	.empty {
+		margin: 0;
+		padding: 0.75rem 1rem;
+	}
+</style>

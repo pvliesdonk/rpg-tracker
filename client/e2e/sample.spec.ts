@@ -293,3 +293,88 @@ test(
 			.toBe(true);
 	}
 );
+
+test(
+	"an entity's address shows its panel over the main screen, and a reload keeps it",
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.goto('/#/sample/find-the-ferryman');
+
+		const panel = page.getByRole('article', { name: 'Find the missing ferryman' });
+		await expect(panel).toBeVisible();
+		await expect(panel.getByText('Quests', { exact: true })).toBeVisible();
+		await expect(panel.getByRole('heading', { level: 3 })).toHaveText([
+			/Session 2\s*· Mira/,
+			/Session 3\s*· Joost, Sanne/
+		]);
+		// The main screen under it is out of sight and out of reach.
+		await expect(page.getByRole('button', { name: m.add_entity() })).toBeHidden();
+
+		await page.reload();
+		await expect(panel).toBeVisible();
+	}
+);
+
+test(
+	'a mention shows in the accent: the tint behind, its text on it',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.goto('/#/sample/find-the-ferryman');
+		const mention = page.getByRole('article').getByText('Brackwater', { exact: true });
+
+		const [tint, text, accent, onAccent] = await mention.evaluate((element) => {
+			const probe = document.createElement('span');
+			document.body.append(probe);
+			probe.style.color = 'var(--m3c-primary-container)';
+			probe.style.backgroundColor = 'var(--m3c-on-primary-container)';
+			const style = getComputedStyle(probe);
+			const own = getComputedStyle(element);
+			const result = [own.backgroundColor, own.color, style.color, style.backgroundColor];
+			probe.remove();
+			return result;
+		});
+
+		expect(tint).toBe(accent);
+		expect(text).toBe(onAccent);
+	}
+);
+
+test(
+	"Back on a panel opened at its address shows the main screen, in the panel's place in the history",
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.goto('/#/sample/brackwater');
+		const panel = page.getByRole('article', { name: 'Brackwater' });
+		await expect(panel).toBeVisible();
+		const entries = await page.evaluate(() => history.length);
+
+		await panel.getByRole('button', { name: m.panel_back({ list: 'Places' }) }).click();
+
+		await expect(panel).toBeHidden();
+		expect(new URL(page.url()).hash).toBe('#/sample');
+		await expect(page.getByRole('button', { name: m.add_entity() })).toBeVisible();
+		expect(await page.evaluate(() => history.length)).toBe(entries);
+	}
+);
+
+test(
+	'a panel keeps a long title and long words inside the window, an entry its paragraphs',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.goto('/#/sample/salt-tithe');
+		const title = page.getByRole('heading', { level: 1 });
+		await expect(title).toBeVisible();
+		const box = await title.boundingBox();
+		if (!box) throw new Error('the title has no box');
+		expect(box.height).toBeGreaterThan(40);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+			412
+		);
+
+		await page.goto('/#/sample/drowned-bell');
+		await expect(page.getByRole('article').locator('.entry p')).toHaveCount(3);
+
+		await page.goto('/#/sample/ferry-landing');
+		await expect(page.getByText(m.panel_no_entries())).toBeVisible();
+	}
+);

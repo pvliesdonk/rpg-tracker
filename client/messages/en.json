@@ -26,5 +26,13 @@
 	"sheet_first_entry": "First entry (optional)",
 	"sheet_session": "Goes into Session {number}",
 	"sheet_cancel": "Cancel",
-	"sheet_add": "Add"
+	"sheet_add": "Add",
+	"panel_back": "Back to {list}",
+	"panel_edit": "Edit title and summary",
+	"panel_more": "More",
+	"panel_journal": "Journal",
+	"panel_no_entries": "No entries yet.",
+	"entry_session": "Session {number}",
+	"entry_correct": "Correct",
+	"entry_correct_session": "Correct the entry of Session {number}"
 }

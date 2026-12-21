@@ -2,6 +2,15 @@
 
 ## 2026-12-21
 
+- For #339 (the panel): added [moving between a screen and an entity's
+  panel in SvelteKit's hash router](sveltekit-hash-navigation.md), from
+  SvelteKit 3.5.3's types and its docs on optional parameters and shallow
+  routing, and two throwaway Playwright probes in Chromium. Findings: one
+  page at two addresses stays mounted across a link and the back button;
+  `afterNavigate` reports `enter` on the first load; `goto`'s `replace`
+  (formerly `replaceState`) leaves the history's length as it was; an
+  address set on `location.hash` from script reloads the document.
+
 - For #338 (the sheet): extended [the quality floor's checks](quality-floor-checks.md)
   from m3-svelte 7.3.0's `TextField` and probe specs on the sheet in
   Chromium with axe-core 4.14.1. Findings: axe leaves a filled text field's

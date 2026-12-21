@@ -7,17 +7,37 @@ SPDX-License-Identifier: MIT
 	// group's phones before the API serves campaigns (docs/design/look.md, Main
 	// screen). Nothing links here; it goes when Capture at the table (#3)
 	// gives the screens real data.
+	//
+	// An entity's panel is at #/sample/<its id>, over the main screen. Both
+	// addresses are this one page, so the main screen stays as it was left
+	// while the panel covers it (docs/design/reference/sveltekit-hash-navigation.md).
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { m } from '#lib/paraglide/messages.js';
 	import { sampleCampaign } from '#lib/sample/campaign.ts';
+	import EntityPanel from '#lib/view/EntityPanel.svelte';
 	import MainScreen from '#lib/view/MainScreen.svelte';
 	import NewEntitySheet from '#lib/view/NewEntitySheet.svelte';
 	import TopBar from '#lib/view/TopBar.svelte';
 
 	// The list in view when ＋ was tapped, while the sheet is open.
 	let adding: string | undefined = $state();
+
+	// The entity whose panel the address names, if the sample has it.
+	const shown = $derived(
+		sampleCampaign.entities.find((entity) => entity.id === page.params.entity)
+	);
+	// Its list, looked up by its identity: the panel names the list it is in.
+	const shownList = $derived(sampleCampaign.lists.find((list) => list.id === shown?.listId));
+
+	// Back to the main screen, in place of the panel's entry in the history.
+	function back(): void {
+		void goto(resolve('/sample/[[entity]]', {}), { replace: true });
+	}
 </script>
 
-<div class="screen">
+<div class={{ screen: true, covered: shown !== undefined }} inert={shown !== undefined}>
 	<TopBar title={sampleCampaign.name} />
 	<main>
 		<p class="notice type-body-medium">{m.sample_notice()}</p>
@@ -29,6 +49,10 @@ SPDX-License-Identifier: MIT
 		/>
 	</main>
 </div>
+
+{#if shown !== undefined && shownList !== undefined}
+	<EntityPanel entity={shown} listName={shownList.name} onback={back} />
+{/if}
 
 {#if adding !== undefined}
 	<NewEntitySheet
@@ -47,6 +71,11 @@ SPDX-License-Identifier: MIT
 		display: flex;
 		flex-direction: column;
 		height: 100dvh;
+	}
+
+	/* Under the panel the main screen keeps its place, out of sight and out of reach. */
+	.covered {
+		visibility: hidden;
 	}
 
 	main {

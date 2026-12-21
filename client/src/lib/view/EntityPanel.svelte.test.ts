@@ -1,0 +1,111 @@
+// SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+// SPDX-License-Identifier: MIT
+
+// @vitest-environment jsdom
+
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
+import { describe, expect, it, vi } from 'vitest';
+import { m } from '#lib/paraglide/messages.js';
+import EntityPanel from './EntityPanel.svelte';
+import type { EntityPanel as Entity } from './types.ts';
+
+const stranger: Entity = {
+	id: 'hooded-stranger',
+	listId: 'people',
+	title: 'The hooded stranger',
+	summary: 'Tall, grey cloak, pays in old coins.',
+	entries: [
+		{
+			session: 2,
+			writtenBy: ['Mira'],
+			parts: [
+				{ text: 'Met him at ' },
+				{ mention: { id: 'bitter-cup', title: 'The Bitter Cup' } },
+				{ text: '.\n\nHe paid in old coins.' }
+			]
+		},
+		{ session: 3, writtenBy: ['Joost', 'Sanne'], parts: [{ text: 'Gone by morning.' }] }
+	]
+};
+
+function panel(entity: Entity = stranger, onback: () => void = vi.fn()): HTMLElement {
+	render(EntityPanel, { entity, listName: 'People & things', onback });
+	return screen.getByRole('article', { name: entity.title });
+}
+
+describe("an entity's panel", { tags: ['medium'] }, () => {
+	it('names the list, then the title as its heading, then the summary', () => {
+		const article = panel();
+
+		expect(within(article).getByText('People & things')).toBeTruthy();
+		expect(within(article).getByRole('heading', { level: 1 }).textContent).toBe(stranger.title);
+		expect(within(article).getByText(stranger.summary)).toBeTruthy();
+	});
+
+	it('shows no summary when the group wrote none', () => {
+		panel({ ...stranger, summary: '' });
+
+		expect(document.querySelector('.summary')).toBeNull();
+	});
+
+	it('shows each entry under its session and who wrote it, in the order given', () => {
+		panel();
+
+		const sessions = screen
+			.getAllByRole('heading', { level: 3 })
+			.map((heading) => heading.textContent);
+		expect(sessions.map((text) => text.replace(/\s+/g, ' ').trim())).toEqual([
+			`${m.entry_session({ number: 2 })} · Mira`,
+			`${m.entry_session({ number: 3 })} · Joost, Sanne`
+		]);
+	});
+
+	it('shows a mention by its title in the accent, in the paragraph it was written in', () => {
+		panel();
+
+		const mention = screen.getByText('The Bitter Cup');
+		expect(mention.classList.contains('mention')).toBe(true);
+		expect(mention.closest('p')?.textContent).toBe('Met him at The Bitter Cup.');
+		expect(screen.getByText('He paid in old coins.').tagName).toBe('P');
+	});
+
+	it('offers Correct on each entry, named by its session', () => {
+		panel();
+
+		expect(
+			screen
+				.getAllByRole('button', { name: /^Correct/ })
+				.map((button) => button.getAttribute('aria-label'))
+		).toEqual([m.entry_correct_session({ number: 2 }), m.entry_correct_session({ number: 3 })]);
+	});
+
+	it('says so when the journal has no entry', () => {
+		panel({ ...stranger, entries: [] });
+
+		expect(screen.getByText(m.panel_no_entries())).toBeTruthy();
+		expect(screen.queryAllByRole('heading', { level: 3 })).toEqual([]);
+	});
+
+	it('goes back to its list when Back is chosen', async () => {
+		const onback = vi.fn();
+		panel(stranger, onback);
+
+		await fireEvent.click(
+			screen.getByRole('button', { name: m.panel_back({ list: 'People & things' }) })
+		);
+
+		expect(onback).toHaveBeenCalledOnce();
+	});
+
+	it('does nothing yet on Edit, More and Correct', async () => {
+		const onback = vi.fn();
+		panel(stranger, onback);
+
+		for (const name of [m.panel_edit(), m.panel_more(), m.entry_correct_session({ number: 2 })]) {
+			await fireEvent.click(screen.getByRole('button', { name }));
+		}
+
+		expect(onback).not.toHaveBeenCalled();
+		expect(screen.getByRole('article', { name: stranger.title })).toBeTruthy();
+	});
+});
