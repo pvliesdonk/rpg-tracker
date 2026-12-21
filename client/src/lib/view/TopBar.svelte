@@ -3,23 +3,28 @@ SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
+	import iconExpand from '@ktibow/iconset-material-symbols/expand-more';
 	import iconMore from '@ktibow/iconset-material-symbols/more-vert';
 	import { Button, Icon, Menu } from 'm3-svelte';
 	import type { Snippet } from 'svelte';
+	import { m } from '#lib/paraglide/messages.js';
 
 	/**
-	 * The app's top bar: a title, and at its trailing edge a button that opens
-	 * a menu the caller fills; a caller that gives no menu gets a bar
-	 * without one. The menu is a popover (docs/design/reference/popover-menu.md):
+	 * The app's top bar: a title, then the session button, "Session N", when the
+	 * caller gives a session, and at its trailing edge a button that opens a menu
+	 * the caller fills; a caller that gives no menu gets a bar without one. The menu is a popover (docs/design/reference/popover-menu.md):
 	 * the browser closes it on Escape and on a tap outside, with no script.
 	 */
 	let {
 		title,
+		session,
 		menuLabel,
 		menu
 	}: {
 		/** The bar's heading. */
 		title: string;
+		/** The session the button names, and what choosing it does: open the session sheet. */
+		session?: { number: number; onopen: () => void } | undefined;
 	} & (
 		| {
 				/** What the menu's button is called to assistive technology. */
@@ -37,6 +42,12 @@ SPDX-License-Identifier: MIT
 <!-- With a menu, its button's own padding sets the bar's trailing edge. -->
 <header class={{ 'with-menu': menu !== undefined }}>
 	<h1 class="type-title-large">{title}</h1>
+	{#if session}
+		<Button variant="tonal" aria-haspopup="dialog" onclick={session.onopen}>
+			{m.session_name({ number: session.number })}
+			<Icon icon={iconExpand} />
+		</Button>
+	{/if}
 	{#if menu}
 		<!-- type="button": without an onclick, m3-svelte's Button is a submit
 		     button, and a submit button in a form opens no popover. -->
@@ -74,7 +85,9 @@ SPDX-License-Identifier: MIT
 
 	h1 {
 		flex: 1;
+		min-width: 0;
 		margin: 0;
+		overflow-wrap: anywhere;
 	}
 
 	/* A popover is centred in the viewport by default; the menu opens under

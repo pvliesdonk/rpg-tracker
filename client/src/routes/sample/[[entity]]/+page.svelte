@@ -19,11 +19,17 @@ SPDX-License-Identifier: MIT
 	import { sampleCampaign } from '#lib/sample/campaign.ts';
 	import EntityPanel from '#lib/view/EntityPanel.svelte';
 	import MainScreen from '#lib/view/MainScreen.svelte';
+	import { dateOn } from '#lib/view/dates.ts';
 	import NewEntitySheet from '#lib/view/NewEntitySheet.svelte';
+	import SessionSheet from '#lib/view/SessionSheet.svelte';
 	import TopBar from '#lib/view/TopBar.svelte';
 
 	// The list in view when ＋ was tapped, while the sheet is open.
 	let adding: string | undefined = $state();
+
+	// The latest session, which the top bar names: the last, as the server orders them.
+	const latest = sampleCampaign.sessions.at(-1);
+	let sessionOpen = $state(false);
 
 	// The panel the address names: the sample's entity with that identity and
 	// its list, looked up by the list's identity, since the panel names it.
@@ -69,7 +75,15 @@ SPDX-License-Identifier: MIT
 </script>
 
 <div class={{ screen: true, covered: shown !== undefined }} inert={shown !== undefined}>
-	<TopBar title={sampleCampaign.name} />
+	<TopBar
+		title={sampleCampaign.name}
+		session={latest && {
+			number: latest.number,
+			onopen: () => {
+				sessionOpen = true;
+			}
+		}}
+	/>
 	<main>
 		<p class="notice type-body-medium">{m.sample_notice()}</p>
 		<MainScreen
@@ -89,6 +103,17 @@ SPDX-License-Identifier: MIT
 		listName={shown.listName}
 		session={sampleCampaign.entrySession}
 		onback={back}
+	/>
+{/if}
+
+{#if sessionOpen && latest}
+	<SessionSheet
+		session={latest}
+		today={dateOn(new Date())}
+		takesEntries={sampleCampaign.entrySession !== undefined}
+		onclose={() => {
+			sessionOpen = false;
+		}}
 	/>
 {/if}
 
