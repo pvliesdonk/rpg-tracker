@@ -30,9 +30,20 @@ const navigation = vi.hoisted(() => ({
 	}
 }));
 vi.mock('$app/navigation', () => navigation);
+// What a test changes in the sample's campaign, as the server would give another state.
+const sample = vi.hoisted(() => ({ changes: {} }));
+vi.mock('#lib/sample/campaign.ts', async (importOriginal) => {
+	const real = await importOriginal<typeof import('#lib/sample/campaign.ts')>();
+	return {
+		get sampleCampaign() {
+			return { ...real.sampleCampaign, ...sample.changes };
+		}
+	};
+});
 
 describe("the sample's page", { tags: ['medium'] }, () => {
 	afterEach(() => {
+		sample.changes = {};
 		address.params = {};
 		navigation.goto.mockClear();
 		navigation.arrived.length = 0;
@@ -190,5 +201,39 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 		} finally {
 			takeAway();
 		}
+	});
+
+	describe('a while after the latest session started', () => {
+		// The server asks about session 3, and gives no session for a new entry.
+		function asking(): void {
+			sample.changes = { entrySession: undefined, askSession: 3 };
+		}
+
+		it.each([
+			[m.session_add({ number: 3 }), 3, true],
+			[m.session_start({ number: 4 }), 4, false]
+		])(
+			'asks on the sheet, and the answer %s settles where this phone adds',
+			async (answer, session, intoLatest) => {
+				asking();
+				address.params = { entity: 'brackwater' };
+				const takeAway = standInForDialogs();
+				onTestFinished(takeAway);
+				render(Page);
+
+				await fireEvent.click(screen.getByRole('button', { name: m.add_entity() }));
+				await fireEvent.click(screen.getByRole('button', { name: answer }));
+
+				// The question is answered for every place this phone adds from.
+				expect(screen.queryByRole('button', { name: answer })).toBeNull();
+				expect(screen.getByText(m.sheet_session({ number: session }))).toBeTruthy();
+				expect(
+					screen.getByRole('textbox', { name: m.bar_label() }).getAttribute('placeholder')
+				).toBe(m.bar_placeholder({ number: session }));
+				await fireEvent.click(screen.getByRole('button', { name: m.sheet_cancel() }));
+				await fireEvent.click(screen.getByRole('button', { name: m.session_name({ number: 3 }) }));
+				expect(screen.queryByText(m.session_takes_entries()) !== null).toBe(intoLatest);
+			}
+		);
 	});
 });

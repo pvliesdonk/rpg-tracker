@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { m } from '#lib/paraglide/messages.js';
 import { standInForDialogs } from '../../../tests/support/dialog.ts';
 import NewEntitySheet from './NewEntitySheet.svelte';
-import type { ListView } from './types.ts';
+import type { ListView, SessionView } from './types.ts';
 
 const lists: ListView[] = [
 	{ id: 'quests', name: 'Quests', hasCheckbox: true, rows: [] },
@@ -24,11 +24,20 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 		takeAway();
 	});
 
-	function sheet(props: { session?: number; onclose?: () => void } = {}): HTMLElement {
+	function sheet(
+		props: {
+			session?: number;
+			asks?: { latest: SessionView; next: number };
+			onanswer?: (session: number) => void;
+			onclose?: () => void;
+		} = {}
+	): HTMLElement {
 		render(NewEntitySheet, {
 			lists,
 			list: 'places',
 			session: props.session,
+			asks: props.asks,
+			onanswer: props.onanswer ?? vi.fn(),
 			onclose: props.onclose ?? vi.fn()
 		});
 		return screen.getByRole('dialog', { name: m.sheet_heading() });
@@ -91,5 +100,44 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 
 		expect(dialog.hasAttribute('open')).toBe(false);
 		expect(onclose).toHaveBeenCalledOnce();
+	});
+
+	// A while after session 3 started: a first entry asks whether it is still session 3.
+	const asks = { latest: { number: 3, date: '2026-12-05' }, next: 4 };
+
+	it('asks on its session line, in place of naming a session', () => {
+		sheet({ asks });
+
+		expect(screen.getByRole('button', { name: m.session_add({ number: 3 }) })).toBeTruthy();
+		expect(screen.getByRole('button', { name: m.session_start({ number: 4 }) })).toBeTruthy();
+		const [sessionWords = ''] = m.sheet_session({ number: 0 }).split('0');
+		expect(screen.queryByText(new RegExp(sessionWords.trim()))).toBeNull();
+	});
+
+	it('adds without an answer while there is no first entry, and waits for one while there is', async () => {
+		sheet({ asks });
+		await fireEvent.input(screen.getByRole('textbox', { name: m.sheet_title() }), {
+			target: { value: 'The hooded stranger' }
+		});
+		const add = screen.getByRole('button', { name: m.sheet_add() });
+		expect(add).toHaveProperty('disabled', false);
+
+		await fireEvent.input(screen.getByRole('textbox', { name: m.sheet_first_entry() }), {
+			target: { value: 'Waiting at the ferry.' }
+		});
+
+		expect(add).toHaveProperty('disabled', true);
+	});
+
+	it('says the answer, and gives the first entry focus in place of the button that went', async () => {
+		const onanswer = vi.fn();
+		sheet({ asks, onanswer });
+
+		await fireEvent.click(screen.getByRole('button', { name: m.session_start({ number: 4 }) }));
+
+		expect(onanswer).toHaveBeenCalledExactlyOnceWith(4);
+		expect(document.activeElement).toBe(
+			screen.getByRole('textbox', { name: m.sheet_first_entry() })
+		);
 	});
 });
