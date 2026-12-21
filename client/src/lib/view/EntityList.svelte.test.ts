@@ -29,7 +29,7 @@ function rows() {
 
 describe("a list's rows", { tags: ['medium'] }, () => {
 	it('shows each entity in the order the list gives, named by the list', () => {
-		render(EntityList, { list: places, href });
+		render(EntityList, { list: places, href, current: undefined });
 
 		expect(rows().map((row) => row.querySelector('.title')?.textContent)).toEqual([
 			'The Bitter Cup',
@@ -39,7 +39,7 @@ describe("a list's rows", { tags: ['medium'] }, () => {
 	});
 
 	it('shows the title, the latest session and the summary of a row', () => {
-		render(EntityList, { list: places, href });
+		render(EntityList, { list: places, href, current: undefined });
 
 		const [inn] = rows();
 		expect(inn?.textContent.replace(/\s+/g, ' ').trim()).toBe(
@@ -48,14 +48,14 @@ describe("a list's rows", { tags: ['medium'] }, () => {
 	});
 
 	it('shows no session and no summary for an entity that has neither', () => {
-		render(EntityList, { list: places, href });
+		render(EntityList, { list: places, href, current: undefined });
 
 		const jetty = rows()[1];
 		expect(jetty?.textContent.trim()).toBe('The ferry landing');
 	});
 
 	it("links each row, the whole of it, to its entity's address", () => {
-		render(EntityList, { list: places, href });
+		render(EntityList, { list: places, href, current: undefined });
 
 		const links = screen.getAllByRole('link');
 		expect(links.map((link) => link.getAttribute('href'))).toEqual([
@@ -68,9 +68,16 @@ describe("a list's rows", { tags: ['medium'] }, () => {
 	});
 
 	it('says that a list with no entities is empty', () => {
-		render(EntityList, { list: { ...places, rows: [] }, href });
+		render(EntityList, { list: { ...places, rows: [] }, href, current: undefined });
 
 		expect(screen.queryByRole('list')).toBeNull();
 		expect(screen.getByText(m.list_empty({ list: 'Places' }))).toBeTruthy();
+	});
+
+	it('marks the row of the entity in view, and no other', () => {
+		render(EntityList, { list: places, href, current: places.rows[1]?.id });
+
+		const marked = screen.getAllByRole('link').map((link) => link.getAttribute('aria-current'));
+		expect(marked).toEqual(places.rows.map((_, at) => (at === 1 ? 'page' : null)));
 	});
 });

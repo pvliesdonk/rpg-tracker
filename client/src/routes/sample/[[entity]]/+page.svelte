@@ -102,6 +102,7 @@ SPDX-License-Identifier: MIT
 			bind:this={mainScreen}
 			lists={sampleCampaign.lists}
 			href={(entity: string) => resolve('/sample/[[entity]]', { entity })}
+			current={shown?.entity.id}
 			onadd={(list: string) => {
 				adding = list;
 			}}

@@ -50,7 +50,7 @@ describe('the main screen', { tags: ['medium'] }, () => {
 	}
 
 	it('names each list in a tab, in order, and opens on the first', () => {
-		render(MainScreen, { href, lists, onadd: vi.fn() });
+		render(MainScreen, { href, lists, onadd: vi.fn(), current: undefined });
 
 		const tabs = screen.getAllByRole('radio');
 		expect(tabs.map((tab) => tab.getAttribute('value'))).toEqual(['quests', 'places']);
@@ -60,7 +60,7 @@ describe('the main screen', { tags: ['medium'] }, () => {
 	});
 
 	it("shows a list's rows once its tab is chosen", async () => {
-		render(MainScreen, { href, lists, onadd: vi.fn() });
+		render(MainScreen, { href, lists, onadd: vi.fn(), current: undefined });
 
 		await fireEvent.click(screen.getByRole('radio', { name: 'Places' }));
 
@@ -69,7 +69,7 @@ describe('the main screen', { tags: ['medium'] }, () => {
 	});
 
 	it('chooses the tab of the list a swipe brings into view', async () => {
-		render(MainScreen, { href, lists, onadd: vi.fn() });
+		render(MainScreen, { href, lists, onadd: vi.fn(), current: undefined });
 		const row = panelOf('Quests')?.parentElement;
 		if (!row) throw new Error('the lists have no row');
 
@@ -83,7 +83,7 @@ describe('the main screen', { tags: ['medium'] }, () => {
 	});
 
 	it("lets a finger on the row take over from a tab's scroll", async () => {
-		render(MainScreen, { href, lists, onadd: vi.fn() });
+		render(MainScreen, { href, lists, onadd: vi.fn(), current: undefined });
 		const row = panelOf('Quests')?.parentElement;
 		if (!row) throw new Error('the lists have no row');
 		Object.defineProperty(row, 'clientWidth', { value: 400 });
@@ -99,7 +99,7 @@ describe('the main screen', { tags: ['medium'] }, () => {
 	});
 
 	it("gives focus to an entity's row, in the list it is in", () => {
-		const { component } = render(MainScreen, { href, lists, onadd: vi.fn() });
+		const { component } = render(MainScreen, { href, lists, onadd: vi.fn(), current: undefined });
 
 		// ESLint's type-checker reads a .svelte module's exports as any; svelte-check checks this shape.
 		(component as { focusRow: (entity: string) => void }).focusRow('ferryman');
@@ -108,7 +108,7 @@ describe('the main screen', { tags: ['medium'] }, () => {
 	});
 
 	it('shows nothing for a campaign with no lists', () => {
-		render(MainScreen, { href, lists: [], onadd: vi.fn() });
+		render(MainScreen, { href, lists: [], onadd: vi.fn(), current: undefined });
 
 		expect(screen.queryByRole('radio')).toBeNull();
 		expect(screen.queryByRole('list')).toBeNull();
@@ -118,11 +118,26 @@ describe('the main screen', { tags: ['medium'] }, () => {
 
 	it('asks to add an entity to the list in view when ＋ is chosen', async () => {
 		const onadd = vi.fn();
-		render(MainScreen, { href, lists, onadd });
+		render(MainScreen, { href, lists, onadd, current: undefined });
 
 		await fireEvent.click(screen.getByRole('radio', { name: 'Places' }));
 		await fireEvent.click(screen.getByRole('button', { name: m.add_entity() }));
 
 		expect(onadd).toHaveBeenCalledExactlyOnceWith('places');
+	});
+
+	it('brings the list of the entity in view into view, with its row marked, and follows it', async () => {
+		const { rerender } = render(MainScreen, { href, lists, onadd: vi.fn(), current: 'inn' });
+
+		expect(screen.getByRole('radio', { name: 'Places' })).toHaveProperty('checked', true);
+		expect(panelOf('Places')?.inert).toBe(false);
+		expect(screen.getByRole('link', { name: /The Bitter Cup/ }).getAttribute('aria-current')).toBe(
+			'page'
+		);
+
+		await rerender({ current: 'ferryman' });
+
+		expect(screen.getByRole('radio', { name: 'Quests' })).toHaveProperty('checked', true);
+		expect(panelOf('Quests')?.inert).toBe(false);
 	});
 });
