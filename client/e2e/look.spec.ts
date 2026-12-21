@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// The theme, as the built page draws it (docs/design/look.md). The quality
-// floor over every page and screen is #335's; these check what the theme
-// itself sets.
+// The theme, as the built page draws it (docs/design/look.md): its ground
+// and its typeface. The quality floor over everything the client shows is
+// e2e/quality-floor.spec.ts.
 
 import { m } from '#lib/paraglide/messages.js';
 import { expect, test } from '@playwright/test';
@@ -29,44 +29,3 @@ for (const scheme of ['light', 'dark'] as const) {
 		}
 	);
 }
-
-test(
-	'a button measures at least 44 px, and an icon-only one as wide',
-	{ tag: '@large' },
-	async ({ page }) => {
-		await page.goto('/');
-		await expect(page.getByRole('button', { name: m.menu() })).toBeVisible();
-		const menuButton = await page.getByRole('button', { name: m.menu() }).boundingBox();
-		await page.getByRole('button', { name: m.menu() }).click();
-		await expect(page.getByRole('button', { name: m.log_out() })).toBeVisible();
-		const logOut = await page.getByRole('button', { name: m.log_out() }).boundingBox();
-
-		expect(menuButton?.height).toBeGreaterThanOrEqual(44);
-		expect(menuButton?.width).toBeGreaterThanOrEqual(44);
-		expect(logOut?.height).toBeGreaterThanOrEqual(44);
-	}
-);
-
-test(
-	'no element keeps a transition or an animation under reduced motion',
-	{ tag: '@large' },
-	async ({ page }) => {
-		await page.emulateMedia({ reducedMotion: 'reduce' });
-		await page.goto('/');
-		await expect(page.getByRole('button', { name: m.menu() })).toBeVisible();
-
-		const moving = await page.evaluate(() =>
-			[...document.querySelectorAll('*')]
-				.filter((element) =>
-					// The element itself and the boxes CSS draws before and after it.
-					[undefined, '::before', '::after'].some((pseudo) => {
-						const style = getComputedStyle(element, pseudo);
-						const lasts = (times: string) => times.split(',').some((time) => parseFloat(time) > 0);
-						return lasts(style.transitionDuration) || style.animationName !== 'none';
-					})
-				)
-				.map((element) => element.tagName.toLowerCase() + '.' + [...element.classList].join('.'))
-		);
-		expect(moving).toEqual([]);
-	}
-);

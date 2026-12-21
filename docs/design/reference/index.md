@@ -167,6 +167,12 @@ frontmatter of every page and of this bundle.
   `popover="auto"`, browser support, what a closed popover hides from
   assistive technology, and jsdom. Read it before changing the top bar's
   menu or adding another popover.
+- [Checking the quality floor in a browser](quality-floor-checks.md):
+  emulated colour scheme and reduced motion, when `:focus-visible` matches,
+  what `getAnimations()` returns, axe-core's `target-size` and
+  `color-contrast`, how m3-svelte draws keyboard focus, and the WCAG and
+  Material sizes behind the floor. Read it before changing `client/e2e/floor.ts`
+  or the theme's reduced-motion rule.
 - [Looking at home on iPhone, Android and tablets](cross-platform-look.md):
   what Apple's guidelines and Material 3 ask of type, touch targets,
   switching between lists, back, dark mode and tablet layouts; the phone's

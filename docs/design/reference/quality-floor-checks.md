@@ -1,0 +1,143 @@
+---
+type: Reference
+title: "Checking the quality floor in a browser: emulated preferences, keyboard focus, animations, axe and the sizes behind the floor"
+description: How Playwright emulates colour scheme and reduced motion, when :focus-visible matches, what getAnimations() returns, what axe-core's target-size and color-contrast rules check and leave undecided, how m3-svelte draws keyboard focus, and the WCAG and Material sizes the floor's numbers come from.
+subject_version: "Playwright 1.66.1; axe-core 4.14.1 with @axe-core/playwright 4.14.1; Selectors 4 ED 10 Nov 2026; Web Animations 1 ED 15 Dec 2026; CSS Animations 2 ED 18 Dec 2026; CSS Transitions 2 ED 22 Apr 2026; WCAG 2.2 (Rec. 12 Dec 2024); m3-svelte 7.3.0"
+valid_for: "Playwright 1.x; axe-core 4.x; m3-svelte 7.x"
+generated:
+  by: process:researching-references
+  at: 2026-12-21T06:50:00+00:00
+stale_after: 2027-06-21T00:00:00+00:00
+verified:
+  - by: process:researching-references
+    at: 2026-12-21T06:53:00+00:00
+status: stable
+sources:
+  - id: pw-page
+    title: Playwright, class Page, page.emulateMedia
+    resource: https://playwright.dev/docs/api/class-page#page-emulate-media
+    accessed: 2026-12-21
+  - id: pw-testoptions
+    title: Playwright, class TestOptions (colorScheme, reducedMotion)
+    resource: https://playwright.dev/docs/api/class-testoptions
+    accessed: 2026-12-21
+  - id: pw-keyboard
+    title: Playwright, class Keyboard
+    resource: https://playwright.dev/docs/api/class-keyboard
+    accessed: 2026-12-21
+  - id: selectors-4
+    title: "Selectors Level 4, Editor's Draft 10 November 2026, §9.4 The Focus-Indicated Pseudo-class: :focus-visible"
+    resource: https://drafts.csswg.org/selectors-4/#the-focus-visible-pseudo
+    accessed: 2026-12-21
+  - id: html-focus
+    title: WHATWG HTML, focus() (focusing steps and focusVisible)
+    resource: https://html.spec.whatwg.org/multipage/interaction.html#dom-focus
+    accessed: 2026-12-21
+  - id: web-animations
+    title: "Web Animations Level 1, Editor's Draft 15 December 2026 (getAnimations, relevant animations, AnimationPlayState)"
+    resource: https://drafts.csswg.org/web-animations-1/#relevant-animations-section
+    accessed: 2026-12-21
+  - id: css-animations-2
+    title: "CSS Animations Level 2, Editor's Draft 18 December 2026, the CSSAnimation interface"
+    resource: https://drafts.csswg.org/css-animations-2/#cssanimation
+    accessed: 2026-12-21
+  - id: css-transitions-2
+    title: "CSS Transitions Level 2, Editor's Draft 22 April 2026, the CSSTransition interface"
+    resource: https://drafts.csswg.org/css-transitions-2/#csstransition
+    accessed: 2026-12-21
+  - id: axe-target-size
+    title: axe-core v4.14.1, lib/rules/target-size.json and lib/checks/mobile/target-size.json
+    resource: https://github.com/dequelabs/axe-core/blob/v4.14.1/lib/rules/target-size.json
+    accessed: 2026-12-21
+  - id: axe-rule-should-run
+    title: axe-core v4.14.1, lib/core/utils/rule-should-run.js
+    resource: https://github.com/dequelabs/axe-core/blob/v4.14.1/lib/core/utils/rule-should-run.js
+    accessed: 2026-12-21
+  - id: axe-rule-descriptions
+    title: axe-core v4.14.1, doc/rule-descriptions.md
+    resource: https://github.com/dequelabs/axe-core/blob/v4.14.1/doc/rule-descriptions.md
+    accessed: 2026-12-21
+  - id: axe-color-contrast
+    title: axe-core v4.14.1, lib/checks/color/color-contrast.json and color-contrast-evaluate.js
+    resource: https://github.com/dequelabs/axe-core/blob/v4.14.1/lib/checks/color/color-contrast.json
+    accessed: 2026-12-21
+  - id: wcag22
+    title: Web Content Accessibility Guidelines 2.2, W3C Recommendation 12 December 2024
+    resource: https://www.w3.org/TR/WCAG22/
+    accessed: 2026-12-21
+  - id: m3-structure
+    title: Material Design 3, Structure (Touch and pointer target sizes)
+    resource: https://m3.material.io/foundations/designing/structure
+    accessed: 2026-12-21
+  - id: mdn-prm
+    title: MDN, prefers-reduced-motion
+    resource: https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion
+    accessed: 2026-12-21
+  - id: mdn-pcs
+    title: MDN, prefers-color-scheme
+    resource: https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-color-scheme
+    accessed: 2026-12-21
+---
+
+# Checking the quality floor in a browser
+
+What the browser, Playwright, axe-core and m3-svelte do underneath the quality-floor checks (`client/e2e/floor.ts`, #335), and where the floor's numbers come from. It leaves out Safari's engine (#336), screen readers, and a static check of the components' stylesheets.
+
+## Scope
+
+- Covers: emulating `prefers-color-scheme` and `prefers-reduced-motion` in Playwright; when `:focus-visible` matches; what `getAnimations()` returns; axe-core's `target-size` and `color-contrast` rules; how m3-svelte draws keyboard focus; the WCAG 2.2 and Material sizes behind 44 px, 24 px and a 2 px ring.
+- Does not cover: WebKit and Firefox; `forced-colors`; text-size settings; what a screen reader announces.
+- Depended on by: `client/e2e/floor.ts`, `client/e2e/quality-floor.spec.ts`, `client/e2e/floor-checks.spec.ts`, `client/src/lib/theme/theme.css` (its reduced-motion rule), [The look](../look.md), The quality floor.
+
+## Claims
+
+### Emulated preferences
+
+- `page.emulateMedia` takes `colorScheme` as `"light"`, `"dark"` or `null` (`"no-preference"` is deprecated) and `reducedMotion` as `"reduce"`, `"no-preference"` or `null`; `null` "disables" the emulation. [source: pw-page]
+- As test options, `colorScheme` defaults to `'light'` and `reducedMotion` to `'no-preference'`, and `null` "resets emulation to system defaults". [source: pw-testoptions] So a browser test that sets neither runs in light, with motion.
+- `reduce` "Indicates that a user has enabled the setting on their device for reduced motion"; `light` also covers a user who "has not expressed an active preference". [source: mdn-prm] [source: mdn-pcs]
+
+### Keyboard focus and :focus-visible
+
+- Which focus is indicated is the browser's choice: "User agents can choose their own heuristics for when to indicate focus"; the suggestions are non-normative. [source: selectors-4]
+- One of them: "If the user interacts with the page via keyboard or some other non-pointing device, indicate focus." For focus moved by script, indicate it when the previously focused element did. [source: selectors-4]
+- HTML's `focus()` indicates focus when `focusVisible` is true, or when it is absent and "in an implementation-defined way the user agent determines it would be best to do so". [source: html-focus]
+- Playwright's keyboard methods "fire events as if they were generated from a real keyboard". Its documentation does not say whether they are trusted events. [source: pw-keyboard] In Chromium, a button reached with `keyboard.press('Tab')` matches `:focus-visible`; a later `locator.focus()`, after that keyboard focus, matched too, as the heuristic for script focus predicts. [observed: a probe spec on today's page, Playwright 1.66.1, 2026-12-21] So the focus check reaches each control with Tab, which every heuristic indicates, and does not rely on script focus, which depends on what had focus before.
+- WCAG 2.4.7 (AA): "Any keyboard operable user interface has a mode of operation where the keyboard focus indicator is visible." 2.4.13 Focus Appearance (AAA) asks for an indicator at least as large as "a 2 CSS pixel thick perimeter of the unfocused component". [source: wcag22] The check's 2 px ring comes from the latter.
+
+### How m3-svelte draws keyboard focus
+
+- m3-svelte sets `outline: none` on `:focus-visible` and applies `--m3-focused-outward`, an animation, `focus-outward 0.6s ... forwards`, from `box-shadow: 0 0 0 0px var(--m3c-secondary)` to `0 0 0 3px`. ListItem, MenuItem, Select and SelectOutlined use the inward variant, an inset shadow. [observed: package, m3-svelte 7.3.0, `etc/styles.css`]
+- Its checkbox, radio, switch and slider draw focus on a sibling of the focused input (`input:focus-visible + .layer-container`, `input:focus-visible ~ .handle`), and its state layer (`.m3-layer::after`) rises to 12 % opacity on focus. [observed: package, m3-svelte 7.3.0, `etc/layer.css` and `forms/*.svelte`]
+- So the ring exists only as an animation's end state. Under `animation: none` a focused button showed `box-shadow: none` and only the 12 % state layer; with durations of `0s` instead, it showed `rgb(119, 87, 74) 0px 0px 0px 3px`. [observed: a probe spec, the Menu button under `reducedMotion: 'reduce'`, Chromium, 2026-12-21] Held by `client/e2e/quality-floor.spec.ts`, the "keeps still under reduced motion" tests, which failed with the old rule.
+
+### Animations
+
+- `document.getAnimations()` "Returns the set of relevant animations for a subtree for the document", and "Calling this method triggers a style change event". [source: web-animations]
+- "An animation is relevant if: Its associated effect is current or in effect, and Its replace state is not removed." [source: web-animations] So a finished animation that `fill-mode: forwards` keeps in effect is still returned, with `playState` `"finished"`; the four states are `idle`, `running`, `paused` and `finished`. [source: web-animations] The motion check therefore counts only `running` ones.
+- CSS animations and transitions are `Animation` objects (`CSSAnimation`, `CSSTransition`) that `getAnimations()` returns, alongside animations started by script. [source: css-animations-2] [source: css-transitions-2] Held by `client/e2e/floor-checks.spec.ts`, "the motion check names a transition and an animation started by script".
+
+### axe-core
+
+- `target-size` checks WCAG 2.5.8 with `"minSize": 24`, tagged `wcag22aa`, and is `"enabled": false`; the rule descriptions say the WCAG 2.2 rules "are disabled by default, until WCAG 2.2 is more widely adopted and required". [source: axe-target-size] [source: axe-rule-descriptions]
+- A rule disabled by default still runs when the run selects it by tag: `rule-should-run.js` checks `rule.enabled` only when no tag is included. [source: axe-rule-should-run] With `withTags([... 'wcag22aa'])`, `target-size` appears among the results. [observed: a probe spec on today's page, @axe-core/playwright 4.14.1, 2026-12-21]
+- `color-contrast` expects 4.5:1 for normal text and 3:1 for large text. It leaves a node undecided ("incomplete") when it cannot work out the background: a background image or gradient, an overlapping or partly hidden element, alpha transparency, a pseudo-element covering more than a quarter of the element, text outside the viewport, complex text shadows. [source: axe-color-contrast] An undecided node is neither a pass nor a violation, which is why the check fails on undecided contrast too.
+- In the dark scheme axe decides every pair on today's page with its open menu (7 nodes pass, none undecided): it reads the computed colours, which `light-dark()` has already resolved. [observed: a probe spec, Chromium, 2026-12-21]
+
+### The sizes behind the floor
+
+- WCAG 2.5.8 Target Size (Minimum), AA: "at least 24 by 24 CSS pixels", with exceptions for spacing, an equivalent control, inline targets ("in a sentence or its size is otherwise constrained by the line-height of non-target text"), user-agent controls and essential ones. 2.5.5 Target Size (Enhanced), AAA: "at least 44 by 44 CSS pixels", with the same kinds of exception. [source: wcag22] The floor's 44 px is 2.5.5's, without its exceptions.
+- Material: "For most platforms, consider making touch targets at least 48 x 48dp", and "Consider making pointer targets minimums 44 x 44dp". [source: m3-structure]
+- WCAG 1.4.3 asks for 4.5:1 (3:1 for large text) and 1.4.11 for 3:1 for user-interface components against adjacent colours; 2.3.3 (AAA) asks that "Motion animation triggered by interaction can be disabled". [source: wcag22]
+- The 16 px floor for fields is the size below which Safari on iOS zooms in on a field when it is focused. [unverified] Known from developer reports, not from Apple's documentation; verify in WebKit with #336.
+
+## Where this project departs from the subject
+
+- The floor holds every control to 44 px each way, without 2.5.5's inline and spacing exceptions, and not to Material's 48 dp ([The look](../look.md), The quality floor).
+- The focus check asks for a ring on the focused element itself. A component that draws focus on another element (m3-svelte's checkbox, radio, switch and slider) fails it until the check learns that component.
+
+## Not covered
+
+- WebKit (#336) and Firefox: every observation here ran in Chromium.
+- Whether the 2 px ring meets 1.4.11's 3:1 against its surroundings: the check measures the ring's width, not its colour.
+- `forced-colors` (Windows high contrast), where outlines and box shadows behave differently.
