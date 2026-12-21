@@ -274,6 +274,24 @@ const TABLET_STATES: State[] = [
 		}
 	},
 	{
+		name: 'a tablet with the sheet that adds an entity',
+		reach: async (page) => {
+			await page.goto('/#/sample');
+			await page.getByRole('button', { name: m.add_entity() }).click();
+			await expect(page.getByRole('dialog', { name: m.sheet_heading() })).toBeVisible();
+			await settled(page);
+		}
+	},
+	{
+		name: 'a tablet with the session sheet',
+		reach: async (page) => {
+			await page.goto('/#/sample');
+			await page.getByRole('button', { name: m.session_name({ number: 3 }) }).click();
+			await expect(page.getByRole('dialog', { name: m.session_name({ number: 3 }) })).toBeVisible();
+			await settled(page);
+		}
+	},
+	{
 		name: 'a tablet with an entity chosen, its bar answered',
 		reach: async (page) => {
 			await page.goto('/#/sample/find-the-ferryman');
@@ -301,5 +319,14 @@ test.describe('from 840 px wide', () => {
 				expect(await focusWithoutRing(page), 'keyboard focus').toEqual([]);
 			});
 		}
+
+		test(`${name} keeps still under reduced motion`, { tag: '@large' }, async ({ page }) => {
+			await page.emulateMedia({ reducedMotion: 'reduce' });
+			await reach(page);
+			// Focus moving runs m3-svelte's focus animation, which a still page would not show.
+			expect(await focusWithoutRing(page), 'keyboard focus').toEqual([]);
+
+			expect(await movingUnderReducedMotion(page)).toEqual([]);
+		});
 	}
 });
