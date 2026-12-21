@@ -100,6 +100,8 @@ describe('the main screen', { tags: ['medium'] }, () => {
 
 		expect(screen.queryByRole('radio')).toBeNull();
 		expect(screen.queryByRole('list')).toBeNull();
+		// An entity belongs to exactly one list: with none, there is nowhere to add one.
+		expect(screen.queryByRole('button', { name: m.add_entity() })).toBeNull();
 	});
 
 	it('asks to add an entity when ＋ is chosen', async () => {

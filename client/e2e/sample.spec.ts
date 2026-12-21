@@ -160,8 +160,9 @@ test(
 		const plus = await add.boundingBox();
 		const lastRow = await panel.getByRole('listitem').last().boundingBox();
 		if (!plus || !lastRow) throw new Error('＋ or the last row has no box');
-		expect(plus.x + plus.width).toBe(412 - 16);
-		expect(plus.y + plus.height).toBe(400 - 16);
+		// 1rem in from the trailing and bottom edges, to within a pixel of rounding.
+		expect(plus.x + plus.width).toBeCloseTo(412 - 16, 0);
+		expect(plus.y + plus.height).toBeCloseTo(400 - 16, 0);
 		expect(lastRow.y + lastRow.height).toBeLessThanOrEqual(plus.y);
 	}
 );
