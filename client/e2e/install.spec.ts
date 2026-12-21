@@ -67,6 +67,22 @@ test(
 );
 
 test(
+	"the page links an iPhone's home-screen icon at Apple's size, also under a path prefix",
+	{ tag: '@large' },
+	async ({ page, request }) => {
+		for (const base of ['/', PREFIXED_PAGE]) {
+			await page.goto(base);
+			const href = await page
+				.locator('link[rel="apple-touch-icon"]')
+				.evaluate((link: HTMLLinkElement) => link.href);
+
+			expect(href).toBe(new URL('apple-touch-icon.png', page.url()).href);
+			expect(await pngSize(request, href)).toBe('180x180');
+		}
+	}
+);
+
+test(
 	'Chrome reads the manifest without an error, standalone and starting at the page, also under a path prefix',
 	{ tag: '@large' },
 	async ({ page, browserName }) => {

@@ -34,7 +34,11 @@ SPDX-License-Identifier = "MIT"
 # The icon's rendered files (client/scripts/render-icons.ts), drawn from
 # client/static/favicon.svg, which carries the header itself.
 [[annotations]]
-path = "client/static/icon-*.png"
+path = [
+  "client/static/apple-touch-icon.png",
+  "client/static/icon-192.png",
+  "client/static/icon-512.png",
+]
 SPDX-FileCopyrightText = "2026 Peter van Liesdonk"
 SPDX-License-Identifier = "MIT"
 

@@ -2,19 +2,27 @@
 // SPDX-License-Identifier: MIT
 
 // Renders the notebook's icon, static/favicon.svg, as the PNG files a phone
-// installs it with: 192 and 512 px for the manifest (#296; design page,
-// section 12). Run it after the drawing changes and commit what it writes; it
+// installs it with: 192 and 512 px for the manifest, and 180 px for an
+// iPhone's home screen (#296; design page, section 12). Run it after the drawing changes and commit what it writes; it
 // draws with the Chromium the browser tests use, so `make install-browser`
 // first.
 //
 // Usage: node scripts/render-icons.ts (it takes no arguments: it always reads
-// static/favicon.svg and writes static/icon-<size>.png)
+// static/favicon.svg and writes the files of ICONS into static/)
 
 import { readFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 
-/** The sizes the manifest names, in pixels: Chrome asks for 192 and 512. */
-export const SIZES = [192, 512] as const;
+/**
+ * Each file written, with its side in pixels: Chrome asks the manifest for 192
+ * and 512, Apple names 180 for an iPhone's touch icon
+ * (docs/design/reference/web-app-install.md).
+ */
+export const ICONS = {
+	'icon-192.png': 192,
+	'icon-512.png': 512,
+	'apple-touch-icon.png': 180
+} as const;
 
 /**
  * The page that shows the drawing filling a square of the given size.
@@ -38,10 +46,10 @@ async function main(): Promise<void> {
 	const svg = readFileSync('static/favicon.svg', 'utf8');
 	const browser = await chromium.launch();
 	try {
-		for (const size of SIZES) {
+		for (const [name, size] of Object.entries(ICONS)) {
 			const page = await browser.newPage({ viewport: { width: size, height: size } });
 			await page.setContent(iconPage(svg, size));
-			await page.screenshot({ path: `static/icon-${String(size)}.png` });
+			await page.screenshot({ path: `static/${name}` });
 			await page.close();
 		}
 	} finally {

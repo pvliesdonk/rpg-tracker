@@ -61,6 +61,10 @@ sources:
     title: Chromium source, services/network/public/cpp/simple_url_loader.h
     resource: https://github.com/chromium/chromium/blob/9d8b0ed925ded449e32ba057b21a401e308ffd9d/services/network/public/cpp/simple_url_loader.h
     accessed: 2026-12-21
+  - id: apple-web-apps
+    title: 'Apple, Safari Web Content Guide, "Configuring Web Applications" (archived documentation)'
+    resource: https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/SafariWebContent/ConfiguringWebApplications/ConfiguringWebApplications.html
+    accessed: 2026-12-21
   - id: cdp
     title: Chrome DevTools Protocol, browser_protocol.json (Page and Emulation domains)
     resource: https://github.com/ChromeDevTools/devtools-protocol/blob/master/json/browser_protocol.json
@@ -75,7 +79,7 @@ What installing the notebook on a phone (#296) depends on: what Chrome on Androi
 
 - Covers: Chrome's install criteria on Android; the manifest's fetch and its credentials, in the standard and in Chromium; `start_url`, `scope` and `display`; icon purposes and the maskable safe zone; the credentials of a manifest icon's fetch in Chromium; WebKit's `apple-touch-icon` links; DevTools commands for installability and safe areas.
 - Not covered: Safari's own install flow and which icon it puts on the Home Screen (Apple's code is not public); Firefox; desktop installs; service workers and offline use, a non-goal.
-- Depended on by: `client/static/manifest.webmanifest`, `client/src/app.html` and `client/e2e/install.spec.ts` (#296).
+- Depended on by: `client/static/manifest.webmanifest`, `client/src/app.html`, `client/scripts/render-icons.ts`, `src/whatshisname/api/login.py` (which paths answer without a login) and `client/e2e/install.spec.ts` (#296).
 
 ## Claims
 
@@ -102,6 +106,7 @@ What installing the notebook on a phone (#296) depends on: what Chrome on Androi
 
 - Chromium downloads a manifest's icons with mode "no-cors" and credentials "include" [source: chromium-image-fetcher], so the icons behind the login arrive with its cookie, as the tab's icon does in Chromium ([a browser tab's icon](browser-tab-icon.md)).
 - Installing on Android mints a WebAPK, and the phone's request carries each icon's address, its hash when it has one, and its bytes (`image_data`) when it has them. [source: chromium-webapk-proto] The phone downloads each icon itself with credentials "omit", so behind the login the answer is a 401. SimpleURLLoader returns no body for a non-2xx answer unless asked (`SetAllowHttpErrorResults`), and the hasher does not ask, so that icon gets neither bytes nor a hash; only a 2xx answer that is not a PNG or JPEG is fetched again, through the page's frame. The launcher icon then falls back to the bitmap the phone already holds, fetched with the cookie (The icons' fetch, above). [source: chromium-webapk-hasher] [source: chromium-simple-url-loader] So the launcher icon's bytes reach the request; a splash icon of the other size goes with its address alone. What Google's minting server does with an icon without bytes, and whether it fetches the address itself, which would get the 401, is [unverified]: its code is not public. If the owner's phone installs a shortcut instead of a WebAPK, or the app opens without its splash icon, opening `icon-192.png` and `icon-512.png` without a login, as the tab's icon is, would settle it.
+- Apple's guide names the home-screen icon of a site a Web Clip icon: a PNG file at the site's root named `apple-touch-icon.png`, or one named by a `<link rel="apple-touch-icon">`, with a `sizes` attribute per resolution, 180×180 for an iPhone's retina screen; the most appropriate size for the device is used. [source: apple-web-apps] Under a path prefix the file at the host's root is outside the notebook, so the page links its own.
 - WebKit reads `apple-touch-icon` and `apple-touch-icon-precomposed` links as icon links of their own type [source: webkit-link-rel], collected with the tab's icons, touch icons first. [source: webkit-link-icon-collector] WebKit's icon loader fetches with credentials "omit" ([a browser tab's icon](browser-tab-icon.md)). Whether Safari's Add to Home Screen loads the touch icon through that loader, and so without the login's cookie, is [unverified]: Safari's code for it is not public. An iPhone adding the page to its Home Screen, with the server's log of the icon's request, settles it.
 
 ### Checking it in a test
