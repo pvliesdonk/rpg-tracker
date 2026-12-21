@@ -24,6 +24,11 @@ frontmatter of every page and of this bundle.
 - [Login libraries for a SvelteKit client](sveltekit-auth-libraries.md):
   better-auth, Auth.js, Lucia and oidc-client-ts, and which of them need a
   JavaScript server at runtime. Read it before adding login code to `client/`.
+- [Installing a web app on a phone](web-app-install.md): Chrome's install
+  criteria, how the manifest and its icons are fetched and with which
+  cookies, how `start_url` and `scope` resolve, the maskable safe zone, an
+  iPhone's touch icon, and DevTools commands to check it. Read it before
+  changing the manifest, its icons or their links.
 - [What a browser app sees when its login ends](browser-login-failure-modes.md):
   `fetch`, `EventSource` and `WebSocket` on a refusal or a redirect,
   long-lived connections, home-screen web apps, and the device grant. Read

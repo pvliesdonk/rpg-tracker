@@ -26,7 +26,15 @@ path = [
   "client/package.json",
   "client/project.inlang/settings.json",
   "client/src/lib/sample/campaign.json",
+  "client/static/manifest.webmanifest",
 ]
+SPDX-FileCopyrightText = "2026 Peter van Liesdonk"
+SPDX-License-Identifier = "MIT"
+
+# The icon's rendered files (client/scripts/render-icons.ts), drawn from
+# client/static/favicon.svg, which carries the header itself.
+[[annotations]]
+path = "client/static/icon-*.png"
 SPDX-FileCopyrightText = "2026 Peter van Liesdonk"
 SPDX-License-Identifier = "MIT"
 

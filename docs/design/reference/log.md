@@ -2,6 +2,12 @@
 
 ## 2026-12-21
 
+- For #296 (installing on a phone): added [installing a web app on a
+  phone](web-app-install.md), from web.dev's install criteria, Chrome's
+  post on them, the HTML standard, the manifest's Editor's Draft, Chromium's
+  manifest and icon fetchers, WebKit's touch-icon links and the DevTools
+  protocol. Finding: Chromium fetches the manifest without cookies unless
+  the link says `use-credentials`, and its icons with them.
 - For #336 (WebKit locally): added how Playwright's WebKit runs on a Linux
   it does not support, from Playwright 1.66.1's Docker and system
   requirements pages and a run on Arch Linux. Corrected the same day:
