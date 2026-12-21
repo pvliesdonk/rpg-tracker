@@ -26,6 +26,8 @@ Refs #296.
 
 ## 3. feat(client): the page under the status bar and the home indicator
 
-Closes #296.
+Branch `feat/296-safe-areas`, base `feat/296-touch-icon`.
+
+Refs #296.
 
 - `viewport-fit=cover`, with the top bar padded for the status bar and the bars at the foot for the home indicator, checked with Chromium's safe-area override.

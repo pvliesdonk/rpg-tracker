@@ -97,12 +97,14 @@ SPDX-License-Identifier: MIT
 		animation: rise var(--m3-easing-spatial);
 	}
 
-	/* Clear of the phone's home bar once the page reaches it (#296). */
+	/* Clear of the phone's home bar, and taking no room for it on the on-screen
+	   keyboard, which covers it (#296). */
 	.content {
 		display: flex;
 		flex-direction: column;
 		gap: 1rem;
-		padding: 1.5rem 1.5rem calc(1.5rem + env(safe-area-inset-bottom));
+		padding: 1.5rem 1.5rem
+			calc(1.5rem + max(0px, env(safe-area-inset-bottom) - var(--visible-bottom, 0px)));
 	}
 
 	h2 {

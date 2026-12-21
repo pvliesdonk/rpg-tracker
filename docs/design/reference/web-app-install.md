@@ -65,6 +65,22 @@ sources:
     title: 'Apple, Safari Web Content Guide, "Configuring Web Applications" (archived documentation)'
     resource: https://developer.apple.com/library/archive/documentation/AppleApplications/Reference/SafariWebContent/ConfiguringWebApplications/ConfiguringWebApplications.html
     accessed: 2026-12-21
+  - id: css-env
+    title: "W3C, CSS Environment Variables Module Level 1, Editor's Draft (safe area inset variables)"
+    resource: https://drafts.csswg.org/css-env-1/
+    accessed: 2026-12-21
+  - id: css-round-display
+    title: "W3C, CSS Round Display Level 1, Editor's Draft (the viewport-fit descriptor)"
+    resource: https://drafts.csswg.org/css-round-display/
+    accessed: 2026-12-21
+  - id: chrome-edge-to-edge
+    title: 'Chrome for Developers, "Chrome on Android edge-to-edge migration guide"'
+    resource: https://developer.chrome.com/docs/css-ui/edge-to-edge
+    accessed: 2026-12-21
+  - id: webkit-iphone-x
+    title: 'WebKit blog, "Designing Websites for iPhone X"'
+    resource: https://webkit.org/blog/7929/designing-websites-for-iphone-x/
+    accessed: 2026-12-21
   - id: cdp
     title: Chrome DevTools Protocol, browser_protocol.json (Page and Emulation domains)
     resource: https://github.com/ChromeDevTools/devtools-protocol/blob/master/json/browser_protocol.json
@@ -77,9 +93,9 @@ What installing the notebook on a phone (#296) depends on: what Chrome on Androi
 
 ## Scope
 
-- Covers: Chrome's install criteria on Android; the manifest's fetch and its credentials, in the standard and in Chromium; `start_url`, `scope` and `display`; icon purposes and the maskable safe zone; the credentials of a manifest icon's fetch in Chromium; WebKit's `apple-touch-icon` links; DevTools commands for installability and safe areas.
+- Covers: Chrome's install criteria on Android; the safe areas and `viewport-fit` of a page drawn under a phone's bars; the manifest's fetch and its credentials, in the standard and in Chromium; `start_url`, `scope` and `display`; icon purposes and the maskable safe zone; the credentials of a manifest icon's fetch in Chromium; WebKit's `apple-touch-icon` links; DevTools commands for installability and safe areas.
 - Not covered: Safari's own install flow and which icon it puts on the Home Screen (Apple's code is not public); Firefox; desktop installs; service workers and offline use, a non-goal.
-- Depended on by: `client/static/manifest.webmanifest`, `client/src/app.html`, `client/scripts/render-icons.ts`, `src/whatshisname/api/login.py` (which paths answer without a login) and `client/e2e/install.spec.ts` (#296).
+- Depended on by: `client/static/manifest.webmanifest`, `client/src/app.html`, `client/scripts/render-icons.ts`, `src/whatshisname/api/login.py` (which paths answer without a login), the safe-area padding in `client/src/lib/theme/theme.css` and `client/src/lib/view/`, and `client/e2e/install.spec.ts` and `client/e2e/safe-areas.spec.ts` (#296).
 
 ## Claims
 
@@ -114,6 +130,14 @@ What installing the notebook on a phone (#296) depends on: what Chrome on Androi
 - The DevTools protocol's `Page.getAppManifest` returns the current document's processed manifest, waiting for it to load, and `Page.getInstallabilityErrors` (experimental) lists why the page is not installable. [source: cdp] Both are Chromium's; WebKit has no DevTools protocol in Playwright.
 - In Playwright 1.66.1's headless Chromium 161, `Page.getInstallabilityErrors` returned no errors even for a page with no manifest, so it says nothing there; `Page.getAppManifest` returned a broken manifest's parse error and the processed members (`display`, `startUrl`, `scope`). [observed: a probe spec, 2026-12-21] `client/e2e/install.spec.ts` asks the second, and fails when `display` is not `standalone`.
 - `Emulation.setSafeAreaInsetsOverride` (experimental) sets the values of `env(safe-area-inset-*)` and `env(safe-area-max-inset-*)`. [source: cdp]
+
+### Safe areas
+
+- The safe area insets, `env(safe-area-inset-top|right|bottom|left)`, are lengths that define a rectangle inside the viewport in which all content is visible on a display that is not rectangular; on a rectangular display they are all zero. [source: css-env] (§2.1) They are dynamic; `safe-area-max-inset-*` hold their largest values. [source: css-env] (§2.2)
+- `viewport-fit` in the viewport `<meta>` chooses the viewport's rectangle: `contain`, the largest rectangle inside the display; `cover`, the smallest rectangle around it. [source: css-round-display] WebKit's default, `auto`, insets the page itself; with `cover`, the page lays out to the full screen, and the author pads what matters with the insets. [source: webkit-iphone-x]
+- Chrome on Android draws edge to edge from Chrome 135 on small screens: the viewport may extend into the gesture navigation bar when Chrome's toolbars are retracted. A page opts in with `viewport-fit=cover`, and an element fixed to the bottom uses `safe-area-inset-bottom`, which follows the bar as it moves. [source: chrome-edge-to-edge]
+- What `safe-area-inset-bottom` reads while the on-screen keyboard is up, on an iPhone and on Android, is [unverified]: the sources above say nothing about the keyboard. The notebook assumes the keyboard covers the home indicator and that the inset stays, as the owner's note on #296 does, and takes the inset less the keyboard's height (`--visible-bottom`, never below 0). A phone with the keyboard up settles it.
+- `Emulation.setSafeAreaInsetsOverride` in headless Chromium 161 set the insets that `env()` reads on a page, also with `viewport-fit` taken out of the page, so the browser tests check the padding and not whether a phone gives insets. [observed: `client/e2e/safe-areas.spec.ts`, with and without `viewport-fit=cover`, 2026-12-21] An inset left out of the call reads as undefined. [source: cdp]
 
 ## Where this project departs from the subject
 

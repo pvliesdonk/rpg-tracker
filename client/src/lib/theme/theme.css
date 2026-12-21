@@ -25,9 +25,12 @@ SPDX-License-Identifier: MIT
 	color: var(--m3c-on-surface);
 }
 
-/* The bar and the screens reach the edges of the window. */
+/* The bar and the screens reach the edges of the window, and their content
+   keeps clear of a notch at the side of a phone turned on its side; the
+   ground, the same surface colour, shows there. */
 body {
 	margin: 0;
+	padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
 }
 
 /* Material's type roles as classes, for the project's own components:

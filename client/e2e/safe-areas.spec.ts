@@ -1,0 +1,127 @@
+// SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+// SPDX-License-Identifier: MIT
+
+// The page under a phone's status bar, home indicator and notch (#296): it
+// covers the whole screen and pads its bars with the safe areas
+// (docs/design/reference/web-app-install.md, Safe areas).
+
+import { m } from '#lib/paraglide/messages.js';
+import { expect, test, type Page } from '@playwright/test';
+
+// Why a test runs in Chromium only: it sets the safe areas through Chromium's
+// DevTools protocol, which WebKit has not got in Playwright.
+const CHROMIUM_ONLY = "sets the safe areas through Chromium's DevTools protocol";
+
+/** The safe areas an iPhone gives a page in portrait: the status bar and the home indicator. */
+const PORTRAIT = { top: 47, right: 0, bottom: 34, left: 0 };
+
+/**
+ * Gives the page safe areas, as a phone does, and returns the session that set them.
+ *
+ * Every inset is set, its maximum too: one left out reads as undefined.
+ */
+async function withSafeAreas(page: Page, insets: typeof PORTRAIT) {
+	const devtools = await page.context().newCDPSession(page);
+	await devtools.send('Emulation.setSafeAreaInsetsOverride', {
+		insets: {
+			...insets,
+			topMax: insets.top,
+			rightMax: insets.right,
+			bottomMax: insets.bottom,
+			leftMax: insets.left
+		}
+	});
+	return devtools;
+}
+
+/** The bottom padding of the panel's bar, the one around its field. */
+async function barPaddingBottom(page: Page): Promise<string> {
+	return page
+		.getByRole('textbox', { name: m.bar_label() })
+		.evaluate((field) => getComputedStyle(field.closest('div') ?? field).paddingBottom);
+}
+
+test('the page asks to cover the whole screen', { tag: '@large' }, async ({ page }) => {
+	await page.goto('/');
+
+	await expect(page.locator('meta[name="viewport"]')).toHaveAttribute(
+		'content',
+		/(^|, )viewport-fit=cover(,|$)/
+	);
+});
+
+test(
+	'the top bar and its menu sit below the status bar',
+	{ tag: '@large' },
+	async ({ page, browserName }) => {
+		// Skipped in WebKit, which has no DevTools protocol in Playwright: see CHROMIUM_ONLY.
+		test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
+		// The page whose bar has a menu: who is logged in, the version, Log out.
+		await page.goto('/');
+		await withSafeAreas(page, PORTRAIT);
+
+		const title = await page.getByRole('heading', { level: 1 }).boundingBox();
+		await page.getByRole('button', { name: m.menu() }).click();
+		const menu = await page.locator('[popover]').boundingBox();
+		const bar = await page.locator('header').boundingBox();
+
+		expect(title?.y).toBeGreaterThanOrEqual(PORTRAIT.top);
+		expect(bar?.height).toBeCloseTo(64 + PORTRAIT.top, 0);
+		expect(menu?.y).toBeCloseTo((bar?.y ?? 0) + (bar?.height ?? 0), 0);
+	}
+);
+
+test(
+	"the panel's bar and the sheet keep clear of the home indicator, and take no room for it on the keyboard",
+	{ tag: '@large' },
+	async ({ page, browserName }) => {
+		// Skipped in WebKit, which has no DevTools protocol in Playwright: see CHROMIUM_ONLY.
+		test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
+		await page.goto('/#/sample/find-the-ferryman');
+		const devtools = await withSafeAreas(page, PORTRAIT);
+
+		// 1.25rem of its own, and the home indicator's 34 px.
+		await expect.poll(() => barPaddingBottom(page)).toBe('54px');
+
+		// Page scale 2 halves the visual viewport, as a phone's keyboard does
+		// (docs/design/reference/on-screen-keyboard.md): the bar sits on it, and
+		// the keyboard covers the home indicator.
+		await devtools.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2 });
+		await page.waitForFunction(() => window.visualViewport?.scale === 2);
+		await expect.poll(() => barPaddingBottom(page)).toBe('20px');
+
+		await devtools.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
+		await page.goto('/#/sample');
+		await page.getByRole('button', { name: m.add_entity() }).click();
+		const sheet = page.getByRole('dialog', { name: m.sheet_heading() });
+		const sheetPaddingBottom = () =>
+			sheet.evaluate(
+				(dialog) => getComputedStyle(dialog.firstElementChild ?? dialog).paddingBottom
+			);
+		// 1.5rem of its own, and the home indicator's 34 px.
+		await expect.poll(sheetPaddingBottom).toBe('58px');
+
+		await devtools.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2 });
+		await page.waitForFunction(() => window.visualViewport?.scale === 2);
+		await expect.poll(sheetPaddingBottom).toBe('24px');
+	}
+);
+
+test(
+	'on a phone on its side, the content keeps clear of a notch at either edge',
+	{ tag: '@large' },
+	async ({ page, browserName }) => {
+		// Skipped in WebKit, which has no DevTools protocol in Playwright: see CHROMIUM_ONLY.
+		test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
+		await page.setViewportSize({ width: 852, height: 393 });
+		await page.goto('/');
+		await withSafeAreas(page, { top: 0, right: 59, bottom: 21, left: 59 });
+
+		const title = await page.getByRole('heading', { level: 1 }).boundingBox();
+		await page.getByRole('button', { name: m.menu() }).click();
+		const menu = await page.locator('[popover]').boundingBox();
+
+		expect(title?.x).toBeGreaterThanOrEqual(59);
+		expect((menu?.x ?? 0) + (menu?.width ?? 0)).toBeLessThanOrEqual(852 - 59);
+	}
+);

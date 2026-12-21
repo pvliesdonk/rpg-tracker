@@ -69,12 +69,14 @@ SPDX-License-Identifier: MIT
 
 <style>
 	header {
-		/* The bar's height, which the menu opens below. */
+		/* The bar's height, which the menu opens below, under the status bar of
+		   a phone that draws the page beneath it. */
 		--bar-height: 4rem;
 		display: flex;
 		align-items: center;
 		gap: 0.25rem;
 		min-height: var(--bar-height);
+		padding-block-start: env(safe-area-inset-top);
 		padding-inline: 1rem;
 		background-color: var(--m3c-surface);
 		color: var(--m3c-on-surface);
@@ -92,11 +94,11 @@ SPDX-License-Identifier: MIT
 	}
 
 	/* A popover is centred in the viewport by default; the menu opens under
-	   the bar, at its trailing edge. */
+	   the bar, at its trailing edge, clear of a notch at the side. */
 	.menu {
 		inset: auto;
-		inset-block-start: var(--bar-height);
-		inset-inline-end: 0.5rem;
+		inset-block-start: calc(var(--bar-height) + env(safe-area-inset-top));
+		inset-inline-end: calc(0.5rem + env(safe-area-inset-right));
 		margin: 0;
 		padding: 0;
 		border: none;
