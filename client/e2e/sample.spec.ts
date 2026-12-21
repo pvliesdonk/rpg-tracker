@@ -456,6 +456,18 @@ test(
 		expect(grown.y + grown.height).toBeCloseTo(500, 0);
 		expect(stillClear.y + stillClear.height).toBeLessThanOrEqual(grown.y);
 
+		// Answered: the question goes, and the bar still sits at the foot with the journal above it.
+		await panel.getByRole('button', { name: m.session_add({ number: 3 }) }).click();
+		await panel.evaluate((element) => {
+			element.scrollTop = element.scrollHeight;
+		});
+		const answered = await bar.boundingBox();
+		const clearOfAnswered = await last.boundingBox();
+		if (!answered || !clearOfAnswered) throw new Error('the bar or the last entry has no box');
+		expect(answered.height).toBeLessThan(grown.height);
+		expect(answered.y + answered.height).toBeCloseTo(500, 0);
+		expect(clearOfAnswered.y + clearOfAnswered.height).toBeLessThanOrEqual(answered.y);
+
 		// A journal shorter than the window: the bar still sits at its foot.
 		await page.goto('/#/sample/ferry-landing');
 		const short = await page

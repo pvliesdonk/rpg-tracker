@@ -116,6 +116,18 @@ const STATES: State[] = [
 		}
 	},
 	{
+		name: 'the session sheet once this phone adds to its session',
+		reach: async (page) => {
+			await page.goto('/#/sample/find-the-ferryman');
+			await page.getByRole('button', { name: m.session_add({ number: 3 }) }).click();
+			await page.getByRole('button', { name: m.panel_back({ list: 'Quests' }) }).click();
+			await page.getByRole('button', { name: m.session_name({ number: 3 }) }).click();
+			const sheet = page.getByRole('dialog', { name: m.session_name({ number: 3 }) });
+			await expect(sheet.getByText(m.session_takes_entries())).toBeVisible();
+			await settled(page);
+		}
+	},
+	{
 		name: 'the session sheet asking before it starts a session',
 		reach: async (page) => {
 			await page.goto('/#/sample');
