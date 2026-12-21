@@ -11,7 +11,7 @@ It ships as a stack on top of #339's (`stacking-prs`), each pull request one beh
 
 Branch `feat/340-sheet`, base `feat/339-bar`. Refs #340.
 
-- `Sheet.svelte`: the modal dialog at the bottom, its scrim, its rise and its place above the on-screen keyboard, moved out of `NewEntitySheet.svelte`, which now holds only its fields. Its tests move with it. No change anyone sees.
+- `Sheet.svelte`: the modal dialog at the bottom, its scrim, its rise and its place above the on-screen keyboard, moved out of `NewEntitySheet.svelte`, which now holds only its fields. Its tests move with it. Nothing changes on screen; one browser test of the sheet now waits for it to finish rising before it measures (CI).
 
 ## 2. feat(client): open the session sheet from the top bar
 
