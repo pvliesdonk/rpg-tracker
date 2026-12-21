@@ -15,8 +15,6 @@ SPDX-License-Identifier: MIT
 
 	// The list in view when ＋ was tapped, while the sheet is open.
 	let adding: string | undefined = $state();
-	// The latest session: the one a first entry goes into.
-	const latestSession = Math.max(...sampleCampaign.sessions.map((session) => session.number));
 </script>
 
 <div class="screen">
@@ -36,7 +34,7 @@ SPDX-License-Identifier: MIT
 	<NewEntitySheet
 		lists={sampleCampaign.lists}
 		list={adding}
-		session={latestSession}
+		session={sampleCampaign.entrySession}
 		onclose={() => {
 			adding = undefined;
 		}}

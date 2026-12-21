@@ -38,6 +38,10 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 				'value',
 				first.id
 			);
+			// The session the campaign gives for a new entry, not one the page works out.
+			expect(
+				screen.getByText(m.sheet_session({ number: sampleCampaign.entrySession ?? NaN }))
+			).toBeTruthy();
 
 			await fireEvent.click(screen.getByRole('button', { name: m.sheet_cancel() }));
 			expect(screen.queryByRole('dialog')).toBeNull();
