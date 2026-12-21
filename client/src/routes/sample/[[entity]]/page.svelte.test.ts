@@ -162,4 +162,27 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 			takeAway();
 		}
 	});
+
+	it("opens the session sheet on the campaign's latest session from the top bar", async () => {
+		const takeAway = standInForDialogs();
+		try {
+			render(Page);
+			const latest = sampleCampaign.sessions.at(-1);
+			if (!latest) throw new Error('the sample has no session');
+
+			await fireEvent.click(
+				screen.getByRole('button', { name: m.session_name({ number: latest.number }) })
+			);
+			expect(
+				screen.getByRole('dialog', { name: m.session_name({ number: latest.number }) })
+			).toBeTruthy();
+			// The campaign gives a session for a new entry, so the sheet says entries go into it.
+			expect(screen.getByText(m.session_takes_entries())).toBeTruthy();
+
+			await fireEvent.click(screen.getByRole('button', { name: m.session_close() }));
+			expect(screen.queryByRole('dialog')).toBeNull();
+		} finally {
+			takeAway();
+		}
+	});
 });

@@ -3,9 +3,10 @@
 
 // @vitest-environment jsdom
 
-import { render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { m } from '#lib/paraglide/messages.js';
 import TopBar from './TopBar.svelte';
 
 // The menu's content, naming the id it was given.
@@ -38,6 +39,16 @@ describe('the top bar', { tags: ['medium'] }, () => {
 
 		expect(screen.queryByRole('button', { hidden: true })).toBeNull();
 		expect(document.querySelector('[popover]')).toBeNull();
+	});
+
+	it('names the session it is given on a button that opens a dialog', async () => {
+		const onopen = vi.fn();
+		render(TopBar, { title: 'The Salt Road', session: { number: 3, onopen } });
+
+		const button = screen.getByRole('button', { name: m.session_name({ number: 3 }) });
+		expect(button.getAttribute('aria-haspopup')).toBe('dialog');
+		await fireEvent.click(button);
+		expect(onopen).toHaveBeenCalledOnce();
 	});
 
 	it("gives the menu's content the menu's id, so a control in it can close it", () => {

@@ -513,3 +513,30 @@ test(
 		await expect(page.getByText(m.panel_no_entries())).toBeVisible();
 	}
 );
+
+test.describe('the session sheet on a phone west of Greenwich, in British English', () => {
+	// Its date is read as that day on the phone: midnight UTC would be the day before here.
+	test.use({ locale: 'en-GB', timezoneId: 'America/New_York' });
+
+	test(
+		'the session button opens the session sheet on the latest session, and Esc closes it back to the button',
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.goto('/#/sample');
+			const button = page.getByRole('button', { name: m.session_name({ number: 3 }) });
+
+			await button.click();
+
+			const sheet = page.getByRole('dialog', { name: m.session_name({ number: 3 }) });
+			await expect(sheet).toBeVisible();
+			expect(await sheet.evaluate((element) => element.matches(':modal'))).toBe(true);
+			// The sample's latest session, 5 December 2026, in the browser's own format.
+			await expect(sheet.getByText('Saturday 5 December')).toBeVisible();
+
+			await page.keyboard.press('Escape');
+
+			await expect(sheet).toBeHidden();
+			await expect(button).toBeFocused();
+		}
+	);
+});

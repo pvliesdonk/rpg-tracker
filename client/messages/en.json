@@ -37,5 +37,9 @@
 	"entry_correct_session": "Correct the entry of Session {number}",
 	"bar_label": "Add to tonight’s entry",
 	"bar_placeholder": "Add to Session {number}…",
-	"bar_send": "Add to the entry"
+	"bar_send": "Add to the entry",
+	"session_name": "Session {number}",
+	"session_date_today": "{date}, today",
+	"session_takes_entries": "New entries go into this session.",
+	"session_close": "Close"
 }

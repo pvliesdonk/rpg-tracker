@@ -9,15 +9,15 @@ It ships as a stack on top of #339's (`stacking-prs`), each pull request one beh
 
 ## 1. refactor(client): give every sheet one dialog
 
-Branch `feat/340-sheet`, base `feat/339-bar`. Refs #340.
+#375, branch `feat/340-sheet`, base `feat/339-bar`. Refs #340.
 
 - `Sheet.svelte`: the modal dialog at the bottom, its scrim, its rise and its place above the on-screen keyboard, moved out of `NewEntitySheet.svelte`, which now holds only its fields. Its tests move with it. Nothing changes on screen; one browser test of the sheet now waits for it to finish rising before it measures (CI).
 
 ## 2. feat(client): open the session sheet from the top bar
 
-Refs #340.
+Branch `feat/340-session-sheet`, base `feat/340-sheet`. Refs #340.
 
-- The top bar's session button, "Session N", opens the session sheet: the session's number and its date, in the phone's own format, with "today" beside a date that is the phone's today.
+- The top bar's session button, "Session N", opens the session sheet: the session's number and its date, in the phone's own format, with "today" beside a date that is the phone's today, its title if it has one, and whether new entries go into it; Close.
 
 ## 3. feat(client): start the next session from the session sheet
 
