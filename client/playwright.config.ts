@@ -8,6 +8,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
 import { webkitContainer } from './e2e/webkit-teardown.ts';
 
@@ -29,6 +30,8 @@ const PLAYWRIGHT_VERSION = (
 	createRequire(import.meta.url)('@playwright/test/package.json') as { version: string }
 ).version;
 const WEBKIT_SERVER_PORT = 8792;
+// Absolute: Podman and some Docker clients read a relative source as a volume's name.
+const NODE_MODULES = fileURLToPath(new URL('node_modules', import.meta.url));
 // Made once, in the run's first process, so every worker it starts reads the same.
 process.env['WEBKIT_SERVER_PATH'] ??= randomUUID();
 const WEBKIT_SERVER_PATH = process.env['WEBKIT_SERVER_PATH'];
@@ -104,7 +107,7 @@ export default defineConfig({
 						command:
 							`docker run --rm --init --name ${webkitContainer(WEBKIT_SERVER_PATH)} ` +
 							'--network host --user pwuser ' +
-							'--volume ./node_modules:/client/node_modules:ro ' +
+							`--volume ${JSON.stringify(NODE_MODULES)}:/client/node_modules:ro ` +
 							`mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION}-noble ` +
 							'node /client/node_modules/playwright/cli.js run-server ' +
 							`--host 127.0.0.1 --port ${String(WEBKIT_SERVER_PORT)} --path /${WEBKIT_SERVER_PATH}`,

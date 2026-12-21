@@ -62,11 +62,11 @@ test(
 	}
 );
 
-/** The list in view: the one panel of the row that is not inert. */
 // Why a test runs in Chromium only: it drives the page through Chromium's DevTools protocol
 // (touch events, the page's scale), which WebKit has not got (docs/design/look.md, The quality floor).
 const CHROMIUM_ONLY = "drives the page through Chromium's DevTools protocol";
 
+/** The list in view: the one panel of the row that is not inert. */
 function listInView(page: Page): Locator {
 	return page.locator('section[tabindex="0"]:not([inert])');
 }
@@ -80,6 +80,7 @@ test(
 	'a swipe to the left brings the next list and chooses its tab',
 	{ tag: '@large' },
 	async ({ page, browserName }) => {
+		// Skipped in WebKit, which has no DevTools protocol in Playwright: see CHROMIUM_ONLY.
 		test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
 		await page.goto('/#/sample');
 		await expect(page.getByRole('list', { name: 'Quests' })).toBeVisible();
@@ -267,6 +268,7 @@ test(
 	'with the visual viewport halved, as the on-screen keyboard does, the sheet stays inside it',
 	{ tag: '@large' },
 	async ({ page, browserName }) => {
+		// Skipped in WebKit, which has no DevTools protocol in Playwright: see CHROMIUM_ONLY.
 		test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
 		await page.goto('/#/sample');
 		await page.getByRole('button', { name: m.add_entity() }).click();
@@ -493,6 +495,7 @@ test(
 	"with the visual viewport halved, as the on-screen keyboard does, the panel's bar stays inside it",
 	{ tag: '@large' },
 	async ({ page, browserName }) => {
+		// Skipped in WebKit, which has no DevTools protocol in Playwright: see CHROMIUM_ONLY.
 		test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
 		await page.goto('/#/sample/find-the-ferryman');
 		const field = page.getByRole('textbox', { name: m.bar_label() });
@@ -726,6 +729,7 @@ test.describe('from 840 px wide', () => {
 		"with the visual viewport halved, as the on-screen keyboard does, the pane's bar stays inside it",
 		{ tag: '@large' },
 		async ({ page, browserName }) => {
+			// Skipped in WebKit, which has no DevTools protocol in Playwright: see CHROMIUM_ONLY.
 			test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
 			await page.goto('/#/sample/find-the-ferryman');
 			const field = page.getByRole('textbox', { name: m.bar_label() });
