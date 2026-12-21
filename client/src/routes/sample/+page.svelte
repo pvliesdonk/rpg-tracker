@@ -10,22 +10,36 @@ SPDX-License-Identifier: MIT
 	import { m } from '#lib/paraglide/messages.js';
 	import { sampleCampaign } from '#lib/sample/campaign.ts';
 	import MainScreen from '#lib/view/MainScreen.svelte';
+	import NewEntitySheet from '#lib/view/NewEntitySheet.svelte';
 	import TopBar from '#lib/view/TopBar.svelte';
+
+	// The list in view when ＋ was tapped, while the sheet is open.
+	let adding: string | undefined = $state();
 </script>
 
 <div class="screen">
 	<TopBar title={sampleCampaign.name} />
 	<main>
 		<p class="notice type-body-medium">{m.sample_notice()}</p>
-		<!-- ＋ opens the sheet once it is built (#338); until then it does nothing. -->
 		<MainScreen
 			lists={sampleCampaign.lists}
-			onadd={() => {
-				// The sheet comes with #338.
+			onadd={(list: string) => {
+				adding = list;
 			}}
 		/>
 	</main>
 </div>
+
+{#if adding !== undefined}
+	<NewEntitySheet
+		lists={sampleCampaign.lists}
+		list={adding}
+		session={sampleCampaign.entrySession}
+		onclose={() => {
+			adding = undefined;
+		}}
+	/>
+{/if}
 
 <style>
 	/* The screen fills the window, and its lists scroll inside it. */

@@ -154,6 +154,19 @@ test(
 );
 
 test(
+	'the focus check expects no stop outside an open modal dialog',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.setContent(PAGE('<button>Behind</button><dialog><button>Inside</button></dialog>'));
+		await page.evaluate(() => {
+			document.querySelector('dialog')?.showModal();
+		});
+
+		expect(await focusWithoutRing(page)).toEqual([]);
+	}
+);
+
+test(
 	'the focus check does not wait for an animation that never ends',
 	{ tag: '@large' },
 	async ({ page }) => {
@@ -211,6 +224,45 @@ test(
 		});
 
 		expect(await movingUnderReducedMotion(page)).toEqual(['p.fades', 'a running Animation']);
+	}
+);
+
+// A text field as m3-svelte draws a filled one: its label, and a transparent layer for its
+// states, lie over the field, so axe reads the field's background as covered.
+const FIELD = (value: string, labelColour: string) =>
+	'<div style="position: relative; width: 240px; height: 56px">' +
+	`<input id="field" value="${value}" style="position: absolute; inset: 0; border: none; padding: 24px 16px 8px; font-size: 16px; color: #000; background: #fff">` +
+	`<label for="field" style="position: absolute; left: 16px; top: 8px; font-size: 12px; color: ${labelColour}">Title</label>` +
+	'<div style="position: absolute; inset: 0; pointer-events: none"></div>' +
+	'</div>';
+
+test(
+	"the accessibility check measures a field's text and its label against the field",
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.setContent(PAGE(FIELD('The hooded stranger', '#555')));
+
+		expect(await accessibilityProblems(page)).toEqual([]);
+	}
+);
+
+test(
+	'the accessibility check names a label over a field below AA contrast',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.setContent(PAGE(FIELD('The hooded stranger', '#aaa')));
+
+		expect(await accessibilityProblems(page)).toEqual(['color-contrast in a field: label 2.32:1']);
+	}
+);
+
+test(
+	'the accessibility check passes an empty field, which has no text to measure',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.setContent(PAGE(FIELD('', '#555')));
+
+		expect(await accessibilityProblems(page)).toEqual([]);
 	}
 );
 

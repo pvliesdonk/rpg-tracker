@@ -105,8 +105,9 @@ export async function settled(page: Page): Promise<void> {
  * not match :focus-visible or draws no ring of its own: an outline, or a box shadow's spread, of
  * at least FOCUS_RING that the control does not show while unfocused. A control drawn transparent
  * behind its label shows its ring on the label, so the label's ring is the one read. Tab passes over a disabled
- * control, one inside an inert subtree, and every radio button of a group but one (the checked
- * one, or the first), so those are not expected.
+ * control, one inside an inert subtree, one outside a modal dialog while it is open (showModal()
+ * makes the rest of the page inert without an inert attribute), and every radio button of a
+ * group but one (the checked one, or the first), so those are not expected.
  */
 export async function focusWithoutRing(page: Page): Promise<string[]> {
 	await page.evaluate(() => {
@@ -148,6 +149,7 @@ export async function focusWithoutRing(page: Page): Promise<string[]> {
 					element.tabIndex >= 0 &&
 					!element.matches(':disabled') &&
 					!element.closest('[inert]') &&
+					(document.querySelector(':modal') === null || element.closest(':modal') !== null) &&
 					!(element instanceof HTMLInputElement && element.type === 'radio' && !radioStop(element))
 			)
 			.map((element, index) => {
@@ -239,22 +241,65 @@ export async function movingUnderReducedMotion(page: Page): Promise<string[]> {
 	});
 }
 
+/** The contrast WCAG AA asks of text that is not large (1.4.3). */
+export const TEXT_CONTRAST = 4.5;
+
+/**
+ * The contrast of a text field's own text, or of its label, against the field's background, or
+ * null where that is not what lies under it: no field, or a colour that is not opaque.
+ * m3-svelte draws a filled text field's label, and a layer for its states, over the field, so axe
+ * reads the background as covered (bgOverlap); the label and the layer are transparent there.
+ */
+function fieldContrast(element: Element): number | null {
+	const field = element instanceof HTMLLabelElement ? element.control : element;
+	if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return null;
+	const channels = (colour: string): number[] | null => {
+		const match = /^rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)$/.exec(colour);
+		if (!match || (match[4] !== undefined && Number(match[4]) < 1)) return null;
+		return [match[1], match[2], match[3]].map((value) => Number(value) / 255);
+	};
+	// Relative luminance and contrast ratio as WCAG 2.2 defines them.
+	const luminance = (rgb: number[]): number => {
+		const [r = 0, g = 0, b = 0] = rgb.map((value) =>
+			value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+		);
+		return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+	};
+	const text = channels(getComputedStyle(element).color);
+	const ground = channels(getComputedStyle(field).backgroundColor);
+	if (!text || !ground) return null;
+	const [light, dark] = [luminance(text), luminance(ground)].sort((a, b) => b - a);
+	return ((light ?? 0) + 0.05) / ((dark ?? 0) + 0.05);
+}
+
 /**
  * What axe finds against WCAG AA, and every contrast it could not decide: a colour pair axe
- * cannot read, as in a scheme it does not resolve, would otherwise pass unchecked.
+ * cannot read, as in a scheme it does not resolve, would otherwise pass unchecked. Two undecided
+ * reasons are settled here instead: an empty field has no text to measure (emptyValue), and the
+ * text of a field, or of its label, over that field is measured against the field
+ * (fieldContrast); what that cannot measure stays undecided.
  */
 export async function accessibilityProblems(page: Page): Promise<string[]> {
 	const { violations, incomplete } = await new AxeBuilder({ page }).withTags(WCAG_AA).analyze();
+	const undecided: string[] = [];
+	const faint: string[] = [];
+	for (const node of incomplete
+		.filter(({ id }) => id === 'color-contrast')
+		.flatMap(({ nodes }) => nodes)) {
+		const target = node.target.join(' ');
+		const reason = (node.any[0]?.data as { messageKey?: string } | undefined)?.messageKey;
+		if (reason === 'emptyValue') continue;
+		const ratio =
+			reason === 'bgOverlap' ? await page.locator(target).evaluate(fieldContrast) : null;
+		if (ratio === null) undecided.push(target);
+		else if (ratio < TEXT_CONTRAST) faint.push(`${target} ${ratio.toFixed(2)}:1`);
+	}
 	return [
 		...violations.map(
 			({ id, help, nodes }) =>
 				`${id} (${help}): ${nodes.map((node) => node.target.join(' ')).join(', ')}`
 		),
-		...incomplete
-			.filter(({ id }) => id === 'color-contrast')
-			.map(
-				({ nodes }) =>
-					`color-contrast undecided: ${nodes.map((node) => node.target.join(' ')).join(', ')}`
-			)
+		...(faint.length > 0 ? [`color-contrast in a field: ${faint.join(', ')}`] : []),
+		...(undecided.length > 0 ? [`color-contrast undecided: ${undecided.join(', ')}`] : [])
 	];
 }

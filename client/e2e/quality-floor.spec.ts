@@ -97,6 +97,30 @@ const STATES: State[] = [
 		}
 	},
 	{
+		name: 'the sheet that adds an entity',
+		reach: async (page) => {
+			await page.goto('/#/sample');
+			await page.getByRole('button', { name: m.add_entity() }).click();
+			await expect(page.getByRole('dialog', { name: m.sheet_heading() })).toBeVisible();
+			// Measured once it has risen: mid-way, its transform leaves the buttons a hair under 44 px.
+			await settled(page);
+		}
+	},
+	{
+		name: 'the sheet filled in',
+		reach: async (page) => {
+			await page.goto('/#/sample');
+			await page.getByRole('button', { name: m.add_entity() }).click();
+			const sheet = page.getByRole('dialog', { name: m.sheet_heading() });
+			await sheet.getByRole('textbox', { name: m.sheet_title() }).fill('The hooded stranger');
+			await sheet
+				.getByRole('textbox', { name: m.sheet_first_entry() })
+				.fill('Waiting at the ferry landing, asking everyone about the courier.');
+			await expect(sheet.getByRole('button', { name: m.sheet_add() })).toBeEnabled();
+			await settled(page);
+		}
+	},
+	{
 		name: 'the notice that the login has ended',
 		reach: async (page) => {
 			// What the server answers once a login has ended.

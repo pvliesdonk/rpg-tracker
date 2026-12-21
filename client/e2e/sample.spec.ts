@@ -166,3 +166,77 @@ test(
 		expect(lastRow.y + lastRow.height).toBeLessThanOrEqual(plus.y);
 	}
 );
+
+test(
+	'＋ opens the sheet on the list in view with its title focused, and Esc closes it back to ＋',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.goto('/#/sample');
+		await page
+			.locator('label')
+			.filter({ has: page.getByText('Places', { exact: true }) })
+			.click();
+		await expect(page.getByRole('radio', { name: 'Places' })).toBeChecked();
+		const add = page.getByRole('button', { name: m.add_entity() });
+
+		await add.click();
+
+		const sheet = page.getByRole('dialog', { name: m.sheet_heading() });
+		await expect(sheet).toBeVisible();
+		await expect(sheet.getByRole('textbox', { name: m.sheet_title() })).toBeFocused();
+		await expect(sheet.getByRole('combobox', { name: m.sheet_list() })).toHaveValue('places');
+		// Modal: the screen behind is out of reach until the sheet closes.
+		expect(await sheet.evaluate((element) => element.matches(':modal'))).toBe(true);
+
+		await page.keyboard.press('Escape');
+
+		await expect(sheet).toBeHidden();
+		await expect(add).toBeFocused();
+	}
+);
+
+test(
+	'in a short window the sheet scrolls inside itself, its title in view',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.setViewportSize({ width: 412, height: 400 });
+		await page.goto('/#/sample');
+		await page.getByRole('button', { name: m.add_entity() }).click();
+		const sheet = page.getByRole('dialog', { name: m.sheet_heading() });
+		await expect(sheet).toBeVisible();
+
+		const box = await sheet.boundingBox();
+		const title = await sheet.getByRole('textbox', { name: m.sheet_title() }).boundingBox();
+		if (!box || !title) throw new Error('the sheet or its title has no box');
+		expect(box.y).toBeGreaterThanOrEqual(0);
+		expect(title.y).toBeGreaterThanOrEqual(box.y);
+		expect(await sheet.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
+			true
+		);
+
+		const cancel = sheet.getByRole('button', { name: m.sheet_cancel() });
+		await cancel.scrollIntoViewIfNeeded();
+		await cancel.click();
+		await expect(sheet).toBeHidden();
+	}
+);
+
+test(
+	'a tap on the scrim above the sheet closes it, and a tap on its heading does not',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.goto('/#/sample');
+		await page.getByRole('button', { name: m.add_entity() }).click();
+		const sheet = page.getByRole('dialog', { name: m.sheet_heading() });
+		await expect(sheet).toBeVisible();
+
+		await sheet.getByRole('heading', { name: m.sheet_heading() }).click();
+		await expect(sheet).toBeVisible();
+
+		// Half-way between the top of the window and the sheet's top edge lies the scrim.
+		const box = await sheet.boundingBox();
+		if (!box) throw new Error('the sheet has no box');
+		await page.mouse.click(box.x + box.width / 2, box.y / 2);
+		await expect(sheet).toBeHidden();
+	}
+);

@@ -24,8 +24,8 @@ SPDX-License-Identifier: MIT
 	}: {
 		/** The campaign's lists, in the campaign's order. */
 		lists: readonly ListView[];
-		/** Called when ＋ is chosen, to add an entity. */
-		onadd: () => void;
+		/** Called when ＋ is chosen, to add an entity, with the id of the list in view. */
+		onadd: (list: string) => void;
 	} = $props();
 
 	// The first list until a tab or a swipe chooses another, and again if the chosen list is gone.
@@ -94,7 +94,14 @@ SPDX-License-Identifier: MIT
 			{/each}
 		</div>
 		<div class="add">
-			<FAB color="primary-container" icon={iconAdd} aria-label={m.add_entity()} onclick={onadd} />
+			<FAB
+				color="primary-container"
+				icon={iconAdd}
+				aria-label={m.add_entity()}
+				onclick={() => {
+					onadd(selected.id);
+				}}
+			/>
 		</div>
 	</div>
 {/if}

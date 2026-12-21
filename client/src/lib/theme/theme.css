@@ -65,6 +65,22 @@ body {
 	@apply --m3-focused-inward;
 }
 
+/* The scrim behind a modal dialog, such as the sheet that adds an entity:
+   Material's scrim colour at 32 %, black in both schemes. Written out, since
+   older browsers do not let ::backdrop inherit the page's custom properties. */
+dialog::backdrop {
+	background-color: rgb(0 0 0 / 32%);
+}
+
+/* A text field of m3-svelte's takes the focus ring away (--m3-focus-none) and
+   shows focus only as a thicker underline and its label in the primary colour.
+   It takes the same inward ring. A text field matches :focus-visible on a tap
+   too, so the ring shows whenever one is focused. This reaches into m3-svelte's
+   markup and can break when the library changes. */
+.m3-container > :is(input:not([type='radio'], [type='checkbox']), textarea):focus-visible {
+	@apply --m3-focused-inward;
+}
+
 /* m3-svelte stops only its ripple for reduced motion; this takes the motion
    out of every CSS transition and animation. They take no time, rather than
    none at all, so an animation still leaves its end state: m3-svelte draws

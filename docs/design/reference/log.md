@@ -2,6 +2,38 @@
 
 ## 2026-12-21
 
+- For #338 (the sheet): extended [the quality floor's checks](quality-floor-checks.md)
+  from m3-svelte 7.3.0's `TextField` and probe specs on the sheet in
+  Chromium with axe-core 4.14.1. Findings: axe leaves a filled text field's
+  text and label undecided (`bgOverlap`, under the field's state layer)
+  and an empty one's (`emptyValue`); `showModal()` makes the page
+  behind inert without an `inert` attribute; m3-svelte's text field shows
+  no focus ring; and the sheet's buttons measure a hair under 44 px while
+  it rises.
+
+- For #338 (the sheet): added [the on-screen keyboard and a popup that must
+  stay in view on a phone](on-screen-keyboard.md), owed by the capture flow
+  spec's §11, from CSS Viewport 1, CSS Values 4, CSSOM View, the
+  VirtualKeyboard API draft and the HTML standard's dialog and focus
+  sections; MDN's browser-compat-data and two of its pull requests; the
+  Chrome 108 post and Chrome Platform Status; Apple's Safari 27.3 and 26.2
+  release notes; WebKit's `interactive-widget` commits, its iOS focus code
+  at main and open Bugzilla reports; Firefox's Bugzilla and pref list;
+  Chromium's frame widget; the WICG visual-viewport explainer; the
+  DevTools protocol; and m3-svelte 7.3.0's
+  `BottomSheet`. Two scratch Playwright scripts observed the rest in
+  Chromium 161 at Pixel 7 size, with a replica of the sheet. Findings that
+  bear on the plan: at every browser's default the keyboard shrinks only
+  the visual viewport, so a sheet fixed to the bottom sits behind it and
+  `dvh` does not shrink; `interactive-widget` reaches iOS only in Safari
+  27.3, a week old, with open `resizes-content` bugs; `BottomSheet`'s
+  inline `max-height` of 480 px replaces the dialog's viewport cap, so a
+  shorter viewport pushes Name off the top, and a drag that starts on any
+  field shrinks it; whether iOS raises the keyboard for `autofocus` in a
+  dialog opened from a tap stays unverified (#336); and the only headless
+  stand-ins are a smaller window (`resizes-content`), page scale 2 (a
+  smaller visual viewport), and a stubbed `visualViewport`.
+
 - For #337 (swiping between lists): added [swiping between
   lists](swipe-between-lists.md), from CSS Scroll Snap 1 and 2, CSSOM View,
   CSS Overflow 3, Media Queries 5 and the HTML standard's inert subtrees,
