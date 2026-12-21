@@ -2,6 +2,14 @@
 
 ## 2026-12-20
 
+- For #333 (the client's look): recorded in [design systems a Svelte 5
+  client can build on](design-systems-for-svelte.md) where the client
+  departs from m3-svelte's documentation. Its theme script uses Material's
+  2021 colour specification, which with the copper seed gives the colours
+  the owner approved, where the 2025 one in the documentation's example
+  gives others. It also installs no font package. Observed by generating
+  both with the fork m3-svelte 7.3.0 installs.
+
 - For #50 (the tab's icon): added [a browser tab's icon](browser-tab-icon.md),
   from the WHATWG HTML standard, Chrome Platform Status, Chromium, Firefox
   and WebKit source at the commits on main that day, Safari 26's release
