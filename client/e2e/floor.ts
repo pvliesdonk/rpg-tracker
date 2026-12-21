@@ -42,7 +42,8 @@ export async function smallTargets(page: Page): Promise<string[]> {
 	return page.evaluate(
 		([selector, least]) => {
 			// A radio button or checkbox drawn transparent behind its label, as m3-svelte's tabs
-			// draw theirs, is seen and tapped as its label.
+			// draw theirs, is seen and tapped as its label. Written out in each check that needs it:
+			// Playwright sends each function given to page.evaluate to the page on its own.
 			const standsFor = (element: Element): Element =>
 				element instanceof HTMLInputElement &&
 				!element.checkVisibility({ opacityProperty: true }) &&

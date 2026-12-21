@@ -71,7 +71,7 @@ body {
    keyboard focus as one (focus-outward, a 3 px ring kept by fill-mode
    forwards), and with animation: none a focused control shows no ring. Smooth
    scrolling jumps instead. A Web Animation started by script (VariableTabs'
-   indicator) is not reached. */
+   indicator) is not reached; src/lib/view/still.ts ends that one. */
 @media (prefers-reduced-motion: reduce) {
 	*,
 	*::before,

@@ -4,9 +4,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { REDUCED_MOTION, stillUnderReducedMotion } from './still.ts';
 
-/** An element with one animation in its subtree, standing in for the browser's. */
-function animated() {
-	const animation = { finish: vi.fn<() => void>() };
+/** An element with one animation in its subtree, standing in for the browser's; it ends unless told otherwise. */
+function animated(endTime = 350) {
+	const animation = {
+		effect: { getComputedTiming: () => ({ endTime }) },
+		finish: vi.fn<() => void>()
+	};
 	const element = Object.assign(new EventTarget(), {
 		getAnimations: vi.fn((options?: GetAnimationsOptions) => {
 			expect(options).toEqual({ subtree: true });
@@ -41,6 +44,16 @@ describe('stillUnderReducedMotion', { tags: ['small'] }, () => {
 	it('leaves the animations to run when the device does not ask for reduced motion', () => {
 		deviceAsks(false);
 		const { element, animation } = animated();
+		stillUnderReducedMotion(element);
+
+		element.dispatchEvent(new Event('change'));
+
+		expect(animation.finish).not.toHaveBeenCalled();
+	});
+
+	it('leaves an animation that never ends, which has no end to go to', () => {
+		deviceAsks(true);
+		const { element, animation } = animated(Infinity);
 		stillUnderReducedMotion(element);
 
 		element.dispatchEvent(new Event('change'));
