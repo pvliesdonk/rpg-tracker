@@ -540,3 +540,24 @@ test.describe('the session sheet on a phone west of Greenwich, in British Englis
 		}
 	);
 });
+
+test(
+	'Start on the session sheet asks once, and starting closes it back to the session button',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.goto('/#/sample');
+		const button = page.getByRole('button', { name: m.session_name({ number: 3 }) });
+		await button.click();
+		const sheet = page.getByRole('dialog', { name: m.session_name({ number: 3 }) });
+		await sheet.getByRole('button', { name: m.session_start({ number: 4 }) }).click();
+
+		const question = page.getByRole('dialog', { name: m.session_start_question({ number: 4 }) });
+		await expect(question).toBeVisible();
+		await expect(question.getByRole('button', { name: m.session_start_cancel() })).toBeFocused();
+
+		await question.getByRole('button', { name: m.session_start({ number: 4 }) }).click();
+
+		await expect(question).toBeHidden();
+		await expect(button).toBeFocused();
+	}
+);

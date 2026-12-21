@@ -66,6 +66,10 @@ describe('sampleCampaign', { tags: ['small'] }, () => {
 		for (const [, entry] of allEntries) expect(numbers).toContain(entry.session);
 	});
 
+	it('numbers a session started now after the latest, as the server would', () => {
+		expect(sampleCampaign.nextSession).toBe((sessions.at(-1)?.number ?? 0) + 1);
+	});
+
 	it('names in every mention an entity that exists, by its title', () => {
 		const mentions = allEntries.flatMap(([, entry]) =>
 			entry.parts.flatMap((part) => ('mention' in part ? [part.mention] : []))

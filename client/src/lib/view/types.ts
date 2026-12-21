@@ -72,6 +72,11 @@ export interface CampaignView {
 	 * started; absent when a new entry would start a session.
 	 */
 	readonly entrySession?: number;
+	/**
+	 * The number a session started now takes, as the server works it out: the
+	 * one after the latest, or 1 for a campaign with none.
+	 */
+	readonly nextSession: number;
 	readonly lists: readonly ListView[];
 	readonly entities: readonly EntityPanel[];
 }

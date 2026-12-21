@@ -41,5 +41,9 @@
 	"session_name": "Session {number}",
 	"session_date_today": "{date}, today",
 	"session_takes_entries": "New entries go into this session.",
-	"session_close": "Close"
+	"session_close": "Close",
+	"session_start": "Start session {number}",
+	"session_start_question": "Start session {number}?",
+	"session_start_warning": "New entries go into session {number}, on every phone. A session cannot be removed once it is started.",
+	"session_start_cancel": "Cancel"
 }

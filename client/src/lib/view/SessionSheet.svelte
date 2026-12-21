@@ -12,17 +12,23 @@ SPDX-License-Identifier: MIT
 	/**
 	 * The sheet that the top bar's session button opens (capture flow, section
 	 * 3): the latest session's number, its title if it has one, and its date,
-	 * with "today" beside the phone's today, and whether new entries go into it.
-	 * It calls onclose when it closes: by Close, Esc or a tap on the scrim.
+	 * with "today" beside the phone's today, whether new entries go into it, and
+	 * one action, "Start session N+1". Start asks once, in the same sheet, since
+	 * a session started by mistake cannot be removed; confirming closes the
+	 * sheet and saves nothing yet. It calls onclose when it closes: by Close,
+	 * the confirmed Start, Esc or a tap on the scrim.
 	 */
 	let {
 		session,
+		next,
 		today,
 		takesEntries,
 		onclose
 	}: {
 		/** The campaign's latest session. */
 		session: SessionView;
+		/** The number a session started now takes, as the server says. */
+		next: number;
 		/** The phone's date, as YYYY-MM-DD. */
 		today: string;
 		/** Whether a new entry goes into this session, as the server says. */
@@ -32,22 +38,61 @@ SPDX-License-Identifier: MIT
 	} = $props();
 
 	const date = $derived(shownDate(session.date));
+	// Whether Start has been chosen and waits to be confirmed; and whether that
+	// was cancelled, so Start takes focus again in place of the button that went.
+	let confirming = $state(false);
+	let cancelled = $state(false);
+
+	function focus(element: HTMLElement): void {
+		element.focus();
+	}
 </script>
 
-<Sheet heading={m.session_name({ number: session.number })} {onclose}>
+<Sheet
+	heading={confirming
+		? m.session_start_question({ number: next })
+		: m.session_name({ number: session.number })}
+	{onclose}
+>
 	{#snippet children(close)}
-		{#if session.title}
-			<p class="title type-body-large">{session.title}</p>
+		{#if confirming}
+			<p class="type-body-large">{m.session_start_warning({ number: next })}</p>
+			<div class="actions">
+				<Button
+					variant="text"
+					{@attach focus}
+					onclick={() => {
+						confirming = false;
+						cancelled = true;
+					}}
+				>
+					{m.session_start_cancel()}
+				</Button>
+				<Button variant="filled" onclick={close}>{m.session_start({ number: next })}</Button>
+			</div>
+		{:else}
+			{#if session.title}
+				<p class="title type-body-large">{session.title}</p>
+			{/if}
+			<p class="type-body-large">
+				{session.date === today ? m.session_date_today({ date }) : date}
+			</p>
+			{#if takesEntries}
+				<p class="type-body-medium">{m.session_takes_entries()}</p>
+			{/if}
+			<div class="actions">
+				<Button variant="text" onclick={close}>{m.session_close()}</Button>
+				<Button
+					variant="tonal"
+					{@attach cancelled ? focus : undefined}
+					onclick={() => {
+						confirming = true;
+					}}
+				>
+					{m.session_start({ number: next })}
+				</Button>
+			</div>
 		{/if}
-		<p class="type-body-large">
-			{session.date === today ? m.session_date_today({ date }) : date}
-		</p>
-		{#if takesEntries}
-			<p class="quiet type-body-medium">{m.session_takes_entries()}</p>
-		{/if}
-		<div class="actions">
-			<Button variant="text" onclick={close}>{m.session_close()}</Button>
-		</div>
 	{/snippet}
 </Sheet>
 
@@ -63,6 +108,7 @@ SPDX-License-Identifier: MIT
 
 	.actions {
 		display: flex;
+		flex-wrap: wrap;
 		justify-content: flex-end;
 		gap: 0.5rem;
 	}

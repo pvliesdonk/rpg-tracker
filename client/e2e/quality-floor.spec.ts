@@ -116,6 +116,18 @@ const STATES: State[] = [
 		}
 	},
 	{
+		name: 'the session sheet asking before it starts a session',
+		reach: async (page) => {
+			await page.goto('/#/sample');
+			await page.getByRole('button', { name: m.session_name({ number: 3 }) }).click();
+			await page.getByRole('button', { name: m.session_start({ number: 4 }) }).click();
+			await expect(
+				page.getByRole('dialog', { name: m.session_start_question({ number: 4 }) })
+			).toBeVisible();
+			await settled(page);
+		}
+	},
+	{
 		name: 'the sheet filled in',
 		reach: async (page) => {
 			await page.goto('/#/sample');
