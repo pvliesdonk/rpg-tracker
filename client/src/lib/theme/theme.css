@@ -25,6 +25,28 @@ SPDX-License-Identifier: MIT
 	color: var(--m3c-on-surface);
 }
 
+/* The bar and the screens reach the edges of the window. */
+body {
+	margin: 0;
+}
+
+/* Material's type roles as classes, for the project's own components:
+   svelte-check does not know @apply, so a component cannot apply a role in
+   its own style. */
+.type-title-large {
+	@apply --m3-title-large;
+}
+.type-body-medium {
+	@apply --m3-body-medium;
+}
+
+/* An icon-only button is written 2.5rem wide, not through --m3-density, so it
+   is widened here, to 44 px like its height. This reaches into m3-svelte's
+   markup (its icon-full class) and can break when the library changes. */
+.m3-container.icon-full {
+	min-width: 2.75rem;
+}
+
 /* A chip's height is written as 2rem, not through --m3-density, so it is
    raised here, to 44 px. This reaches into m3-svelte's markup (its chips'
    variant classes) and can break when the library changes. */

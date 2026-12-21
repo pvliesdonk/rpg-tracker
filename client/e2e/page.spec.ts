@@ -3,11 +3,16 @@
 
 import AxeBuilder from '@axe-core/playwright';
 import { m } from '#lib/paraglide/messages.js';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 // What axe holds the page to: WCAG 2.2 at levels A and AA, and the earlier
 // versions' rules it still counts.
 const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+/** Opens the top bar's menu, which holds who is logged in, the version and Log out. */
+async function openMenu(page: Page): Promise<void> {
+	await page.getByRole('button', { name: m.menu() }).click();
+}
 
 test(
 	"the page shows the server's version and who is logged in at phone width and passes the accessibility check",
@@ -19,6 +24,7 @@ test(
 		const answer = (await response.json()) as { name: string; version: string };
 
 		await page.goto('/');
+		await openMenu(page);
 
 		await expect(page.getByRole('status')).toHaveText(m.server_version(answer));
 		// The developer's fixed name the server runs with (playwright.config.ts).
@@ -75,6 +81,7 @@ test(
 		await page.goto(PREFIXED_PAGE.slice(0, -1));
 
 		expect(page.url()).toBe(PREFIXED_PAGE);
+		await openMenu(page);
 		await expect(page.getByRole('status')).toHaveText(m.server_version(answer));
 		await expect(page.getByText(m.me_logged_in({ name: 'browser-test' }))).toBeVisible();
 		expect(outside).toEqual([PREFIXED_PAGE.slice(0, -1)]);
@@ -108,6 +115,7 @@ test(
 		await page.route('**/api/**', (route) => route.abort('connectionrefused'));
 
 		await page.goto('/');
+		await openMenu(page);
 
 		await expect(page.getByRole('status')).toHaveText(m.server_unreachable());
 		await expect(page.getByRole('alert')).toHaveCount(0);
@@ -120,6 +128,7 @@ test(
 	async ({ page }) => {
 		await page.goto('/');
 		// Started, so that this load's own start cannot take the place first.
+		await openMenu(page);
 		await expect(page.getByText(m.me_logged_in({ name: 'browser-test' }))).toBeVisible();
 		// What the "Log in again" link keeps before the page leaves; the only
 		// route there is, with a query to tell the place from the front page.
@@ -143,6 +152,7 @@ test(
 	{ tag: '@large' },
 	async ({ page }) => {
 		await page.goto('/');
+		await openMenu(page);
 		const name = page.getByText(m.me_logged_in({ name: 'browser-test' }));
 		await expect(name).toBeVisible();
 		// The login ends: from now on the server answers 401.
@@ -162,11 +172,13 @@ test(
 	{ tag: '@large' },
 	async ({ page }) => {
 		await page.goto('/');
+		await openMenu(page);
 
 		await page.getByRole('button', { name: m.log_out() }).click();
 
 		// A 404 from the logout route, not the defence's 403: the page's header came through.
 		await expect(page.getByRole('alert')).toHaveText(m.log_out_not_possible());
+		await openMenu(page);
 		await expect(page.getByText(m.me_logged_in({ name: 'browser-test' }))).toBeVisible();
 	}
 );
@@ -178,6 +190,7 @@ test(
 		// What the notebook's own login answers; the browser tests run the developer's fixed name.
 		await page.route('**/api/logout', (route) => route.fulfill({ status: 204 }));
 		await page.goto('/');
+		await openMenu(page);
 
 		await page.getByRole('button', { name: m.log_out() }).click();
 
