@@ -32,6 +32,7 @@ describe('the session sheet', { tags: ['medium'] }, () => {
 	): HTMLElement {
 		render(SessionSheet, {
 			session: props.session ?? third,
+			next: 4,
 			today: props.today ?? '2026-12-21',
 			takesEntries: props.takesEntries ?? true,
 			onclose: props.onclose ?? vi.fn()
@@ -60,6 +61,7 @@ describe('the session sheet', { tags: ['medium'] }, () => {
 	it('shows no title for a session whose title is empty', () => {
 		const { container } = render(SessionSheet, {
 			session: { ...third, title: '' },
+			next: 4,
 			today: '2026-12-21',
 			takesEntries: false,
 			onclose: vi.fn()
@@ -85,6 +87,44 @@ describe('the session sheet', { tags: ['medium'] }, () => {
 		const dialog = sheet({ onclose });
 
 		await fireEvent.click(screen.getByRole('button', { name: m.session_close() }));
+
+		expect(dialog.hasAttribute('open')).toBe(false);
+		expect(onclose).toHaveBeenCalledOnce();
+	});
+
+	it('asks once before it starts the next session, with Cancel focused', async () => {
+		sheet();
+
+		await fireEvent.click(screen.getByRole('button', { name: m.session_start({ number: 4 }) }));
+
+		expect(
+			screen.getByRole('dialog', { name: m.session_start_question({ number: 4 }) })
+		).toBeTruthy();
+		expect(screen.getByText(m.session_start_warning({ number: 4 }))).toBeTruthy();
+		expect(document.activeElement).toBe(
+			screen.getByRole('button', { name: m.session_start_cancel() })
+		);
+	});
+
+	it('goes back to the session on Cancel, with Start focused again', async () => {
+		const onclose = vi.fn();
+		sheet({ onclose });
+		await fireEvent.click(screen.getByRole('button', { name: m.session_start({ number: 4 }) }));
+
+		await fireEvent.click(screen.getByRole('button', { name: m.session_start_cancel() }));
+
+		expect(screen.getByRole('dialog', { name: m.session_name({ number: 3 }) })).toBeTruthy();
+		const start = screen.getByRole('button', { name: m.session_start({ number: 4 }) });
+		expect(document.activeElement).toBe(start);
+		expect(onclose).not.toHaveBeenCalled();
+	});
+
+	it('closes once the start is confirmed, and says so', async () => {
+		const onclose = vi.fn();
+		const dialog = sheet({ onclose });
+		await fireEvent.click(screen.getByRole('button', { name: m.session_start({ number: 4 }) }));
+
+		await fireEvent.click(screen.getByRole('button', { name: m.session_start({ number: 4 }) }));
 
 		expect(dialog.hasAttribute('open')).toBe(false);
 		expect(onclose).toHaveBeenCalledOnce();

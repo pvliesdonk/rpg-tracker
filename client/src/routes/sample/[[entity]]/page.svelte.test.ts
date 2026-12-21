@@ -178,6 +178,12 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 			).toBeTruthy();
 			// The campaign gives a session for a new entry, so the sheet says entries go into it.
 			expect(screen.getByText(m.session_takes_entries())).toBeTruthy();
+			// The number the campaign gives a session started now, not one the page works out.
+			expect(
+				screen.getByRole('button', {
+					name: m.session_start({ number: sampleCampaign.nextSession })
+				})
+			).toBeTruthy();
 
 			await fireEvent.click(screen.getByRole('button', { name: m.session_close() }));
 			expect(screen.queryByRole('dialog')).toBeNull();

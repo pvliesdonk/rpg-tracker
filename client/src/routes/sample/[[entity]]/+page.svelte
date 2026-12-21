@@ -109,6 +109,7 @@ SPDX-License-Identifier: MIT
 {#if sessionOpen && latest}
 	<SessionSheet
 		session={latest}
+		next={sampleCampaign.nextSession}
 		today={dateOn(new Date())}
 		takesEntries={sampleCampaign.entrySession === latest.number}
 		onclose={() => {
