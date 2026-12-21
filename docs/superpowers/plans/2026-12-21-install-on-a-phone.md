@@ -31,3 +31,9 @@ Branch `feat/296-safe-areas`, base `feat/296-touch-icon`.
 Refs #296.
 
 - `viewport-fit=cover`, with the top bar padded for the status bar and the bars at the foot for the home indicator, checked with Chromium's safe-area override.
+
+## 4. feat(client): the entity panel clear of the status bar and the notch
+
+Branch `feat/296-panel-safe-areas`, base `feat/296-safe-areas`. Closes #296.
+
+- Added after Claude's review of #388: the entity panel over the window is fixed, so it covers the top bar and lies outside the body's padding; its own edges stand in by the top and side insets, so what scrolls in it stays clear of the status bar, and beside the list, in the page's flow, they do not apply. ＋ stops adding the right inset the body's padding already gives it. Its own pull request, since #388 already changes five source files.

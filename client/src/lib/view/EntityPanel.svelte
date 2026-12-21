@@ -137,11 +137,13 @@ SPDX-License-Identifier: MIT
 </article>
 
 <style>
-	/* Over the whole window, scrolling on its own; clear of the phone's home bar
-	   once the page reaches it (#296). */
+	/* Over the window, scrolling on its own, once the page reaches the status bar
+	   and a notch (#296) below and inside them, where the top bar's padding and
+	   the ground show, so what scrolls never passes under them; clear of the
+	   home bar. */
 	.panel {
 		position: fixed;
-		inset: 0;
+		inset: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		padding-block-end: calc(1rem + env(safe-area-inset-bottom));
