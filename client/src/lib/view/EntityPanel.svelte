@@ -13,10 +13,11 @@ SPDX-License-Identifier: MIT
 	import type { EntityPanel, SessionView } from './types.ts';
 
 	/**
-	 * One entity full screen (capture flow, section 2): a bar with Back, Edit and
-	 * More; the name of the entity's list, its title and its summary; then its
-	 * journal's entries in session order, each with its session, who wrote it,
-	 * its text and Correct. A mention in the text shows in the accent. At its
+	 * One entity full screen (capture flow, section 2), or in a pane beside the
+	 * list from 840 px (the look's design page, section 9): a bar with Back, Edit
+	 * and More, Back only full screen; the name of the entity's list, its title
+	 * and its summary; then its journal's entries in session order, each with its
+	 * session, who wrote it, its text and Correct. A mention in the text shows in the accent. At its
 	 * foot, a bar adds to tonight's entry, when the campaign has a session for it
 	 * or asks which session it is.
 	 *
@@ -29,6 +30,7 @@ SPDX-License-Identifier: MIT
 		session,
 		asks,
 		onanswer,
+		beside,
 		onback
 	}: {
 		/** The entity, with its journal's entries as the server gives them. */
@@ -41,6 +43,8 @@ SPDX-License-Identifier: MIT
 		asks: { latest: SessionView; next: number } | undefined;
 		/** Called with the session new entries go into once the question is answered. */
 		onanswer: (session: number) => void;
+		/** Whether the panel stands beside the list, which is then in view, so the panel has no Back. */
+		beside: boolean;
 		/** Called when Back is chosen. */
 		onback: () => void;
 	} = $props();
@@ -61,20 +65,22 @@ SPDX-License-Identifier: MIT
 <!-- The panel takes focus when it opens, so a screen reader starts at its
      title and Tab at Back; it is no control, so it takes no ring. -->
 <article
-	class={{ panel: true, 'with-bar': session !== undefined || asks !== undefined }}
+	class={{ panel: true, 'with-bar': session !== undefined || asks !== undefined, beside }}
 	aria-labelledby={titleId}
 	tabindex="-1"
 	{@attach takeFocus}
 >
 	<header>
-		<Button
-			variant="text"
-			iconType="full"
-			aria-label={m.panel_back({ list: listName })}
-			onclick={onback}
-		>
-			<Icon icon={iconBack} />
-		</Button>
+		{#if !beside}
+			<Button
+				variant="text"
+				iconType="full"
+				aria-label={m.panel_back({ list: listName })}
+				onclick={onback}
+			>
+				<Icon icon={iconBack} />
+			</Button>
+		{/if}
 		<span class="spacer"></span>
 		<Button variant="text" iconType="full" aria-label={m.panel_edit()} onclick={notYet}>
 			<Icon icon={iconEdit} />
@@ -143,8 +149,24 @@ SPDX-License-Identifier: MIT
 		color: var(--m3c-on-surface);
 	}
 
+	/* No ring: the panel takes focus as it opens, for a screen reader, and is no
+	   control. Beside the list, m3-svelte's focus animation would ring the pane. */
 	.panel:focus {
 		outline: none;
+		animation: none;
+	}
+
+	/* Beside the list, from 840 px: a pane in the rest of the window, rounded,
+	   in the colour the canvas gives it, its text further in from its edges,
+	   and its bar on the pane's colour. */
+	.beside {
+		--panel-inset: 2rem;
+		--bar-background: var(--m3c-surface-container-low);
+		position: static;
+		min-height: 0;
+		margin: 0 1.5rem 1.5rem 0;
+		border-radius: 1.5rem;
+		background-color: var(--m3c-surface-container-low);
 	}
 
 	/* With the bar, the panel is a column the bar ends: at the window's foot
@@ -169,7 +191,7 @@ SPDX-License-Identifier: MIT
 	}
 
 	.about {
-		padding-inline: 1rem;
+		padding-inline: var(--panel-inset, 1rem);
 	}
 
 	.list,
@@ -202,12 +224,12 @@ SPDX-License-Identifier: MIT
 		content: '';
 		display: block;
 		height: 1px;
-		margin: 0 1rem 0.25rem;
+		margin: 0 var(--panel-inset, 1rem) 0.25rem;
 		background-color: var(--m3c-outline-variant);
 	}
 
 	h2 {
-		padding: 0.5rem 1rem 0;
+		padding: 0.5rem var(--panel-inset, 1rem) 0;
 		color: var(--m3c-on-surface-variant);
 	}
 
@@ -215,7 +237,7 @@ SPDX-License-Identifier: MIT
 		display: flex;
 		flex-direction: column;
 		gap: 0.25rem;
-		padding: 0.75rem 1rem 0;
+		padding: 0.75rem var(--panel-inset, 1rem) 0;
 	}
 
 	.writers {
@@ -246,6 +268,6 @@ SPDX-License-Identifier: MIT
 
 	.empty {
 		margin: 0;
-		padding: 0.75rem 1rem;
+		padding: 0.75rem var(--panel-inset, 1rem);
 	}
 </style>

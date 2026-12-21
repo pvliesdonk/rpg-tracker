@@ -99,8 +99,9 @@ SPDX-License-Identifier: MIT
 		grid-template-columns: 1fr auto;
 		align-items: end;
 		gap: 0.75rem 0.5rem;
-		padding: 0.75rem 1rem calc(1.25rem + env(safe-area-inset-bottom));
-		background-color: var(--m3c-surface-container);
+		padding: 0.75rem var(--panel-inset, 1rem) calc(1.25rem + env(safe-area-inset-bottom));
+		/* The panel's pane gives its own colour and inset beside the list. */
+		background-color: var(--bar-background, var(--m3c-surface-container));
 	}
 
 	.question {

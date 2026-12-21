@@ -35,6 +35,7 @@ function panel(entity: Entity = stranger, onback: () => void = vi.fn()): HTMLEle
 		session: 13,
 		asks: undefined,
 		onanswer: vi.fn(),
+		beside: false,
 		onback
 	});
 	return screen.getByRole('article', { name: entity.title });
@@ -108,6 +109,7 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 			session: undefined,
 			asks: undefined,
 			onanswer: vi.fn(),
+			beside: false,
 			onback: vi.fn()
 		});
 
@@ -121,6 +123,7 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 			session: undefined,
 			asks: { latest: { number: 3, date: '2026-12-05' }, next: 4 },
 			onanswer: vi.fn(),
+			beside: false,
 			onback: vi.fn()
 		});
 
@@ -132,6 +135,24 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 		const shown = panel();
 
 		expect(document.activeElement).toBe(shown);
+	});
+
+	it('has no Back beside the list, which is in view, and keeps Edit and More', () => {
+		render(EntityPanel, {
+			entity: stranger,
+			listName: 'People & things',
+			session: 13,
+			asks: undefined,
+			onanswer: vi.fn(),
+			beside: true,
+			onback: vi.fn()
+		});
+
+		expect(
+			screen.queryByRole('button', { name: m.panel_back({ list: 'People & things' }) })
+		).toBeNull();
+		expect(screen.getByRole('button', { name: m.panel_edit() })).toBeTruthy();
+		expect(screen.getByRole('button', { name: m.panel_more() })).toBeTruthy();
 	});
 
 	it('goes back to its list when Back is chosen', async () => {

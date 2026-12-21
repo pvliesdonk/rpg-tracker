@@ -48,5 +48,6 @@
 	"session_start_cancel": "Cancel",
 	"session_question": "Session {number} was on {date}. Is this still session {number}?",
 	"session_add": "Add to session {number}",
-	"bar_placeholder_asking": "Add to the entry…"
+	"bar_placeholder_asking": "Add to the entry…",
+	"pane_choose": "Choose an entity in the list to see its journal."
 }

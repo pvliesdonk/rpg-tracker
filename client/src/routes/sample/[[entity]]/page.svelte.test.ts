@@ -47,12 +47,21 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 		sample.changes = { entrySession: 3, askSession: undefined };
 	}
 
-	// jsdom has no Web Animations and does not scroll: the main screen's tabs
-	// animate, ask for reduced motion, and scroll to the list of the entity in view.
+	// The window's width, as the page's media queries read it: a phone's unless a test says wider.
+	let windowWidth = 412;
+
+	// jsdom has no Web Animations, does not scroll and has no media queries: the
+	// main screen's tabs animate, ask for reduced motion, and scroll to the list
+	// of the entity in view; the page asks whether the window is 840 px wide.
 	beforeEach(() => {
+		windowWidth = 412;
 		Element.prototype.animate = vi.fn();
 		Element.prototype.scrollTo = vi.fn();
-		vi.stubGlobal('matchMedia', () => ({ matches: false }));
+		vi.stubGlobal('matchMedia', (query: string) => ({
+			matches: query === '(min-width: 840px)' && windowWidth >= 840,
+			addEventListener: vi.fn(),
+			removeEventListener: vi.fn()
+		}));
 	});
 
 	afterEach(() => {
@@ -253,6 +262,35 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 		await fireEvent.click(screen.getByRole('button', { name: m.sheet_cancel() }));
 		await fireEvent.click(screen.getByRole('button', { name: m.session_name({ number: 3 }) }));
 		expect(screen.queryByText(m.session_takes_entries())).toBeNull();
+	});
+
+	describe('from 840 px wide', () => {
+		it('puts the panel beside the list, with no Back, and leaves the list in reach', () => {
+			windowWidth = 1280;
+			address.params = { entity: 'brackwater' };
+			const { container } = render(Page);
+
+			expect(screen.getByRole('article', { name: 'Brackwater' })).toBeTruthy();
+			expect(screen.queryByRole('button', { name: m.panel_back({ list: 'Places' }) })).toBeNull();
+			const list = container.querySelector<HTMLElement>('.screen');
+			expect(list?.inert).toBe(false);
+			expect(list?.classList.contains('covered')).toBe(false);
+			expect(screen.queryByText(m.pane_choose())).toBeNull();
+		});
+
+		it('says what to do in the pane before an entity is chosen', () => {
+			windowWidth = 1280;
+			render(Page);
+
+			expect(screen.getByText(m.pane_choose())).toBeTruthy();
+			expect(screen.queryByRole('article')).toBeNull();
+		});
+
+		it('shows no such pane on a phone, where the main screen is alone', () => {
+			render(Page);
+
+			expect(screen.queryByText(m.pane_choose())).toBeNull();
+		});
 	});
 
 	describe('a while after the latest session started', () => {

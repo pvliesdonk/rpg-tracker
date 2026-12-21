@@ -634,3 +634,103 @@ test(
 		await expect(page.getByRole('list', { name: 'Places' })).toBeInViewport();
 	}
 );
+
+test.describe('from 840 px wide', () => {
+	test.use({ viewport: { width: 1280, height: 800 } });
+
+	test(
+		'the list stands beside the chosen entity, its row marked, with no Back',
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.goto('/#/sample');
+			await expect(page.getByText(m.pane_choose())).toBeVisible();
+
+			await page.getByRole('link', { name: /Find the missing ferryman/ }).click();
+
+			const panel = page.getByRole('article', { name: 'Find the missing ferryman' });
+			await expect(panel).toBeFocused();
+			await expect(page.getByText(m.pane_choose())).toBeHidden();
+			const list = await page.getByRole('list', { name: 'Quests' }).boundingBox();
+			const pane = await panel.boundingBox();
+			if (!list || !pane) throw new Error('the list or the panel has no box');
+			expect(list.width).toBeLessThanOrEqual(412);
+			expect(pane.x).toBeGreaterThanOrEqual(list.x + list.width);
+			expect(pane.x + pane.width).toBeLessThanOrEqual(1280);
+			await expect(page.locator('a[data-entity="find-the-ferryman"]')).toHaveAttribute(
+				'aria-current',
+				'page'
+			);
+			await expect(
+				panel.getByRole('button', { name: m.panel_back({ list: 'Quests' }) })
+			).toHaveCount(0);
+		}
+	);
+
+	test(
+		'another row starts its panel afresh, its bar empty',
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.goto('/#/sample/find-the-ferryman');
+			const field = page.getByRole('textbox', { name: m.bar_label() });
+			await field.fill('Found his coat by the floodgate.');
+
+			await page.getByRole('link', { name: /Learn what the miners heard/ }).click();
+
+			await expect(
+				page.getByRole('article', { name: /Learn what the miners heard/ })
+			).toBeVisible();
+			await expect(field).toHaveValue('');
+			await expect(page.locator('a[data-entity="deep-well"]')).toHaveAttribute(
+				'aria-current',
+				'page'
+			);
+			await expect(page.locator('a[data-entity="find-the-ferryman"]')).not.toHaveAttribute(
+				'aria-current'
+			);
+		}
+	);
+
+	test(
+		'narrowed below 840 px the panel covers the list again, with Back, and widened it stands beside it',
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.goto('/#/sample');
+			await page.getByRole('link', { name: /Find the missing ferryman/ }).click();
+			const back = page.getByRole('button', { name: m.panel_back({ list: 'Quests' }) });
+
+			await page.setViewportSize({ width: 839, height: 800 });
+			await expect(back).toBeVisible();
+			await expect(page.getByRole('list', { name: 'Quests' })).toBeHidden();
+
+			await page.setViewportSize({ width: 840, height: 800 });
+			await expect(back).toHaveCount(0);
+			await expect(page.getByRole('list', { name: 'Quests' })).toBeVisible();
+
+			await page.setViewportSize({ width: 600, height: 800 });
+			await back.click();
+			await expect(page.getByRole('article')).toHaveCount(0);
+			await expect(page.locator('a[data-entity="find-the-ferryman"]')).toBeFocused();
+		}
+	);
+
+	test(
+		"with the visual viewport halved, as the on-screen keyboard does, the pane's bar stays inside it",
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.goto('/#/sample/find-the-ferryman');
+			const field = page.getByRole('textbox', { name: m.bar_label() });
+			await field.focus();
+
+			const cdp = await page.context().newCDPSession(page);
+			await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2 });
+			await page.waitForFunction(() => window.visualViewport?.scale === 2);
+
+			await expect
+				.poll(async () => {
+					const shown = await againstVisualViewport(field);
+					return shown.top >= shown.visibleTop && shown.bottom <= shown.visibleBottom;
+				})
+				.toBe(true);
+		}
+	);
+});
