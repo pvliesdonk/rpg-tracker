@@ -4,9 +4,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { REDUCED_MOTION, stillUnderReducedMotion } from './still.ts';
 
-/** An element with one animation in its subtree, standing in for the browser's; it ends unless told otherwise. */
-function animated(endTime = 350) {
+/** An element with one animation in its subtree, standing in for the browser's; it plays to an end unless told otherwise. */
+function animated(endTime = 350, playbackRate = 1) {
 	const animation = {
+		playbackRate,
 		effect: { getComputedTiming: () => ({ endTime }) },
 		finish: vi.fn<() => void>()
 	};
@@ -54,6 +55,16 @@ describe('stillUnderReducedMotion', { tags: ['small'] }, () => {
 	it('leaves an animation that never ends, which has no end to go to', () => {
 		deviceAsks(true);
 		const { element, animation } = animated(Infinity);
+		stillUnderReducedMotion(element);
+
+		element.dispatchEvent(new Event('change'));
+
+		expect(animation.finish).not.toHaveBeenCalled();
+	});
+
+	it('leaves an animation held still at a playback rate of 0, which is going nowhere', () => {
+		deviceAsks(true);
+		const { element, animation } = animated(350, 0);
 		stillUnderReducedMotion(element);
 
 		element.dispatchEvent(new Event('change'));

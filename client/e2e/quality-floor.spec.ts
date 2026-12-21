@@ -11,6 +11,7 @@ import {
 	accessibilityProblems,
 	focusWithoutRing,
 	movingUnderReducedMotion,
+	settled,
 	smallFields,
 	smallTargets
 } from './floor.ts';
@@ -39,9 +40,7 @@ async function chooseList(page: Page, name: string): Promise<void> {
 		.filter({ has: page.getByText(name, { exact: true }) })
 		.click();
 	await expect(page.locator('.active-ripple')).toHaveCount(0);
-	await page.evaluate(() =>
-		Promise.all(document.getAnimations().map((animation) => animation.finished))
-	);
+	await settled(page);
 }
 
 const STATES: State[] = [

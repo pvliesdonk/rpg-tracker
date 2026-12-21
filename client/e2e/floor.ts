@@ -84,7 +84,7 @@ export async function smallFields(page: Page): Promise<string[]> {
  * is drawn is its end state. One that repeats for ever, as a spinner does, and one that is paused
  * would never end, and are not waited for.
  */
-async function settled(page: Page): Promise<void> {
+export async function settled(page: Page): Promise<void> {
 	await page.evaluate(() =>
 		Promise.all(
 			document
