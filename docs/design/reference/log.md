@@ -2,6 +2,15 @@
 
 ## 2026-12-21
 
+- For #338 (the sheet): extended [the quality floor's checks](quality-floor-checks.md)
+  from m3-svelte 7.3.0's `TextField` and probe specs on the sheet in
+  Chromium with axe-core 4.14.1. Findings: axe leaves a filled text field's
+  text and label undecided (`bgOverlap`, under the field's state layer)
+  and an empty one's (`emptyValue`); `showModal()` makes the page
+  behind inert without an `inert` attribute; m3-svelte's text field shows
+  no focus ring; and the sheet's buttons measure a hair under 44 px while
+  it rises.
+
 - For #338 (the sheet): added [the on-screen keyboard and a popup that must
   stay in view on a phone](on-screen-keyboard.md), owed by the capture flow
   spec's §11, from CSS Viewport 1, CSS Values 4, CSSOM View, the

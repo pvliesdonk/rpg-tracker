@@ -220,3 +220,21 @@ test(
 		await expect(sheet).toBeHidden();
 	}
 );
+
+test(
+	'a tap on the scrim above the sheet closes it, and a tap on its heading does not',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.goto('/#/sample');
+		await page.getByRole('button', { name: m.add_entity() }).click();
+		const sheet = page.getByRole('dialog', { name: m.sheet_heading() });
+		await expect(sheet).toBeVisible();
+
+		await sheet.getByRole('heading', { name: m.sheet_heading() }).click();
+		await expect(sheet).toBeVisible();
+
+		// The top of the window lies above the sheet, on the scrim.
+		await page.mouse.click(206, 20);
+		await expect(sheet).toBeHidden();
+	}
+);
