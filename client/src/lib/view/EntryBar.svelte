@@ -37,7 +37,6 @@ SPDX-License-Identifier: MIT
 
 <div class="bar" {@attach aboveKeyboard}>
 	<textarea
-		class="type-body-large"
 		rows="1"
 		aria-label={m.bar_label()}
 		placeholder={m.bar_placeholder({ number: session })}
@@ -54,12 +53,13 @@ SPDX-License-Identifier: MIT
 </div>
 
 <style>
-	/* At the bottom of the part of the window on screen, over the panel, clear of
-	   the phone's home bar. */
+	/* The panel's last part, held to the foot of the part of the window on
+	   screen while the journal scrolls under it, clear of the phone's home bar.
+	   In the panel's flow, so the journal ends above it however tall it grows. */
 	.bar {
-		position: fixed;
-		inset-inline: 0;
+		position: sticky;
 		inset-block-end: var(--visible-bottom, 0);
+		margin-block-start: auto;
 		display: flex;
 		align-items: flex-end;
 		gap: 0.5rem;
@@ -82,6 +82,7 @@ SPDX-License-Identifier: MIT
 		field-sizing: content;
 		background-color: var(--m3c-surface-container-highest);
 		color: var(--m3c-on-surface);
+		/* The theme's body type (body-large), in place of a field's own. */
 		font: inherit;
 	}
 

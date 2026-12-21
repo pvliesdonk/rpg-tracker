@@ -140,9 +140,13 @@ SPDX-License-Identifier: MIT
 		outline: none;
 	}
 
-	/* Room under the last entry for the bar: its field, its padding and the home bar. */
+	/* With the bar, the panel is a column the bar ends: at the window's foot
+	   when the journal is short, and held there when it is long. The bar keeps
+	   clear of the home bar itself. */
 	.with-bar {
-		padding-block-end: calc(3.5rem + 2rem + 1rem + env(safe-area-inset-bottom));
+		display: flex;
+		flex-direction: column;
+		padding-block-end: 0;
 	}
 
 	/* Back at the leading edge, Edit and More at the trailing edge. */

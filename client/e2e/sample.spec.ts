@@ -418,7 +418,7 @@ test(
 );
 
 test(
-	"the bar that adds to tonight's entry sits at the panel's foot, and the last entry scrolls clear of it",
+	"the bar that adds to tonight's entry sits at the panel's foot, and the last entry scrolls clear of it, however tall it grows",
 	{ tag: '@large' },
 	async ({ page }) => {
 		// A short window, so the journal is longer than the room it has.
@@ -436,12 +436,31 @@ test(
 		await panel.evaluate((element) => {
 			element.scrollTop = element.scrollHeight;
 		});
-		const last = await panel
-			.getByRole('button', { name: /^Correct/ })
-			.last()
+		const last = panel.getByRole('button', { name: /^Correct/ }).last();
+		const clear = await last.boundingBox();
+		if (!clear) throw new Error('the last entry has no Correct');
+		expect(clear.y + clear.height).toBeLessThanOrEqual(atFoot.y);
+
+		// Five lines typed: the bar grows, its foot stays, and the journal still ends above it.
+		await field.fill('One\nTwo\nThree\nFour\nFive');
+		await panel.evaluate((element) => {
+			element.scrollTop = element.scrollHeight;
+		});
+		const grown = await bar.boundingBox();
+		const stillClear = await last.boundingBox();
+		if (!grown || !stillClear) throw new Error('the bar or the last entry has no box');
+		expect(grown.height).toBeGreaterThan(atFoot.height + 50);
+		expect(grown.y + grown.height).toBeCloseTo(500, 0);
+		expect(stillClear.y + stillClear.height).toBeLessThanOrEqual(grown.y);
+
+		// A journal shorter than the window: the bar still sits at its foot.
+		await page.goto('/#/sample/ferry-landing');
+		const short = await page
+			.getByRole('textbox', { name: m.bar_label() })
+			.locator('..')
 			.boundingBox();
-		if (!last) throw new Error('the last entry has no Correct');
-		expect(last.y + last.height).toBeLessThanOrEqual(atFoot.y);
+		if (!short) throw new Error('the bar has no box');
+		expect(short.y + short.height).toBeCloseTo(500, 0);
 	}
 );
 
