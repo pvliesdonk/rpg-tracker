@@ -57,6 +57,10 @@ sources:
     title: Chromium source, webapk_icons_hasher.cc and webapk_single_icon_hasher.cc (components/webapps/browser/android/webapk/)
     resource: https://github.com/chromium/chromium/blob/9d8b0ed925ded449e32ba057b21a401e308ffd9d/components/webapps/browser/android/webapk/webapk_single_icon_hasher.cc
     accessed: 2026-12-21
+  - id: chromium-simple-url-loader
+    title: Chromium source, services/network/public/cpp/simple_url_loader.h
+    resource: https://github.com/chromium/chromium/blob/9d8b0ed925ded449e32ba057b21a401e308ffd9d/services/network/public/cpp/simple_url_loader.h
+    accessed: 2026-12-21
   - id: cdp
     title: Chrome DevTools Protocol, browser_protocol.json (Page and Emulation domains)
     resource: https://github.com/ChromeDevTools/devtools-protocol/blob/master/json/browser_protocol.json
@@ -97,7 +101,7 @@ What installing the notebook on a phone (#296) depends on: what Chrome on Androi
 ### The icons' fetch
 
 - Chromium downloads a manifest's icons with mode "no-cors" and credentials "include" [source: chromium-image-fetcher], so the icons behind the login arrive with its cookie, as the tab's icon does in Chromium ([a browser tab's icon](browser-tab-icon.md)).
-- Installing on Android mints a WebAPK, and the phone sends the icons' bytes in its request: the primary and splash icons go with `image_data` beside their address and hash. [source: chromium-webapk-proto] The phone first downloads each icon itself with credentials "omit". When the answer is not a PNG or JPEG, which a 401 is not, it fetches the icon again through the page's frame, Blink's image downloader, which sends the cookie (The icons' fetch, above). When neither gives an image, the primary icon falls back to the bitmap the phone already holds. [source: chromium-webapk-hasher] So the icons need no open path for the WebAPK. Whether Google's minting server also fetches them itself is [unverified]: its code is not public. The owner's phone installing the notebook with the hooded stranger as its icon settles it.
+- Installing on Android mints a WebAPK, and the phone's request carries each icon's address, its hash when it has one, and its bytes (`image_data`) when it has them. [source: chromium-webapk-proto] The phone downloads each icon itself with credentials "omit", so behind the login the answer is a 401. SimpleURLLoader returns no body for a non-2xx answer unless asked (`SetAllowHttpErrorResults`), and the hasher does not ask, so that icon gets neither bytes nor a hash; only a 2xx answer that is not a PNG or JPEG is fetched again, through the page's frame. The launcher icon then falls back to the bitmap the phone already holds, fetched with the cookie (The icons' fetch, above). [source: chromium-webapk-hasher] [source: chromium-simple-url-loader] So the launcher icon's bytes reach the request; a splash icon of the other size goes with its address alone. What Google's minting server does with an icon without bytes, and whether it fetches the address itself, which would get the 401, is [unverified]: its code is not public. If the owner's phone installs a shortcut instead of a WebAPK, or the app opens without its splash icon, opening `icon-192.png` and `icon-512.png` without a login, as the tab's icon is, would settle it.
 - WebKit reads `apple-touch-icon` and `apple-touch-icon-precomposed` links as icon links of their own type [source: webkit-link-rel], collected with the tab's icons, touch icons first. [source: webkit-link-icon-collector] WebKit's icon loader fetches with credentials "omit" ([a browser tab's icon](browser-tab-icon.md)). Whether Safari's Add to Home Screen loads the touch icon through that loader, and so without the login's cookie, is [unverified]: Safari's code for it is not public. An iPhone adding the page to its Home Screen, with the server's log of the icon's request, settles it.
 
 ### Checking it in a test
