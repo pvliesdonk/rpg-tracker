@@ -66,6 +66,11 @@ describe('sampleCampaign', { tags: ['small'] }, () => {
 		for (const [, entry] of allEntries) expect(numbers).toContain(entry.session);
 	});
 
+	it('asks about its latest session, weeks old, and gives no session for a new entry', () => {
+		expect(sampleCampaign.askSession).toBe(sessions.at(-1)?.number);
+		expect(sampleCampaign.entrySession).toBeUndefined();
+	});
+
 	it('numbers a session started now after the latest, as the server would', () => {
 		expect(sampleCampaign.nextSession).toBe((sessions.at(-1)?.number ?? 0) + 1);
 	});

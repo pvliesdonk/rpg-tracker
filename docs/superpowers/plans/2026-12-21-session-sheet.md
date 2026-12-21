@@ -33,12 +33,12 @@ It ships as a stack on top of #339's (`stacking-prs`), each pull request one beh
 
 ## 5. feat(client): a start from the session sheet settles where this phone adds
 
-Branch `feat/340-start-answers`, base `feat/340-ask-sheet`. Refs #340.
+#379, branch `feat/340-start-answers`, base `feat/340-ask-sheet`. Refs #340.
 
 - The session sheet's confirmed Start gives the same answer as the question's Start, so the two agree on the sample.
 
 ## 6. feat(client): ask a while later in the panel's bar
 
-Closes #340.
+Branch `feat/340-ask-bar`, base `feat/340-start-answers`. Closes #340.
 
 - The question in the panel's bar, above its field, which then waits for the answer; the sample campaign asks (its latest session is weeks old); floor states for the sheet and the bar, asked and answered; the bar's keyboard and last-entry cases with the question showing.

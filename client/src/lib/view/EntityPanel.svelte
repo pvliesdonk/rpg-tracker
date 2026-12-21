@@ -10,14 +10,15 @@ SPDX-License-Identifier: MIT
 	import { m } from '#lib/paraglide/messages.js';
 	import EntryBar from './EntryBar.svelte';
 	import { paragraphs } from './entry.ts';
-	import type { EntityPanel } from './types.ts';
+	import type { EntityPanel, SessionView } from './types.ts';
 
 	/**
 	 * One entity full screen (capture flow, section 2): a bar with Back, Edit and
 	 * More; the name of the entity's list, its title and its summary; then its
 	 * journal's entries in session order, each with its session, who wrote it,
 	 * its text and Correct. A mention in the text shows in the accent. At its
-	 * foot, a bar adds to tonight's entry, when the campaign has a session for it.
+	 * foot, a bar adds to tonight's entry, when the campaign has a session for it
+	 * or asks which session it is.
 	 *
 	 * Edit, More and Correct do nothing yet: what they open comes with Capture at
 	 * the table (#3).
@@ -26,6 +27,8 @@ SPDX-License-Identifier: MIT
 		entity,
 		listName,
 		session,
+		asks,
+		onanswer,
 		onback
 	}: {
 		/** The entity, with its journal's entries as the server gives them. */
@@ -34,6 +37,10 @@ SPDX-License-Identifier: MIT
 		listName: string;
 		/** The number of the session a new entry goes into, if the campaign has one. */
 		session: number | undefined;
+		/** The latest session and the next one's number, when a new entry asks which it goes into. */
+		asks: { latest: SessionView; next: number } | undefined;
+		/** Called with the session new entries go into once the question is answered. */
+		onanswer: (session: number) => void;
 		/** Called when Back is chosen. */
 		onback: () => void;
 	} = $props();
@@ -54,7 +61,7 @@ SPDX-License-Identifier: MIT
 <!-- The panel takes focus when it opens, so a screen reader starts at its
      title and Tab at Back; it is no control, so it takes no ring. -->
 <article
-	class={{ panel: true, 'with-bar': session !== undefined }}
+	class={{ panel: true, 'with-bar': session !== undefined || asks !== undefined }}
 	aria-labelledby={titleId}
 	tabindex="-1"
 	{@attach takeFocus}
@@ -118,8 +125,8 @@ SPDX-License-Identifier: MIT
 			<p class="empty type-body-large">{m.panel_no_entries()}</p>
 		{/each}
 	</section>
-	{#if session !== undefined}
-		<EntryBar {session} />
+	{#if session !== undefined || asks !== undefined}
+		<EntryBar {session} {asks} {onanswer} />
 	{/if}
 </article>
 
