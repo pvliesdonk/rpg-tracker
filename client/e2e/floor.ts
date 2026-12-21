@@ -175,8 +175,8 @@ export async function focusWithoutRing(page: Page): Promise<string[]> {
 /**
  * Every element that would still move under reduced motion: a CSS transition or animation that
  * takes time, on the element or the boxes CSS draws before and after it, smooth scrolling, and any
- * animation running or about to run, a Web Animation started by script included. Call it with
- * reduced motion emulated.
+ * animation running, a Web Animation started by script included (one about to play reads as
+ * running already). Call it with reduced motion emulated.
  */
 export async function movingUnderReducedMotion(page: Page): Promise<string[]> {
 	return page.evaluate(() => {
@@ -200,7 +200,7 @@ export async function movingUnderReducedMotion(page: Page): Promise<string[]> {
 		);
 		const running = document
 			.getAnimations()
-			.filter((animation) => animation.playState === 'running' || animation.pending)
+			.filter((animation) => animation.playState === 'running')
 			.map((animation) => `a running ${animation.constructor.name}`);
 		return [...styled, ...running];
 	});
