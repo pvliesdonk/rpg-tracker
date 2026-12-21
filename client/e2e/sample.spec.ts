@@ -233,8 +233,10 @@ test(
 		await sheet.getByRole('heading', { name: m.sheet_heading() }).click();
 		await expect(sheet).toBeVisible();
 
-		// The top of the window lies above the sheet, on the scrim.
-		await page.mouse.click(206, 20);
+		// Half-way between the top of the window and the sheet's top edge lies the scrim.
+		const box = await sheet.boundingBox();
+		if (!box) throw new Error('the sheet has no box');
+		await page.mouse.click(box.x + box.width / 2, box.y / 2);
 		await expect(sheet).toBeHidden();
 	}
 );

@@ -44,15 +44,22 @@ SPDX-License-Identifier: MIT
 	let dialog: HTMLDialogElement | undefined;
 
 	// Opens the dialog as modal, so the page behind it is inert and Esc closes it,
-	// and closes it on a tap on the scrim: a press and a click whose target is the
-	// dialog itself, since its content fills the rest of it. A press that starts
-	// in a field and ends on the scrim, as when text is selected, leaves it open.
+	// and closes it on a tap on the scrim: a press outside the dialog's box and a
+	// click, both with the dialog itself as their target. A press that starts in a
+	// field and ends on the scrim, as when text is selected, leaves it open, and so
+	// does a press on the dialog's own scrollbar, which is inside its box.
 	function show(element: HTMLDialogElement): () => void {
 		dialog = element;
 		element.showModal();
 		let pressedOnScrim = false;
 		const pressed = (event: PointerEvent) => {
-			pressedOnScrim = event.target === element;
+			const box = element.getBoundingClientRect();
+			const outside =
+				event.clientX < box.left ||
+				event.clientX > box.right ||
+				event.clientY < box.top ||
+				event.clientY > box.bottom;
+			pressedOnScrim = event.target === element && outside;
 		};
 		const tapped = (event: MouseEvent) => {
 			if (pressedOnScrim && event.target === element) element.close();
