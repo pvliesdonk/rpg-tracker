@@ -34,7 +34,7 @@ Skills live under `.agents/skills/`; Claude Code reads them through the `.claude
 - `refining` — when turning a milestone into features, or getting an issue ready to build.
 - `shipping-prs` — when starting work on an issue, sizing a change before coding, opening a PR, marking one ready, or answering its hosted review.
 - `self-reviewing` — before opening a PR, marking one ready, or pushing further commits to a branch with an open PR: self-review the cumulative diff.
-- `stacking-prs` — when work ships as several dependent PRs (a stack): plan it, settle each PR before starting the next, and restack after a squash merge.
+- `stacking-prs` — when work ships as several dependent PRs (a stack): plan it, settle each PR before starting the next, link the chain as a GitHub stack, and restack it.
 - `roadmapping` — when charting or revisiting the roadmap index or a milestone; before planning work that spans PRs.
 - `researching-references` — when a change depends on how something outside the repo behaves (a markdown dialect, git, a file format, a vendor API) and `docs/design/reference/` has no current page for it.
 
