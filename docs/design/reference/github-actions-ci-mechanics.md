@@ -93,7 +93,7 @@ records pipeline practice; each page stands on its own sources.
   concurrency limits; job and workflow limits; dependency caching and its
   scoping; reusable-workflow limits; artifacts between jobs.
 - Does not cover: what
-  [github-integration-branches.md](github-integration-branches.md) already
+  a separate reference on GitHub integration branches (not shipped) already
   establishes (the ruleset up-to-date parameter, the merge queue giving
   "the same benefits" as the up-to-date requirement, the need for
   `merge_group`, merge-queue availability, `pull_request` branch filters
@@ -192,7 +192,7 @@ records pipeline practice; each page stands on its own sources.
   to the latest version of the target branch and any pull requests already
   in the queue." (About merge queues) [source: gh-mq]
 - Re-read on 2026-12-09, the availability banner is unchanged from the
-  integration-branches page's reading: "available in any public repository
+  earlier reading: "available in any public repository
   owned by an organization, or in private repositories owned by
   organizations using GitHub Enterprise Cloud". [source: gh-mq]
 - The banner names only repositories owned by an organization, so a
@@ -318,7 +318,7 @@ records pipeline practice; each page stands on its own sources.
   "the default behavior for required status checks" on classic branch
   protection [source: gh-protected], while the ruleset form is an opt-in
   parameter, as recorded in
-  [github-integration-branches.md](github-integration-branches.md).
+  a separate reference on GitHub integration branches (not shipped).
 
 ## Where this project departs from the subject
 

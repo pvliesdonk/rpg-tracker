@@ -125,7 +125,7 @@ commits, which are snapshots, not guidance.
   [github-actions-ci-mechanics.md](github-actions-ci-mechanics.md));
   branch up-to-date requirements, merge-queue availability and workflow
   branch filters (see
-  [github-integration-branches.md](github-integration-branches.md)); test
+  a separate reference on GitHub integration branches (not shipped)); test
   design and kinds of test.
 - Depended on by: No module depends on it; it records established practice
   as the basis for the `writing-tests` skill that #407 builds, and for
