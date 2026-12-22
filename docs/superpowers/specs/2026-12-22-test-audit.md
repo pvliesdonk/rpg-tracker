@@ -14,7 +14,7 @@ The yardstick is this repository's [`writing-tests` skill](../../../.agents/skil
 ## What the audit did not cover
 
 - The assertions inside browser tests that also check something only a browser shows were not compared one by one with the Vitest tests (section 6 lists only whole tests).
-- No mutation run: where a test may not fail when its behaviour breaks (section 12), that is read from the code, not shown.
+- No mutation testing beyond one hand-made mutation: section 12's binding, removed in a scratch copy.
 - CI's own timings, and the browser tests' durations per test outside `quality-floor.spec.ts`.
 - Whether Authlib lets a test give it the time it checks an ID token against [unverified].
 - The stand-ins in `client/tests/support/` (`dialog.ts`, `viewport.ts`) have no contract suite; their real counterparts exist only in a browser, so the rule has nothing to run them against here.
@@ -195,7 +195,7 @@ Not filed: one test.
 
 **Rule.** Skill, section 8: meet the floors "with tests that would fail if the behaviour broke, never with tests that only execute lines".
 
-**Where.** `client/src/lib/view/NewEntitySheet.svelte.test.ts:59-66` ("takes another list when one is chosen") sets the select's `value` with `fireEvent.change(list, { target: { value: 'quests' } })` and asserts that `value` is `'quests'`. The component binds it (`bind:value={chosen}`), but nothing else it shows or calls reads `chosen` yet, so the assertion reads back what the event wrote; whether it would fail with the binding removed was not run.
+**Where.** `client/src/lib/view/NewEntitySheet.svelte.test.ts:59-66` ("takes another list when one is chosen") sets the select's `value` with `fireEvent.change(list, { target: { value: 'quests' } })` and asserts that `value` is `'quests'`. The component binds it (`bind:value={chosen}`), but nothing else it shows or calls reads `chosen` yet, so the assertion reads back what the event wrote. In a scratch copy of the client with `bind:value={chosen}` changed to `value={chosen}` at `client/src/lib/view/NewEntitySheet.svelte:63`, the test still passed, with the file's other nine tests [observed: `npx vitest run src/lib/view/NewEntitySheet.svelte.test.ts --reporter=verbose`, 22 December 2026; the copy deleted afterwards].
 
 ## Observed, but no rule covers it
 
