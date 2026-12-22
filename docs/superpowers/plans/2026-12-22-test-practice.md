@@ -19,9 +19,19 @@ It ships as one stack (`stacking-prs`), one layer at a time, each built by its o
 
 ## 3. docs(reference): what testing practice says about this repository's client and server tests
 
-Base `docs/407-port-test-references`. Closes #165 (may become two pull requests).
+Base `docs/407-port-test-references`. Ships as two pull requests, the second stacked on the first.
 
-- New pages beside the ported ones, written with `researching-references`: Vitest and Svelte component tests, Playwright browser tests and how many combinations are worth running, SvelteKit with the static adapter; then testing sections for FastAPI and Authlib and the API contract where the existing pages have none.
+### 3a. docs(reference): what testing practice says about the client's tests
+
+Branch `docs/165-client-test-references`, base `docs/407-port-test-references`. Refs #165.
+
+- New pages beside the ported ones, written with `researching-references`: Vitest and Svelte component tests, Playwright browser tests and how many combinations are worth running, SvelteKit with the static adapter.
+
+### 3b. docs(reference): what testing practice says about the server's tests and the API contract
+
+Base: 3a. Closes #165.
+
+- Testing sections for FastAPI and Authlib and the API contract where the existing pages have none.
 
 ## 4. feat: a writing-tests skill of our own
 
