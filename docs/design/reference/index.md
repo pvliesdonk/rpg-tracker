@@ -278,3 +278,8 @@ frontmatter of every page and of this bundle.
   reciprocal rank fusion; and which models, with or without a query
   instruction, find a bugbear for "the session with the goblin". Read it
   before adding semantic search or choosing an embedding model.
+- [How GitHub stacks pull requests](github-stacks.md): what makes a chain a
+  stack and what happens to one that was never linked, the REST calls that
+  list, create and extend stacks, what the `gh-stack` commands do, and how a
+  stack merges and is rebased. Read it before opening, rebasing or merging
+  a stack.
