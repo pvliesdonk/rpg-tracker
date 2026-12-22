@@ -1,8 +1,8 @@
 # The lifecycle of work, one skill per moment
 
-Status: agent-authored, 22 December 2026, from a design discussion with the owner. Awaiting the owner's approval. Issues: [#344](https://github.com/pvliesdonk/whatshisname/issues/344), [#349](https://github.com/pvliesdonk/whatshisname/issues/349), [#256](https://github.com/pvliesdonk/whatshisname/issues/256).
+Status: agent-authored, 22 December 2026, from a design discussion with the owner. Approved by the owner on 22 December 2026. Issues: [#344](https://github.com/pvliesdonk/whatshisname/issues/344), [#349](https://github.com/pvliesdonk/whatshisname/issues/349), [#256](https://github.com/pvliesdonk/whatshisname/issues/256).
 
-**[owner]** marks what the owner decided. Everything else is the agent's proposal; section 9 lists the calls most worth checking.
+**[owner]** marks what the owner decided. Everything else is the agent's proposal; section 9 lists the calls the owner was asked to check.
 
 ## 1. Intent
 
@@ -69,7 +69,7 @@ Refining again opens a new refinement issue, which puts the milestone back in Ch
 - **Blocked is not a state.** GitHub's dependencies hold it. A `ready` issue can start when every blocker is closed, or is settled lower in the same stack.
 - **A major question that surfaces later** takes `ready` off. The agent writes the question on the issue and brings it to the owner.
 - **An issue only the owner can do**, such as a check on their own phone, says so in its body and gets no `ready`.
-- **Bugs and decay need no milestone.** They get one only when a milestone's acceptance depends on them. The same definition of ready applies.
+- **Bugs and decay need no milestone.** They get one only when a milestone's acceptance depends on them. The same definition of ready applies, and the agent labels them too **[owner]**.
 
 ### Research and refinement issues
 
@@ -145,7 +145,7 @@ Two entry points, one method.
 
 **Recording answers.** The issue's body is the current truth, in three sections: *Decisions*, *Left to the implementer* and *Open questions*. An answer that changed the agent's proposal is quoted in the owner's words. Text the answers contradict is corrected. Only what the owner answered or confirmed goes under *Decisions*, with the date; anything else goes under *Left to the implementer*. Answers too long for an issue go on a page in `docs/superpowers/specs/`, linked from it. A term goes to the ontology, and a decision that is costly to reverse to `docs/decisions/`, each under its own rules.
 
-**Recorded answers count as the owner's.** `CONTRIBUTING.md`, `GOVERNANCE.md` and `AGENTS.md` treat an agent-authored post as a proposal until the owner replies. Taken literally, the next session would have to ask everything again. All three gain one exception: what stands under *Decisions* on a `ready` issue is the owner's decision.
+**Recorded answers count as the owner's.** `CONTRIBUTING.md`, `GOVERNANCE.md` and `AGENTS.md` treat an agent-authored post as a proposal until the owner replies. Taken literally, the next session would have to ask everything again. All three gain one exception: what stands under *Decisions* on a `ready` issue is the owner's decision **[owner]**.
 
 `CONTRIBUTING.md`'s "Observation, not work order" governs filing. It gains one sentence saying that refinement adds decisions to an issue.
 
@@ -184,7 +184,7 @@ An agent never merges **[owner]**, and so never enables auto-merge either. Renov
 
 **The gate [owner].** Do not start the next layer until this one is settled. Wait for the automatic review, not for a human. Otherwise a finding is answered after the attention for that layer is gone, and each fix rebases every layer above and runs its CI again. #371 to #374 followed this and were never force-pushed. #383 to #389 were mostly built ahead of their reviews and were force-pushed ten times.
 
-**Subagents.** One subagent per layer keeps context fresh in a long stack, and can answer the review of its own layer. It does not remove the restack and the CI runs, so the gate holds in both modes. Whether to use subagents is the session's choice. The session that started them holds the plan, waits for CI and the review, and sends findings back to the layer's own subagent.
+**Subagents.** One subagent per layer keeps context fresh in a long stack, and can answer the review of its own layer. It does not remove the restack and the CI runs, so the gate holds in both modes **[owner]**. Whether to use subagents is the session's choice. The session that started them holds the plan, waits for CI and the review, and sends findings back to the layer's own subagent.
 
 **Tooling, in this order.** The first and the last are the owner's **[owner]**; the second is the agent's addition, so that a session without the extension need not ask the owner.
 
@@ -216,7 +216,7 @@ Records of history (`docs/decisions/`, older specs and plans) keep the old names
 
 ## 7. Delivery
 
-This design merges first, on its own. Nothing is built before the owner approves it. The rest is one stack, bottom first, following the new gate from the start:
+This design merges first, on its own. The rest is one stack, bottom first, following the new gate from the start:
 
 1. **The split, text moved verbatim.** Only names, frontmatter and cross-references change, so the owner can review it as a move.
 2. **`grilling`**, with its licence entry.
@@ -240,15 +240,21 @@ Before each rule change ships, a fresh agent with only the repository gets one s
 
 Run each against the old text first, to see that the scenario can fail.
 
-## 9. Calls to check
+## 9. Calls the owner checked
 
-- The gate also holds with a subagent per layer. The agent argued this and the owner has not answered it.
-- Bugs and decay follow the same definition of ready, so an agent may label them. The agent first proposed that the owner decides these.
+The owner agreed to these three when asked, on 22 December 2026:
+
+- The gate also holds with a subagent per layer.
+- Bugs and decay follow the same definition of ready as features, so an agent may label them.
+- Answers recorded under *Decisions* on a `ready` issue count as the owner's own, without a reply on GitHub.
+
+These were put to the owner as standing unless they objected, and the design was approved with them:
+
 - Nits need a fix or a reply, like any finding.
 - There is one hosted review per pull request, with a second only when fixes change behaviour.
-- The owner closes milestones.
-- Answers recorded under *Decisions* on a `ready` issue count as the owner's own, without a reply on GitHub.
+- A settled stack is brought up to date once, just before the owner merges.
 - #256 closes without its two other suggestions.
+- The owner closes milestones.
 
 ## 10. Left to the builder
 
