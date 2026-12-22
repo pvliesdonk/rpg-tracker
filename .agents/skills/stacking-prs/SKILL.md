@@ -12,7 +12,7 @@ A stack is a chain of dependent pull requests, each based on the branch of the o
 
 - Write the implementation plan with one section per PR, bottom first. Head each section with the PR's title, its branch, and its base: `main` for the bottom PR, the branch below for every other.
 - Size each PR by the `shipping-prs` skill's "Size the change before coding" step.
-- End every PR's section with this task: pass the gates in `AGENTS.md`, run the `self-reviewing` skill against the PR's base, fix or justify every finding, push, open the PR as a draft with the section's base, add it to the stack (step 3), and take it through the `shipping-prs` skill, steps 5 and 6, until it is settled.
+- End every PR's section with this task: pass the gates in `AGENTS.md`, run the `self-reviewing` skill against the PR's base, fix or justify every finding, push, open the PR as a draft with the section's base, add it to the stack from the second PR on (step 3), and take it through the `shipping-prs` skill, steps 5 and 6, until it is settled.
 - Mark a section done in the plan once its PR is settled. After a compaction, re-read the plan and resume at the first section not done.
 
 ## 2. Build one PR at a time
@@ -40,7 +40,7 @@ Link the second PR to the first as soon as it is open, and add each later one wh
    The first call creates the stack and answers with its `number`; the second adds a PR on top.
 3. **The owner, on the website.** Ask them to link the PRs, and name them from bottom to top.
 
-Then check that `gh api repos/OWNER/REPO/pulls/<PR> --jq .stack` names the stack. A PR of the chain that is in no stack is not settled.
+Then check that `gh api repos/OWNER/REPO/pulls/<PR> --jq .stack` names the stack. From the second PR on, a PR that is not in the stack is not settled.
 
 ## 4. Restack
 
