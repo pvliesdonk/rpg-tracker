@@ -160,9 +160,11 @@ the missing seam in the PR body.
 
 ## 8. Coverage
 
-The 80% patch-coverage gate is a floor. Meet it with tests that would fail if
-the behaviour broke, never with tests that only execute lines. When changed
-lines stay uncovered, say why in the PR body.
+The 90% changed-line gate and the total floors, 90% of statements and 80% of
+branches on each side (`make coverage`), are a floor. Meet them with tests
+that would fail if the behaviour broke, never with tests that only execute
+lines. Browser tests do not count towards them (foundation design,
+section 7). When changed lines stay uncovered, say why in the PR body.
 
 ## 9. Existing tests
 
