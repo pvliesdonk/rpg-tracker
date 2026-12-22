@@ -71,21 +71,30 @@ carries `{ tag: '@large' }`; nothing checks that it does ([#108](https://github.
 
 - Each condition of a behaviour is tested once, at the lowest level that can
   observe it, normally a small test of the unit that owns it.
-- A test through the `Vault` facade checks that the units are wired together,
-  not the conditions they already check.
-- MCP-level and CLI-level tests check only what exists at that layer: that
-  the tool or command is registered and reachable, its argument validation,
-  the shape of its payload or output, and how outcomes map to results and
-  errors.
+- A test through a facade or composition root checks that the units are
+  wired together, not the conditions they already check.
+- API-level and CLI-level tests check only what exists at that layer: that
+  the route or command is registered and reachable, its argument validation,
+  the shape of its response or output, and how outcomes map to statuses and
+  errors. A rule is tested in its own layer, and the route through the
+  application `create_app` builds
+  ([testing a FastAPI application in-process](reference/fastapi-in-process-tests.md#at-which-level-a-rule-is-tested)).
+- In the client, logic in `.ts` and `.svelte.ts` modules is tested by calling
+  it, without a component; a component test checks a component's contract in
+  jsdom; a browser test checks only what jsdom cannot show, such as layout,
+  focus rings, motion, moving between routes and the built page
+  ([component tests](reference/client-component-tests.md#where-svelte-puts-a-behaviour);
+  [testing a SvelteKit single-page app](reference/sveltekit-static-testing.md#which-kind-of-test-shows-what)).
+- A browser check runs again in another state, colour scheme, motion setting
+  or engine only where its result can change with that factor
+  ([Playwright browser tests](reference/playwright-browser-tests.md#combinations-published-practice),
+  and its table of which check depends on which factor). Which combinations
+  the quality floor's tests keep is not yet decided ([#407](https://github.com/pvliesdonk/whatshisname/issues/407)).
 - When a higher-level test finds a fault that no lower-level test caught, a
   lower-level test is added for it.
 
 ## Interfaces
 
-- The package's export surface is strict: it is guarded by
-  `tests/public_import_surface.txt`, and the library north star called for in
-  [#2464](https://github.com/pvliesdonk/markdown-vault-mcp/issues/2464)
-  defines it.
 - Internal units are tested too, including modules with a leading
   underscore. Each unit is tested through the interface it offers its
   callers, never through another unit's internals, and never by patching
