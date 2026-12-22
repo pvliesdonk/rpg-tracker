@@ -128,7 +128,7 @@ commits, which are snapshots, not guidance.
   a separate reference on GitHub integration branches (not shipped)); test
   design and kinds of test.
 - Depended on by: No module depends on it; it records established practice
-  as the basis for the `writing-tests` skill that #407 builds, and for
+  as the basis for the `writing-tests` skill, and for
   #406's decision to run the browser tests after merge, whose note in the
   foundation design, section 7, cites the `test-practice` plugin's copy of
   this page.

@@ -55,6 +55,7 @@ SKILLS: tuple[str, ...] = (
     "self-reviewing",
     "shipping-prs",
     "stacking-prs",
+    "writing-tests",
 )
 LIVE_DOCS = ("AGENTS.md", "CONTRIBUTING.md", "GOVERNANCE.md", "README.md", "REVIEW.md")
 

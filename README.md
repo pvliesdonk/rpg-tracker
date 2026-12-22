@@ -21,7 +21,6 @@ You need [uv](https://docs.astral.sh/uv/), `make`, and [Node.js](https://nodejs.
 Working with Claude Code, `.claude/settings.json` enables the plugins the repository expects. Claude Code registers their marketplaces once you trust the folder; then install each plugin it enables once per clone, one command per plugin:
 
 ```sh
-claude plugin install test-practice@pvliesdonk --scope project
 claude plugin install svelte@svelte --scope project
 claude plugin install pyright-lsp@claude-plugins-official --scope project
 ```

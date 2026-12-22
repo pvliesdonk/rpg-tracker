@@ -97,7 +97,7 @@ What the client's Playwright tests (`client/e2e/`) rest on: what a browser test 
 
 - Covers: the purpose of a browser test beside lower levels, locators, web-first assertions and auto-waiting, fixed waits and the clock, isolation and parallelism, retries, projects per engine, axe's coverage, combinatorial and pairwise selection, and the time this repository's browser tests take, per file, project and check.
 - Does not cover: how the quality floor's checks decide (the quality-floor page), Firefox, visual comparison of screenshots, sharding, CI's runner and the time CI takes.
-- Depended on by: `client/playwright.config.ts`, `client/e2e/` (`quality-floor.spec.ts` above all), #406 and the `writing-tests` skill and test audit that #407 builds.
+- Depended on by: `client/playwright.config.ts`, `client/e2e/` (`quality-floor.spec.ts` above all), #406, the `writing-tests` skill, and the test audit that #407 builds.
 
 ## Claims
 

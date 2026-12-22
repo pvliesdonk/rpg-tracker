@@ -105,7 +105,7 @@ Both sides are built and checked from the repository root with `make` (`make hel
 | Lint and format | Ruff, every rule set, complexity limits from the first line | ESLint, Prettier, and stylelint on the components' styles: no colour or typeface but the theme's ([The look](look.md), The quality floor) |
 | Types | mypy, strict | `svelte-check`, TypeScript strict |
 | Boundary | `make boundary-server` (`scripts/check_boundary.py`) | `make boundary-client` (`tsconfig.domain.json`); its import rules run in `make lint-client`, and `client/tests/boundary/` tests both halves |
-| Tests | pytest with size marks and the size guard | Vitest with size tags, the small-test guard and the warnings check; component tests in jsdom |
+| Tests | pytest with size marks and the size guard; the sizes, levels, doubles, what runs where and the floors are on [Testing](testing.md) | Vitest with size tags, the small-test guard and the warnings check; component tests in jsdom |
 | Coverage floors | 90 % statements, 80 % branches, 90 % of changed lines | the same |
 | References | `make references` checks the reference pages in `docs/design/reference/` | |
 | Licences | `make licences` (`reuse lint`, REUSE Specification 3.3) checks that every tracked file states its copyright and licence, in a header or through `REUSE.toml` | the same job |

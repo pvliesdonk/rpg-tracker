@@ -101,7 +101,7 @@ What the client's Vitest tests rest on: where Svelte's own documentation puts a 
 
 - Covers: unit tests of `.ts` and `.svelte.ts` modules, runes in tests, component tests with `@testing-library/svelte` in jsdom, what jsdom 31 implements and leaves out, Vitest's browser mode as the alternative its documentation recommends, Testing Library's queries and `fireEvent` against `user-event`, doubles for `fetch`, the generated client, globals, modules, timers and the date, Vitest's tags, and the size of a jsdom test.
 - Does not cover: Playwright (its own page), SvelteKit's routes and load functions beyond rendering a route's component (its own page), the API contract between the generated client and the server (the FastAPI, Authlib and contract half of #165), Storybook.
-- Depended on by: `client/vite.config.ts` (the `test` block), `client/tests/support/small-guard.ts`, `client/tests/support/size-runner.ts`, and the client's `*.test.ts` and `*.svelte.test.ts` files; the `writing-tests` skill that #407 builds.
+- Depended on by: `client/vite.config.ts` (the `test` block), `client/tests/support/small-guard.ts`, `client/tests/support/size-runner.ts`, and the client's `*.test.ts` and `*.svelte.test.ts` files; the `writing-tests` skill.
 
 ## Claims
 

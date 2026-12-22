@@ -45,7 +45,7 @@ the same text.
   `coding_standards*`.
 - Does not cover: the badge's licence, documentation, security, governance,
   release and review criteria, or how the self-assessment form is filled in.
-- Depended on by: the test decisions that #407 will record in
+- Depended on by: the test decisions recorded in
   `docs/design/testing.md`, and the contribution instructions in
   `CONTRIBUTING.md`, which state the test policy.
 

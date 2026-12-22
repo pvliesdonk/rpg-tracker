@@ -35,7 +35,7 @@ Base `docs/407-port-test-references`. Ships as two pull requests, the second sta
 
 ## 4. feat: a writing-tests skill of our own
 
-Base: the top of layer 3. Refs #407.
+#421, branch `feat/407-writing-tests-skill`, base `docs/165-server-test-references`. Refs #407.
 
 - `.agents/skills/writing-tests/` from markdown-vault-mcp's skill, its client rules from layer 3; `docs/design/testing.md` from its "Testing Strategy" section; pointers in `AGENTS.md`, `REVIEW.md`, `CONTRIBUTING.md`; the plugin leaves `.claude/settings.json` and `README.md`.
 

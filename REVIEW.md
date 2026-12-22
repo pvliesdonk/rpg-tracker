@@ -32,7 +32,8 @@ Suggested direction, for the account holder to file.
 ## Tests
 
 For a diff that adds or changes a test, fixture or conftest under `tests/`
-or `client/`, report each departure from the `writing-tests` skill as a
+or `client/`, report each departure from the `writing-tests` skill
+(`.agents/skills/writing-tests/SKILL.md`) as a
 written-rule violation, citing the rule's section: a condition tested above the lowest
 level that observes it or repeated at a higher level, a test larger than its
 behaviour needs, another unit's private attributes asserted on or a unit's
