@@ -41,6 +41,6 @@ Base `docs/407-port-test-references`. Ships as two pull requests, the second sta
 
 ## 5. docs: audit the tests against the writing-tests skill
 
-Base: layer 4. Closes #407.
+#422, branch `docs/407-test-audit`, base `feat/407-writing-tests-skill`. Closes #407.
 
 - A page listing each violation (the rule and its source, where, what it costs); a `decay` issue per group worth fixing, `quality-floor.spec.ts`'s combinations first.
