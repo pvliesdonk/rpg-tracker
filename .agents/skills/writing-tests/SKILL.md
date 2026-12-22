@@ -127,8 +127,9 @@ I/O.
   or parameter for the collaborator) and pass the double through it. When the
   seam is more than a local change, write the test at medium size and name
   the missing seam in the PR body.
-- A small test finishes in under 100 ms. A slower one is doing hidden I/O or
-  work that belongs in a different test; when the work is the point, as in an
+- A small test finishes in under 100 ms; nothing measures it, since the guards
+  check resources and the 300-second timeouts bound hangs, not speed. A
+  slower one is doing hidden I/O or work that belongs in a different test; when the work is the point, as in an
   exhaustive sweep, mark the slow cases `medium` and keep the fast ones small.
 
 Write a medium test only when the behaviour is the I/O itself: the
