@@ -58,7 +58,6 @@ Forms live in `.github/ISSUE_TEMPLATE/` of the target repo:
 |----------|------|
 | Something not working as expected | `bug-report.yml` |
 | A capability that's missing | `feature-request.yml` |
-
 | A consequential unknown to answer within an agreed appetite | `research.yml` |
 | Structural decay worth refactoring later | `decay.yml` |
 | A question or support request | `question.yml` |
@@ -72,13 +71,24 @@ section headings and apply its labels (`bug`, `feature`, `decay`,
 
 Issue forms cannot assign milestones or dependencies. A milestone is an
 epic; the `roadmapping` skill charts it with its refinement issue. After
-the issue is filed, assign the milestone it serves and record each issue
-it waits on as a dependency:
+the issue is filed, assign the milestone whose acceptance it serves, if there
+is one, and record each issue it waits on as a dependency:
 
 ```bash
 repo=OWNER/REPO        # the repo decided in step 2
 gh issue edit N --repo "$repo" --milestone "<milestone title>"
 gh issue edit N --repo "$repo" --add-blocked-by M
+```
+
+Where `gh issue` is refused, as in a cloud agent session, use the REST API.
+It takes the milestone's number, and the blocking issue's `id`, which is not
+its number:
+
+```bash
+gh api "repos/$repo/milestones" --jq '.[] | "\(.number) \(.title)"'
+gh api -X PATCH "repos/$repo/issues/N" -F milestone=<milestone number>
+gh api "repos/$repo/issues/N/dependencies/blocked_by" \
+  -F issue_id="$(gh api "repos/$repo/issues/M" --jq .id)"
 ```
 
 Never track an issue's order or its parts as a markdown task list in an
