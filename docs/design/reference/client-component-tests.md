@@ -11,6 +11,8 @@ stale_after: 2027-06-22T00:00:00+00:00
 verified:
   - by: process:researching-references
     at: 2026-12-22T17:25:16+01:00
+  - by: process:researching-references
+    at: 2026-12-22T17:50:55+01:00
 status: stable
 sources:
   - id: svelte-testing
@@ -98,7 +100,7 @@ What the client's Vitest tests rest on: where Svelte's own documentation puts a 
 ## Scope
 
 - Covers: unit tests of `.ts` and `.svelte.ts` modules, runes in tests, component tests with `@testing-library/svelte` in jsdom, what jsdom 31 implements and leaves out, Vitest's browser mode as the alternative its documentation recommends, Testing Library's queries and `fireEvent` against `user-event`, doubles for `fetch`, the generated client, globals, modules, timers and the date, Vitest's tags, and the size of a jsdom test.
-- Does not cover: Playwright (its own page), SvelteKit's routes and load functions beyond rendering a route's component (its own page), the API contract between the generated client and the server (#165, the next pull request), Storybook.
+- Does not cover: Playwright (its own page), SvelteKit's routes and load functions beyond rendering a route's component (its own page), the API contract between the generated client and the server (the FastAPI, Authlib and contract half of #165), Storybook.
 - Depended on by: `client/vite.config.ts` (the `test` block), `client/tests/support/small-guard.ts`, `client/tests/support/size-runner.ts`, and the client's `*.test.ts` and `*.svelte.test.ts` files; the `writing-tests` skill that #407 builds.
 
 ## Claims
@@ -123,8 +125,8 @@ Three readings, kept apart; none is reconciled with another here.
 - The book's one example of a narrow test that is medium is a UI component that needs a real browser: "testing a UI component like a date picker often requires running an entire browser, even to validate a single code path". [source: swe-ch11] § Test Scope A component test in Vitest's browser mode starts a browser through a provider [source: vitest-browser-why] § Longer Initialization, so it is at least medium by the same definition.
 - **The guard.** This repository's small-test guard refused a jsdom component test tagged `small` that rendered `TopBar` and then clicked its button, and one that focused it; one that only rendered it passed. The guard refused each as "waited on a real timer", though the test itself waits on none. [observed: throwaway tests tagged `small`, one per action, run with the project's Vitest configuration from the scratchpad, Vitest 5.1.2, 22 December 2026] Two libraries set that timer:
   - Svelte 5.63.0's handler for delegated events (`handle_event_propagation` in `svelte/src/internal/client/dom/elements/events.js`) schedules a `setTimeout` on an event such as `click`, to drop its reference to the last event. [observed: that file, and the click test's stack trace, 22 December 2026]
-  - jsdom 31.3.0's `RenderingScheduler.requestFrame` sets one. A DOM or style change reaches it through `_requestFocusFixup` only while an element of the document has focus, and through `requestStyleUpdate` when media queries observe the style cache; `requestAnimationFrame` reaches it too. [observed: `client/node_modules/jsdom/lib/jsdom/living/nodes/Document-impl.js`, `_clearStyleCache`, and `browser/Window.js`; the focus test's stack trace, 22 December 2026]
-- The click test passed tagged `small` with `vi.useFakeTimers()` called in `beforeEach`, before `render`: the guard leaves a double that is in place when the call is made, and both calls reached the fake. [observed: the same throwaway test with fake timers, 22 December 2026] So the guard refuses as small a jsdom test that fires an event or moves focus, unless the test fakes timers first; one that only renders can pass.
+  - jsdom 31.3.0's `RenderingScheduler` sets one in its private `#schedule`. Its `requestFrame` reaches that, from `_requestFocusFixup` when the DOM or styles change while an element of the document has focus, and from `requestAnimationFrame`; its `requestStyleUpdate` reaches it when media queries observe the style cache or the document has child frames. [observed: `client/node_modules/jsdom/lib/jsdom/living/nodes/Document-impl.js`, `_clearStyleCache`, `browser/Window.js` and `browser/RenderingScheduler.js`; the focus test's stack trace, 22 December 2026]
+- The click test passed tagged `small` with `vi.useFakeTimers()` called in `beforeEach`, before `render`: the guard leaves a double that is in place when the call is made, and Svelte's call reached the fake. The focus test passed tagged `small` with fake timers too. [observed: the same throwaway tests with fake timers, 22 December 2026] So the guard refuses as small a jsdom test that fires a delegated event such as `click` or moves focus, unless the test fakes timers first; one that only renders can pass.
 - **The foundation design.** Section 7 says: "Components are covered by component tests, which are medium-sized and run in the pull-request selection". [observed: `docs/superpowers/specs/2026-12-13-repo-foundation-design.md`, section 7, Tests] All 13 test files that use jsdom here (`// @vitest-environment jsdom`) tag their tests `medium`. [observed: `grep` over `client/src` and `client/tests`, 22 December 2026]
 
 ### What jsdom shows and what only a browser shows
