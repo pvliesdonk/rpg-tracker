@@ -28,8 +28,9 @@ model and the stop rules are in the `roadmapping` skill. Read both first.
 The body of the issue is the current truth. Correct whatever the answers
 contradict, and keep three sections:
 
-- **Decisions:** only what the owner answered or confirmed, with the date.
-  Quote the owner where an answer changed your proposal.
+- **Decisions:** only what the owner answered or confirmed. Open each entry
+  with the date and "the owner", and quote the owner where an answer changed
+  your proposal. An entry without that opening is a proposal, not a decision.
 - **Left to the implementer:** the smaller choices, with your proposal if you
   have one.
 - **Open questions:** what still keeps the issue from `ready`.
@@ -38,10 +39,11 @@ Answers too long for an issue go on a page in `docs/superpowers/specs/`,
 linked under Decisions. A term goes to the ontology and a decision that is
 costly to reverse to `docs/decisions/`, each under its own rules.
 
-What stands under Decisions on a `ready` issue is the owner's decision, so do
-not ask it again. When a major question surfaces after the label, also halfway
-through the work, take `ready` off, write the question under Open questions,
-and ask the owner before you build on an answer.
+What stands under Decisions as the owner's dated answer, on a `ready` issue,
+is the owner's decision, so do not ask it again. When a major question
+surfaces after the label, also halfway through the work, take `ready` off,
+write the question under Open questions, and ask the owner before you build
+on an answer.
 
 ## Refining a milestone
 

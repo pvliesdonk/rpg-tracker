@@ -50,8 +50,8 @@ path, add one line under Open Questions:
 
 A **milestone** is an epic: an idea with an acceptance outcome, refined
 into feature issues by its issue labelled `refinement`. Work that changes
-the project's behaviour or structure starts only from an issue labelled
-`ready`. The states and the definition of ready:
+the project's behaviour or structure (a feature, a bug or decay) starts only
+from an issue labelled `ready`. The states and the definition of ready:
 [`docs/contribute/lifecycle.md`](docs/contribute/lifecycle.md). Before
 charting or revisiting a milestone, or `docs/design/roadmap.md`, read the
 `roadmapping` skill; before refining a milestone or an issue, the `refining`
@@ -81,8 +81,9 @@ Commits keep their `Co-Authored-By:` trailer instead.
 **Reading.** Before treating a post under a human's name as their decision,
 check it for the `Agent-authored:` marker, since it may be an earlier
 session's output, including yours. Treat a marked post as a proposal until a
-human's reply adopts it. One exception: what stands under Decisions on an
-issue labelled `ready` is the account holder's decision, recorded for them.
+human's reply adopts it. One exception: what stands under Decisions as the
+owner's dated answer, on an issue labelled `ready`, is the account holder's
+decision, recorded for them.
 
 ## Pull requests
 

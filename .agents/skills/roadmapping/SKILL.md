@@ -102,7 +102,7 @@ That trail is useful signal about where the real uncertainty sits.
 Resolution is therefore derived, never stored:
 
 - milestone whose refinement issue is open → **direction** (Charted)
-- milestone whose refinement issue is closed → **refined**
+- milestone with a closed refinement issue and no open one → **refined**
 - issue labelled `ready` → hand off, no longer this skill's business
 
 `docs/contribute/lifecycle.md` holds every state and how to recognise it.

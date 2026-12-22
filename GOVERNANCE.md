@@ -23,8 +23,8 @@ decides, how, and what changes when a second maintainer joins.
   post is a proposal, marked with the `Agent-authored:` footer
   (`CONTRIBUTING.md`, "Agent-authored posts"); it becomes a decision only
   when the maintainer adopts it in a reply. What an agent records under
-  Decisions on an issue labelled `ready` is the maintainer's answer, given
-  to the agent directly.
+  Decisions as the owner's dated answer, on an issue labelled `ready`, is the
+  maintainer's answer, given to the agent directly.
 
 ## Decisions
 
