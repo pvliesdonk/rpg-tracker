@@ -1,8 +1,6 @@
 # Testing
 
-## Testing Strategy
-
-This section records the project's decisions about the shape of its tests. The
+This page records the project's decisions about the shape of its tests. The
 practice they rest on, read from primary sources, is in
 [test sizes and levels](reference/test-sizes-and-levels.md),
 [unit test design and test doubles](reference/unit-test-design-and-doubles.md),
@@ -20,7 +18,7 @@ MCP-client and CLI tests took half the run time while repeating conditions
 already checked lower down. It is migrated subsystem by subsystem under
 [#2797](https://github.com/pvliesdonk/markdown-vault-mcp/issues/2797).
 
-### Test sizes
+## Test sizes
 
 A test's size is defined by the resources it uses, as Google defines it, not
 by how much code it covers.
@@ -70,7 +68,7 @@ PostgreSQL or Docker any other way (`getfixturevalue`, a direct `docker`
 call) marks itself `large`. A test that is large by that rule and also
 marked `small` or `medium` fails collection (#2796).
 
-### The level a behaviour is tested at
+## The level a behaviour is tested at
 
 - Each condition of a behaviour is tested once, at the lowest level that can
   observe it, normally a small test of the unit that owns it.
@@ -83,7 +81,7 @@ marked `small` or `medium` fails collection (#2796).
 - When a higher-level test finds a fault that no lower-level test caught, a
   lower-level test is added for it.
 
-### Interfaces
+## Interfaces
 
 - The package's export surface is strict: it is guarded by
   `tests/public_import_surface.txt`, and the library north star called for in
@@ -94,7 +92,7 @@ marked `small` or `medium` fails collection (#2796).
   callers, never through another unit's internals, and never by patching
   the unit's own private helpers.
 
-### Test doubles
+## Test doubles
 
 - A collaborator that runs in-process without I/O is used as it is. A real
   store opened in memory, such as the SQLite keyword index on `:memory:` or
@@ -122,7 +120,7 @@ marked `small` or `medium` fails collection (#2796).
   #2889). Keep such waits short and end them on an `Event` or a future where
   the test can.
 
-### Test policy
+## Test policy
 
 - Each new or changed behaviour gets a small test that would fail if the
   behaviour broke.
@@ -169,7 +167,7 @@ marked `small` or `medium` fails collection (#2796).
   `tests/fixtures/hypothesis_budget.py`, which scales it by the loaded
   profile, because a test's own settings take precedence over a profile.
 
-### Coverage
+## Coverage
 
 - Coverage is a floor, not a target. The total gate (`fail_under = 80`) and
   the 80% patch gate in CI stop coverage from decreasing. The quality aim is
@@ -189,7 +187,7 @@ marked `small` or `medium` fails collection (#2796).
   ([#2784](https://github.com/pvliesdonk/markdown-vault-mcp/issues/2784)).
   Whether to extend it is recorded there.
 
-### PostgreSQL test containers
+## PostgreSQL test containers
 
 The PostgreSQL fixture normally removes its own disposable container at teardown.
 After a killed pytest process (#1952), the next `start_container` also reclaims
