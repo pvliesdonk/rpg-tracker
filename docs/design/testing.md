@@ -33,45 +33,39 @@ by how much code it covers.
   in-memory stand-in. Whatever does I/O is replaced by a test double. It
   also finishes in under 100 ms: size caps time as well as resources, as
   Google's sizes do, so a pure test that runs longer, such as the long
-  lengths of an exhaustive sweep, is medium (#2861).
-- **Medium:** one machine. It may start subprocesses (git), threads (a
-  `Vault` starts its writer thread), localhost servers and real files. A
+  lengths of an exhaustive sweep, is medium.
+- **Medium:** one machine. It may start subprocesses (the `whatshisname`
+  command), threads (FastAPI's thread pool for a `def` route or dependency,
+  and Starlette's `TestClient`), localhost servers and real files. A
   test that reads the real clock is medium too: one that bounds a
   computation's elapsed time, because that bound is the only observable of
-  the slowdown it guards, says so beside its marker (#2861).
-- **Large:** anything else, including the Docker PostgreSQL fixture and a
-  browser.
+  the slowdown it guards, says so beside its marker. A component test in
+  jsdom is medium ([foundation design](../superpowers/specs/2026-12-13-repo-foundation-design.md), section 7).
+- **Large:** anything else, including a browser: the Playwright tests in
+  `client/e2e/`. The server has no large test.
 
 A test declares its size with the pytest marker `small`, `medium` or `large`,
-registered in `pyproject.toml` under `--strict-markers`, so `-m small` or
+registered in `pyproject.toml` under pytest's `strict` mode, which includes
+strict markers, so `-m small` or
 `-m "not large"` selects by size. During the setup and call phases of a test
-marked `small`, the plugin `tests/fixtures/size_guard.py` fails the test when
+marked `small`, the plugin `tests/support/size_guard.py`, copied from the
+`test-practice` plugin at version 1.0.0, fails the test when
 it starts a subprocess, creates or connects an `AF_INET` or `AF_INET6` socket,
 starts a `threading.Thread` or calls `time.sleep`. Unix-domain sockets stay
-allowed, because asyncio's event loop opens a socket pair. It also fails the
-test when it opens a file, lists a folder or changes the tree (#2859). Reading
-code, the interpreter's files and installed packages stays allowed.
-Session-scoped fixtures, shared infrastructure built once, set up without
-that check. `os.stat` and SQLite's own file access are not guarded. A test without a
-size marker is not checked until its subsystem is migrated under
-[#2797](https://github.com/pvliesdonk/markdown-vault-mcp/issues/2797).
+allowed, because asyncio's event loop opens a socket pair. It does not see
+disk access, by its own docstring. With `require_size = true`, collection
+fails for a test without a size marker.
 
-`tests/migrated_subsystems.toml` lists the migrated subsystems, each by the
-source files it owns and its test files, as path patterns; a source file
-belongs to one subsystem (#2858). A migration batch adds its subsystem to the
-list in the pull request that migrates its tests. From then on, the plugin
-`tests/fixtures/migrated_subsystems.py` fails collection when a test in one of
-the subsystem's test files carries no size marker, and the subsystem's source
-files have their patch coverage measured from small tests (§ Coverage).
-`scripts/migrated_subsystems.py` reads the list, and a test checks that every
-pattern in it still matches a file.
-
-The `large` marker is added by `tests/fixtures/large_tests.py` to every test
-that requests the `postgres_server` fixture, directly or through
-`postgres_schema`, and to every test marked `browser`. A test that reaches
-PostgreSQL or Docker any other way (`getfixturevalue`, a direct `docker`
-call) marks itself `large`. A test that is large by that rule and also
-marked `small` or `medium` fails collection (#2796).
+In the client, a Vitest test declares its size with the tag `small`,
+`medium` or `large`, defined in `client/vite.config.ts` with `strictTags`,
+so `--tags-filter=small` selects by size and an unknown tag fails;
+`client/tests/support/size-runner.ts` fails a run with a test that has no
+size or two. While a test tagged `small` runs, its hooks included,
+`client/tests/support/small-guard.ts` fails it when it waits on a real
+timer, starts a child process or a worker thread, or opens a network
+socket, the global `fetch` included. It does not see disk access either;
+its header lists what else it misses. A Playwright test is large and
+carries `{ tag: '@large' }`; nothing checks that it does ([#108](https://github.com/pvliesdonk/whatshisname/issues/108)).
 
 ## The level a behaviour is tested at
 
