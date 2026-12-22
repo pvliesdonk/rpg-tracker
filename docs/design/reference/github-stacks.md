@@ -107,7 +107,7 @@ The documentation read here is the source of the `gh-stack` documentation site, 
 - When `main` or a lower branch has moved, "Rebase Stack" in the merge box rebases every unmerged branch, bottom first, onto the latest trunk and force-pushes them. CI runs again on each. [source: ui]
 - When `main` moves, the whole stack is behind, not only the bottom pull request. [observed: after #404 merged, `mergeable_state` was `behind` on every pull request of stack 402]
 - Commits made by that rebase are not signed. [source: ui] `main`'s ruleset does not ask for signatures. [observed: the same call for `main`'s rules] The `Signed-off-by` line is part of the message and survives. [observed: #63's commit bcfd370, written by GitHub's rebase after the partial merge]
-- `gh stack rebase` does the same locally, signs as git is set up to, and leaves pushing to `gh stack push`. [source: ui] [source: cli]
+- `gh stack rebase` does the same locally, signs as git is set up to, and leaves pushing to `gh stack push`. [source: ui] [source: cli] With `--no-trunk` it only rebases the stack's branches onto each other: it fetches nothing and leaves the trunk out. [source: cli]
 - Rules, required checks and `pull_request` workflows are evaluated as if each pull request targets the stack's base, so a workflow limited to `main` runs for every layer. [source: faq] `ci.yml` sets no branch filter, so nothing here shows the difference.
 - Joining a stack happens after a pull request is opened, so the `opened` event never carries the `stack` object. [source: faq]
 - When a stack's base branch is deleted, GitHub moves the stack to a new base and does not rebase its branches. [source: cli]

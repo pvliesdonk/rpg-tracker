@@ -30,7 +30,7 @@ Link the second PR to the first as soon as it is open, and add each later one wh
 1. **The `gh-stack` extension**, when `gh extension list` names it or `gh extension install github/gh-stack` succeeds, and `gh api graphql -f query='{viewer{login}}'` is not refused. Follow the `gh-stack` skill's non-interactive rules where your agent has it.
    - Open a PR with `gh stack submit --auto`, then replace the title it made with a conventional commit and fill in the PR template. Always pass `--auto`, and never `--open`: without the first or with the second, PRs open as ready for review.
    - Link PRs that are open already with `gh stack link <bottom PR> <next PR> ...`.
-2. **GitHub's REST API.** Open each PR with the branch below as its base, then:
+2. **GitHub's REST API** (`docs/design/reference/github-stacks.md`, "Linking through the REST API"). Open each PR with the branch below as its base, then:
 
    ```bash
    gh api repos/OWNER/REPO/stacks --input - <<<'{"pull_requests": [<bottom PR>, <next PR>]}'
@@ -40,11 +40,11 @@ Link the second PR to the first as soon as it is open, and add each later one wh
    The first call creates the stack and answers with its `number`; the second adds a PR on top.
 3. **The owner, on the website.** Ask them to link the PRs, and name them from bottom to top.
 
-Then check that `gh api repos/OWNER/REPO/pulls/<PR> --jq .stack` names the stack. From the second PR on, a PR that is not in the stack is not settled.
+Then check that `gh api repos/OWNER/REPO/pulls/<PR> --jq .stack` names the stack. The bottom PR can settle before the stack exists. From the second PR on, a PR that is not in the stack is not settled.
 
 ## 4. Restack
 
-When a lower PR's branch gained commits, restack with `gh stack rebase --no-trunk` where the extension works. Otherwise use git, from the top branch of the stack: `git rebase --update-refs <that branch>`, which moves every branch in between along with the top one.
+When a lower PR's branch gained commits, restack with `gh stack rebase --no-trunk`, which leaves `main` out of it, where the extension works. Otherwise use git, from the top branch of the stack: `git rebase --update-refs <that branch>`, which moves every branch in between along with the top one.
 
 Then push each restacked branch, bottom first, each after its `self-reviewing` run: `git push --force-with-lease origin <branch>`.
 
@@ -52,7 +52,7 @@ When `main` moved, leave the stack as it is until every PR in it is settled (ste
 
 ### Recovery
 
-Use these only when the owner merged part of the stack and GitHub did not rebase the rest. From the top branch of the stack:
+After a partial merge GitHub points the lowest open PR at `main` and rebases the rest itself. Check that PR's base and commits first, and use these commands only when it did not. From the top branch of the stack:
 
 ```bash
 git fetch origin
@@ -66,4 +66,4 @@ After a squash merge, never rebase onto `main` without `--onto`: git replays the
 
 When every PR is settled and GitHub lists them all as one stack, tell the owner that the whole stack can be merged at once, from the top PR. Never merge any of it yourself, with `gh stack merge` either.
 
-If `main` moved, say that the stack needs one rebase first: the owner clicks "Rebase Stack" on the website, or asks you for it. When asked, run `git fetch origin main && git rebase --update-refs origin/main` from the top branch, or `gh stack rebase`, and push as in step 4.
+If `main` moved, say that the stack needs one rebase first: the owner clicks "Rebase Stack" on the website, or asks you for it. When asked, run `git fetch origin main && git rebase --update-refs origin/main` from the top branch, or `gh stack rebase`, push as in step 4, and wait for green CI. The PRs stay settled and get no new hosted review (`docs/contribute/lifecycle.md`, "Pull request").
