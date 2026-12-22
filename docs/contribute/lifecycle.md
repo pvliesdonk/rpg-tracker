@@ -1,5 +1,5 @@
 ---
-description: "The states a milestone and an issue go through, how each is recognised, and when an issue is ready to build."
+description: "The states a milestone, an issue and a pull request go through, how each is recognised, and when an issue is ready to build."
 kind: reference
 ---
 
@@ -51,6 +51,28 @@ a feature, a bug or decay.
 These are open, then closed. They never get `ready`, and can start as soon as
 nothing blocks them, also when their answer ships as a pull request. The
 `roadmapping` skill says when each is done.
+
+## Pull request
+
+| State | How it is recognised | Moves on when | Who | Skill |
+|---|---|---|---|---|
+| Draft | GitHub's draft | The agent has finished: self-reviewed, pushed, CI green, title and body complete | Agent marks it ready for review | `shipping-prs` |
+| In review | Not a draft | It is settled | Agent | `shipping-prs` |
+| Settled | Every finding of the hosted review is fixed or answered, and CI is green on the latest commit | The owner merges | Owner | |
+
+- **A stack is settled** when every pull request in it is settled and GitHub
+  lists them as one stack.
+- **A self-review that does not converge** leaves the pull request a draft, or
+  unopened. The agent hands the remaining findings to the owner, as the
+  `self-reviewing` skill says, and starts no pull request above it.
+- **When `main` moves, a settled pull request stays settled.** It is brought up
+  to date once, just before the owner merges: by the owner with GitHub's
+  "Rebase Stack" button, or by the agent when asked. A clean rebase needs
+  green CI and, when the agent pushes it, a new self-review record, but no
+  new hosted review.
+
+An issue is `ready`; a pull request is "ready for review". These are different
+things.
 
 ## Definition of ready
 

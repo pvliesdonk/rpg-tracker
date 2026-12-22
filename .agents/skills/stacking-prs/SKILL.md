@@ -17,7 +17,7 @@ A stack is a chain of dependent pull requests, each based on the branch of the o
 
 ## 2. Build one PR at a time
 
-- Create a PR's branch only after the PR below has passed the `self-reviewing` skill and been pushed, and branch it from that pushed branch.
+- Create a PR's branch only when the PR below is settled (the `shipping-prs` skill, step 6), and branch it from that PR's pushed branch.
 - Run the `self-reviewing` skill on each PR against its own base. A plan executor's own review step does not replace it, and one review over the whole stack is not a review of any PR in it.
 - Write `Stacked on #<PR below>` in each PR body. Close each issue from the PR that completes it, and write `Refs #<issue>` in the PRs before that one.
 - When a lower PR needs a change, commit it on that PR's branch, restack (step 3), and run `self-reviewing` again on each PR above before you push it: the `self-review` hook keys its record by commit, and a restack rewrites every commit above.

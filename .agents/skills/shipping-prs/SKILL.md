@@ -2,9 +2,10 @@
 name: shipping-prs
 description: >-
   Use when starting work on an issue, sizing a change before coding,
-  opening a pull request, or marking one ready for review in this
-  repository. Sizes the change to one PR and applies CONTRIBUTING.md
-  before anything is posted.
+  opening a pull request, marking one ready for review, or answering its
+  hosted review in this repository. Sizes the change to one PR, applies
+  CONTRIBUTING.md before anything is posted, and carries the PR until it is
+  settled.
 ---
 
 # Shipping pull requests
@@ -26,19 +27,25 @@ even if you believe you remember it:
 
 Where this skill and `CONTRIBUTING.md` disagree, the file wins.
 
-### 2. Size the change before coding
+### 2. Check that the issue can start
+
+A feature, a bug or decay starts only from an issue labelled `ready` whose
+blockers are closed, or settled lower in the same stack. Without the label,
+invoke the `refining` skill first. A research or refinement issue needs no
+label. The states: `docs/contribute/lifecycle.md`.
+
+### 3. Size the change before coding
 
 Estimate the pull request from the plan, before the first edit; a line
 count arrives only after the author's focus has been spent, and a diff
 split after the fact keeps the defects that grew in it. Two questions,
 answered in this order, with different remedies:
 
-- **One feature per issue.** Start only from an issue labelled `ready`.
-  If the issue holds more than one feature (a frontend and a backend),
-  stop implementing: it goes back to its milestone's refinement (the
-  `refining` skill). File each new issue with the `filing-issues` skill as a task
-  of its own; it starts without `ready` until refinement makes it so,
-  and the session implements none of them. Never serve such an issue
+- **One feature per issue.** If the issue holds more than one feature (a
+  frontend and a backend), stop implementing: it goes back to refinement
+  (the `refining` skill). File each new issue with the `filing-issues` skill
+  as a task of its own; it starts without `ready` until refinement makes it
+  so, and the session implements none of them. Never serve such an issue
   with several PRs, and never split it into issues for size alone.
 - **One behaviour per PR.** Write the PR title now, as a conventional commit. If
   it needs `and`, or a refactoring rides with a behaviour change, that is
@@ -55,9 +62,8 @@ answered in this order, with different remedies:
 - **Past either limit**, plan several PRs for the same issue, each
   passing both tests: `Refs #N` on each, `Closes #N` on the last. Never
   ship the work of several issues in one PR.
-- **One PR at a time.** Run the `self-reviewing` skill on the current PR
-  and push it before starting the next; a stacked child branches from the pushed one. The
-  `stacking-prs` skill runs a stack.
+- **One PR at a time.** Start the next one only when the current one is
+  settled (step 6). The `stacking-prs` skill runs a stack.
 - **The line count is the backstop.** Count the changed lines in the files
   the file test counts, so tests, docs and reference pages stay out of it.
   Past 400, check the diff against the one-behaviour test and say in the
@@ -69,13 +75,37 @@ answered in this order, with different remedies:
 
 The numbers and their sources: `docs/design/reference/pull-request-size.md`.
 
-### 3. Pull requests
+### 4. Open the pull request as a draft
 
-Open the PR in the same repo as its issue, then follow
+Open the PR in the same repo as its issue, always as a draft, then follow
 `CONTRIBUTING.md`'s "Pull requests" section: pass the gates and run the
 `self-reviewing` skill first, and fill every section of the PR template.
 
-### 4. Identify yourself on every post
+### 5. Mark it ready for review
+
+When CI is green on the latest commit and nothing is left to do, mark the PR
+ready for review without asking. That starts the hosted review.
+
+### 6. Stay with it until it is settled
+
+A PR is settled when every finding of the hosted review is fixed or answered
+and CI is green on the latest commit.
+
+- **Wait for the hosted review**, then fix or answer every finding in a
+  reply, nits included. A fix goes through the gates and the
+  `self-reviewing` skill again.
+- **Expect `Ready to merge` at once.** The hosted review is not a second
+  opinion: `Actions required` means the self-review missed something.
+- **One hosted review per PR.** Ask for another, with an `@claude` mention,
+  only when your fixes change behaviour the first one did not see.
+- **When no hosted review comes**, because its run failed or the PR changes
+  the review workflow itself, say so on the PR. It is then settled once CI is
+  green.
+
+Once it is settled, tell the owner, or start the next PR of the stack. Never
+merge a PR and never enable auto-merge: the owner merges.
+
+### 7. Identify yourself on every post
 
 End every post this skill produces, comments and reviews included, with the
 footer in `CONTRIBUTING.md`'s "Agent-authored posts" section, and follow
