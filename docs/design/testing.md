@@ -102,30 +102,41 @@ carries `{ tag: '@large' }`; nothing checks that it does ([#108](https://github.
 
 ## Test doubles
 
-- A collaborator that runs in-process without I/O is used as it is. A real
-  store opened in memory, such as the SQLite keyword index on `:memory:` or
-  the numpy vector store with no file, counts as one: it runs in the test's
-  process and thread and touches no disk (account holder, #2783).
-- A collaborator that does I/O and has no in-memory form (the filesystem,
-  git, the clock, the embedding provider) is replaced by a shared fake in
-  `tests/fixtures/`.
+- A collaborator that runs in-process without I/O is used as it is.
+- A collaborator that does I/O and has no in-memory form (the clock, the
+  login service) is replaced by a shared fake in `tests/fakes/`. In the
+  client, what jsdom lacks is replaced by a stand-in in
+  `client/tests/support/` (a dialog's `showModal`, the visual viewport), and
+  the network by a `fetch` the unit takes: the generated client's
+  (`createApi`) and a route's `load`
+  ([component tests](reference/client-component-tests.md#doubles-for-the-network-and-the-generated-client)).
 - Each shared fake passes the same contract suite as the real
-  implementations, so it stays faithful: for example the store and vector
-  conformance suites, and the scenarios that run against every registered
-  version-control engine.
-- The clock is `_clock.py`'s `Clock`: `monotonic()` for deadlines, `now()`
-  as an aware UTC datetime for stamps, and `sleep()` (#2860). A unit that
-  waits or retries on time takes one through a parameter that defaults to
-  `SYSTEM_CLOCK`. In a small test it gets `tests/fixtures/clock.py`'s
-  `FakeClock`, whose `sleep` returns at once and records the wait, and the
-  test asserts on the waits instead of on elapsed time. The SQLite lock retry
-  in `_fts_connection.py` is the first such unit. Asyncio deadlines and thread
-  timers need virtual loop time and a scheduler, not a clock (#2889, #2890).
+  implementations, so it stays faithful. The fake clock shares a test with
+  `time.monotonic`; the fake login service has none yet, and Authlib's
+  client, which checks each of its answers, is what keeps it honest
+  ([authentication building blocks](reference/python-web-auth-libraries.md#testing-the-login-without-a-login-service)).
+- The clock is a function of no arguments that returns seconds from any
+  fixed point, as `time.monotonic` does. A unit that times out on it takes
+  one through a `clock` parameter that defaults to `time.monotonic`. In a
+  small test it gets `tests/fakes/clock.py`'s `FakeClock`, which the test
+  moves with `advance`, and the test asserts on the outcome instead of on
+  elapsed time. The login sessions' store (`LoginSessionStore`) is the
+  first such unit. Asyncio deadlines and thread timers need virtual loop time
+  and a scheduler, not a clock.
+- API tests call the application through httpx2's `ASGITransport`, not
+  Starlette's `TestClient`, which starts a thread
+  ([testing a FastAPI application in-process](reference/fastapi-in-process-tests.md#which-client-starts-a-thread-and-what-the-size-guard-makes-of-it)).
+- In the client, timers and the date are faked with Vitest's fake timers,
+  `$app/navigation` is replaced with `vi.mock`, since SvelteKit's router is
+  not started in jsdom, and a browser test answers for a server it does not
+  control with `page.route`
+  ([component tests](reference/client-component-tests.md#timers-and-the-clock);
+  [testing a SvelteKit single-page app](reference/sveltekit-static-testing.md#routes-layouts-and-load-functions-outside-the-router);
+  [Playwright browser tests](reference/playwright-browser-tests.md#what-a-browser-test-is-for)).
 - A stub or an interaction assertion is used only where no fake fits, or
   where the interaction itself is the behaviour under test.
 - An asyncio deadline, timeout or sleep runs on a real event loop, and its
-  test is medium: no virtual-loop-time dependency is taken (account holder,
-  #2889). Keep such waits short and end them on an `Event` or a future where
+  test is medium: no virtual-loop-time package is installed. Keep such waits short and end them on an `Event` or a future where
   the test can.
 
 ## Test policy
