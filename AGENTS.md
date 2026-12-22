@@ -26,7 +26,7 @@ A self-hosted, shared notebook for a tabletop roleplaying group
 
 Skills live under `.agents/skills/`; Claude Code reads them through the `.claude/skills/` symlinks. They load only when invoked, so invoke the one that matches before you start. Where a plugin's or a personal skill covers the same moment, use the one listed here:
 
-- `writing-tests` (the `test-practice` plugin's) — before writing, changing or deleting a test, fixture or conftest, under `tests/` or `client/`; it applies alongside any test-first workflow.
+- `writing-tests` — before writing, changing or deleting a test, fixture or conftest, under `tests/` or `client/`; it applies alongside any test-first workflow.
 - `changing-the-api` — before adding, changing or removing a route, a request or response shape, an operation id or a docstring in the server's API, or when `make contract` fails.
 - `repository-protection` — before changing rulesets, required checks, merge settings, or the protection workflow.
 - `filing-issues` — when filing an issue or writing up a finding worth tracking.

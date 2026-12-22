@@ -134,8 +134,9 @@ time, or as a stack of dependent pull requests (`AGENTS.md`, PR Discipline).
 - A bug fix adds a regression test that fails without the fix.
 - A test found flaky gets a bug issue.
 - Run the suite with `make test`.
-- How tests are written: the `writing-tests` skill (the `test-practice`
-  plugin's).
+- How tests are written: the `writing-tests` skill
+  (`.agents/skills/writing-tests/SKILL.md`); the decisions behind it are in
+  `docs/design/testing.md`.
 
 ## Where to send fixes
 
