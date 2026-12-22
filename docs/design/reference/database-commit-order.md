@@ -119,6 +119,15 @@ database is SQLite: decision 0007 chose it, from research issue #310.
   taken, and new rows are numbered from there: numbers a client saw after
   the backup are handed out again for different rows. The docs are silent;
   this follows from the two claims above.
+- Both inferences were later observed, and one qualified, in
+  [sqlite-backup-and-blobs.md](sqlite-backup-and-blobs.md): a restored
+  backup hands AUTOINCREMENT numbers out again; and a step-wise backup that
+  another connection's commit restarts holds the state at its last restart,
+  so "when the copying commenced" is the start of the last pass, not of the
+  first call. [sqlite-schema-migrations.md](sqlite-schema-migrations.md)
+  adds that a 12-step table rebuild loses AUTOINCREMENT's high-water mark
+  unless `sqlite_sequence` is carried forward.
+  [observed: the scripts of those two pages, python:3.15-slim with SQLite 3.46.1, 21 December 2026, and uv's managed Python 3.15.3 with SQLite 3.55.0, 22 December 2026]
 - `PRAGMA data_version` changes between two reads on one connection if
   another connection committed in between, including one in another process;
   it does not change for the connection's own commits, and its value means

@@ -211,3 +211,70 @@ frontmatter of every page and of this bundle.
   button, `goto`'s `replace`, what `afterNavigate` reports on the first
   load, shallow routing weighed, and the reload an address changed from
   script causes. Read it before changing how the panel opens or closes.
+- [Rules between and inside tables in SQLite: foreign keys, UNIQUE, CHECK, triggers](sqlite-constraints.md):
+  turning foreign keys on (and how Python's `autocommit=False` leaves them
+  off), composite keys carrying a campaign id, actions and deferral, UNIQUE
+  and NULL, partial unique indexes, CHECK, triggers with `RAISE()`, writes
+  through a view with INSTEAD OF triggers, table rebuilds, and what
+  `sqlite3` raises for each violation, observed on SQLite 3.46.1 (the
+  current image) and 3.55.0 (uv's managed Python). Read it before
+  designing a table or writing a migration.
+- [How strictly SQLite types values, and how it stores identifiers and moments](sqlite-values.md):
+  type affinity, STRICT tables and CHECK beside them, the INTEGER PRIMARY
+  KEY alias and what VACUUM does to an unaliased rowid, a 16-byte
+  identifier as BLOB or TEXT, the three ways to store a moment with
+  `subsec` and time zones, Python's deprecated default datetime adapters,
+  and `uuid.uuid7()` against RFC 9562, each with the SQLite release it
+  holds for. Read it before choosing column types, identifiers or how
+  moments are stored.
+- [Text search in SQLite that ignores case and accents](sqlite-text-search.md):
+  LIKE, NOCASE and `lower()` (ASCII only), the ICU extension (not in the
+  image), FTS5's unicode61 and trigram tokenizers with `remove_diacritics`,
+  prefix and initial-token queries, external-content tables kept in step by
+  triggers, bm25, raw input as a query, and an application-side casefold
+  and NFKD column for contrast. Read it before building the mention lookup
+  or search, or adding a column or index that matches text.
+- [Changing an SQLite schema over time, and the Python migration tools](sqlite-schema-migrations.md):
+  what ALTER TABLE does on SQLite 3.46.1, 3.53.1 and 3.55.0, the 12-step rebuild and
+  what foreign keys, views and AUTOINCREMENT do during it, DDL and
+  `user_version` inside one database transaction, Python's `sqlite3` with
+  DDL, and how Alembic's batch mode, yoyo-migrations, numbered SQL files and
+  sqlite-utils run and test a migration over several tables. Read it before
+  writing the first migration or choosing a migration tool.
+- [How a FastAPI server in Python talks to SQLite: sqlite3, SQLAlchemy, SQLModel, aiosqlite](python-sqlite-access.md):
+  `sqlite3`'s threads, `check_same_thread`, `autocommit` and the legacy
+  mode, and its busy timeout; SQLAlchemy 2.1's database transactions,
+  `BEGIN IMMEDIATE` through event hooks, pools and per-connection pragmas;
+  how `SQLITE_BUSY` surfaces; aiosqlite, SQLModel, and FastAPI's SQL
+  tutorial and threadpool. Read it before writing the server's database
+  layer or its write path.
+- [Copying, restoring and checking an SQLite database while the server runs, with BLOB limits](sqlite-backup-and-blobs.md):
+  the online backup API and `Connection.backup` (restarts, and which
+  moment a copy holds), `VACUUM INTO`, why a file copy or a leftover
+  `-wal` silently mixes two databases, checkpoints, the CLI's `.backup`,
+  `sqlite3_rsync` and Litestream, AUTOINCREMENT after a restore, what does
+  and does not mark a restored file, BLOB limits and incremental I/O, and
+  what one copy covers. Read it before building backups or restores.
+- [When pictures in an SQLite database become slow: measurements against files beside it](sqlite-pictures-at-scale.md):
+  sqlite.org on large databases, overflow pages, page size and attached
+  databases; 10 to 5,000 phone pictures measured against the same pictures
+  as files: where backup, `VACUUM INTO`, `integrity_check`, `VACUUM` and a
+  folder copy pass 1, 10 and 60 seconds, reads by id, small writes stalling
+  during any large copy, and small columns beside a BLOB. Read it before
+  deciding where pictures are stored or how backups run.
+- [The SQLite a Python 3.15 server gets in its container image](sqlite-in-the-image.md):
+  the current SQLite release and how often releases come; for each route
+  into a Python 3.15 image (Debian's package in `python:3.15-slim`, uv's
+  managed Python, building SQLite in the image, wheels that bundle SQLite,
+  Alpine), the version, compile options and loadable-extension behaviour it
+  gives, and what Renovate can see of it. Read it before changing how the
+  image gets Python or SQLite, or loading an SQLite extension.
+- [Semantic search with embeddings beside SQLite](semantic-search-embeddings.md):
+  how markdown-vault-mcp pairs FTS5 with vectors and what it does when its
+  embedding endpoint is absent, down or swapped (missing vectors, identity
+  mismatch, re-embedding); sqlite-vec against float32 BLOBs scored in numpy;
+  Ollama's and OpenAI-compatible embedding APIs; multilingual models ordered
+  by MTEB Dutch retrieval, with Ollama tags; what a remote API receives;
+  reciprocal rank fusion; and which models, with or without a query
+  instruction, find a bugbear for "the session with the goblin". Read it
+  before adding semantic search or choosing an embedding model.
