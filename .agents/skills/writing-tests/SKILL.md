@@ -43,46 +43,50 @@ stand-in. Write a small test unless the behaviour under test is itself the
 I/O.
 
 - Mark every test you add or change with its size: `@pytest.mark.small`,
-  `@pytest.mark.medium` or `@pytest.mark.large`.
+  `@pytest.mark.medium` or `@pytest.mark.large`. A test without one fails
+  collection (`require_size = true` in `pyproject.toml`).
 - A test marked `small` fails when it starts a subprocess, opens a network
-  socket, starts a thread, calls `time.sleep`, or opens, lists or changes a
-  file outside code and installed packages, `tmp_path` included. When it
-  fails, replace the I/O with a double, or mark the test `medium` if the I/O
-  is the behaviour.
+  socket, starts a thread or calls `time.sleep` (`tests/support/size_guard.py`).
+  The guard does not see disk access, so a small test that opens, lists or
+  changes a file outside code and installed packages, `tmp_path` included,
+  passes it and is still not small. When it fails, replace the I/O with a
+  double, or mark the test `medium` if the I/O is the behaviour.
 - Pass the unit content, not paths: a unit that parses or transforms text
   takes `str` or `bytes` in its test.
 - Replace each kind of I/O with its shared double:
 
   | I/O | Shared double |
   |-----|---------------|
-  | git and version-control engines | the in-memory exchange engine, `tests/fixtures/exchange.py` |
-  | a document store (the keyword index) | the real index in memory, `SqliteKeywordBackend().open(None)` from `markdown_vault_mcp.stores.sqlite_keyword`; its class passes `tests/fixtures/store_contract.py` |
-  | a vector store | the real store in memory, `NumpySidecarBackend().open(None, identity)` from `markdown_vault_mcp.stores.numpy_sidecar`, which passes `tests/fixtures/vector_store_contract.py` |
-  | an embedding provider | `tests.fixtures.embedding_provider.MockEmbeddingProvider`, which passes `tests/fixtures/embedding_provider_contract.py` |
-  | vault files (read, write, move, list) | `tests.fixtures.vault_files.MemoryFiles`, passed through the unit's `VaultFiles` seam; it passes `tests/fixtures/vault_files_contract.py` with `DiskFiles` |
-  | the clock or a wait | `tests.fixtures.clock.FakeClock`, through the unit's `clock` parameter (`markdown_vault_mcp._clock.Clock`), which passes `tests/fixtures/clock_contract.py`; or a `threading.Event` the test sets |
+  | the HTTP server in front of the application | httpx2's `AsyncClient` over `ASGITransport(app=create_app(...))`, the `client` fixture of `tests/api/conftest.py`; not Starlette's `TestClient`, which starts a thread (`fastapi-in-process-tests.md`, Which client starts a thread) |
+  | the login service (an OpenID Connect provider) | `tests.fakes.oidc_provider.FakeOidcProvider`, whose `transport` (an `httpx2.MockTransport`) the test passes as the login's `transport`; it has no contract suite yet (`python-web-auth-libraries.md`, Testing the login without a login service) |
+  | the login, in a test that is not about it | `tests.support.login.AS_DEVELOPER`, a developer's fixed name; `WITHOUT_A_LOGIN_SESSION` for a refusal, which reaches no login service |
+  | the clock or a wait | `tests.fakes.clock.FakeClock`, through the unit's `clock` parameter (a `Callable[[], float]` that defaults to `time.monotonic`, as in `LoginSessionStore` and `OidcLogin`); it shares one test with `time.monotonic` (`tests/api/test_login_sessions.py`); or a `threading.Event` the test sets |
 
 - When the shared fake does not exist yet, add it to `tests/fakes/` (in the
-  client, `client/tests/support/`) and run it through the real implementation's contract suite in the same PR. Never
-  define a fake inside a single test file.
-- Do not build a `Vault` to test a unit: a `Vault` starts its writer thread,
-  which makes the test medium.
+  client, `client/tests/support/`) and run it through the real
+  implementation's contract suite in the same PR. Never define a fake inside
+  a single test file.
+- An API test through `ASGITransport` stays small only while every route,
+  dependency and override the request runs through is an `async def` and it
+  serves no file: FastAPI runs a `def` one in a thread pool, and serving the
+  client build starts a thread too, which makes the test medium
+  (`fastapi-in-process-tests.md`, Which client starts a thread).
 - When the unit reaches I/O directly, give it a seam (a constructor argument
   or parameter for the collaborator) and pass the double through it. When the
   seam is more than a local change, write the test at medium size and name
   the missing seam in the PR body.
 - A small test finishes in under 100 ms. A slower one is doing hidden I/O or
   work that belongs in a different test; when the work is the point, as in an
-  exhaustive sweep, mark the slow cases `medium` and keep the fast ones small
-  with `sized_lengths` from `tests/fixtures/sizes.py`.
+  exhaustive sweep, mark the slow cases `medium` and keep the fast ones small.
 
-Write a medium test only when the behaviour is the I/O itself: git commands,
-a real SQLite file, the writer thread's concurrency, a localhost server.
-Tests that need the Docker PostgreSQL fixture or a browser are large.
-`tests/fixtures/large_tests.py` marks them `large` when they request
-`postgres_server` or `postgres_schema`, or are marked `browser`. A test that
-reaches PostgreSQL or Docker any other way (`getfixturevalue`, a direct
-`docker` call) must mark itself `large`: pull requests leave large tests out.
+Write a medium test only when the behaviour is the I/O itself: the
+`whatshisname` command in a subprocess, the client build served from disk,
+the repository's own files, a localhost server. Tests that need a browser
+are large: the Playwright tests in `client/e2e/`. The server has none. CI
+runs large tests after merge, on `main` and on a manual run, and of pull
+requests only on Renovate's; before a push whose changes reach `client/`,
+`src/`, the lockfiles or `client/e2e/`, run them with `make test-browser`
+(`AGENTS.md`, Hard PR Acceptance Gates, 7).
 
 ## 3. Test doubles
 
