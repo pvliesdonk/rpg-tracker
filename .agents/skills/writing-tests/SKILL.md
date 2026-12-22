@@ -143,21 +143,20 @@ the missing seam in the PR body.
   write files under `tmp_path` in medium tests only. Never change module-level
   globals, the working directory or logging configuration without restoring
   them in the fixture's teardown.
-- Write every test to pass in any order and on parallel workers
-  (`uv run pytest -n logical`). Runs shuffle test order: reproduce an
-  order-dependent failure with `--randomly-seed=<n>`, the seed printed in the
-  header of a run without `-q`. Pass `-p no:randomly` only to an inner pytest
+- Write every test to pass in any order and on parallel workers. Runs
+  shuffle test order: reproduce an order-dependent failure with
+  `--randomly-seed=<n>`, the seed printed in the header of a run without `-q`. Pass `-p no:randomly` only to an inner pytest
   run whose order the test itself asserts.
-- Every warning fails a run, except `ResourceWarning` until #2839 is fixed.
-  Fix the cause of a warning; filter one only with a `filterwarnings` mark
+- Every warning fails a run (`filterwarnings = ["error"]`). Fix the cause of a warning; filter one only with a `filterwarnings` mark
   that names its reason.
 - Put a fixture used by more than one test module in a `conftest.py` they
   share (`tests/api/conftest.py`) or in `tests/support/`; in the client, in
   `client/tests/support/`.
-- When a test proves flaky, file a bug for it and mark it
-  `@pytest.mark.quarantine(issue=<number>)`: runs leave it out, and CI's
-  weekly scheduled run still runs it. Fix the test or delete it to close that
-  issue; until then its behaviour is unchecked on pull requests.
+- When a test proves flaky, file a bug for it (`CONTRIBUTING.md`, Tests).
+  This repository has no quarantine mark (foundation design, section 7).
+  Never retry it instead: a retry turns the failure green and hides both the
+  flake and the bug it may be (`retries: 0` in `client/playwright.config.ts`).
+  Fix the test or delete it to close that issue.
 
 ## 8. Coverage
 
