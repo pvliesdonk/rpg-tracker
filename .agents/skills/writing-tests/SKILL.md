@@ -157,6 +157,12 @@ only when no seam exists, and then name the missing seam in the PR body.
 
 - Never call `time.sleep` in a test. Wait on an `Event`, a future or a
   condition with a timeout.
+- In Vitest, never wait on a real timer: install fake timers and advance
+  them (`vi.advanceTimersByTime`, `vi.runAllTimers`). In Playwright, never
+  call `page.waitForTimeout`: wait through locators and web-first
+  assertions (`await expect(locator).toBeVisible()`), and set the time with
+  `page.clock` (`client-component-tests.md`, Timers and the clock;
+  `playwright-browser-tests.md`, Locators, assertions and waiting).
 - Never assert on elapsed wall-clock time. Assert on the observable outcome,
   or inject a clock and assert on what it was asked.
 - An asyncio deadline, timeout or sleep runs on the real event loop: mark
@@ -193,13 +199,23 @@ only when no seam exists, and then name the missing seam in the PR body.
 - Leave no state behind: set environment variables with `monkeypatch`, and
   write files under `tmp_path` in medium tests only. Never change module-level
   globals, the working directory or logging configuration without restoring
-  them in the fixture's teardown.
+  them in the fixture's teardown. In Vitest, put a global in place with
+  `vi.stubGlobal` and remove it with `vi.unstubAllGlobals()` in `afterEach`
+  (`client-component-tests.md`, Doubles for the network and the generated
+  client).
 - Write every test to pass in any order and on parallel workers. Runs
   shuffle test order: reproduce an order-dependent failure with
-  `--randomly-seed=<n>`, the seed printed in the header of a run without `-q`. Pass `-p no:randomly` only to an inner pytest
-  run whose order the test itself asserts.
-- Every warning fails a run (`filterwarnings = ["error"]`). Fix the cause of a warning; filter one only with a `filterwarnings` mark
-  that names its reason.
+  `--randomly-seed=<n>`, the seed printed in the header of a run without
+  `-q`. Vitest shuffles files and tests as well (`sequence.shuffle`) and
+  prints its seed: reproduce with `--sequence.seed=<n>`. Pass
+  `-p no:randomly` only to an inner pytest run whose order the test itself
+  asserts.
+- Every warning fails a run (`filterwarnings = ["error"]`). Fix the cause of
+  a warning; filter one only with a `filterwarnings` mark that names its
+  reason. In the client a test fails when it logs a warning or an error,
+  Svelte's runtime warnings included (`client/tests/support/no-warnings.ts`);
+  a test that expects one replaces the method for itself,
+  `vi.spyOn(console, 'warn').mockImplementation(...)`.
 - Put a fixture used by more than one test module in a `conftest.py` they
   share (`tests/api/conftest.py`) or in `tests/support/`; in the client, in
   `client/tests/support/`.
