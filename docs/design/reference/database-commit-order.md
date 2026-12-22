@@ -127,7 +127,7 @@ database is SQLite: decision 0007 chose it, from research issue #310.
   first call. [sqlite-schema-migrations.md](sqlite-schema-migrations.md)
   adds that a 12-step table rebuild loses AUTOINCREMENT's high-water mark
   unless `sqlite_sequence` is carried forward.
-  [observed: the scripts of those two pages, python:3.15-slim with SQLite 3.46.1, 21 December 2026]
+  [observed: the scripts of those two pages, python:3.15-slim with SQLite 3.46.1, 21 December 2026, and uv's managed Python 3.15.3 with SQLite 3.55.0, 22 December 2026]
 - `PRAGMA data_version` changes between two reads on one connection if
   another connection committed in between, including one in another process;
   it does not change for the connection's own commits, and its value means

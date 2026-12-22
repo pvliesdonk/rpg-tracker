@@ -217,7 +217,8 @@ frontmatter of every page and of this bundle.
   and NULL, partial unique indexes, CHECK, triggers with `RAISE()`, writes
   through a view with INSTEAD OF triggers, table rebuilds, and what
   `sqlite3` raises for each violation, observed on SQLite 3.46.1 (the
-  current image) and 3.55.0 (uv's managed Python). Read it before designing a table or writing a migration.
+  current image) and 3.55.0 (uv's managed Python). Read it before
+  designing a table or writing a migration.
 - [How strictly SQLite types values, and how it stores identifiers and moments](sqlite-values.md):
   type affinity, STRICT tables and CHECK beside them, the INTEGER PRIMARY
   KEY alias and what VACUUM does to an unaliased rowid, a 16-byte

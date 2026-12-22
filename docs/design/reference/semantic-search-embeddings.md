@@ -506,11 +506,14 @@ Nothing yet: no code here embeds or searches.
 - markdown-vault-mcp against a real endpoint going down (observed with an
   in-process provider that raises).
 - Whether harrier or granite-embedding-311m-multilingual-r2 run in Ollama
-  (not found in Ollama's official library; [unverified]).
+  (not found in Ollama's official library; [unverified]). Pulling and
+  running each in Ollama would settle it.
 - nomic-embed-text-v2-moe, Qwen3-Embedding-8B and jina-embeddings-v5 in the
   test above.
 - Retrieval quality on real entries; rewriting a query such as "the
   session with ..." before embedding it.
 - sqlite-vec's ANN alphas; whether `vec0` shadow tables survive the online
-  backup API (likely, as they are ordinary tables, but [unverified]).
+  backup API (likely, as they are ordinary tables, but [unverified]). A
+  query on a backup-API copy of a database with a `vec0` table would
+  settle it.
 - Voyage's and other vendors' data-retention terms.
