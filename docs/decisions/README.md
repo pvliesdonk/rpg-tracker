@@ -18,3 +18,9 @@ Each record has the same sections: status, context, the options that were consid
 | [0006](0006-one-change-log.md) | Every write is recorded once, in a history the live-update stream tails | Accepted |
 | [0007](0007-sqlite.md) | The notebook keeps its data in SQLite, in one file | Accepted |
 | [0008](0008-material-look.md) | The client's look is Material 3, built on m3-svelte, in the phone's own typeface | Accepted |
+| [0009](0009-current-and-versions-tables.md) | Each kind of record has a current table and a versions table, beside one change table numbered in commit order | Accepted |
+| [0010](0010-identifiers-and-moments.md) | Identifiers are UUIDv7 in 16 bytes, and moments are UTC text from the server's clock | Accepted |
+| [0011](0011-database-access.md) | The server reaches SQLite through SQLAlchemy Core and Alembic, synchronously, in WAL mode | Accepted |
+| [0012](0012-pictures-in-the-database.md) | A picture's bytes are stored in the database, in a table of their own | Accepted |
+| [0013](0013-sqlite-from-uv-python.md) | The image carries the latest SQLite, through uv's managed Python | Accepted |
+| [0014](0014-backups-and-restores.md) | A backup is one step of SQLite's online backup API, and every restore writes a new generation | Accepted |
