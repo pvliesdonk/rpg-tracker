@@ -20,8 +20,8 @@ const PAGE_URL = 'http://127.0.0.1:4790';
 const IMAGE_LIKE_URL = 'http://127.0.0.1:8791';
 const PREFIX_PROXY_URL = 'http://127.0.0.1:4791';
 
-// WebKit in Playwright's own image, on a machine whose system Playwright's WebKit
-// does not run on (any Linux but Debian and Ubuntu): WEBKIT_IN_DOCKER=1. Its server
+// WebKit in Playwright's own image, in CI and on a machine whose system Playwright's
+// WebKit does not run on (any Linux but Debian and Ubuntu): WEBKIT_IN_DOCKER=1. Its server
 // takes the client's own locked Playwright, mounted read-only, at an address only
 // this machine reaches, under a path made for the run: it has no login
 // (docs/design/reference/quality-floor-checks.md, Running WebKit).
