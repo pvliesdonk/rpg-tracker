@@ -31,10 +31,11 @@ install-client: ## Install the client's locked dependencies
 install-hooks: install-server ## Install the git hooks of lefthook.yml (not run in CI)
 	@# Writes to the hooks directory every worktree of this clone shares.
 	uv run lefthook install
-# 1 runs the browser tests' WebKit in Playwright's own image, for a Linux other than
-# Debian and Ubuntu, where Playwright's WebKit does not run (README.md, Development).
+# 1 runs the browser tests' WebKit in Playwright's own image, in CI and for a Linux
+# other than Debian and Ubuntu, where Playwright's WebKit does not run (README.md,
+# Development).
 export WEBKIT_IN_DOCKER
-install-browser: ## Install the Chromium and WebKit the browser tests run in (CI installs them with their system libraries; WEBKIT_IN_DOCKER=1 pulls Playwright's image for WebKit)
+install-browser: ## Install the Chromium and WebKit the browser tests run in (WEBKIT_IN_DOCKER=1, as in CI, pulls Playwright's image for WebKit)
 ifeq ($(WEBKIT_IN_DOCKER),1)
 	cd client && npx --no-install playwright install --only-shell chromium
 	docker pull "mcr.microsoft.com/playwright:v$$(cd client && node -p "require('@playwright/test/package.json').version")-noble"

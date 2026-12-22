@@ -424,6 +424,11 @@ jobs:
     runs-on: ubuntu-latest
     # Each test twice: in Chromium and in WebKit.
     timeout-minutes: 25
+    # WebKit runs in Playwright's own image, which holds the system libraries
+    # it needs. Installing them takes 140 MB from Ubuntu's package mirror,
+    # which at times took over a quarter of an hour (#412).
+    env:
+      WEBKIT_IN_DOCKER: 1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -434,9 +439,10 @@ jobs:
         with:
           node-version-file: client/.node-version
       - run: make install-server install-client
-      # The browsers with the system libraries they need, which
-      # `make install-browser` leaves to the machine.
-      - run: cd client && npx --no-install playwright install --with-deps --only-shell chromium webkit
+      # Chromium's system libraries are the runner's, which has Chrome. A
+      # download that hangs fails here, not at the job's limit.
+      - run: make install-browser
+        timeout-minutes: 5
       - run: make test-browser
       # The trace of a failed test: open it with `npx playwright show-trace`.
       - if: ${{ failure() }}
