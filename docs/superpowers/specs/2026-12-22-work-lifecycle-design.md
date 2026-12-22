@@ -6,7 +6,7 @@ Status: agent-authored, 22 December 2026, from a design discussion with the owne
 
 ## 1. Intent
 
-The skills for roadmapping, issues, stacks and reviews came from several projects. Each works, but together they leave out who moves a piece of work from one state to the next, and when. Sessions therefore stall, ask the owner the same question again, or decide for themselves.
+The skills for roadmapping, issues, stacks and reviews came from several projects. Each works, but together they leave out who moves a piece of work from one state to the next, and when. Agent sessions therefore stall, ask the owner the same question again, or decide for themselves.
 
 Found by comparing the texts with every issue and pull request since #205:
 
@@ -29,7 +29,7 @@ Found by comparing the texts with every issue and pull request since #205:
 **Non-goals**
 
 - Automation that applies or checks states. This is text for agents to follow.
-- A sweep of the open issues. None carries `ready`, which is correct under the new definition. The issues this design ships get the label once the owner approves it.
+- A sweep of the open issues. None carries `ready`, which is correct under the new definition. The issues this design ships get the label, because the owner has approved it.
 - The two other suggestions in #256: turning on `delete_branch_on_merge`, and a CI check on a pull request's base. The rule that an unlinked chain is not settled covers the same failure.
 - Changes to the size limits, the self-review's charters, the hosted review workflow, or the other skills.
 
@@ -52,7 +52,7 @@ A milestone is an epic; there is no separate epic object.
 | State | How it is recognised | Moves on when | Who | Skill |
 |---|---|---|---|---|
 | Charted | Its refinement issue is open | Its features cover the acceptance, and every major question that can be answered now has been | Agent, with the owner's answers | `refining` |
-| Refined | It is open and no refinement issue in it is open | Its acceptance is met | Owner closes it | `roadmapping` (revisiting) |
+| Refined | It is open, its refinement issue is closed, and no other one is open | Its acceptance is met | Owner closes it | `roadmapping` (revisiting) |
 | Closed | Closed on GitHub | | | |
 
 Refining again opens a new refinement issue, which puts the milestone back in Charted. Feature issues filed early do not make a milestone refined.
@@ -145,7 +145,7 @@ Two entry points, one method.
 
 **Recording answers.** The issue's body is the current truth, in three sections: *Decisions*, *Left to the implementer* and *Open questions*. An answer that changed the agent's proposal is quoted in the owner's words. Text the answers contradict is corrected. Only what the owner answered or confirmed goes under *Decisions*, with the date; anything else goes under *Left to the implementer*. Answers too long for an issue go on a page in `docs/superpowers/specs/`, linked from it. A term goes to the ontology, and a decision that is costly to reverse to `docs/decisions/`, each under its own rules.
 
-**Recorded answers count as the owner's.** `CONTRIBUTING.md`, `GOVERNANCE.md` and `AGENTS.md` treat an agent-authored post as a proposal until the owner replies. Taken literally, the next session would have to ask everything again. All three gain one exception: what stands under *Decisions* on a `ready` issue is the owner's decision **[owner]**.
+**Recorded answers count as the owner's.** `CONTRIBUTING.md`, `GOVERNANCE.md` and `AGENTS.md` treat an agent-authored post as a proposal until the owner replies. Taken literally, the next agent session would have to ask everything again. All three gain one exception: what stands under *Decisions* on a `ready` issue is the owner's decision **[owner]**.
 
 `CONTRIBUTING.md`'s "Observation, not work order" governs filing. It gains one sentence saying that refinement adds decisions to an issue.
 
@@ -161,7 +161,7 @@ The upstream `SKILL.md` at commit `6634aff`, byte for byte. This is the skill th
 
 - The existing steps, with the table of forms repaired (a blank line splits it).
 - A milestone is set only when the issue serves its acceptance.
-- Setting a milestone or a dependency is shown with `gh issue edit` and with `gh api`, because cloud sessions refuse the first.
+- Setting a milestone or a dependency is shown with `gh issue edit` and with `gh api`, because cloud agent sessions refuse the first.
 
 ### `shipping-prs`
 
@@ -184,9 +184,9 @@ An agent never merges **[owner]**, and so never enables auto-merge either. Renov
 
 **The gate [owner].** Do not start the next layer until this one is settled. Wait for the automatic review, not for a human. Otherwise a finding is answered after the attention for that layer is gone, and each fix rebases every layer above and runs its CI again. #371 to #374 followed this and were never force-pushed. #383 to #389 were mostly built ahead of their reviews and were force-pushed ten times.
 
-**Subagents.** One subagent per layer keeps context fresh in a long stack, and can answer the review of its own layer. It does not remove the restack and the CI runs, so the gate holds in both modes **[owner]**. Whether to use subagents is the session's choice. The session that started them holds the plan, waits for CI and the review, and sends findings back to the layer's own subagent.
+**Subagents.** One subagent per layer keeps context fresh in a long stack, and can answer the review of its own layer. It does not remove the restack and the CI runs, so the gate holds in both modes **[owner]**. Whether to use subagents is the agent session's choice. The agent session that started them holds the plan, waits for CI and the review, and sends findings back to the layer's own subagent.
 
-**Tooling, in this order.** The first and the last are the owner's **[owner]**; the second is the agent's addition, so that a session without the extension need not ask the owner.
+**Tooling, in this order.** The first and the last are the owner's **[owner]**; the second is the agent's addition, so that an agent session without the extension need not ask the owner.
 
 1. `gh stack`, when the extension is there or can be installed. Commands and flags follow the extension's own skill.
 2. Pull requests opened with chained bases, linked through GitHub's REST API for stacks.
