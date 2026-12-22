@@ -3,7 +3,7 @@ type: Reference
 title: How GitHub stacks pull requests
 description: What makes a chain of pull requests a GitHub stack, how to create one without the gh-stack extension, and what merging and rebasing it do.
 subject_version: "gh-stack at 80b6d6e (2026-11-16) and GitHub.com, as of 2026-12-22"
-valid_for: "GitHub.com stacked pull requests; re-check when auto-merge or rule bypass for stacks arrives"
+valid_for: "GitHub.com stacked pull requests; re-check when rule bypass for stacks arrives"
 generated:
   by: process:researching-references
   at: 2026-12-22T12:40:00+01:00
@@ -82,8 +82,8 @@ The documentation read here is the source of the `gh-stack` documentation site, 
 - `GET /repos/{owner}/{repo}/stacks` lists stacks, newest first; `?pull_request=N` finds the one that holds a pull request. `GET .../stacks/{number}` reads one, bottom first. [source: rest-api] [observed: both the list and stack 402 read from a cloud agent session]
 - `POST .../stacks` with `{"pull_requests": [bottom, next]}` creates a stack. It takes 2 to 100 numbers, bottom first, and each base must be the head branch of the one before. [source: rest-api] [observed: created stack 402 from #398 and #401 in a cloud agent session, with #401 still a draft]
 - `POST .../stacks/{number}/add` with `{"pull_requests": [N]}` puts pull requests on top; send only the new ones. [source: rest-api] [observed: added #403, #405, #408 and #409 to stack 402 the same way] One that is already in a stack is refused with 422, "already part of a stack". [observed: the same call for #409 a second time]
-- `POST .../stacks/{number}/unstack`, without a body, takes the open, draft and closed pull requests out. Merged and queued ones stay. [source: rest-api] [source: ui] Not tried here.
-- No REST call reorders a stack or takes out one pull request. [source: rest-api] Unstack and create it again, or use `gh stack modify`, which needs an interactive terminal. [source: faq] [source: ui]
+- `POST .../stacks/{number}/unstack`, without a body, takes the open, draft and closed pull requests out. Merged and queued ones stay. [source: rest-api] [source: ui] [observed: it dissolved stack 402, whose eight pull requests were all open, with 204]
+- No REST call reorders a stack or takes out one pull request. [source: rest-api] Unstack and create it again [observed: #413 was put below #411 this way], or use `gh stack modify`, which needs an interactive terminal. [source: faq] [source: ui]
 
 ### The extension
 
@@ -97,7 +97,7 @@ The documentation read here is the source of the `gh-stack` documentation site, 
 - Merging a pull request in a stack merges every unmerged one below it too. A direct merge is one atomic operation: all of them land, or none. A squash merge writes one commit for each pull request. [source: faq] [observed: stack 366, 17 pull requests, 17 consecutive squash commits on `main` from a75f391 to 7380dfd]
 - Pull requests merged together keep the base they had: only the lowest names the trunk. The base therefore does not tell whether the work reached `main`; the merge commit does. [observed: `gh api` on stack 385: #384 has base `fix/336-floor-checks-webkit`, and its merge commit 9359bd6 is on `main`]
 - After a partial merge, GitHub points the lowest unmerged pull request at the trunk and rebases the remaining branches. [source: faq] [observed: stack 64: #62 merged at 15:44:37, #63's base changed at 15:44:38 and its branch was force-pushed at 15:44:41]
-- Every pull request being merged must meet the rules of the stack's base, and the history must be linear from the trunk up. [source: faq] Rules cannot be bypassed, and auto-merge is not available for stacks. [source: faq]
+- Every pull request being merged must meet the rules of the stack's base, and the history must be linear from the trunk up. [source: faq] Rules cannot be bypassed. [source: faq] The same page says that auto-merge is not available for stacks, but GitHub enabled it on stack 402. [observed: `auto_merge` was set on #411, the top one, on 2026-12-22] It was turned off again before CI was green, so what it merges was not seen.
 - `gh stack merge` merges the whole stack, or up to the pull request it is given. It asks first in an interactive terminal, unless given `--yes`; in any other it merges without asking. [source: cli] Where it does not ask and has no pull request to stop at, it refuses when one in the stack is a draft or closed, and names the highest one below it. The interactive picker offers only the ones below. [source: merge-go]
 - The older merge calls, REST and GraphQL, do not merge a stack. `PUT .../pulls/{number}/merge-async` does, and `gh stack merge` uses it. Without a `merge_method` it makes a merge commit, and a `pending` answer has to be polled, because the rules are checked only when the merge runs. [source: merge-api] `main` allows squash merges only. [observed: `gh api repos/pvliesdonk/whatshisname/rules/branches/main`, 2026-12-22] Not tried here, because merging is the owner's.
 - A closed pull request in the middle blocks every one above it. [source: faq]
@@ -106,7 +106,7 @@ The documentation read here is the source of the `gh-stack` documentation site, 
 
 - When `main` or a lower branch has moved, "Rebase Stack" in the merge box rebases every unmerged branch, bottom first, onto the latest trunk and force-pushes them. CI runs again on each. [source: ui]
 - When `main` moves, the whole stack is behind, not only the bottom pull request. [observed: after #404 merged, `mergeable_state` was `behind` on every pull request of stack 402]
-- Commits made by that rebase are not signed. [source: ui] `main`'s ruleset does not ask for signatures. [observed: the same call for `main`'s rules] The `Signed-off-by` line is part of the message and survives. [observed: #63's commit bcfd370, written by GitHub's rebase after the partial merge]
+- The documentation says that commits made by that rebase are not signed. [source: ui] The ones GitHub made on stack 402 are, by GitHub itself. [observed: `verification` is valid on six of them, such as 77fd8ff, with GitHub as committer, 2026-12-22] `main`'s ruleset does not ask for signatures. [observed: the same call for `main`'s rules] The `Signed-off-by` line is part of the message and survives. [observed: #63's commit bcfd370, written by GitHub's rebase after the partial merge]
 - `gh stack rebase` does the same locally, signs as git is set up to, and leaves pushing to `gh stack push`. [source: ui] [source: cli] With `--no-trunk` it only rebases the stack's branches onto each other: it fetches nothing and leaves the trunk out. [source: cli]
 - Rules, required checks and `pull_request` workflows are evaluated as if each pull request targets the stack's base, so a workflow limited to `main` runs for every layer. [source: faq] `ci.yml` sets no branch filter, so nothing here shows the difference.
 - Joining a stack happens after a pull request is opened, so the `opened` event never carries the `stack` object. [source: faq]
@@ -120,4 +120,4 @@ The documentation read here is the source of the `gh-stack` documentation site, 
 ## Not covered
 
 - What `delete_branch_on_merge` does to an unlinked chain. The setting is off, and #256 leaves it out. Merging a throwaway chain with the setting on would settle it.
-- Whether "Rebase Stack" keeps the verified mark of a commit it does not have to change. The commits observed above were unsigned before the rebase as well.
+- Whether "Rebase Stack" keeps the verified mark of a commit it does not have to change. The commits of #63 were unsigned before the rebase as well.
