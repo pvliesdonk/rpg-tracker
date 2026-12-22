@@ -59,6 +59,15 @@ precedence = "override"
 SPDX-FileCopyrightText = "Organization for Ethical Source"
 SPDX-License-Identifier = "CC-BY-SA-4.0"
 
+# Copied from mattpocock/skills, skills/productivity/grilling/SKILL.md at
+# 6634aff3416b6cd9cc6ac825ab68349096ff35eb. Replaced as a whole by a newer
+# copy, not edited here.
+[[annotations]]
+path = ".agents/skills/grilling/SKILL.md"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Matt Pocock"
+SPDX-License-Identifier = "MIT"
+
 # Installed by the test-practice plugin (pvliesdonk/claude-plugins, MIT) and
 # replaced when the plugin updates it, so it is not edited here; Ruff skips
 # tests/support for the same reason.
