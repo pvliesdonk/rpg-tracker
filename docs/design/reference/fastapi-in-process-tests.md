@@ -67,7 +67,7 @@ How a test calls this repository's FastAPI application without a server: the two
 
 - Covers: Starlette's `TestClient` and httpx2's `ASGITransport` with `AsyncClient`; threads each starts, and FastAPI's thread pool for functions that are not coroutines; the size guard's answer to each; lifespan; app exceptions; streamed bodies; cookies across requests; `dependency_overrides` against arguments to an application factory; at which level a rule is tested.
 - Does not cover: WebSocket tests beyond a note (the API has none); a real server in a subprocess (`tests/api/test_serve_process.py` does that, marked medium); asgi-lifespan's `LifespanManager`, which is not installed; databases.
-- Depended on by: `tests/api/conftest.py` (the `client` fixture), the API tests under `tests/api/`, and the `writing-tests` skill that #407 builds.
+- Depended on by: `tests/api/conftest.py` (the `client` fixture), the API tests under `tests/api/`, and the `writing-tests` skill.
 
 ## Claims
 

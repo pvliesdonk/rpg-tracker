@@ -155,7 +155,7 @@ mutation testing are in
   testing (see the companion page); `unittest`-style suites; async test
   plugins; mocking libraries beyond `monkeypatch`.
 - Depended on by: No module depends on it; it records established practice as
-  the basis for the `writing-tests` skill that #407 builds.
+  the basis for the `writing-tests` skill.
 
 ## Claims
 
