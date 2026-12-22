@@ -32,9 +32,9 @@ Skills live under `.agents/skills/`; Claude Code reads them through the `.claude
 - `filing-issues` — when filing an issue or writing up a finding worth tracking.
 - `grilling` — when a plan or decision needs questioning until every open choice is settled. It is copied from `mattpocock/skills`; do not edit it here.
 - `refining` — when turning a milestone into features, or getting an issue ready to build.
-- `shipping-prs` — when starting work on an issue, sizing a change before coding, opening a PR, or marking one ready.
+- `shipping-prs` — when starting work on an issue, sizing a change before coding, opening a PR, marking one ready, or answering its hosted review.
 - `self-reviewing` — before opening a PR, marking one ready, or pushing further commits to a branch with an open PR: self-review the cumulative diff.
-- `stacking-prs` — when work ships as several dependent PRs (a stack): plan it, run `self-reviewing` on each PR before starting the next, and restack after a squash merge.
+- `stacking-prs` — when work ships as several dependent PRs (a stack): plan it, settle each PR before starting the next, and restack after a squash merge.
 - `roadmapping` — when charting or revisiting the roadmap index or a milestone; before planning work that spans PRs.
 - `researching-references` — when a change depends on how something outside the repo behaves (a markdown dialect, git, a file format, a vendor API) and `docs/design/reference/` has no current page for it.
 
@@ -82,7 +82,7 @@ A review from another workflow (a plan executor's reviewer, a code-review skill 
 
 Every PR closes or references at least one issue: create the issue first when none exists, then put `Closes #N` (or `Refs #N`) in the PR body. Pure typo fixes and automated dependency bumps (Renovate) need no issue.
 
-Before coding, check the issue and size the change with the `shipping-prs` skill, "Size the change before coding".
+Before coding, check the issue and size the change with the `shipping-prs` skill. Open every PR as a draft, and follow that skill until the PR is settled; the owner merges.
 
 Open no pull request beside another open one unless the two form a stack (the `stacking-prs` skill): `main` requires a branch up to date with it, so each merge sends every other open pull request back for an update and a fresh CI run. Renovate's pull requests are the exception; Renovate updates its own branches.
 
@@ -118,7 +118,7 @@ Put internal docs in one of these subtrees:
 
 ## Roadmap
 
-Read `docs/design/roadmap.md` before planning work, and update its argument when direction changes. GitHub owns status (a milestone is an epic, refined into feature issues; order between issues is GitHub's issue dependencies); the index owns the argument. The states of milestones and issues, and when an issue is `ready`: `docs/contribute/lifecycle.md`.
+Read `docs/design/roadmap.md` before planning work, and update its argument when direction changes. GitHub owns status (a milestone is an epic, refined into feature issues; order between issues is GitHub's issue dependencies); the index owns the argument. The states of milestones, issues and pull requests, and when an issue is `ready`: `docs/contribute/lifecycle.md`.
 
 ## Where fixes go
 

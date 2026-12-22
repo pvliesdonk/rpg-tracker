@@ -25,6 +25,10 @@ below is derived from files already open to you — the rules files, the
 diff, the code's own comments, the git history — so a clean first pass
 over a diff you wrote carefully is the normal outcome, not a lucky one.
 
+The hosted review is not a second opinion. Its expected verdict is an
+immediate `Ready to merge`; `Actions required` means this review missed
+something.
+
 ## When to run
 
 - Before `gh pr create` (or your agent's equivalent) on a fresh branch.

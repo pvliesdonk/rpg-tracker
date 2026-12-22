@@ -48,9 +48,10 @@ Every change reaches `main` through a pull request with a green
 (`docs/contribute/repository-protection.md`). The ruleset requires no
 approving review, because there is no second person to give one; the
 maintainer merges. The one exception is Renovate's non-major dependency
-updates, which merge themselves once CI passes (`renovate.json5`). Every
-other pull request is marked ready for review and merged by the maintainer
-alone.
+updates, which merge themselves once CI passes (`renovate.json5`). The
+maintainer alone merges every other pull request. An agent marks its own
+pull request ready for review once it is finished
+(`docs/contribute/lifecycle.md`).
 
 ## Known gaps
 
