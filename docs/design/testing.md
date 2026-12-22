@@ -19,9 +19,7 @@ The owner's decisions are in the [foundation design](../superpowers/specs/2026-1
 
 Each new or changed test follows the rules below; the `writing-tests` skill
 (`.agents/skills/writing-tests/SKILL.md`) applies them. The existing suite
-predates them: when #407 was filed, in December 2026, the server had 638
-tests, none of them large, and the client 377 Vitest tests and 149 browser
-tests, each run in two engines. [#407](https://github.com/pvliesdonk/whatshisname/issues/407) audits it against these rules.
+predates them. [#407](https://github.com/pvliesdonk/whatshisname/issues/407) audits it against these rules.
 
 ## Test sizes
 
