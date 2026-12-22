@@ -25,14 +25,15 @@ repository's stack in `fastapi-in-process-tests.md`,
   asserts the same condition at a lower level. If one exists, do not add a higher-level copy.
 - Test a unit through the interface it offers its callers, including units in
   modules whose names start with `_`. Never assert on another unit's private
-  attributes (such as `vault._coordinator._fts`), and never patch the unit's
-  own private helpers.
-- A test that builds a `Vault` checks wiring between units: one test per
-  wiring path, not one per condition.
-- An MCP tool test (through the fastmcp `Client`) or a CLI test checks only
-  what exists at that layer: the tool or command is registered and reachable,
-  its argument validation, the shape of its payload or output, and how each
-  outcome maps to a result or an error.
+  attributes, and never patch the unit's own private helpers.
+- A test through a facade or composition root (the object that wires the
+  units together) checks wiring: one test per wiring path, not one per
+  condition.
+- An API test (an application from `create_app`, through the `client`
+  fixture of `tests/api/conftest.py`) or a CLI test (the `whatshisname`
+  command) checks only what exists at that layer: the route or command is
+  registered and reachable, its argument validation, the shape of its
+  response or output, and how each outcome maps to a status or an error.
 
 ## 2. Make the test small
 
