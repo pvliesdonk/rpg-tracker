@@ -23,7 +23,7 @@ Base `docs/407-port-test-references`. Ships as two pull requests, the second sta
 
 ### 3a. docs(reference): what testing practice says about the client's tests
 
-Branch `docs/165-client-test-references`, base `docs/407-port-test-references`. Refs #165.
+#419, branch `docs/165-client-test-references`, base `docs/407-port-test-references`. Refs #165.
 
 - New pages beside the ported ones, written with `researching-references`: Vitest and Svelte component tests, Playwright browser tests and how many combinations are worth running, SvelteKit with the static adapter.
 
