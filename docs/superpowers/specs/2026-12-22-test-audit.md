@@ -19,6 +19,14 @@ The yardstick is this repository's [`writing-tests` skill](../../../.agents/skil
 - Whether Authlib lets a test give it the time it checks an ID token against [unverified].
 - The stand-ins in `client/tests/support/` (`dialog.ts`, `viewport.ts`) have no contract suite; their real counterparts exist only in a browser, so the rule has nothing to run them against here.
 
+## Checked, no violation
+
+- **Private attributes and patched helpers:** no test reads another unit's attribute whose name starts with `_`, and nothing patches a unit's own helpers; `monkeypatch.setattr` appears only on the standard library's `Path` (`tests/scripts/test_labels.py:148`, `tests/scripts/test_check_references.py:485` and `:555`), and `vi.mock` and `vi.spyOn` only on SvelteKit's modules, browser globals and the sample's campaign (see the last list).
+- **Sleeps and fixed waits:** no `time.sleep`, `asyncio.sleep`, `page.waitForTimeout` or real `setTimeout` in a test; `test.setTimeout(20_000)` in `client/e2e/floor-checks.spec.ts:180` and `:198` is a bound. `tests/api/test_serve_process.py` (medium) waits on a queue with a deadline.
+- **Missing size marks:** none. pytest fails collection without one (`require_size = true`), Vitest's `size-runner.ts` fails a run, and every Playwright test carries `@large` (section 7).
+- **Fakes defined inside one test file:** none; the test-local doubles (`_Terminal` in `tests/scripts/test_check_self_review.py`, the `answering` helpers, the `run=` lambdas, `documentShowing` in `client/src/lib/login.test.ts`) are stubs and spies, which section 3 allows.
+- **Leaked state:** environment variables go through `monkeypatch` and `vi.stubEnv`; every `vi.stubGlobal` has `vi.unstubAllGlobals()` in `afterEach`; the prototype stubs of section 5 are deleted in `afterEach`; no retries (`retries: 0`).
+
 ## The groups
 
 | Section | Group | Count | Cost | Decay issue |
@@ -60,7 +68,7 @@ Decay issue: [#424](https://github.com/pvliesdonk/whatshisname/issues/424).
 
 **Rule.** Skill, section 2: "When the shared fake does not exist yet, add it to `tests/fakes/` ... and run it through the real implementation's contract suite in the same PR"; `testing.md`, Test doubles: "Each shared fake passes the same contract suite as the real implementations". Behind them: [unit test design](../../design/reference/unit-test-design-and-doubles.md#test-doubles) (a fake "must have its own tests") and [test sizes and levels](../../design/reference/test-sizes-and-levels.md#integration-and-contract-tests) (contract tests run "against both the real implementation and the fake"). The skill's table and `testing.md` already record that this fake has none.
 
-**Where.** `tests/fakes/oidc_provider.py`, whose docstring (lines 12-14) says "There is no real provider to run a contract suite against in a small test; what keeps the fake honest is Authlib's own client". Only `tests/api/test_oidc_login.py` uses it (45 test functions); no test exercises the fake on its own.
+**Where.** `tests/fakes/oidc_provider.py`, whose docstring (lines 12-14) says "There is no real provider to run a contract suite against in a small test; what keeps the fake honest is Authlib's own client". Only `tests/api/test_oidc_login.py` uses the fake (45 test functions); `tests/support/login.py` imports its constants. No test exercises the fake on its own.
 
 **What it costs.** Authlib checks what the client verifies (state, nonce, the ID token's signature and claims), not what the provider decides: which token requests it refuses and how, and what userinfo holds, are the fake's own guesses at Authelia ([the authentication building blocks](../../design/reference/python-web-auth-libraries.md#testing-the-login-without-a-login-service)). The login can pass all 45 and fail against Authelia.
 
