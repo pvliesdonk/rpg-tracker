@@ -351,3 +351,44 @@ frontmatter of every page and of this bundle.
   lifespan, app exceptions, streamed bodies, cookies, and
   `dependency_overrides` against `create_app`'s arguments. Read it before
   writing or changing a test under `tests/api/`.
+- [HTTP API design guidelines](http-api-design-guides.md): what Google,
+  Zalando, Microsoft, the RFCs, GitHub and Stripe say about resources, ids,
+  names, paging, partial change, actions, atomic creation and compatibility,
+  and how Pydantic tells absent from null. Read it before shaping a route or a
+  request or response.
+- [Published change feeds](published-change-feeds.md): how Drive, Calendar,
+  Graph, CouchDB and Kubernetes list changes since a token, and what they
+  answer when it is too old. Read it before designing a list of changes.
+- [Refusing a write when the resource changed since it was
+  read](http-conditional-requests.md): HTTP's entity tags, `If-Match`, 412,
+  428 and 409, what a refusal may carry, version tokens in a body, one token
+  per resource or finer, what a reverse proxy does to an `ETag`, and what
+  FastAPI and the generated client make of it. Read it before designing or
+  changing a route that updates something.
+- [Recognising a request that is sent
+  again](recognising-a-repeated-request.md): which browsers and proxies resend
+  a write by themselves, the IETF `Idempotency-Key` draft, what Stripe,
+  Google, Azure, AWS and PayPal store, compare and answer, identifiers made by
+  the client, natural keys, the key and the write in one SQLite database
+  transaction, and the Python packages. Read it before designing how a write
+  is retried.
+- [One format for HTTP API errors, and what FastAPI answers without
+  one](http-api-errors.md): RFC 9457 problem details, every error body FastAPI
+  0.168.3 sends by default and which handlers replace, the secrets a default
+  422 repeats, declaring `application/problem+json` in OpenAPI, what
+  openapi-fetch types from it, error codes against texts at Zalando, Google
+  and Microsoft, and the Python packages. Read it before changing how the API
+  answers an error.
+- [Access tokens for programs, with Authelia as the login
+  service](program-access-tokens.md): grants, whose subject a token carries,
+  introspection, audience, refusals, MCP's expectations, and CSRF with bearer
+  tokens. Read it before letting anything but the browser's page call the API.
+- [Shared checks in FastAPI](fastapi-shared-checks.md): cookie-or-bearer in
+  the description, dependencies against middleware, walking every route in a
+  test, and checks on a path parameter. Read it before adding a login or
+  permission check to routes.
+- [Tests generated from an OpenAPI description, and checks on the
+  description itself](api-description-tests.md): what Schemathesis finds and
+  misreports in process, its seeds and stateful tests, Spectral, Redocly CLI
+  and vacuum against a pytest walk, and oasdiff. Read it before adding
+  generated API tests or a check of an API convention.
