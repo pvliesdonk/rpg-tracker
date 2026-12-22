@@ -19,9 +19,9 @@ The owner's decisions are in the [foundation design](../superpowers/specs/2026-1
 
 Each new or changed test follows the rules below; the `writing-tests` skill
 (`.agents/skills/writing-tests/SKILL.md`) applies them. The existing suite
-predates them: in December 2026 the server had 638 tests, none of them
-large, and the client 377 Vitest tests and 149 browser tests, each run in
-two engines. [#407](https://github.com/pvliesdonk/whatshisname/issues/407) audits it against these rules.
+predates them: when #407 was filed, in December 2026, the server had 638
+tests, none of them large, and the client 377 Vitest tests and 149 browser
+tests, each run in two engines. [#407](https://github.com/pvliesdonk/whatshisname/issues/407) audits it against these rules.
 
 ## Test sizes
 
@@ -166,8 +166,9 @@ carries `{ tag: '@large' }`; nothing checks that it does ([#108](https://github.
   push to `main` and on a manual run, and of pull requests only on
   Renovate's, whose non-major updates merge unread once `CI Success` passes
   ([threat model](threat-model.md), T11). `CI Success` accepts the job as
-  skipped on any other pull request, so a break it finds on `main` keeps
-  the image from being published (owner, [#406](https://github.com/pvliesdonk/whatshisname/issues/406)). Before a push whose
+  skipped on any other pull request; on `main` it requires the job, so a
+  break the browser tests find there keeps the image from being published
+  (owner, [#406](https://github.com/pvliesdonk/whatshisname/issues/406)). Before a push whose
   changes reach `client/`, `src/`, the lockfiles or `client/e2e/`,
   `AGENTS.md` asks for them locally (Hard PR Acceptance Gates, 7). The
   client's coverage run leaves large tests out (`--tags-filter='!large'`).
