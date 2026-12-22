@@ -55,7 +55,7 @@ A milestone is an epic; there is no separate epic object.
 | Refined | It is open, its refinement issue is closed, and no other one is open | Its acceptance is met | Owner closes it | `roadmapping` (revisiting) |
 | Closed | Closed on GitHub | | | |
 
-Refining again opens a new refinement issue, which puts the milestone back in Charted. Feature issues filed early do not make a milestone refined.
+Refining again opens a new refinement issue, which puts the milestone back in Charted. Feature issues filed early do not make a milestone refined. A milestone without any refinement issue counts as Charted, and the agent that finds it files the missing issue.
 
 ### Issue that changes the repository (feature, bug, decay)
 
@@ -216,7 +216,7 @@ Records of history (`docs/decisions/`, older specs and plans) keep the old names
 
 ## 7. Delivery
 
-This design merges first, on its own. The rest is one stack, bottom first, following the new gate from the start:
+This design merges first, on its own. The rest is one stack, bottom first, following the new gate from the start. The [plan](../plans/2026-12-22-work-lifecycle.md) splits it further, into eight pull requests, and says why; where the two differ on delivery, the plan holds.
 
 1. **The split, text moved verbatim.** Only names, frontmatter and cross-references change, so the owner can review it as a move.
 2. **`grilling`**, with its licence entry.
@@ -225,7 +225,7 @@ This design merges first, on its own. The rest is one stack, bottom first, follo
 5. **The reference page on stacks.**
 6. **The rules for stacking.** Closes #256.
 
-The first two need an issue of their own, filed before the stack starts.
+The first two have issues of their own: #399 and #400.
 
 ## 8. How we know it works
 

@@ -67,10 +67,10 @@ Linking has been read in the `gh stack` source but never tried from here. Task 1
 | Task | Pull request title | Branch | Base | Issue |
 |---|---|---|---|---|
 | 0 | `docs: plan the lifecycle of work` | `claude/trusting-brown-2lobim` | `main` | Refs #344, #349, #256 |
-| 1 | `refactor: split the lifecycle skills by moment` | `claude/lifecycle-1-split` | Task 0 | Closes the new issue A |
-| 2 | `feat: copy the grilling skill` | `claude/lifecycle-2-grilling` | Task 1 | Closes the new issue B |
+| 1 | `refactor: split the lifecycle skills by moment` | `claude/lifecycle-1-split` | Task 0 | Closes #399 |
+| 2 | `feat: copy the grilling skill` | `claude/lifecycle-2-grilling` | Task 1 | Refs #400 |
 | 3 | `fix: say how an issue gets its milestone` | `claude/lifecycle-3-filing` | Task 2 | Refs #349 |
-| 4 | `feat: define when an issue is ready` | `claude/lifecycle-4-refining` | Task 3 | Closes #349 |
+| 4 | `feat: define when an issue is ready` | `claude/lifecycle-4-refining` | Task 3 | Closes #349 and #400 |
 | 5 | `feat: define when a pull request is settled` | `claude/lifecycle-5-shipping` | Task 4 | Closes #344 |
 | 6 | `docs(reference): record how GitHub stacks work` | `claude/lifecycle-6-reference` | Task 5 | Refs #256 |
 | 7 | `fix: build a stack that GitHub knows` | `claude/lifecycle-7-stacking` | Task 6 | Closes #256 |
@@ -80,9 +80,9 @@ Linking has been read in the `gh stack` source but never tried from here. Task 1
 ### Task 0: This plan
 
 - [x] Write the plan and correct the design.
-- [ ] Ship it.
-- [ ] File issue A with the decay form: "One skill covers filing an issue, sizing a change and opening a pull request, so an agent at any of those moments loads all three". File issue B with the feature form: "Refinement has no procedure for asking the owner questions".
-- [ ] Label #344, #349, #256, A and B `ready`. Under *Decisions*, link each to the design, approved on 22 December 2026.
+- [ ] Ship it, without the linking step: a stack needs two pull requests, so Task 1 links this one.
+- [x] File #399 with the decay form: "One skill covers filing an issue, sizing a change and opening a pull request, so an agent at any of those moments loads all three". File #400 with the feature form: "Refinement has no procedure for asking the owner questions".
+- [x] Label #344, #349, #256, #399 and #400 `ready`. Under *Decisions*, link each to the design, approved on 22 December 2026.
 
 ### Task 1: The split
 
@@ -128,8 +128,8 @@ Linking has been read in the `gh stack` source but never tried from here. Task 1
 - [ ] **Step 5: See the tests pass**, then prove nothing was lost:
 
   ```bash
-  old() { for s in authoring-issues-prs roadmapping; do git show "HEAD:.agents/skills/$s/SKILL.md"; done; }
-  comm -23 <(old | sort -u) <(cat .agents/skills/*/SKILL.md | sort -u)
+  old() { git ls-tree -r --name-only origin/main .agents/skills | grep '\.md$' | while read -r f; do git show "origin/main:$f"; done; }
+  comm -23 <(old | sort -u) <(git ls-files -co --exclude-standard .agents/skills | grep '\.md$' | xargs cat 2>/dev/null | sort -u)
   ```
 
   Every line it prints is frontmatter, a changed name or number, step 8, or the empty block. Put the output in the pull request's body.
@@ -147,7 +147,8 @@ Linking has been read in the `gh stack` source but never tried from here. Task 1
 - [ ] **Step 3:** After the catch-all Markdown table in `REUSE.toml`, add an entry for the file with `precedence = "override"`, `SPDX-FileCopyrightText = "2026 Matt Pocock"`, `SPDX-License-Identifier = "MIT"`, and a comment with the source commit and "replaced as a whole, not edited here".
 - [ ] **Step 4:** List the skill in `AGENTS.md`. In `CONTRIBUTING.md`, "Where to send fixes", name it as copied, and say a fix goes upstream or into `refining`.
 - [ ] **Step 5:** `cmp` the copy with the source, and check that `uv run reuse lint` passes. If a formatter changes the file, exclude the file from that formatter.
-- [ ] **Step 6: Ship it.**
+- [ ] **Step 6: Check the triggers again** as in Task 1, with `grilling` among the descriptions and two more requests: "ask me the open questions on issue 12" loads `refining`, and "grill me on this plan" loads `grilling`. The copy keeps its description, so a wrong answer is fixed in `refining`'s.
+- [ ] **Step 7: Ship it.**
 
 ### Task 3: The rules for filing
 
