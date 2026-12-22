@@ -87,7 +87,7 @@ How a test calls this repository's FastAPI application without a server: the two
 - So a small test through `ASGITransport` fails the guard on a `def` route, a `def` dependency, or a `def` function put in `dependency_overrides`, and passes with an `async def` override. [observed: four scratch tests, 22 December 2026] FastAPI's own settings example overrides with a plain `def get_settings_override()`. [source: fa-settings] (Settings and testing)
 - Serving files with `app.frontend()` also starts a thread: a small test fetching a built file through `ASGITransport` failed the guard. [observed: a scratch test with a two-file build in `tmp_path`, 22 December 2026] This repository marks those tests `medium`. [pins: tests/api/test_client_files.py::test_a_hashed_asset_is_served_and_cached_forever]
 - Together: an API test here is small only while everything the request runs through is a coroutine function and serves no file. The guard does not see disk access, by its own docstring. [observed: the runs above, and `tests/support/size_guard.py`]
-- The API's 200 tests ran in 1.03 to 1.10 s on the development machine; the slowest step was the setup of the one test that starts the server as a subprocess (0.27 to 0.29 s), and no test call took more than 0.08 s. [observed: `uv run pytest tests/api --durations=8 -p no:randomly`, two runs, 22 December 2026]
+- The API's 200 tests ran in 1.03 to 1.10 s on the development machine; the slowest step was the setup of the one test that starts the server as a subprocess (0.27 to 0.29 s), and no test call took more than 0.08 s. [observed: `uv run pytest tests/api --durations=8 -p no:randomly`, two runs at a42448d, 22 December 2026] The figures vary from run to run and grow with the suite.
 
 ### Lifespan
 
@@ -118,7 +118,7 @@ How a test calls this repository's FastAPI application without a server: the two
 ## Where this project departs from the subject
 
 - API tests use `ASGITransport`, not FastAPI's `TestClient`, so that they stay small (`tests/api/conftest.py`).
-- The login's configuration is an argument of `create_app(login)`, and each test builds its own application; the client build's directory comes from the environment variable `WHATSHISNAME_CLIENT_DIR`, which tests set or remove with `monkeypatch` (`tests/api/conftest.py`). Nothing here reads settings through `Depends` and nothing uses `dependency_overrides`. [observed: `grep -rn "dependency_overrides\|Depends(" src tests` finds nothing, 22 December 2026] An override would have to be `async def` to keep a test small (above).
+- The login's configuration is an argument of `create_app(login)`, and each test builds its own application; the client build's directory comes from the environment variable `WHATSHISNAME_CLIENT_DIR`, which tests set or remove with `monkeypatch` (`tests/api/conftest.py`). Nothing here reads settings through `Depends` and nothing uses `dependency_overrides`. [observed: `grep -rn "dependency_overrides\|Depends(" src tests` finds nothing, 22 December 2026] A plain `def` override starts a thread, so a test using one is medium (above).
 
 ## Not covered
 
