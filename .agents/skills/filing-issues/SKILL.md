@@ -67,6 +67,9 @@ When filing via API/CLI rather than the web form, mirror the chosen form's
 section headings and apply its labels (`bug`, `feature`, `decay`,
 `question`, `research`, `contact`) so the issue is indistinguishable from a form-filed one.
 
+A milestone's refinement issue has no form: label it `refinement` and write
+the body the `roadmapping` skill's "The refinement issue" describes.
+
 ### 5. Place the issue in its milestone
 
 Issue forms cannot assign milestones or dependencies. A milestone is an
@@ -80,7 +83,8 @@ gh issue edit N --repo "$repo" --milestone "<milestone title>"
 gh issue edit N --repo "$repo" --add-blocked-by M
 ```
 
-Where `gh issue` is refused, as in a cloud agent session, use the REST API.
+Where `gh issue` is refused, as in a cloud agent session, or does not know
+the flag, use the REST API.
 It takes the milestone's number, and the blocking issue's `id`, which is not
 its number:
 
@@ -93,6 +97,10 @@ gh api "repos/$repo/issues/N/dependencies/blocked_by" \
 
 Never track an issue's order or its parts as a markdown task list in an
 issue body: the milestone and the dependencies are where GitHub holds them.
+
+File the issue without `ready`, with its open questions in the body. When it
+is simple to refine now, continue with the `refining` skill, which applies the
+label.
 
 ### 6. Identify yourself on every post
 

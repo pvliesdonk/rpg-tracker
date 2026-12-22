@@ -61,7 +61,7 @@ incomplete and left without `ready`. They may not be invented.
   issue forms are enforced in the web UI only and are bypassed by
   `gh issue create`, so treat the template as a convention you follow
   deliberately, and never assume the fields are present when reading back.
-- Set dependencies as you go, with `--blocked-by`.
+- Set dependencies as you go (the `filing-issues` skill, step 5).
 - **Check for blockers outside this milestone.** This is the single most
   commonly missed step, because you are looking at one milestone while the
   blocker sits in another. Weaving across milestones is normal and expected.

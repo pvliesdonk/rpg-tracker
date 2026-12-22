@@ -11,7 +11,8 @@ Report a suspected vulnerability privately, as the
 
 ## Filing issues
 
-File every issue with a form from `.github/ISSUE_TEMPLATE/`. Before filing,
+File every issue with a form from `.github/ISSUE_TEMPLATE/`, except a
+milestone's refinement issue, which has none. Before filing,
 search the target repo's issues, open **and** closed, for the same
 observation; if it is on file, comment there instead.
 
