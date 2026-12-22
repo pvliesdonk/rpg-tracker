@@ -110,7 +110,7 @@ the missing seam in the PR body.
   or inject a clock and assert on what it was asked.
 - An asyncio deadline, timeout or sleep runs on the real event loop: mark
   its test `medium`, keep the waits short, and end them on an `Event` or a
-  future where you can. There is no virtual loop time (#2889).
+  future where you can. There is no virtual loop time.
 - The one exception is a regression test for a cost defect, such as a
   quadratic scan, whose only observable is the time it takes. Bound the time
   generously, far from both the defect's cost and the fixed code's, mark the
@@ -124,11 +124,11 @@ the missing seam in the PR body.
   only for axes that interact, and say how they interact in a comment.
 - Use a Hypothesis property test when the behaviour holds over a whole input
   space: a round-trip, idempotence, or agreement with a reference
-  implementation. Keep `max_examples` at Hypothesis's default unless the test
-  breaks the speed budget; write a cap as `max_examples=examples(n)` from
-  `tests/fixtures/hypothesis_budget.py`, so the `Property tests` run on `main`
-  scales it tenfold. Add each failing input Hypothesis finds, in CI or in that
-  run, as an `@example(...)` on the test.
+  implementation. Hypothesis is not installed yet: the foundation design
+  (section 7) adopts property tests with the first domain rules. Keep
+  `max_examples` at Hypothesis's default unless the test breaks the speed
+  budget. Add each failing input Hypothesis finds, in CI, as an
+  `@example(...)` on the test.
 
 ## 6. Bug fixes
 
