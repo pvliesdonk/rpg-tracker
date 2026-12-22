@@ -13,7 +13,7 @@ It ships as one stack (`stacking-prs`), one layer at a time, each built by its o
 
 ## 2. docs(reference): port the test-practice references from markdown-vault-mcp
 
-Branch `docs/407-port-test-references`, base `ci/406-browser-tests-after-merge`. Refs #407.
+#417, branch `docs/407-port-test-references`, base `ci/406-browser-tests-after-merge`. Refs #407.
 
 - The seven pages of markdown-vault-mcp's `docs/design/reference/` at 6489ba4 (`test-sizes-and-levels`, `unit-test-design-and-doubles`, `pytest-test-design`, `python-property-and-coverage-testing`, `openssf-best-practices-testing`, `ci-pipeline-design`, `github-actions-ci-mechanics`), with `index.md` and `log.md` entries.
 
