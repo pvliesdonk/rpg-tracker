@@ -1,7 +1,7 @@
 ---
 name: writing-tests
 description: >-
-  Use before writing, changing or deleting a test, fixture or conftest under tests/: the level at which to test a behaviour, what a small test may use and which shared fake replaces each kind of I/O, test doubles, time, parametrize and property tests, regression tests for bug fixes, test isolation, and what the coverage gate is for. Applies alongside any test-first workflow: that workflow decides when you write a test, this skill decides its shape.
+  Use before writing, changing or deleting a test, fixture or conftest under tests/ or client/, with pytest, Vitest, Svelte components or Playwright: the level at which to test a behaviour, when a browser test is justified, what a small test may use and which shared fake replaces each kind of I/O, test doubles, time, parametrize and property tests, regression tests for bug fixes, test isolation, which tests run on a pull request, the commands, and what the coverage gate is for. Applies alongside any test-first workflow: that workflow decides when you write a test, this skill decides its shape.
 ---
 
 # Writing tests
@@ -239,3 +239,18 @@ Most of the existing suite predates these rules. Bring every test you add or
 change to them. Leave untouched tests alone; when you see an old test that
 breaks them, mention it in the pull request instead of rewriting it in
 passing.
+
+## 10. Commands
+
+- `make test` runs both sides: `make test-server` (pytest, with coverage)
+  and `make test-client` (`vitest run`).
+- `make test-browser` runs the Playwright tests in both projects (`phone`,
+  Chromium; `iphone`, WebKit); run `make install-browser` once first, and set
+  `WEBKIT_IN_DOCKER=1` on a Linux other than Debian or Ubuntu. Never run it
+  while `make check` runs: both write `client/.svelte-kit/output`.
+- `make coverage` holds the floors of section 8; `make check` runs every
+  gate but the browser tests.
+- One size: `uv run pytest -m small`; in `client/`,
+  `npx vitest run --tags-filter=small` (`npm run test:small`).
+- One file: `uv run pytest tests/api/test_version.py`; in `client/`,
+  `npx vitest run src/lib/api/client.test.ts`.
