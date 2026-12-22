@@ -169,9 +169,6 @@ section 7). When changed lines stay uncovered, say why in the PR body.
 ## 9. Existing tests
 
 Most of the existing suite predates these rules. Bring every test you add or
-change to them. Leave untouched tests to the migration batches of #2797.
-
-`tests/migrated_subsystems.toml` lists the subsystems already migrated. In
-their test files every test must carry a size marker, or collection fails,
-and their source files' patch coverage counts small tests only. A migration
-batch adds its subsystem to that list in the same pull request.
+change to them. Leave untouched tests alone; when you see an old test that
+breaks them, mention it in the pull request instead of rewriting it in
+passing.
