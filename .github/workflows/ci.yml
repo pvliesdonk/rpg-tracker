@@ -9,6 +9,7 @@
 # CI Success. Branch rules require only that job, so adding a gate never
 # means editing the rules. One more gate, pr-title, checks a pull request's
 # title: it runs only on pull requests and is not part of `make check`.
+# The browser tests run only after merge, on main and on a manual run (#406).
 #
 # To add a gate: add a job that calls a `make` target, and add its id to
 # `needs` of ci-success.
@@ -421,6 +422,12 @@ jobs:
 
   test-browser:
     name: Browser tests (client)
+    # Large tests run after merge, not on a pull request (owner, #406): on a
+    # push to main and on a manual run. A break they find on main fails CI
+    # Success there, which keeps the image from being published. Before a
+    # push that reaches what they exercise, AGENTS.md asks for them locally.
+    # ci-success allows the skip on a pull request by name.
+    if: ${{ github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     # Each test twice: in Chromium and in WebKit.
     timeout-minutes: 25
@@ -533,7 +540,8 @@ jobs:
     # required check as passed, so this job must never be skipped itself.
     # A gate that may legitimately be skipped (one that runs only on pull
     # requests, say) has to be allowed for by name here when it is added.
-    # Allowed now: pr-title and sign-off, skipped outside pull requests.
+    # Allowed now: pr-title and sign-off, skipped outside pull requests, and
+    # test-browser, skipped on pull requests.
     needs:
       - lint-server
       - types-server
@@ -566,7 +574,8 @@ jobs:
           NEEDS: ${{ toJSON(needs) }}
           EVENT: ${{ github.event_name }}
         # Each gate must have succeeded, except that pr-title and sign-off
-        # may be skipped on an event that is not a pull request.
+        # may be skipped on an event that is not a pull request, and
+        # test-browser on a pull request.
         run: |
           failed=0
           seen=0
@@ -575,6 +584,7 @@ jobs:
             echo "$gate: $result"
             if [ "$result" = "success" ]; then continue; fi
             if { [ "$gate" = "pr-title" ] || [ "$gate" = "sign-off" ]; } && [ "$result" = "skipped" ] && [ "$EVENT" != "pull_request" ]; then continue; fi
+            if [ "$gate" = "test-browser" ] && [ "$result" = "skipped" ] && [ "$EVENT" = "pull_request" ]; then continue; fi
             echo "::error::Gate $gate did not pass (result: $result)"
             failed=1
           done < <(jq -r 'to_entries[] | "\(.key) \(.value.result)"' <<< "$NEEDS")

@@ -50,13 +50,14 @@ Before you open a PR, and before every later push to its branch, pass every gate
 4. Patch coverage ≥ 90% on the lines the PR adds or changes: `make coverage`, which also holds each side's total floors; the gate is a floor: cover each new or changed behaviour with a test that would fail if the behaviour broke (the `writing-tests` skill).
 5. Docs: `README.md` and `docs/**` reflect every user-facing change in the same commit (Documentation Discipline below).
 6. The rest: `make check` runs every gate above with the boundary, API-contract, client-build, reference, licence, Renovate and sign-off checks; `make help` lists each target.
+7. Browser tests, which CI runs only after merge: before a push whose changes reach `client/`, `src/`, the lockfiles (`uv.lock`, `client/package-lock.json`) or `client/e2e/`, run `make test-browser` (`make install-browser` once first). Never run it while `make check` runs: both write `client/.svelte-kit/output`.
 
 A review from another workflow (a plan executor's reviewer, a code-review skill or command) does not replace the `self-reviewing` skill; run the skill as well.
 
 ## Git Hooks
 
 - Install once per clone with `make install`, which installs the hooks of `lefthook.yml`.
-- Before a commit, the hooks fix and re-stage the formatting of the staged files (Ruff, Prettier), then run the fast CI gates whose files the commit stages; tests, coverage and the client build stay in `make check`, the browser tests and the secret scan in CI.
+- Before a commit, the hooks fix and re-stage the formatting of the staged files (Ruff, Prettier), then run the fast CI gates whose files the commit stages; tests, coverage and the client build stay in `make check`, the browser tests in gate 7, the secret scan in CI.
 - The `commit-msg` hook refuses a commit its author has not signed off, and the `sign-off` pre-push hook refuses a push of one, such as a commit a rebase carried in.
 - The `self-review` hook fails a push whose commit has no review recorded by the `self-reviewing` skill; clear it by running the skill, which records the review as its last step.
 - Fix a failing hook; never bypass it with `--no-verify`, because the same check fails in CI.
