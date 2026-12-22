@@ -283,3 +283,42 @@ frontmatter of every page and of this bundle.
   list, create and extend stacks, what the `gh-stack` commands do, and how a
   stack merges and is rebased. Read it before opening, rebasing or merging
   a stack.
+- [Test sizes, scopes and levels](test-sizes-and-levels.md): Google's test
+  sizes (what a test may use) and scopes (how much code it exercises),
+  Bazel's size-to-timeout mapping, the test pyramid and its rivals (trophy,
+  honeycomb) with their suggested mixes, the level at which to test a
+  behaviour, larger and contract tests, and where the sources disagree.
+  Read it before choosing at which size and level a behaviour is tested.
+- [Unit test design, test doubles and flaky tests](unit-test-design-and-doubles.md):
+  what a unit test is (solitary and sociable), Kent Beck's test properties
+  and programmer-test principles, testing behaviour through public APIs,
+  the test double taxonomy and when to prefer real implementations, and
+  flaky tests. Read it before writing a unit test or a test double.
+- [pytest test-suite design](pytest-test-design.md): layout and import
+  modes, fixtures and scopes, parametrize, markers, skip and xfail,
+  isolation and order independence, pytest-xdist and pytest-randomly,
+  timeouts, warnings and the built-in fixtures, as pytest 9 documents them.
+  Read it before changing the server's tests, fixtures or pytest settings.
+- [Python property-based, coverage and mutation testing](python-property-and-coverage-testing.md):
+  what Hypothesis is for, its settings and CI profile, stateful testing,
+  what branch and patch coverage do and do not measure, coverage at Google,
+  and mutation testing as a measure of test quality. Read it before
+  changing the coverage floors or adding Hypothesis.
+- [OpenSSF Best Practices badge criteria on tests, CI and warnings](openssf-best-practices-testing.md):
+  what the badge's passing, silver and gold levels require of automated
+  tests, the test policy, CI, coverage, warnings and dynamic analysis,
+  quoted from the badge project's criteria files with their details; the
+  text of every criterion is in
+  [OpenSSF Best Practices badge criteria](openssf-best-practices-criteria.md).
+  Read it before changing the test policy in `CONTRIBUTING.md`, Tests.
+- [CI pipeline design practice](ci-pipeline-design.md): the commit stage
+  and later stages, feedback-time evidence, presubmit and postsubmit at
+  Google, test selection and its safety nets, version matrices and support
+  policies, flaky tests in CI, and observed pipelines of well-known Python
+  projects. Read it before changing which tests CI runs before and after
+  merge.
+- [GitHub Actions CI mechanics](github-actions-ci-mechanics.md): events,
+  path filters and skipped jobs against required checks, concurrency,
+  runner sizes and job limits, caching, timeouts, reusable workflows,
+  artifacts, schedules and merge-queue availability, as documented on
+  2026-12-09. Read it before changing `.github/workflows/`.
