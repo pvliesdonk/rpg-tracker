@@ -6,7 +6,7 @@ It ships as one stack (`stacking-prs`), one layer at a time, each built by its o
 
 ## 1. ci: run the browser tests after merge only
 
-Branch `ci/406-browser-tests-after-merge`, base `main`. Closes #406.
+#415, branch `ci/406-browser-tests-after-merge`, base `main`. Closes #406.
 
 - `test-browser` runs on a push to `main` and on a manual run, not on a pull request; `CI Success` accepts it as skipped on a pull request only.
 - The gates in `AGENTS.md` say to run `make test-browser` before a push whose changes reach `client/`, `src/`, the lockfiles or `client/e2e/`, and never beside `make check`; `README.md`, `docs/design/architecture.md`, `lefthook.yml` and the foundation design's section 7 follow.
