@@ -45,8 +45,8 @@ the same text.
   `coding_standards*`.
 - Does not cover: the badge's licence, documentation, security, governance,
   release and review criteria, or how the self-assessment form is filled in.
-- Depended on by: the testing section of `docs/design/design.md` and the
-  contribution instructions in `CONTRIBUTING.md`, which state the test policy.
+- Depended on by: the test decisions #407 records in `docs/design/testing.md`
+  and the contribution instructions in `CONTRIBUTING.md`, which state the test policy.
 
 ## Claims
 
@@ -162,7 +162,10 @@ the same text.
 ## Where this project departs from the subject
 
 Not assessed: this page records the criteria only. The project's test policy
-is in `docs/design/design.md` § Testing Strategy.
+is in `CONTRIBUTING.md` § Tests; whether the project meets each criterion is
+in the [criteria map](../../contribute/openssf-criteria-map.md), and every
+criterion's text in
+[OpenSSF Best Practices badge criteria](openssf-best-practices-criteria.md).
 
 ## Not covered
 
