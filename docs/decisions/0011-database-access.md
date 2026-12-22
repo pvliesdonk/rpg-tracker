@@ -8,7 +8,7 @@
 
 Decision [0007](0007-sqlite.md) keeps the notebook's data in one SQLite file with the server as its only writer, and decision [0006](0006-one-change-log.md) makes every write one database transaction that records its change. The server is FastAPI (decision [0001](0001-stack.md)) in one process (decision [0003](0003-single-server-process.md)). What remained open was the library between the two, how the schema changes over time, and how durable a commit is.
 
-One durability question came from the design page itself. A restore puts back a copy whose change numbers are then handed out again, so a single-row table holds a random value, the generation, which a device's position includes and which every restore renews ([storage design](../superpowers/specs/2026-12-22-storage-design.md), section 10, Q16). Q27 asked whether a power loss calls for the same.
+One durability question came from the design page itself. A restore puts back a copy whose change numbers are then handed out again, so a single-row table holds a random value, the generation, which a device's position includes and which every restore renews (decision [0014](0014-backups-and-restores.md)). Q27 asked whether a power loss calls for the same.
 
 The evidence is in four references, read on 21 and 22 December 2026:
 
@@ -17,7 +17,7 @@ The evidence is in four references, read on 21 and 22 December 2026:
 - [when pictures in an SQLite database become slow](../design/reference/sqlite-pictures-at-scale.md), for `synchronous`;
 - [copying, restoring and checking a database while the server runs](../design/reference/sqlite-backup-and-blobs.md).
 
-The design page, sections 6 and 7, holds the details.
+The [storage design](../superpowers/specs/2026-12-22-storage-design.md), sections 6 and 7, holds the details.
 
 ## Options considered
 
@@ -45,7 +45,7 @@ The summaries below are the record writer's, from the design page, the round com
 
 The reasoning below is the record writer's.
 
-- **A write waits up to the busy timeout, then fails.** Decision 0007 said a write waits for the one before it; the reference found that it waits only as long as the busy timeout. Once `BEGIN IMMEDIATE` succeeds, SQLite "guarantees that no subsequent operations on the same database through the next COMMIT will return SQLITE_BUSY".
+- **A write waits up to the busy timeout, then fails.** Decision 0007 said only that a write waits for the one before it, and is reworded to point here: the reference found that it waits only as long as the busy timeout. Once `BEGIN IMMEDIATE` succeeds, SQLite "guarantees that no subsequent operations on the same database through the next COMMIT will return SQLITE_BUSY".
 - **`BEGIN IMMEDIATE` rests on a legacy mode.** It uses the legacy way Python's `sqlite3` controls database transactions, which SQLAlchemy says Python 3.16 removes. The test that pins it fails when that happens.
 - **A power loss costs devices a reload**, never a different change under a number they saw: a crash of the process loses nothing, and after a power loss the new generation tells every device to start over.
 - **One step is unverified.** That a `FULL` commit in WAL mode also makes every earlier `NORMAL` commit durable is the agent's reading of sqlite.org's description of `synchronous`, unverified until the feature that builds the marker observes it.

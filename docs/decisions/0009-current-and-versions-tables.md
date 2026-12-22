@@ -49,8 +49,8 @@ The table and column names, and the keys and indexes that carry these rules out,
 
 The reasoning below is the record writer's.
 
-- **Decision 0006 stands, refined.** This record designs what that decision left to the model: what a change holds (its history, its user or none, its moment and its number) and where the versions sit. That decision's consequence "A restore rewinds the numbering ... Nothing is lost settles how" is answered by the generation, in the design page's section 10 (Q16), which decision [0011](0011-database-access.md) also renews after a stop that was not clean.
-- **Decision 0007's layout is decided here**, by #390, rather than by the first feature of Capture at the table that stores something, as that record said. Its decision is unchanged.
+- **Decision 0006 stands, refined.** This record designs what that decision left to the model: what a change holds (its history, its user or none, its moment and its number) and where the versions sit. Its consequence that a restore rewinds the numbering is answered by the generation of decision [0014](0014-backups-and-restores.md), which decision [0011](0011-database-access.md) also renews after a stop that was not clean.
+- **Decision 0007's layout is decided here**, by #390, rather than by the first feature of Capture at the table that stores something, as that record first said; its sentence is reworded to point here. Its decision is unchanged.
 - **The current state is stored twice.** The model page's sentence that the present state "is no second fact" stays true of the model. The write path keeps the copy in step, and no constraint compares a current row with its latest version.
 - **Each product milestone adds its own tables by following this layout**, each with its versions table, and every migration reshapes both (decision 0011).
 - **Some rules stay with the write path**, because a `CHECK` cannot read another table: that no coin kind goes below nothing, that an entity's parents form no cycle, and that a mention names an entity of the same campaign.

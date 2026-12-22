@@ -23,3 +23,4 @@ Each record has the same sections: status, context, the options that were consid
 | [0011](0011-database-access.md) | The server reaches SQLite through SQLAlchemy Core and Alembic, synchronously, in WAL mode | Accepted |
 | [0012](0012-pictures-in-the-database.md) | A picture's bytes are stored in the database, in a table of their own | Accepted |
 | [0013](0013-sqlite-from-uv-python.md) | The image carries the latest SQLite, through uv's managed Python | Accepted |
+| [0014](0014-backups-and-restores.md) | A backup is one step of SQLite's online backup API, and every restore writes a new generation | Accepted |

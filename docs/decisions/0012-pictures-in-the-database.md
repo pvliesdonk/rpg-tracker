@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 22 December 2026
-- Decided by: the owner, in the conversation that researched issue [#390](https://github.com/pvliesdonk/whatshisname/issues/390): setting Q15's question on 22 December 2026 ("The question is not 'what is faster', but 'when do pictures in the database become unwieldy slow'", [round 2](https://github.com/pvliesdonk/whatshisname/issues/390#issuecomment-7939589448)) and agreeing to its answer the same day ("All accepted.", [round 3](https://github.com/pvliesdonk/whatshisname/issues/390#issuecomment-7941366332)); then approving the verdict on 22 December 2026, after [#396](https://github.com/pvliesdonk/whatshisname/pull/396) merged ("Q27 was agreed. Lets do this", [comment](https://github.com/pvliesdonk/whatshisname/issues/390#issuecomment-7947328366)); recorded by the agent
+- Decided by: the owner, in the conversation that researched issue [#390](https://github.com/pvliesdonk/whatshisname/issues/390): setting Q15's question on 22 December 2026 ("The question is not 'what is faster', but 'when do pictures in the database become unwieldy slow'", [round 2](https://github.com/pvliesdonk/whatshisname/issues/390#issuecomment-7939589448)) and agreeing to its answer the same day ("All accepted.", [round 3](https://github.com/pvliesdonk/whatshisname/issues/390#issuecomment-7941366332)); then approving the verdict on 22 December 2026, after [#396](https://github.com/pvliesdonk/whatshisname/pull/396) merged ("Q27 was agreed. Lets do this", [comment](https://github.com/pvliesdonk/whatshisname/issues/390#issuecomment-7947328366)); and keeping the columns that describe a picture in its table, declared before the bytes, the same day, in the conversation that orchestrated [#404](https://github.com/pvliesdonk/whatshisname/pull/404) (Q30, "Yes to the questions"); recorded by the agent
 
 ## Context
 
@@ -21,14 +21,14 @@ The [storage design](../superpowers/specs/2026-12-22-storage-design.md), section
 
 The summaries below are the record writer's, from the design page and the references.
 
-- **In the database, in a table that holds only the bytes.** One copy of the file holds rows and pictures in the same snapshot. Reading a picture by its id stayed flat from 0.39 GB to 18.7 GB, about 12 ms cold for an original, against about 8 ms for the same bytes as a file.
-- **In the database, beside other columns in the same row.** A small column stored after a 3 MB value read in 10.4 ms cold, against 0.36 ms for one stored before it and 0.22 ms with the value in a table of its own.
+- **In the database, in a table of their own.** One copy of the file holds rows and pictures in the same snapshot. Reading a picture by its id stayed flat from 0.39 GB to 18.7 GB, about 12 ms cold for an original, against about 8 ms for the same bytes as a file.
+- **Columns after the bytes, or only before them.** A small column stored after a 3 MB value read in 10.4 ms cold, against 0.36 ms for one stored before it and 0.22 ms with the value in a table of its own.
 - **Files in a folder beside the database.** Reads are a little faster. A backup must copy the folder and the database separately, which do not share a snapshot, and copying the folder grew with its size just as a backup of the database did.
 - **An attached picture database.** In WAL mode a database transaction across attached files is atomic only per file: "some of those files might get the changes where others might not".
 
 ## Decision
 
-A picture's bytes are stored in the notebook's database file, in a table of their own. Each row is written once and never changed or removed, and no other column shares a row with the bytes. Versions of a picture point at these rows, which have no versions of their own.
+A picture's bytes are stored in the notebook's database file, in a table of their own. Each row is written once and never changed or removed. No column comes after the bytes: the columns that describe the picture, its media type and, provisionally, its width and height, are declared before them, because a small column stored after a large value is slow to read. Versions of a picture point at these rows, which have no versions of their own.
 
 ## Consequences
 

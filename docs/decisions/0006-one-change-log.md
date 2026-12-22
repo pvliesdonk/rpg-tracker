@@ -3,6 +3,7 @@
 - Status: Accepted
 - Reworded: 20 December 2026, in the ontology's terms ([`ontology.md`](../design/ontology.md)), with the owner's approval of #319 on 20 December 2026 ("318 and 319 are worth doing now"). "Change log" became the history, "change set" a change, and "the session" in which the owner approved became the conversation; the history view keeps its name. The decision is unchanged
 - Reworded: 20 December 2026, with the owner's approval while [#327](https://github.com/pvliesdonk/rpg-tracker/pull/327) was reviewed ("Yes, reword it"). A change is "one thing a user or the notebook itself did", where it was "one thing a user did": the notebook itself makes the one campaign, its lists and the roster ([flow page](../superpowers/specs/2026-12-20-capture-flow.md), section 8). The decision is unchanged
+- Reworded: 22 December 2026, with the owner's approval in the conversation that orchestrated [#404](https://github.com/pvliesdonk/whatshisname/pull/404), answering Q28 ("Yes to the questions"). The consequence on restores names the generation of decision [0014](0014-backups-and-restores.md), where it said "Nothing is lost settles how". The decision is unchanged
 - Date: 19 December 2026
 - Decided by: the owner, on 19 December 2026, approving the verdict of research issue [#13](https://github.com/pvliesdonk/rpg-tracker/issues/13) and its pull request [#314](https://github.com/pvliesdonk/rpg-tracker/pull/314) in the conversation ("This sounds good", then "Already reviewed and approved. That likely means a decision record on top is a good idea"); recorded by the agent
 
@@ -47,7 +48,7 @@ The history as a record, and the stream as its tail. In detail:
 - **Capture at the table builds the write path.** Its first write records its change, though nothing reads it yet.
 - **The database must number writes in commit order.** SQLite does this through its single writer. A plain PostgreSQL sequence does not, because `nextval` is never rolled back and concurrent writers can commit out of order. The domain model (#310) chooses the database and designs what a change holds.
 - **History is kept indefinitely.** Restore needs it, so the history is never pruned, and the states it holds must stay readable after schema migrations.
-- **A restore rewinds the numbering.** A restored backup carries the numbering as it stood, so the stream's position needs a part that changes on restore. Nothing is lost settles how.
+- **A restore rewinds the numbering.** A restored backup carries the numbering as it stood, so the stream's position needs a part that changes on restore. That part is the generation of decision [0014](0014-backups-and-restores.md).
 - **Refusing a position must not end the stream.** A non-200 answer ends an `EventSource` for good, so the server answers an unusable position with a stream whose first event says "start over".
 - **Left to Live between devices:** whether an event carries the change or only a position, and when a long gap gets a snapshot instead of a replay.
 - **Decision 0003 stands.** The record of every change is in the database, and only the wake-up is in memory. Its reason narrows, but nothing asks for a second process.
