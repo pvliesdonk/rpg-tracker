@@ -1,8 +1,5 @@
 {
   "extraKnownMarketplaces": {
-    "pvliesdonk": {
-      "source": { "source": "github", "repo": "pvliesdonk/claude-plugins" }
-    },
     "svelte": {
       "source": { "source": "github", "repo": "sveltejs/ai-tools" }
     }

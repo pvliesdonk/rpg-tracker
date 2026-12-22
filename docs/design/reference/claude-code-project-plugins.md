@@ -127,9 +127,11 @@ loading order beyond what a repository's file triggers. Depended on by
   plugin named `svelte`, so the plugin's key is `svelte@svelte`.
   [source: svelte-marketplace]
 - `pvliesdonk/claude-plugins` publishes a marketplace named `pvliesdonk`
-  that lists a plugin named `test-practice` (and `roadmapping`, which this
-  repository vendors instead), so the key is `test-practice@pvliesdonk`.
-  [source: pvliesdonk-marketplace]
+  that lists a plugin named `test-practice` (and `roadmapping`), so its key
+  would be `test-practice@pvliesdonk`. [source: pvliesdonk-marketplace] This
+  repository declared that marketplace for `test-practice` until #407 gave it
+  a `writing-tests` skill of its own, and vendors `roadmapping`; it declares
+  the marketplace no longer.
 - The name under `extraKnownMarketplaces` is the marketplace's own name, and
   the part of an `enabledPlugins` key after `@`. [source: settings-reference]
   [pins: tests/test_agent_instructions.py::test_settings_name_each_plugin_marketplace]
