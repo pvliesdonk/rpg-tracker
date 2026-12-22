@@ -19,7 +19,8 @@ The owner's decisions are in the [foundation design](../superpowers/specs/2026-1
 
 Each new or changed test follows the rules below; the `writing-tests` skill
 (`.agents/skills/writing-tests/SKILL.md`) applies them. The existing suite
-predates them. [#407](https://github.com/pvliesdonk/whatshisname/issues/407) audits it against these rules.
+predates them. [An audit](../superpowers/specs/2026-12-22-test-audit.md) lists where it
+breaks them, with a `decay` issue for each group worth fixing.
 
 ## Test sizes
 
