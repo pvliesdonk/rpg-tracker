@@ -8,18 +8,21 @@ description: >-
 
 Write the smallest test that checks one behaviour: at the lowest level that
 can observe it, in one process and one thread, with shared fakes in place of
-I/O. The decisions behind these rules are in `docs/design/design.md`
-§ Testing Strategy; the external practice is in
+I/O. The decisions behind these rules are in `docs/design/testing.md`; the
+external practice is in
 `docs/design/reference/test-sizes-and-levels.md` and
-`docs/design/reference/unit-test-design-and-doubles.md`.
+`docs/design/reference/unit-test-design-and-doubles.md`, and for this
+repository's stack in `fastapi-in-process-tests.md`,
+`client-component-tests.md`, `sveltekit-static-testing.md` and
+`playwright-browser-tests.md` beside them.
 
 ## 1. Choose the level
 
 - Test each condition of a behaviour once, at the lowest level that can
   observe it: normally the module, class or function that owns the
   behaviour.
-- Before adding a test, search `tests/` for one that already asserts the same
-  condition at a lower level. If one exists, do not add a higher-level copy.
+- Before adding a test, search `tests/` and `client/` for one that already
+  asserts the same condition at a lower level. If one exists, do not add a higher-level copy.
 - Test a unit through the interface it offers its callers, including units in
   modules whose names start with `_`. Never assert on another unit's private
   attributes (such as `vault._coordinator._fts`), and never patch the unit's
@@ -47,7 +50,7 @@ I/O.
   is the behaviour.
 - Pass the unit content, not paths: a unit that parses or transforms text
   takes `str` or `bytes` in its test.
-- Replace each kind of I/O with the shared double in `tests/fixtures/`:
+- Replace each kind of I/O with its shared double:
 
   | I/O | Shared double |
   |-----|---------------|
@@ -58,8 +61,8 @@ I/O.
   | vault files (read, write, move, list) | `tests.fixtures.vault_files.MemoryFiles`, passed through the unit's `VaultFiles` seam; it passes `tests/fixtures/vault_files_contract.py` with `DiskFiles` |
   | the clock or a wait | `tests.fixtures.clock.FakeClock`, through the unit's `clock` parameter (`markdown_vault_mcp._clock.Clock`), which passes `tests/fixtures/clock_contract.py`; or a `threading.Event` the test sets |
 
-- When the shared fake does not exist yet, add it to `tests/fixtures/` and run
-  it through the real implementation's contract suite in the same PR. Never
+- When the shared fake does not exist yet, add it to `tests/fakes/` (in the
+  client, `client/tests/support/`) and run it through the real implementation's contract suite in the same PR. Never
   define a fake inside a single test file.
 - Do not build a `Vault` to test a unit: a `Vault` starts its writer thread,
   which makes the test medium.
@@ -85,7 +88,7 @@ reaches PostgreSQL or Docker any other way (`getfixturevalue`, a direct
 Use the first that fits:
 
 1. The real collaborator, when it runs in-process without I/O.
-2. The shared fake from `tests/fixtures/`.
+2. The shared fake from `tests/fakes/` or `client/tests/support/`.
 3. A stub that returns canned values, when no fake fits.
 4. An interaction assertion (`assert_called_once_with` and the like), only
    when the call itself is the behaviour under test.
@@ -143,7 +146,9 @@ the missing seam in the PR body.
 - Every warning fails a run, except `ResourceWarning` until #2839 is fixed.
   Fix the cause of a warning; filter one only with a `filterwarnings` mark
   that names its reason.
-- Put a fixture used by more than one test module in `tests/fixtures/`.
+- Put a fixture used by more than one test module in a `conftest.py` they
+  share (`tests/api/conftest.py`) or in `tests/support/`; in the client, in
+  `client/tests/support/`.
 - When a test proves flaky, file a bug for it and mark it
   `@pytest.mark.quarantine(issue=<number>)`: runs leave it out, and CI's
   weekly scheduled run still runs it. Fix the test or delete it to close that
