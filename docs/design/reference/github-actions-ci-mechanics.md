@@ -102,7 +102,7 @@ records pipeline practice; each page stands on its own sources.
   claim below gives a primary GitHub source for that page's `unverified`
   claim that a required check whose workflow never runs blocks the merge.
 - Depended on by: No module depends on it; it records established practice
-  as the basis for this project's test and CI guidance. This project's
+  as the basis for the `writing-tests` skill that #407 builds. This project's
   `.github/workflows/` run on this platform; the page makes no claim about
   those files.
 

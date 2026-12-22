@@ -108,7 +108,7 @@ Quotes are verbatim.
 - Does not cover: how to write a unit test, test doubles, flaky tests (see the
   companion page), any particular test framework, CI configuration.
 - Depended on by: No module depends on it; it records established practice as
-  the basis for this project's test and CI guidance.
+  the basis for the `writing-tests` skill that #407 builds.
 
 ## Claims
 

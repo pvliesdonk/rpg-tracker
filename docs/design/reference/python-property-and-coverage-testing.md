@@ -157,7 +157,7 @@ fixtures, isolation and pytest plugins are in
   backends, coverage dynamic contexts, and the empirical literature on
   coverage and fault detection (see "Not covered").
 - Depended on by: No module depends on it; it records established practice as
-  the basis for this project's test and CI guidance.
+  the basis for the `writing-tests` skill that #407 builds.
 
 ## Claims
 

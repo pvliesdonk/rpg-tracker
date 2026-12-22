@@ -128,7 +128,10 @@ commits, which are snapshots, not guidance.
   [github-integration-branches.md](github-integration-branches.md)); test
   design and kinds of test.
 - Depended on by: No module depends on it; it records established practice
-  as the basis for this project's test and CI guidance.
+  as the basis for the `writing-tests` skill that #407 builds, and for
+  #406's decision to run the browser tests after merge (the foundation
+  design, section 7; `docs/design/architecture.md`), which cites the
+  `test-practice` plugin's copy of this page.
 
 ## Claims
 

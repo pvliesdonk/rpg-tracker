@@ -99,7 +99,7 @@ verbatim.
   page), any particular test or mocking framework, property-based testing,
   coverage tooling.
 - Depended on by: No module depends on it; it records established practice as
-  the basis for this project's test and CI guidance.
+  the basis for the `writing-tests` skill that #407 builds.
 
 ## Claims
 
