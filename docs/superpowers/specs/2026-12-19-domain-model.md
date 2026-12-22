@@ -4,6 +4,8 @@ Status: agent-authored, 19 December 2026, from the owner's answers in the conver
 
 Sections 2 to 6 and 10 were brought in line with the answer to [#311](https://github.com/pvliesdonk/rpg-tracker/issues/311) on 20 December 2026 ([flow page](2026-12-20-capture-flow.md), section 8).
 
+Sections 7 and 10 were answered for storage by the [storage design](2026-12-22-storage-design.md) on 22 December 2026, as a proposal for the owner to decide.
+
 This page answers #310 together with three others, and repeats none of them:
 
 - **The terms and their rules:** the [ontology](../../design/ontology.md). Every concept below is defined there, with what it belongs to, what it holds and what makes two of them the same one.
@@ -181,10 +183,10 @@ None of these is decided here. Each has the place that answers it.
 | A hint for who was probably present. Not a fact in the model | the feature that builds Present |
 | How two phones starting a session get one session, and whose clock gives its date | answered: the [flow page](2026-12-20-capture-flow.md), section 3 |
 | What a new campaign starts with, how a mention is typed, and how a user gets a member in the one campaign Capture at the table builds | answered: the [flow page](2026-12-20-capture-flow.md), sections 4 and 6 |
-| How a session started by mistake is taken back | Nothing is lost |
+| How a session started by mistake is taken back | proposed: the [storage design](2026-12-22-storage-design.md), section 12: a session that nothing names can be taken back, and its versions stay; Nothing is lost builds it |
 | Whether the export carries the history | Taking it with you |
-| A picture in the database or in a file beside it | Pictures |
-| How SQLite enforces links between tables, how strictly it types values, and text search that ignores accents | a reference page before the feature that depends on each (decision 0007) |
+| A picture in the database or in a file beside it | proposed: the [storage design](2026-12-22-storage-design.md), section 9: in the database |
+| How SQLite enforces links between tables, how strictly it types values, and text search that ignores accents | answered: the reference pages the [storage design](2026-12-22-storage-design.md) cites in sections 2 to 4 and 8 |
 | Whether a user sees only the campaigns they have a member in, with who may link a user to a member once that matters, who may make a campaign, what a user with no member sees, and whether every user may see the list of users | the feature that makes a second campaign possible |
 
 Until the last one is built, a second group on a notebook can read the first group's campaigns, and change them once one of its users has a member there. Capture at the table builds one campaign, so the limit cannot bite before then.

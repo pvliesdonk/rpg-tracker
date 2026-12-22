@@ -2,7 +2,7 @@
 
 The words of the notebook's domain: what each concept is, what it belongs to and holds, and what makes two of them the same one. Use each word with the meaning given here, and no other word for its concept, in domain code, API shapes, interface text and documents (`AGENTS.md`, Design).
 
-This page governs words from the day the owner decides a term, so it runs ahead of the rest of `docs/design/`: none of these concepts is built yet, and [`architecture.md`](architecture.md) says what is. The owner decided the terms on 19 December 2026, in the conversation that researched the domain model ([#310](https://github.com/pvliesdonk/whatshisname/issues/310)); the wording of each definition, and each list of words to avoid, is the agent's, written from the owner's answers there. What the data model records for each concept is that research's to say, not this page's. Two rules changed on 20 December 2026, with the answer to how capturing at the table works ([#311](https://github.com/pvliesdonk/whatshisname/issues/311), [flow page](../superpowers/specs/2026-12-20-capture-flow.md), section 8): a write needs a member, and the notebook itself may make a change.
+This page governs words from the day the owner decides a term, so it runs ahead of the rest of `docs/design/`: none of these concepts is built yet, and [`architecture.md`](architecture.md) says what is. The owner decided the terms on 19 December 2026, in the conversation that researched the domain model ([#310](https://github.com/pvliesdonk/whatshisname/issues/310)); the wording of each definition, and each list of words to avoid, is the agent's, written from the owner's answers there. What the data model records for each concept is that research's to say, not this page's. Two rules changed on 20 December 2026, with the answer to how capturing at the table works ([#311](https://github.com/pvliesdonk/whatshisname/issues/311), [flow page](../superpowers/specs/2026-12-20-capture-flow.md), section 8): a write needs a member, and the notebook itself may make a change. On 22 December 2026, with the storage design ([#390](https://github.com/pvliesdonk/whatshisname/issues/390), [design page](../superpowers/specs/2026-12-22-storage-design.md)), a campaign's creation moved to that campaign's history (the owner: "Q26 agreed", 22 December 2026), and a session started by mistake can be taken back (the owner: "Q1-q7 agreed", 21 December 2026).
 
 ## Reading this page
 
@@ -44,6 +44,7 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 - Belongs to: one campaign.
 - Has a date. A campaign's sessions are in the order of their dates, and the group orders two that share a date.
 - Its number is its place in that order, counted from the number the campaign gives its first session (1 unless the group sets another). The number is worked out and never a fact of its own, so adding a session that was missed moves every later number up by one.
+- A session started by mistake can be taken back while nothing names it: no entry, transaction, done or mark held. It then no longer exists, as an emptied entry no longer exists, and its versions stay in the history.
 - The same one: it stays itself through a change of date, and so of number.
 - Avoid: play session. A login's session is a development concept and is always called "the login session".
 
@@ -156,7 +157,7 @@ This page governs words from the day the owner decides a term, so it runs ahead 
 
 **History**: every change, in the order the writes were committed.
 
-- Belongs to: one campaign, whose history is complete without any other campaign's. A change that is about no campaign (a user first seen, a campaign created) belongs to the notebook's own history.
+- Belongs to: one campaign, whose history is complete without any other campaign's. A change belongs to the history of the campaign it is about, including the change that makes the campaign, its lists and its roster. A change that is about no campaign, such as a user first seen, belongs to the notebook's own history.
 
 - Avoid: change log, log. The journal is what the group writes about the story; the history is what the notebook keeps about its own contents.
 
@@ -199,10 +200,9 @@ Texts written before a term was decided use older words, and are read with this 
 
 ## Open
 
-These are not settled, so no term here answers them. The owner left the first for later when answering research issue #310; the second was found while answering #311. What happens when two users change one entry, title or summary at the same moment was open here too, and the [flow page](../superpowers/specs/2026-12-20-capture-flow.md) answers it (section 2).
+This is not settled, so no term here answers it. The owner left it for later when answering research issue #310. Two more questions were open here and are answered: what happens when two users change one entry, title or summary at the same moment, which the [flow page](../superpowers/specs/2026-12-20-capture-flow.md) answers (section 2), and how a session started by mistake is taken back, which was found while answering #311 and was answered on 22 December 2026 by [#390](https://github.com/pvliesdonk/whatshisname/issues/390) (Session, above).
 
-- whether a user sees only the campaigns they have a member in. Until that is built, every user reads every campaign, of every group in the notebook, and writes in the ones they have a member in. Who links a user to a member, and who may make a campaign, are open with it; research issue [#328](https://github.com/pvliesdonk/whatshisname/issues/328) holds them;
-- how a session that was started by mistake is taken back. No state here fits it: only an entity is deleted, and only a campaign, list, member or mark is archived.
+- whether a user sees only the campaigns they have a member in. Until that is built, every user reads every campaign, of every group in the notebook, and writes in the ones they have a member in. Who links a user to a member, and who may make a campaign, are open with it; research issue [#328](https://github.com/pvliesdonk/whatshisname/issues/328) holds them.
 
 ## Choosing or changing a term
 
