@@ -9,14 +9,19 @@ practice they rest on, read from primary sources, is in
 The policy also follows the test, coverage and warnings criteria of the
 OpenSSF Best Practices badge, recorded in
 [OpenSSF Best Practices criteria on tests](reference/openssf-best-practices-testing.md).
-The account holder's decisions are quoted verbatim on
-[#2778](https://github.com/pvliesdonk/markdown-vault-mcp/issues/2778).
+The practice of this repository's stack is in
+[testing a FastAPI application in-process](reference/fastapi-in-process-tests.md),
+[Vitest, Testing Library and Svelte 5 component tests](reference/client-component-tests.md),
+[testing a SvelteKit single-page app](reference/sveltekit-static-testing.md) and
+[Playwright browser tests](reference/playwright-browser-tests.md).
+The owner's decisions are in the [foundation design](../superpowers/specs/2026-12-13-repo-foundation-design.md), section 7, and on
+[#406](https://github.com/pvliesdonk/whatshisname/issues/406) and [#407](https://github.com/pvliesdonk/whatshisname/issues/407).
 
-Each new or changed test follows the rules below. The existing suite predates
-them: in December 2026, 30% of its tests were small by these definitions, and
-MCP-client and CLI tests took half the run time while repeating conditions
-already checked lower down. It is migrated subsystem by subsystem under
-[#2797](https://github.com/pvliesdonk/markdown-vault-mcp/issues/2797).
+Each new or changed test follows the rules below; the `writing-tests` skill
+(`.agents/skills/writing-tests/SKILL.md`) applies them. The existing suite
+predates them: in December 2026 the server had 638 tests, none of them
+large, and the client 377 Vitest tests and 149 browser tests, each run in
+two engines. [#407](https://github.com/pvliesdonk/whatshisname/issues/407) audits it against these rules.
 
 ## Test sizes
 
