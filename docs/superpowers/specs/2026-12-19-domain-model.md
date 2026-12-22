@@ -4,7 +4,7 @@ Status: agent-authored, 19 December 2026, from the owner's answers in the conver
 
 Sections 2 to 6 and 10 were brought in line with the answer to [#311](https://github.com/pvliesdonk/rpg-tracker/issues/311) on 20 December 2026 ([flow page](2026-12-20-capture-flow.md), section 8).
 
-Sections 7 and 10 were answered for storage by the [storage design](2026-12-22-storage-design.md) on 22 December 2026, as a proposal for the owner to decide.
+Sections 7 and 10 were answered for storage by the [storage design](2026-12-22-storage-design.md) on 22 December 2026, which the owner approved the same day; decisions [0009](../../decisions/0009-current-and-versions-tables.md) to [0013](../../decisions/0013-sqlite-from-uv-python.md) record it.
 
 This page answers #310 together with three others, and repeats none of them:
 
