@@ -2,7 +2,7 @@
 type: Reference
 title: "Authentication building blocks for a FastAPI server: fastapi.security, Starlette sessions, Authlib and others"
 description: What fastapi.security's classes do and do not do at request time, how Starlette's SessionMiddleware stores and scopes its cookie, how Authlib's Starlette OAuth client runs an OIDC code flow, what PyJWT, joserfc and token introspection offer a resource server, which FastAPI auth packages are maintained, and how a WebSocket handshake carries credentials.
-subject_version: "FastAPI 0.168.1, Starlette 1.10.0, Authlib 1.9.12, joserfc 1.8.0, PyJWT 2.15.1, itsdangerous 2.2.0, uvicorn 0.56.0"
+subject_version: "FastAPI 0.168.1, Starlette 1.10.0, Authlib 1.9.12, joserfc 1.8.0, PyJWT 2.15.1, itsdangerous 2.2.0, uvicorn 0.56.0; the testing section: Authlib 1.9.12, httpx2 2.18.1, Starlette 1.11.2"
 valid_for: "FastAPI 0.168.x, Starlette 1.x, Authlib 1.9.x"
 generated:
   by: process:researching-references
@@ -13,6 +13,8 @@ verified:
     at: 2026-12-18T23:00:00+00:00
   - by: process:researching-references
     at: 2026-12-19T12:00:00+00:00
+  - by: process:researching-references
+    at: 2026-12-22T18:26:00+01:00
 status: stable
 sources:
   - id: fa-security
@@ -151,6 +153,34 @@ sources:
     title: WHATWG WebSockets Standard, the WebSocket interface and §2.2 Opening handshake
     resource: https://websockets.spec.whatwg.org/
     accessed: 2026-12-18
+  - id: authlib-tests
+    title: Authlib 1.9.12 source, tests/clients/test_starlette/test_oauth_client.py and test_user_mixin.py, tests/clients/asgi_helper.py and tests/clients/util.py
+    resource: https://github.com/authlib/authlib/tree/v1.9.12/tests/clients
+    accessed: 2026-12-22
+  - id: httpx2-transports
+    title: httpx2 2.18.1 docs, Transports (docs/advanced/transports.md)
+    resource: https://github.com/pydantic/httpx2/blob/v2.18.1/docs/advanced/transports.md
+    accessed: 2026-12-22
+  - id: httpx2-third-party
+    title: httpx2 2.18.1 docs, Third Party Packages (docs/third_party_packages.md)
+    resource: https://github.com/pydantic/httpx2/blob/v2.18.1/docs/third_party_packages.md
+    accessed: 2026-12-22
+  - id: pypi-respx
+    title: PyPI JSON, respx
+    resource: https://pypi.org/pypi/respx/json
+    accessed: 2026-12-22
+  - id: pypi-pytest-httpx
+    title: PyPI JSON, pytest_httpx
+    resource: https://pypi.org/pypi/pytest_httpx/json
+    accessed: 2026-12-22
+  - id: pypi-httpx2-pytest
+    title: PyPI JSON, httpx2-pytest
+    resource: https://pypi.org/pypi/httpx2-pytest/json
+    accessed: 2026-12-22
+  - id: pypi-pytest-httpx2
+    title: PyPI JSON, pytest-httpx2
+    resource: https://pypi.org/pypi/pytest-httpx2/json
+    accessed: 2026-12-22
 ---
 
 # Authentication building blocks for a FastAPI server: fastapi.security, Starlette sessions, Authlib and others
@@ -169,7 +199,8 @@ behaviour, not this project's choice between them.
   `authorize_redirect`, `authorize_access_token`, PKCE, ID token checks) and
   its resource-server classes; PyJWT and joserfc decoding; RFC 7662
   introspection; credentials on a WebSocket handshake; versions and
-  maintenance of the packages named.
+  maintenance of the packages named; testing the login without a login
+  service (added 22 December 2026).
 - Does not cover: the identity provider's side (Authelia's client
   registration, token formats), CSRF protection for cookie sessions, refresh
   tokens, logout beyond a note, `python-jose`.
@@ -477,6 +508,20 @@ behaviour, not this project's choice between them.
   resource-server validator for FastAPI apart from fastapi-oidc.
   [unverified] Only the packages named were checked on PyPI.
 
+### Testing the login without a login service
+
+- The notebook's login reaches the login service only through the httpx2 transport it is given, so a test passes an in-memory one (above, the `transport` claim). Each application built with `create_app` registers its own Authlib client, so each test's application fetches the discovery document afresh. [source: authlib-src] (the metadata cache is per client object) [observed: `OAuth()` and `register` in `OidcRoutes.__init__`, `src/whatshisname/api/oidc.py`]
+- Authlib's documentation says nothing about testing an application that uses its client. [observed: `grep -rni "test\|mock"` over `docs/` of the v1.9.12 source, whose only hit on the subject is a signing helper for ID-JAG grants] Its own Starlette client tests pass `httpx2.ASGITransport` over `AsyncPathMapDispatch`, a small ASGI application that answers each path with a canned body, in `client_kwargs`. In `test_oauth_client.py` the token answers carry no ID token, and the tests that fetch a discovery document validate none; `test_user_mixin.py` signs ID tokens with joserfc (HS256 and RS256) and calls `parse_id_token` directly, with the key set given or fetched through the same kind of transport. [source: authlib-tests] (`tests/clients/test_starlette/test_oauth_client.py`, `test_user_mixin.py`, `tests/clients/asgi_helper.py`, `tests/clients/util.py` `get_bearer_token`)
+- httpx2's own way to answer requests in a test is `MockTransport`, which "accepts a handler function" mapping each request to a response; for more, its documentation points to two plugins, httpx2-pytest (a fork of pytest-httpx) and pytest-HTTPX2 (built on respx). [source: httpx2-transports] (Mock transports) [source: httpx2-third-party] (Plugins)
+- respx 0.23.1 (8 April 2026) requires `httpx>=0.25` and calls itself a utility for "the Python HTTPX and HTTP Core libraries"; pytest-httpx 0.36.2 requires `httpx==0.28.*`; httpx2-pytest 2.0.0 requires `httpx2==2.*`, and pytest-httpx2 1.0.0 requires respx. [source: pypi-respx] [source: pypi-pytest-httpx] [source: pypi-httpx2-pytest] [source: pypi-pytest-httpx2] None of them is installed here; a transport passed in needs none. [observed: `uv.lock`] Whether respx alone mocks httpx2 was not tried. [unverified]
+- `tests/fakes/oidc_provider.py` is an OpenID Connect provider in memory, behind `httpx2.MockTransport`: it answers discovery, the key set, the token endpoint (checking the client's secret, the code, the redirect URI and the PKCE verifier) and userinfo, and signs ID tokens with one RSA key per test run, through joserfc. The test plays the browser, reading the notebook's redirect and calling `authorize` for a code. Attributes make it answer wrongly: other ID-token claims, no ID token, changed discovery entries, an HTML page for discovery, or no answer from any endpoint. [observed: `tests/fakes/oidc_provider.py` at 2158cff] [pins: tests/api/test_oidc_login.py::test_a_user_who_logs_in_is_recognised_by_name, tests/api/test_oidc_login.py::test_a_wrong_id_token_logs_nobody_in]
+- The ported practice asks a fake to have tests of its own, and a contract suite run against both the real implementation and the fake by the fake's owners. ([unit test design](unit-test-design-and-doubles.md), [test sizes and levels](test-sizes-and-levels.md#integration-and-contract-tests)) This fake has neither: no test exercises it apart from the login's, and no suite runs against a real provider. Its docstring names Authlib's client, which checks every answer, as what keeps it honest. [observed: `tests/fakes/oidc_provider.py` and `grep -rn oidc_provider tests`, 22 December 2026]
+- Authlib's checks cover what the client verifies (state, nonce, ID token signature and claims, above), not what the provider decides: which requests the token endpoint refuses and how, and what userinfo holds, are the fake's own guesses at Authelia. [observed: the fake's `_token` and `_userinfo`] Authelia's behaviour is on [its own page](authelia.md).
+- The fake clock, by contrast, shares one test with the real `time.monotonic`, which runs against both. [observed: `tests/fakes/clock.py`] [pins: tests/api/test_login_sessions.py::test_a_clock_reads_floats_that_never_go_backwards]
+- The fake's ID tokens take `iat` and `exp` from the real `time.time()`; the test's fake clock moves only the notebook's login sessions and its loop guard. [observed: `FakeOidcProvider._id_token`, `OidcLogin.clock`]
+- In a test, the login-in-progress cookie and the login-session cookie travel between the start, the callback and later calls in the httpx2 client's cookie store; the login-session cookie is `Secure`, so those tests use an `https` base URL ([testing a FastAPI application in-process](fastapi-in-process-tests.md#exceptions-streamed-bodies-cookies)). [pins: tests/api/test_oidc_login.py::test_a_user_who_logs_in_is_recognised_by_name]
+- A test that is not about the login builds the application with a developer's fixed name (`AS_DEVELOPER`), and one that checks a refusal builds it with the notebook's own login and no fake, since nothing reaches the login service until someone logs in. [observed: `tests/support/login.py`] [pins: tests/api/test_forgery.py::test_a_request_without_a_login_is_refused_for_the_login_first, tests/api/test_login.py::test_a_route_the_description_lists_is_still_refused_without_a_login]
+
 ## Where this project departs from the subject
 
 - The notebook keeps only the login in progress in `SessionMiddleware`
@@ -502,3 +547,4 @@ behaviour, not this project's choice between them.
 - CSRF defences for a cookie session beyond `SameSite=Lax`.
 - Behaviour of a browser with a cookie over 4 KB.
 - Authlib 1.10 pre-releases.
+- Whether the fake provider's token and userinfo answers match Authelia's: a contract suite run against both, with Authelia in a container (a large test), would settle it.

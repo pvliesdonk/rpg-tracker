@@ -29,7 +29,7 @@ Base `docs/407-port-test-references`. Ships as two pull requests, the second sta
 
 ### 3b. docs(reference): what testing practice says about the server's tests and the API contract
 
-Base: 3a. Closes #165.
+#420. Base: 3a. Closes #165.
 
 - Testing sections for FastAPI and Authlib and the API contract where the existing pages have none.
 

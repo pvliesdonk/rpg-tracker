@@ -20,7 +20,8 @@ frontmatter of every page and of this bundle.
 - [Authentication building blocks for a FastAPI server](python-web-auth-libraries.md):
   what `fastapi.security` does and does not check, Starlette's
   `SessionMiddleware`, Authlib, PyJWT, joserfc, fastapi-users and others,
-  with versions. Read it before adding a login mode to the server.
+  with versions, and how the login is tested without a login service.
+  Read it before adding a login mode to the server or changing its tests.
 - [Login libraries for a SvelteKit client](sveltekit-auth-libraries.md):
   better-auth, Auth.js, Lucia and oidc-client-ts, and which of them need a
   JavaScript server at runtime. Read it before adding login code to `client/`.
@@ -71,12 +72,15 @@ frontmatter of every page and of this bundle.
   reads the request's path.
 - [How FastAPI builds the OpenAPI document](fastapi-openapi.md): operation
   ids, response and component schemas, the 422 response, how stable the
-  document is between runs, and what an upgrade can change in it. Read it
-  before changing a route or the API export (`changing-the-api` skill).
+  document is between runs, what an upgrade can change in it, and what
+  `make contract` and FastAPI's response validation check. Read it before
+  changing a route or the API export (`changing-the-api` skill).
 - [The API client's generated types and openapi-fetch](openapi-typescript-client.md):
   what openapi-typescript writes into `schema.ts`, and how openapi-fetch
-  calls the server and reports errors. Read it before changing
-  `client/src/lib/api/` or the contract targets.
+  calls the server and reports errors, what the types check in the
+  client's tests, and what published practice calls a contract test between
+  the server and the client. Read it before changing `client/src/lib/api/`,
+  its tests or the contract targets.
 - [OpenSSF Best Practices badge criteria](openssf-best-practices-criteria.md):
   every criterion at passing, silver and gold, quoted from the criteria
   pages, and how a level is achieved. Read it before writing or changing
@@ -341,3 +345,9 @@ frontmatter of every page and of this bundle.
   `load` outside the router, `$app/navigation` and `$app/state` in jsdom,
   and what needs the built page. Read it before testing a route or a
   behaviour of the build.
+- [Testing a FastAPI application in-process](fastapi-in-process-tests.md):
+  Starlette's `TestClient` against httpx2's `ASGITransport`, which of them
+  and which routes start a thread and so fail the small-test guard, the
+  lifespan, app exceptions, streamed bodies, cookies, and
+  `dependency_overrides` against `create_app`'s arguments. Read it before
+  writing or changing a test under `tests/api/`.
