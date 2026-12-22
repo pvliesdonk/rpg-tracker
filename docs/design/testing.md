@@ -149,42 +149,30 @@ carries `{ tag: '@large' }`; nothing checks that it does ([#108](https://github.
   The OpenSSF badge's silver level requires a written test policy there
   (`test_policy_mandated`, `tests_documented_added`), and regression tests
   for at least half of recent bug fixes (`regression_tests_added50`).
-- A test found flaky is quarantined, not retried: it gets a bug issue and
-  the mark `quarantine(issue=<number>)`, which `tests/fixtures/quarantine.py`
-  requires. `pyproject.toml` leaves quarantined tests out of every run that
-  names no `-m` of its own, and CI runs them only on its weekly schedule, in
-  a job outside `CI Success`. Fixing or deleting the test closes its issue
-  (#2793).
-- Every run is strict (#2794): pytest-randomly shuffles test order, with the
-  seed in the run's header; every warning is an error except
-  `ResourceWarning`, which is ignored until the suite's unclosed SQLite
-  connections and files are fixed (#2839); pytest's `strict` mode is on; and
+- A test found flaky is not retried: it gets a bug issue (`CONTRIBUTING.md`,
+  Tests), and the browser tests run with `retries: 0`, since a retry would
+  hide it (`client/playwright.config.ts`). There is no quarantine mark yet
+  ([foundation design](../superpowers/specs/2026-12-13-repo-foundation-design.md), section 7). Fixing or deleting the test closes its issue.
+- Every run is strict: pytest-randomly shuffles test order, with the
+  seed in the run's header; every warning is an error; pytest's `strict` mode
+  is on; and
   pytest-timeout fails a test, fixtures included, after 300 seconds with
-  every thread's stack printed.
-- A pull request runs small and medium tests; large tests run after merge,
-  on the weekly schedule and on manual dispatch (#2796). Three kinds of pull
-  request run them as well: a release pull request, because nothing tests
-  the tree again before it is tagged; one whose changed files cannot be
-  listed; and, on the coverage run only, one that changes a path
-  `postgres-range.yml` watches, because only large tests cover the
-  PostgreSQL store and the patch-coverage gate would otherwise fail.
-  The browser tests run only in the `Browser tests` job, part of
-  `CI Success`, which builds the docs site and installs Chromium: on every
-  event but a pull request, and on a pull request that is a release, whose
-  changed files cannot be listed, or that changes what they cover, the
-  configuration generator or the served vault app (#2849).
-  `scripts/test_selection.py` makes both choices. A pull request's total
-  coverage therefore leaves the large tests out; the whole-suite total is
-  the one a push run measures.
-- Property tests run deterministically on every change, under Hypothesis's
-  built-in `ci` profile, and with ten times the examples and fresh inputs
-  under the `nightly` profile in the `Property tests` workflow (#2795): on
-  every push to `main` and `release/**`, so each commit a release can be cut
-  from has its own run, which Release Prepare requires (#2843), and weekly as
-  a backstop (#2842). Work lands in bursts that end in a release, which a
-  daily run would miss. A test's own example cap goes through `examples(n)` in
-  `tests/fixtures/hypothesis_budget.py`, which scales it by the loaded
-  profile, because a test's own settings take precedence over a profile.
+  every thread's stack printed. Vitest runs files and tests in random order
+  and prints its seed, fails a test that logs a warning or an error
+  (`client/tests/support/no-warnings.ts`) or asserts nothing
+  (`requireAssertions`), and fails a test after 300 seconds.
+- A pull request runs every test but the browser tests, which are the large
+  tests. They run in the `Browser tests (client)` job after merge, on a
+  push to `main` and on a manual run, and of pull requests only on
+  Renovate's, whose non-major updates merge unread once `CI Success` passes
+  ([threat model](threat-model.md), T11). `CI Success` accepts the job as
+  skipped on any other pull request, so a break it finds on `main` keeps
+  the image from being published (owner, [#406](https://github.com/pvliesdonk/whatshisname/issues/406)). Before a push whose
+  changes reach `client/`, `src/`, the lockfiles or `client/e2e/`,
+  `AGENTS.md` asks for them locally (Hard PR Acceptance Gates, 7). The
+  client's coverage run leaves large tests out (`--tags-filter='!large'`).
+- Property tests are not adopted yet: the [foundation design](../superpowers/specs/2026-12-13-repo-foundation-design.md) (section 7) adopts them with
+  the first domain rules.
 
 ## Coverage
 
