@@ -11,7 +11,7 @@ A stack is a chain of dependent pull requests, each based on the branch of the o
 ## 1. Plan the stack before the first edit
 
 - Write the implementation plan with one section per PR, bottom first. Head each section with the PR's title, its branch, and its base: `main` for the bottom PR, the branch below for every other.
-- Size each PR by the `authoring-issues-prs` skill's "Size the change before coding" step.
+- Size each PR by the `shipping-prs` skill's "Size the change before coding" step.
 - End every PR's section with this task: pass the gates in `AGENTS.md`, run the `self-reviewing` skill against the PR's base, fix or justify every finding, push, and open the PR as a draft with `--base <base>`.
 - Mark a section done in the plan once its PR is pushed. After a compaction, re-read the plan and resume at the first section not done.
 

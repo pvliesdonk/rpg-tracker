@@ -99,7 +99,7 @@ This reference records what the world knows about how the size of a code
 change affects its review and, since the author here is usually a coding
 agent, how it affects the author's ability to finish the change without
 losing track of it. It leaves out branching strategy and release mechanics.
-The pull-request sizing rule in the `authoring-issues-prs` skill
+The pull-request sizing rule in the `shipping-prs` skill
 ("Size the change before coding") is derived from the claims below; the `self-reviewing` skill's size backstop reads the
 same numbers.
 
@@ -113,7 +113,7 @@ same numbers.
 - Does not cover: the post-merge defect rate of large pull requests (no
   primary source found; see "Not covered"), merge mechanics, branch
   protection.
-- Depended on by: the `authoring-issues-prs`
+- Depended on by: the `shipping-prs`
   skill § Size the change before coding, the `self-reviewing` skill § Select
   the range.
 

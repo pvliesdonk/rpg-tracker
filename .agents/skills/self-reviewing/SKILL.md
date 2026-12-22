@@ -60,7 +60,7 @@ sees — never "since my last push".
    or pull-request-files call is usually an already-granted equivalent —
    see the tool-denial rule below before falling back to "stop and say so".
 
-   The stat is also the size backstop (the `authoring-issues-prs` skill,
+   The stat is also the size backstop (the `shipping-prs` skill,
    "Size the change before coding").
    Count the changed lines in source files only: tests, docs pages,
    `docs/design/reference/` pages, generated files, lockfiles and
