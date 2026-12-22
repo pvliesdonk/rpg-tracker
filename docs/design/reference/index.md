@@ -322,3 +322,22 @@ frontmatter of every page and of this bundle.
   runner sizes and job limits, caching, timeouts, reusable workflows,
   artifacts, schedules and merge-queue availability, as documented on
   2026-12-09. Read it before changing `.github/workflows/`.
+- [Vitest, Testing Library and Svelte 5 component tests](client-component-tests.md):
+  where Svelte puts a behaviour (module, runes, component), what a jsdom
+  test shows and what only a browser shows, Testing Library's query
+  priority and `fireEvent` against `user-event`, doubles for `fetch`, the
+  generated client, timers and the date, and what size a jsdom test is by
+  Google's definition, by this repository's guard and by the foundation
+  design. Read it before writing or changing a client unit or component test.
+- [Playwright browser tests, and how many combinations to run](playwright-browser-tests.md):
+  what a browser test is for beside lower levels, Playwright's practice on
+  locators, waiting, isolation and retries, what axe finds and misses,
+  NIST's combinatorial and pairwise findings, and this repository's browser
+  tests measured per file and check, with which check depends on the
+  scheme, reduced motion and the engine. Read it before adding a browser
+  test, a state to the quality floor, or a project.
+- [Testing a SvelteKit 3 single-page app built with the static adapter and the hash router](sveltekit-static-testing.md):
+  what SvelteKit documents about testing, testing routes, layouts and
+  `load` outside the router, `$app/navigation` and `$app/state` in jsdom,
+  and what needs the built page. Read it before testing a route or a
+  behaviour of the build.

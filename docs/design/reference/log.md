@@ -2,6 +2,7 @@
 
 ## 2026-12-22
 
+- For #165 (client half; #407 builds the skill on it): added [Vitest, Testing Library and Svelte 5 component tests](client-component-tests.md), [Playwright browser tests, and how many combinations to run](playwright-browser-tests.md) and [testing a SvelteKit 3 single-page app built with the static adapter and the hash router](sveltekit-static-testing.md), from Svelte 5.63.0's, SvelteKit 3.5.3's, Vitest 5.1.2's, Playwright 1.66.1's and jsdom 31.3.0's documentation at their tags, Testing Library's at db5ce1e, the Svelte CLI's at 88899ec, openapi-fetch 0.17.0's testing page, axe-core's README, Deque's 2021 study, GOV.UK's 2017 tool audit, W3C WAI and NIST SP 800-142, with runs at 2158cff. Findings: jsdom 31.3.0 calls a real `setTimeout` when a node is inserted or focused, so the small-test guard refuses a jsdom component test tagged `small` unless it fakes timers first; SvelteKit documents no testing of its own; in the browser tests the quality floor held 80.9% of the summed test time, and its focus check 78% of the floor's scheme tests; the colour scheme changes only colours, so of the floor's checks only axe's contrast depends on it, while every check but field text and movement has an observed engine difference.
 - For #407: ported seven pages from markdown-vault-mcp's
   `docs/design/reference/` at 6489ba4f7deca3a6dacca03d741fddcf7eb67942,
   researched there on 2026-12-09 and 2026-12-10:
