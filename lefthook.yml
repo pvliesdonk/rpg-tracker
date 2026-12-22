@@ -15,8 +15,7 @@
 # stay in `make check`, which AGENTS.md asks for before every push; the
 # browser tests (`make test-browser`) before a push whose changes reach what
 # they exercise, as AGENTS.md also asks, and in CI after merge and on
-# Renovate's pull requests; the secret
-# scan (`make secrets`) in CI.
+# Renovate's pull requests; the secret scan (`make secrets`) in CI.
 #
 # commit-msg: the commit must be signed off by its author, a merge excepted
 # (scripts/check_sign_off.py --message).

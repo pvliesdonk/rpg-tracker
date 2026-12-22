@@ -8,7 +8,7 @@ It ships as one stack (`stacking-prs`), one layer at a time, each built by its o
 
 #415, branch `ci/406-browser-tests-after-merge`, base `main`. Closes #406.
 
-- `test-browser` runs on a push to `main` and on a manual run, not on a pull request; `CI Success` accepts it as skipped on a pull request only.
+- `test-browser` runs on a push to `main`, on a manual run and on Renovate's pull requests, not on any other pull request; `CI Success` accepts it as skipped only on a pull request that is not Renovate's.
 - The gates in `AGENTS.md` say to run `make test-browser` before a push whose changes reach `client/`, `src/`, the lockfiles or `client/e2e/`, and never beside `make check`; `README.md`, `docs/design/architecture.md`, `lefthook.yml` and the foundation design's section 7 follow.
 
 ## 2. docs(reference): port the test-practice references from markdown-vault-mcp
