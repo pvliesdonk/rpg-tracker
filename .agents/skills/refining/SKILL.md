@@ -1,22 +1,59 @@
 ---
 name: refining
-description: 'Turn a milestone into feature issues, or get a filed issue ready to build. Use this when asked to refine a milestone, epic or issue, to judge whether an issue is ready, or to settle what a feature must do before work on it starts.'
+description: 'Turn a milestone into feature issues, or get a filed issue ready to build. Use this when asked to refine a milestone, epic or issue, to judge whether an issue is ready, to settle what a feature must do before work on it starts, or to put an issue''s open questions to the owner.'
 ---
 
 # Refining
 
-The `roadmapping` skill holds the evidence rule, the model and the stop
-rules this skill relies on. Read them there first.
+Two things to refine, one method: a whole milestone, or one filed issue that
+comes up next or that the owner names. The states, the definition of ready
+and what makes a question major are in `docs/contribute/lifecycle.md`; the
+model and the stop rules are in the `roadmapping` skill. Read both first.
+
+## The method
+
+1. **Read what is there:** the issue or, for a milestone, its index entry, its
+   acceptance, its closed research issues and the issues already filed in it.
+2. **Look up the facts before you ask.** The evidence rule in `roadmapping`
+   defers research while charting; refining is when it is done. A fact too
+   big to look up now becomes a research issue.
+3. **Put every major question to the owner** with the `grilling` skill, across
+   the whole milestone at once. Without a major question, skip this step.
+4. **Record the answers** as below.
+5. **Label the issue `ready`** when it meets the definition of ready, and tell
+   the owner. Otherwise its open questions stay on it, without the label.
+
+## Recording answers
+
+The body of the issue is the current truth. Correct whatever the answers
+contradict, and keep three sections:
+
+- **Decisions:** only what the owner answered or confirmed, with the date.
+  Quote the owner where an answer changed your proposal.
+- **Left to the implementer:** the smaller choices, with your proposal if you
+  have one.
+- **Open questions:** what still keeps the issue from `ready`.
+
+Answers too long for an issue go on a page in `docs/superpowers/specs/`,
+linked under Decisions. A term goes to the ontology and a decision that is
+costly to reverse to `docs/decisions/`, each under its own rules.
+
+What stands under Decisions on a `ready` issue is the owner's decision, so do
+not ask it again. When a major question surfaces after the label, also halfway
+through the work, take `ready` off, write the question under Open questions,
+and ask the owner before you build on an answer.
 
 ## Refining a milestone
 
-Refinement turns a milestone description into a set of feature issues that
-start as not ready. This is ordinary agile refinement, not a novel ceremony,
-and calling it what it is helps reviewers know what they are looking at.
+Refinement turns a milestone description into a set of feature issues. File
+them with the `filing-issues` skill once the questions are answered; each
+starts without `ready` until it meets the definition. This is ordinary agile
+refinement, not a novel ceremony, and calling it what it is helps reviewers
+know what they are looking at.
 
 This is where the evidence rule is under most pressure, because you now have
 to say something concrete per feature. Hold the line: features may be
-incomplete and marked not ready. They may not be invented.
+incomplete and left without `ready`. They may not be invented.
 
 - Use the repository's issue template if one exists. Read it first. Note that
   issue forms are enforced in the web UI only and are bypassed by
@@ -30,7 +67,8 @@ incomplete and marked not ready. They may not be invented.
   here closing actually satisfy it? Decomposition loses things quietly, and
   this is the only moment the loss is cheap to spot. If there is a gap, add a
   feature or record the shortfall; do not edit the criterion to fit.
-- Close the refinement issue only once that coverage check holds.
+- Close the refinement issue only once that coverage check holds and every
+  major question that can be answered now has been.
 - Refinement may contradict the direction: you discover a feature here that
   blocks a feature in an already-refined milestone. This is not a failure, it
   is evidence overturning direction, and it is the event the roadmap exists to
@@ -41,7 +79,8 @@ Then run the review in `../roadmapping/references/refinement-review.md` before f
 
 ## Handing off
 
-When exactly one feature becomes next and is marked ready, this skill is
-finished. Stop, and invoke `superpowers:brainstorming`, then
-`superpowers:writing-plans`. Those skills are correct for a single unit of
-work and this one is not. Do not try to be the whole methodology.
+When an issue is `ready`, this skill is finished with it. Building it starts
+with the `shipping-prs` skill, and with `superpowers:writing-plans` when that
+is installed and the change needs a plan. `superpowers:brainstorming` is
+optional and short: it starts from the recorded decisions and reopens none.
+Do not try to be the whole methodology.

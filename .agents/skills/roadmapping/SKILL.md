@@ -18,7 +18,9 @@ It is to plan at a declared resolution and defend it.
 
 ## The evidence rule
 
-This is the core of the skill and everything else follows from it.
+This is the core of the skill and everything else follows from it. It governs
+charting and revisiting; refining looks its facts up first (the `refining`
+skill).
 
 **If you do not have hard evidence, you cannot be certain. It is not your job
 to obtain that evidence now.**
@@ -99,9 +101,11 @@ That trail is useful signal about where the real uncertainty sits.
 
 Resolution is therefore derived, never stored:
 
-- milestone whose only open issue is its refinement issue → **direction**
-- milestone with feature issues, not yet ready → **refined**
-- issue marked ready → hand off, no longer this skill's business
+- milestone whose refinement issue is open → **direction** (Charted)
+- milestone whose refinement issue is closed → **refined**
+- issue labelled `ready` → hand off, no longer this skill's business
+
+`docs/contribute/lifecycle.md` holds every state and how to recognise it.
 
 Do not add a resolution field. Compute it. A stored value drifts; the graph
 does not.
@@ -348,8 +352,8 @@ which document applies.
 
 ## Refining a milestone
 
-The `refining` skill turns a milestone into features and hands the first
-ready one off.
+The `refining` skill turns a milestone into features and gets each of them
+to `ready`.
 
 ## Revisiting
 
@@ -376,7 +380,7 @@ Update the argument. Do not rewrite history; note what changed and why.
 
 Do not accept work this skill should not do. A defect, or something
 that is wrong and needs investigating, is not roadmap work; that is what the
-`github-issues:writing-issues` skill is for.
+`filing-issues` skill is for.
 
 ## Stop rules
 

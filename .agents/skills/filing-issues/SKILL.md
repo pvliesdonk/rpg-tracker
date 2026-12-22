@@ -86,7 +86,7 @@ its number:
 
 ```bash
 gh api "repos/$repo/milestones" --jq '.[] | "\(.number) \(.title)"'
-gh api -X PATCH "repos/$repo/issues/N" -F milestone=<milestone number>
+gh api -X PATCH "repos/$repo/issues/N" -F milestone=MILESTONE_NUMBER
 gh api "repos/$repo/issues/N/dependencies/blocked_by" \
   -F issue_id="$(gh api "repos/$repo/issues/M" --jq .id)"
 ```
