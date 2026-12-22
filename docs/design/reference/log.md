@@ -12,11 +12,12 @@
   [OpenSSF Best Practices badge criteria on tests, CI and warnings](openssf-best-practices-testing.md),
   [CI pipeline design practice](ci-pipeline-design.md) and
   [GitHub Actions CI mechanics](github-actions-ci-mechanics.md). Their claims
-  were not re-researched; each page's dates and sources are its own. Where
-  they depart from the source: what depends on each page here, this
-  repository's test policy, criteria map and badge check on the OpenSSF
-  page, and the test-practice plugin's wording for the integration-branches
-  page this repository does not have.
+  were not re-researched; each page's dates and sources are its own, and
+  its `generated`, `verified` and `stale_after` fields are the source's,
+  not verified again here. Where they depart from the source: what depends
+  on each page here, this repository's test policy, criteria map and badge
+  check on the OpenSSF page, and the test-practice plugin's wording for the
+  integration-branches page this repository does not have.
 - For #412: added to [checking the quality floor in a browser](quality-floor-checks.md) what installing WebKit's system packages on a GitHub runner costs, from this repository's CI runs, and the size of Playwright's image. CI now runs WebKit in that image.
 - For #256: added [how GitHub stacks pull requests](github-stacks.md), from the `gh-stack` extension's documentation and source at 80b6d6e and this repository's own stacks. Chained bases are not a stack until they are linked; an unlinked chain merges each pull request into the branch below. The REST calls to list, read, create and extend a stack work from a cloud agent session, where GraphQL, which the extension needs, is refused.
 - For #390: re-measured small writes during a one-step backup and `VACUUM INTO` (`synchronous` FULL and NORMAL) and reads by id in [when pictures in an SQLite database become slow](sqlite-pictures-at-scale.md) on SQLite 3.55.0 beside 3.46.1, at 500 and 1,000 pictures. The builds behave alike; NORMAL keeps writes under 0.14 s during a backup but not during `VACUUM INTO` (waits of 3 to 7 s). Added sqlite.org's account of what NORMAL gives up in WAL mode.
