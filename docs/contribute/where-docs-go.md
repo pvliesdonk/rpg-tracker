@@ -25,7 +25,7 @@ goes.
 
 | Directory | Holds |
 |---|---|
-| `docs/design/` | The system as built: `architecture.md` (the entry point of the specification every change conforms to), a page per part of the product once it is built, `threat-model.md`, and `roadmap.md`. Also `ontology.md`, the domain's terms, which governs words from the day a term is decided and so runs ahead of what is built |
+| `docs/design/` | The system as built: `architecture.md` (the entry point of the specification every change conforms to), a page per part of the product once it is built, `testing.md` (the decisions on tests), `threat-model.md`, and `roadmap.md`. Also `ontology.md`, the domain's terms, which governs words from the day a term is decided and so runs ahead of what is built |
 | `docs/design/reference/` | Dated, sourced pages on how something outside the repository behaves (the `researching-references` skill) |
 | `docs/decisions/` | Architecture decision records; `README.md` lists them |
 | `docs/superpowers/` | Specs and plans written with an agent |
