@@ -1,14 +1,16 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
 
-# Runs the gates of `make check`, and the dependency audits, the secret scan
-# and the browser tests, which `make check` leaves out (they need the network,
-# Docker and a browser), on
+# Runs the gates of `make check`, and the dependency audits and the secret
+# scan, which `make check` leaves out (they need the network or Docker), on
 # every pull request and on main, one job per gate and side (server,
 # client), and reports them through one job:
 # CI Success. Branch rules require only that job, so adding a gate never
 # means editing the rules. One more gate, pr-title, checks a pull request's
 # title: it runs only on pull requests and is not part of `make check`.
+# The browser tests, which `make check` leaves out too (they need a
+# browser), run on main, on a manual run and on Renovate's pull requests,
+# not on any other pull request (#406).
 #
 # To add a gate: add a job that calls a `make` target, and add its id to
 # `needs` of ci-success.
@@ -421,6 +423,21 @@ jobs:
 
   test-browser:
     name: Browser tests (client)
+    # Large tests run after merge (owner, #406): on a push to main and on a
+    # manual run. A break they find on main fails CI Success there, which
+    # keeps the image from being published. Before a push that reaches what
+    # they exercise, AGENTS.md asks for them locally. Renovate's pull requests
+    # run them too: their non-major updates merge unread once CI Success
+    # passes (threat model, T11), and nobody runs them locally. Renovate's is
+    # recognised as Claude's review skip recognises it (claude-code-review.yml):
+    # opened by renovate[bot] from a branch named renovate/..., which guards
+    # against a mistake, not against someone with push access.
+    # This condition and ci-success's exception for test-browser are one
+    # rule: change both together.
+    if: >-
+      github.event_name != 'pull_request' ||
+      (startsWith(github.event.pull_request.head.ref, 'renovate/') &&
+        github.event.pull_request.user.login == 'renovate[bot]')
     runs-on: ubuntu-latest
     # Each test twice: in Chromium and in WebKit.
     timeout-minutes: 25
@@ -533,7 +550,8 @@ jobs:
     # required check as passed, so this job must never be skipped itself.
     # A gate that may legitimately be skipped (one that runs only on pull
     # requests, say) has to be allowed for by name here when it is added.
-    # Allowed now: pr-title and sign-off, skipped outside pull requests.
+    # Allowed now: pr-title and sign-off, skipped outside pull requests, and
+    # test-browser, skipped on a pull request that is not Renovate's.
     needs:
       - lint-server
       - types-server
@@ -565,16 +583,24 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
           EVENT: ${{ github.event_name }}
+          # Empty outside a pull request.
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
         # Each gate must have succeeded, except that pr-title and sign-off
-        # may be skipped on an event that is not a pull request.
+        # may be skipped on an event that is not a pull request, and
+        # test-browser on a pull request that is not Renovate's. That test is
+        # the one in test-browser's `if:`; change both together.
         run: |
           failed=0
           seen=0
+          renovate=false
+          if [ "$EVENT" = "pull_request" ] && [ "$PR_AUTHOR" = "renovate[bot]" ] && [[ "$PR_BRANCH" == renovate/* ]]; then renovate=true; fi
           while read -r gate result; do
             seen=$((seen + 1))
             echo "$gate: $result"
             if [ "$result" = "success" ]; then continue; fi
             if { [ "$gate" = "pr-title" ] || [ "$gate" = "sign-off" ]; } && [ "$result" = "skipped" ] && [ "$EVENT" != "pull_request" ]; then continue; fi
+            if [ "$gate" = "test-browser" ] && [ "$result" = "skipped" ] && [ "$EVENT" = "pull_request" ] && [ "$renovate" = "false" ]; then continue; fi
             echo "::error::Gate $gate did not pass (result: $result)"
             failed=1
           done < <(jq -r 'to_entries[] | "\(.key) \(.value.result)"' <<< "$NEEDS")
