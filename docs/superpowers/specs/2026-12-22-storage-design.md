@@ -39,7 +39,7 @@ Every table is `STRICT` (Q13). Every identifier is a UUIDv7 stored as a 16-byte 
 | `campaign` | `name`, `archived`, `first_session_number` (no `campaign_id`) | |
 | `list` | `name`, `has_checkbox`, `archived`; provisional: `colour`, `place` | |
 | `session` | `date`, `title` (nullable), `place` (its place among the campaign's sessions of the same date) | `UNIQUE (campaign_id, date, place)` |
-| `entity` | `list_id`, `title`, `summary`, `parent_id` (nullable), `done_session_id` (nullable), `deleted` | the parent is in the same campaign and the same list; the session of done is in the same campaign |
+| `entity` | `list_id`, `title`, `summary`, `parent_id` (nullable), `done_session_id` (nullable), `deleted` | the parent is in the same campaign and the same list, through `UNIQUE (campaign_id, list_id, id)` (§3); the session of done is in the same campaign |
 | `entry` | `entity_id` (null for the campaign's own journal), `session_id`, `text` | one entry per journal and session |
 | `picture` | `entry_id`, `place`, `content_id` | |
 | `picture_content` | `data`, `media_type`; provisional: `width`, `height` | written once, never changed |
@@ -50,11 +50,13 @@ Every table is `STRICT` (Q13). Every identifier is a UUIDv7 stored as a 16-byte 
 | `character` | `member_id`, `entity_id` | an entity played by at most one member at a time |
 | `mark` | `name`, `scope` (`session` or `campaign`), `archived`, `is_present` | one Present per campaign |
 | `mark_held` | `mark_id`, `member_id`, `session_id` (nullable) | a mark held once per member, and per session for a mark with session scope |
-| `change` | `number`, `campaign_id` (nullable), `user_id` (nullable), `moment` | |
+| `change` | `number`, `campaign_id` (nullable), `user_id` (nullable), `moment` | `UNIQUE (number, campaign_id)`, the parent of every version's key to its change |
 
 How the model's containers map:
 
 - **The journal.** An entry with an `entity_id` is in that entity's journal; an entry without one is in the campaign's own journal. "One entry per journal and session" is two partial unique indexes: `(entity_id, session_id) WHERE entity_id IS NOT NULL` and `(campaign_id, session_id) WHERE entity_id IS NULL`. Both columns are `NOT NULL` where they apply, since a `UNIQUE` treats two NULLs as different ([`sqlite-constraints.md`](../../design/reference/sqlite-constraints.md), UNIQUE, PRIMARY KEY and NULL).
+- **Sessions that share a date** are ordered by `place`. SQLite's `UNIQUE` cannot be deferred to the commit, so swapping two places in place would collide partway through; the write path reorders them by moving a row through a free place, such as a negative one, inside the one database transaction.
+- **A mark held** is unique by two partial indexes: `(mark_id, member_id) WHERE session_id IS NULL`, for a mark with campaign scope, and `(mark_id, member_id, session_id) WHERE session_id IS NOT NULL`, for one with session scope. That `session_id` is set exactly when the mark's scope is `session` is the write path's, since a `CHECK` cannot read another table.
 - **The purse** is the campaign's transactions; **the roster** is the campaign's members; **a history** is the changes whose `campaign_id` names the campaign, or is null for the notebook's own. A change belongs to the history of the campaign it is about, including the change that makes the campaign, its lists and its roster; the notebook's own history holds only changes about no campaign, such as a user first seen (Q26).
 - **An entry with no text and no picture does not exist.** Emptying one removes its current row; its versions stay. `text` may be the empty string only while the entry has a picture, which the write path holds.
 - **A character that ends**, a mark taken back, a session taken back (§12) and an emptied entry are all the same storage event: the current row goes, and the change records a version that says the thing no longer exists. "Played by at most one member at a time" is then a plain `UNIQUE (entity_id)` on `character`, since an ended character has no current row.
@@ -71,7 +73,7 @@ Each table of record except `picture_content` has a versions table, named after 
 - primary key `(id, change_number)`, or the current table's own key with `change_number` for `transaction_amount`;
 - an index on `change_number`, so that everything one change touched can be read without scanning.
 
-A versions table has no foreign keys to current tables, since a version may name a thing that no longer exists. A campaign-owned versions table has the composite foreign key `(change_number, campaign_id)` to `change (number, campaign_id)`, so a version can only belong to a change in its own campaign's history. A test holds every current table's columns equal to its versions table's (Q9).
+A versions table has no foreign keys to current tables, since a version may name a thing that no longer exists. A campaign-owned versions table has the composite foreign key `(change_number, campaign_id)` to `change (number, campaign_id)`, so a version can only belong to a change in its own campaign's history. `campaign_version` uses the campaign's own `id` as its campaign: its key `(change_number, id)` references `change (number, campaign_id)`, so even the change that makes a campaign is in that campaign's history (Q26). `change` declares `UNIQUE (number, campaign_id)` in its own `CREATE TABLE`, since SQLite refuses a foreign key whose parent columns are not declared unique. A test holds every current table's columns equal to its versions table's (Q9).
 
 `picture_content` has no versions: its rows are written once and never changed or removed, and versions of `picture` point at them.
 
@@ -85,7 +87,7 @@ This repeats the campaign on every row, where the model records it once and work
 - foreign keys off: the start-up check (§6);
 - a parent made unique by a separate `CREATE UNIQUE INDEX`: every parent declares its `UNIQUE (campaign_id, id)` in its own `CREATE TABLE`.
 
-An entity's parent goes further: `(campaign_id, list_id, parent_id)` references `entity (campaign_id, list_id, id)`, so storage holds that a parent is in the same list. A move takes the subtree along in one database transaction, so this key is deferred to the commit. That a parent is never in a cycle is the write path's, with a recursive query before the write.
+An entity's parent goes further: `(campaign_id, list_id, parent_id)` references `entity (campaign_id, list_id, id)`, which `entity` declares unique for it, so storage holds that a parent is in the same list. A move takes the subtree along in one database transaction, so this key is deferred to the commit. That a parent is never in a cycle is the write path's, with a recursive query before the write.
 
 A mention sits inside text, so no foreign key can hold that it names an entity of the same campaign. The write path checks it.
 
@@ -137,6 +139,7 @@ Undoing, restoring and bringing back a deleted entity are writes like any other:
   - a write engine whose database transactions begin with `BEGIN IMMEDIATE`, and a separate read engine whose don't, so that reads do not queue behind the writer ([`python-sqlite-access.md`](../../design/reference/python-sqlite-access.md));
   - the way to begin with `IMMEDIATE` that works today uses the legacy way Python's `sqlite3` controls database transactions, which SQLAlchemy says Python 3.16 removes; the test that pins it fails when that happens.
 - **`synchronous = NORMAL`** (Q19). Under `FULL`, small writes stalled for seconds while any large copy ran; under `NORMAL`, during a one-step backup, none waited more than 0.14 s, on 3.46.1 and on 3.55.0 ([`sqlite-pictures-at-scale.md`](../../design/reference/sqlite-pictures-at-scale.md)). sqlite.org's pragma page: WAL with `NORMAL` "is safe from corruption", and a commit "might roll back following a power loss or system crash"; a crash of the server process loses nothing.
+- **A stop that was not clean** (the agent's addition, which the owner has not yet seen; §15). Under `NORMAL`, a power loss may roll back commits whose changes the streams already sent, and their numbers would then be handed out again for other changes. So a single-row marker in the database says the server is running. At start-up the server reads it: if it is set, the last run did not stop cleanly and commits may have been lost, so before it serves anything the server writes a new generation (§10), which tells every device to start over; then it sets the marker. A clean stop clears it. The marker's writes use `synchronous = FULL` on the connection that makes them; in WAL mode a `FULL` commit syncs the database's journal, which also makes every earlier `NORMAL` commit durable. That last point is the agent's reading of sqlite.org's description of `synchronous`, unverified until the feature that builds the marker observes it. A power loss then costs devices a reload, never a silently different change under a number they saw.
 - **Start-up checks.** The server refuses to start when `PRAGMA foreign_keys` reads 0 on a connection from either engine, or when SQLite is older than 3.55.0, the release uv's managed Python carries today. A development host reaches it with uv 0.13.15 or later and a fresh install of Python 3.15 (an installed Python keeps the SQLite it came with), which the image's feature brings into the project's uv range.
 - **The SQLite in the image** (Q18, Q20). The owner: "I see no reason to use older versions than the latest available today". Debian's `python:3.15-slim` carries 3.46.1 and cannot reach the latest; uv's managed Python carries 3.55.0 from uv 0.13.15 and loads extensions ([`sqlite-in-the-image.md`](../../design/reference/sqlite-in-the-image.md)). So the image's final stage becomes `debian:trixie-slim` with uv's managed Python, and development, CI and production run one SQLite, moved by Renovate with uv. If a security fix lags in python-build-standalone, building SQLite in the image is the fallback. This is a feature of its own in Storage and the API, built before the first table.
 
@@ -169,7 +172,7 @@ Derived tables hold nothing that is not worked out from the tables of record. Th
 - **Vectors for search by meaning** (Q22, Q23) live in a separate file beside the database, because their source is an endpoint outside the server that no write may wait on:
   - the file records the model's identity: the endpoint's address, the provider, the model, the prompt format and the dimensions; any difference means every vector is made again ([`semantic-search-embeddings.md`](../../design/reference/semantic-search-embeddings.md));
   - each vector is stored with the hash of the text it came from, so which texts lack a vector is worked out by comparing hashes;
-  - vectors are scored by brute force in Python; no extension is loaded;
+  - vectors are scored by brute force in Python, with numpy; no extension is loaded;
   - the file is not backed up, and losing it costs only making the vectors again;
   - the notebook works fully without it: a search falls back to text search, and says so, when the endpoint does not answer.
 
@@ -189,7 +192,7 @@ So a picture's bytes are in the database, in `picture_content`, a table holding 
 
 - **A backup** is one step of SQLite's online backup API, from a connection opened for it, while the server runs. A step-wise backup restarts on every commit and may never finish under writes; one step copies the moment it starts and lets writers go on ([`sqlite-backup-and-blobs.md`](../../design/reference/sqlite-backup-and-blobs.md)). Q16 allowed this or `VACUUM INTO`; the re-measurement on 3.55.0 chose: with the writer at `synchronous=NORMAL`, small writes never waited more than 0.14 s during a one-step backup, but single writes waited 3 to 7 s during `VACUUM INTO` ([`sqlite-pictures-at-scale.md`](../../design/reference/sqlite-pictures-at-scale.md)).
 - **A restore** is a notebook command run with the server stopped. It puts the copy in place, deletes any `-wal` and `-shm` beside it, which would otherwise be replayed over the restored file and mix two databases without an error, writes a new generation (below), and ends every login session (Q5).
-- **The generation.** Nothing inside the file tells a restored copy from the original, and a restore hands change numbers out again ([`sqlite-backup-and-blobs.md`](../../design/reference/sqlite-backup-and-blobs.md)). So a single-row table `generation` holds a random 16-byte value, written when the database is made and by every restore. Decision 0006's "part that changes on restore" of a stream's position is this value; how a position looks is #391's.
+- **The generation.** Nothing inside the file tells a restored copy from the original, and a restore hands change numbers out again ([`sqlite-backup-and-blobs.md`](../../design/reference/sqlite-backup-and-blobs.md)). So a single-row table `generation` holds a random 16-byte value, written when the database is made, by every restore, and at a start-up after a stop that was not clean (§6). Decision 0006's "part that changes on restore" of a stream's position is this value; how a position looks is #391's.
 - **A restore by hand**, bypassing the command, is not noticed. The README says so.
 - The vectors' file is not backed up (§8).
 - **Deleted bytes in a copy.** uv's build of SQLite leaves `secure_delete` off, so the bytes of a removed row stay in the file's free pages, and in a backup-API copy, until a `VACUUM`; Debian's build overwrote them ([`sqlite-backup-and-blobs.md`](../../design/reference/sqlite-backup-and-blobs.md)). Nothing here depends on that: the notebook keeps every earlier version on purpose, so nothing a user removes is meant to leave the file, and a login session's id is stored only as a hash. The agent's reading; the owner was not asked.
@@ -250,3 +253,6 @@ The agent's proposal, for the roadmap's consequence and for refining Storage and
 - The table and column names throughout.
 - The hash of a login session's id being SHA-256 (§11).
 - A derived-table rebuild command (§8).
+- `UNIQUE (number, campaign_id)` on `change`, `UNIQUE (campaign_id, list_id, id)` on `entity`, and `campaign_version`'s key to its change through the campaign's own id (§2, §3). Claude's review of the pull request found that the keys could not be declared without them.
+- Reordering the sessions of one date through a free place, since SQLite's `UNIQUE` cannot be deferred (§2).
+- The marker for a stop that was not clean, its `FULL` writes, and the new generation it triggers (§6, §10). The owner has not yet seen it.
