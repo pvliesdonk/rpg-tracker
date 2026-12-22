@@ -176,34 +176,15 @@ carries `{ tag: '@large' }`; nothing checks that it does ([#108](https://github.
 
 ## Coverage
 
-- Coverage is a floor, not a target. The total gate (`fail_under = 80`) and
-  the 80% patch gate in CI stop coverage from decreasing. The quality aim is
+- Coverage is a floor, not a target. The total floors, 90% of statements and
+  80% of branches on each side, each held on its own, and the 90% gate on
+  changed lines stop coverage from decreasing; `make coverage` holds them,
+  and CI's `Tests and coverage` job of each side runs it. The quality aim is
   that each behaviour is checked by a test, not that each line runs.
-- The total is measured over the whole suite, because the OpenSSF badge's
-  coverage criteria measure the test suites as a whole: 80% statement
+- The server's total is measured over its whole suite, because the OpenSSF
+  badge's coverage criteria measure the test suites as a whole: 80% statement
   coverage for silver, and 90% statement plus 80% branch coverage for gold.
-- Once a subsystem is migrated, its patch coverage is measured from small
-  tests only, so that a medium or large test no longer counts towards it.
-  When a pull request changes a migrated subsystem's source file, the
-  coverage run runs the small tests a second time, with coverage and no total
-  floor. The patch gate then checks those files against that run alone, and
-  every other changed file against the whole run; the worse of the two
-  results is the gate's (#2858).
-- Mutation testing on changed lines, as a measure of whether tests check
-  behaviour, is being trialled on one subsystem
-  ([#2784](https://github.com/pvliesdonk/markdown-vault-mcp/issues/2784)).
-  Whether to extend it is recorded there.
-
-## PostgreSQL test containers
-
-The PostgreSQL fixture normally removes its own disposable container at teardown.
-After a killed pytest process (#1952), the next `start_container` also reclaims
-version-labeled containers only when native Linux initial PID/user namespaces,
-boot, hostname and UID match and signal zero proves the creator PID absent.
-Live/reused PIDs, permission failures, foreign or legacy labels and unsupported
-platforms/namespaces remain untouched. Recovery uses inspected full container
-IDs, has a shared ten-second budget, and never runs on the external-DSN path.
-See [container ownership evidence and limits](reference/test-postgres-container-ownership.md).
-`tests/test_postgres_cleanup.py` covers the guards and a real SIGKILL regression
-in the existing PostgreSQL-range CI; normal startup failure logs remain available.
-
+  The floors are the gold figures, set from the first test ([foundation design](../superpowers/specs/2026-12-13-repo-foundation-design.md), section 7).
+  The client's total leaves the browser tests out: they do not feed coverage,
+  so that large tests do not carry the floor (same section).
+- Mutation testing is not adopted yet ([foundation design](../superpowers/specs/2026-12-13-repo-foundation-design.md), section 7).
