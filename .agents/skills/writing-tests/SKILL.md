@@ -47,9 +47,9 @@ In the client:
   props, how it answers an interaction, and its error, loading and empty
   states, not its state variables or CSS classes (same section). Find
   elements by role first (`getByRole`) and by test id last (Testing Library:
-  what a test looks for). Fire events with `fireEvent` and assert with plain
-  `expect`: `user-event` and jest-dom are not installed (Where this project
-  departs from the subject).
+  what a test looks for). `user-event` and jest-dom are not installed, so the
+  tests fire events with `fireEvent` and assert with plain `expect`; no
+  design document records why (Where this project departs from the subject).
 - Test a route's `+page.svelte` or `+layout.svelte` by rendering it with
   `data` and `params` as props, and a universal `load` function by calling
   it with a `fetch` of the test's own (`sveltekit-static-testing.md`,
