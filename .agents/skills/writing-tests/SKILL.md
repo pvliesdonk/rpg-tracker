@@ -78,13 +78,24 @@ I/O.
 
 - Mark every test you add or change with its size: `@pytest.mark.small`,
   `@pytest.mark.medium` or `@pytest.mark.large`. A test without one fails
-  collection (`require_size = true` in `pyproject.toml`).
+  collection (`require_size = true` in `pyproject.toml`). In Vitest the size
+  is a tag, `{ tags: ['small'] }` on the `describe` or the test;
+  `client/tests/support/size-runner.ts` fails a run with a test that has no
+  size or two. A Playwright test is large and carries `{ tag: '@large' }`;
+  nothing checks that tag yet (#108).
 - A test marked `small` fails when it starts a subprocess, opens a network
   socket, starts a thread or calls `time.sleep` (`tests/support/size_guard.py`).
   The guard does not see disk access, so a small test that opens, lists or
   changes a file outside code and installed packages, `tmp_path` included,
   passes it and is still not small. When it fails, replace the I/O with a
   double, or mark the test `medium` if the I/O is the behaviour.
+- In Vitest, a test tagged `small` fails when it waits on a real timer,
+  starts a child process or a worker thread, opens a network socket or calls
+  the global `fetch` (`client/tests/support/small-guard.ts`); it does not
+  see disk access either. A component test in jsdom is `medium` (foundation
+  design, section 7): Svelte's delegated events and jsdom's focus handling
+  set real timers of their own (`client-component-tests.md`, What size a
+  jsdom component test is).
 - Pass the unit content, not paths: a unit that parses or transforms text
   takes `str` or `bytes` in its test.
 - Replace each kind of I/O with its shared double:
@@ -95,6 +106,12 @@ I/O.
   | the login service (an OpenID Connect provider) | `tests.fakes.oidc_provider.FakeOidcProvider`, whose `transport` (an `httpx2.MockTransport`) the test passes as the login's `transport`; it has no contract suite yet (`python-web-auth-libraries.md`, Testing the login without a login service) |
   | the login, in a test that is not about it | `tests.support.login.AS_DEVELOPER`, a developer's fixed name; `WITHOUT_A_LOGIN_SESSION` for a refusal, which reaches no login service |
   | the clock or a wait | `tests.fakes.clock.FakeClock`, through the unit's `clock` parameter (a `Callable[[], float]` that defaults to `time.monotonic`, as in `LoginSessionStore` and `OidcLogin`); it shares one test with `time.monotonic` (`tests/api/test_login_sessions.py`); or a `threading.Event` the test sets |
+  | the network, for the generated API client | a `fetch` function passed to `createApi({ baseUrl, fetch })` that answers `Response` objects and keeps the requests (`client/src/lib/api/client.test.ts`); a route's `load` gets one in its event (`client/src/routes/page.test.ts`). Its answers are not checked against `schema.ts` (`openapi-typescript-client.md`, Testing the client against the description) |
+  | timers and the date, in Vitest | fake timers, `vi.useFakeTimers()` and `vi.setSystemTime()`, installed before the code under test runs |
+  | a dialog's `showModal()` and `close()`, which jsdom lacks | `standInForDialogs()` from `client/tests/support/dialog.ts` |
+  | `window.visualViewport`, which jsdom lacks | `FakeVisualViewport` from `client/tests/support/viewport.ts` |
+  | `$app/navigation` and `$app/state`, outside a started app | `vi.mock('$app/navigation', ...)`; a component that reads `page` takes the address or the parameters as props, or gets a double (`sveltekit-static-testing.md`, Routes, layouts and load functions outside the router) |
+  | a server a browser test does not control | `page.route` with `route.fulfill` (`playwright-browser-tests.md`, What a browser test is for) |
 
 - When the shared fake does not exist yet, add it to `tests/fakes/` (in the
   client, `client/tests/support/`) and run it through the real
@@ -129,12 +146,12 @@ Use the first that fits:
 1. The real collaborator, when it runs in-process without I/O.
 2. The shared fake from `tests/fakes/` or `client/tests/support/`.
 3. A stub that returns canned values, when no fake fits.
-4. An interaction assertion (`assert_called_once_with` and the like), only
-   when the call itself is the behaviour under test.
+4. An interaction assertion (`assert_called_once_with`, `toHaveBeenCalledWith`
+   and the like), only when the call itself is the behaviour under test.
 
 Pass doubles in through the unit's constructor or parameters. Use
-`monkeypatch.setattr` on project code only when no seam exists, and then name
-the missing seam in the PR body.
+`monkeypatch.setattr`, or `vi.mock` and `vi.spyOn` in Vitest, on project code
+only when no seam exists, and then name the missing seam in the PR body.
 
 ## 4. Time
 
