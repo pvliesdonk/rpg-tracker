@@ -29,13 +29,15 @@ Skills live under `.agents/skills/`; Claude Code reads them through the `.claude
 - `writing-tests` (the `test-practice` plugin's) — before writing, changing or deleting a test, fixture or conftest, under `tests/` or `client/`; it applies alongside any test-first workflow.
 - `changing-the-api` — before adding, changing or removing a route, a request or response shape, an operation id or a docstring in the server's API, or when `make contract` fails.
 - `repository-protection` — before changing rulesets, required checks, merge settings, or the protection workflow.
-- `authoring-issues-prs` — when filing an issue, sizing a change before coding, or opening a PR.
+- `filing-issues` — when filing an issue or writing up a finding worth tracking.
+- `refining` — when turning a milestone into features, or getting an issue ready to build.
+- `shipping-prs` — when starting work on an issue, sizing a change before coding, opening a PR, or marking one ready.
 - `self-reviewing` — before opening a PR, marking one ready, or pushing further commits to a branch with an open PR: self-review the cumulative diff.
 - `stacking-prs` — when work ships as several dependent PRs (a stack): plan it, run `self-reviewing` on each PR before starting the next, and restack after a squash merge.
-- `roadmapping` — when charting, refining or revisiting the roadmap index or a milestone; before planning work that spans PRs.
+- `roadmapping` — when charting or revisiting the roadmap index or a milestone; before planning work that spans PRs.
 - `researching-references` — when a change depends on how something outside the repo behaves (a markdown dialect, git, a file format, a vendor API) and `docs/design/reference/` has no current page for it.
 
-Project-owned skills follow the same shape: a directory under `.agents/skills/` plus a relative symlink in `.claude/skills/`. FastAPI's own skill is not committed: `make install-server` links it into the installed package with `library-skills`. The plugins this repository expects are enabled in `.claude/settings.json` (`README.md`, Development, says how to install them). Project-specific issue and PR conventions go inside the `authoring-issues-prs` skill's `DOMAIN-AUTHORING` block.
+Project-owned skills follow the same shape: a directory under `.agents/skills/` plus a relative symlink in `.claude/skills/`. FastAPI's own skill is not committed: `make install-server` links it into the installed package with `library-skills`. The plugins this repository expects are enabled in `.claude/settings.json` (`README.md`, Development, says how to install them).
 
 ## Hard PR Acceptance Gates
 
@@ -79,7 +81,7 @@ A review from another workflow (a plan executor's reviewer, a code-review skill 
 
 Every PR closes or references at least one issue: create the issue first when none exists, then put `Closes #N` (or `Refs #N`) in the PR body. Pure typo fixes and automated dependency bumps (Renovate) need no issue.
 
-Before coding, check the issue and size the change with the `authoring-issues-prs` skill, "Size the change before coding".
+Before coding, check the issue and size the change with the `shipping-prs` skill, "Size the change before coding".
 
 Open no pull request beside another open one unless the two form a stack (the `stacking-prs` skill): `main` requires a branch up to date with it, so each merge sends every other open pull request back for an update and a fresh CI run. Renovate's pull requests are the exception; Renovate updates its own branches.
 

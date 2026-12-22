@@ -1,8 +1,8 @@
 # Contributing
 
 These rules govern every issue and pull request, and where each kind of fix
-goes. File and open both with the `authoring-issues-prs` skill; where the
-skill and this file disagree, this file wins.
+goes. File issues with the `filing-issues` skill and open pull requests with
+the `shipping-prs` skill; where a skill and this file disagree, this file wins.
 
 Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 Report a suspected vulnerability privately, as the
@@ -49,8 +49,9 @@ path, add one line under Open Questions:
 
 A **milestone** is an epic: an idea with an acceptance outcome, refined
 into feature issues by its issue labelled `refinement`. Work starts only
-from an issue labelled `ready`. Before charting, refining or revisiting a
-milestone, or `docs/design/roadmap.md`, read the `roadmapping` skill.
+from an issue labelled `ready`. Before charting or revisiting a
+milestone, or `docs/design/roadmap.md`, read the `roadmapping` skill; before
+refining a milestone or an issue, the `refining` skill.
 
 ## Agent-authored posts
 
@@ -90,7 +91,7 @@ time, or as a stack of dependent pull requests (`AGENTS.md`, PR Discipline).
 
 - It closes or references an issue, unless it is a typo fix or a
   Renovate update.
-- It is one behaviour, sized as the `authoring-issues-prs` skill, "Size the change before coding", says.
+- It is one behaviour, sized as the `shipping-prs` skill, "Size the change before coding", says.
 - It passes `make check`, the same gates CI runs.
 - It updates the documentation it touches in the same pull request
   (`AGENTS.md`, "Documentation Discipline"); where documentation goes:

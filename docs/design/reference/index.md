@@ -84,7 +84,7 @@ frontmatter of every page and of this bundle.
 - [Pull request size and review effectiveness](pull-request-size.md): what
   review studies, practice guides and coding-agent benchmarks say about
   the size of a change, and the evidence for the limits in the
-  `authoring-issues-prs` skill, "Size the change before coding". Read it
+  `shipping-prs` skill, "Size the change before coding". Read it
   before changing those limits.
 - [Starlette's authentication middleware](starlette-authentication.md):
   what `AuthenticationMiddleware` does with a backend's answer, an

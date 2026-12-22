@@ -45,14 +45,17 @@ STUB = (
     "put content in `AGENTS.md`.\n"
 )
 SKILLS: tuple[str, ...] = (
-    "authoring-issues-prs",
     "changing-the-api",
+    "filing-issues",
+    "refining",
     "repository-protection",
     "researching-references",
     "roadmapping",
     "self-reviewing",
+    "shipping-prs",
     "stacking-prs",
 )
+LIVE_DOCS = ("AGENTS.md", "CONTRIBUTING.md", "GOVERNANCE.md", "REVIEW.md")
 
 
 def test_agents_md_within_always_loaded_budget() -> None:
@@ -84,6 +87,16 @@ def test_skill_link_resolves_into_agents_skills(name: str) -> None:
     assert entry.is_symlink(), f"{entry} must be a symlink into .agents/skills/"
     assert entry.resolve().parent == agents_skills, entry
     assert (entry / "SKILL.md").is_file(), f"{entry} does not resolve to a SKILL.md"
+
+
+def test_no_live_text_names_a_retired_skill() -> None:
+    pages = [REPO_ROOT / name for name in LIVE_DOCS]
+    for tree in ("docs/contribute", "docs/design"):
+        pages += (REPO_ROOT / tree).rglob("*.md")
+    for name in SKILLS:
+        pages += (REPO_ROOT / ".agents" / "skills" / name).rglob("*.md")
+    stale = [page for page in pages if "authoring-issues-prs" in page.read_text(encoding="utf-8")]
+    assert stale == []
 
 
 def _is_library_link(link: Path) -> bool:
