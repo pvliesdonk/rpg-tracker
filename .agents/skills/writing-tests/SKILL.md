@@ -68,7 +68,7 @@ In the client:
   from one factor or from two interacting (`playwright-browser-tests.md`,
   Combinations: published practice). That page's table, Which check depends
   on which factor, records the evidence for the quality floor's checks. Which
-  combinations `quality-floor.spec.ts` keeps is not yet decided (#407).
+  combinations `quality-floor.spec.ts` keeps is not yet decided (#423).
 
 ## 2. Make the test small
 

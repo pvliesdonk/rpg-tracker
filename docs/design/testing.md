@@ -19,7 +19,9 @@ The owner's decisions are in the [foundation design](../superpowers/specs/2026-1
 
 Each new or changed test follows the rules below; the `writing-tests` skill
 (`.agents/skills/writing-tests/SKILL.md`) applies them. The existing suite
-predates them. [#407](https://github.com/pvliesdonk/whatshisname/issues/407) audits it against these rules.
+predates them. [The audit of 22 December 2026](../superpowers/specs/2026-12-22-test-audit.md),
+a record of the suite on that day, lists where it broke them; the groups worth
+fixing are tracked in [#423](https://github.com/pvliesdonk/whatshisname/issues/423) to [#427](https://github.com/pvliesdonk/whatshisname/issues/427).
 
 ## Test sizes
 
@@ -87,7 +89,7 @@ carries `{ tag: '@large' }`; nothing checks that it does ([#108](https://github.
   or engine only where its result can change with that factor
   ([Playwright browser tests](reference/playwright-browser-tests.md#combinations-published-practice),
   and its table of which check depends on which factor). Which combinations
-  the quality floor's tests keep is not yet decided ([#407](https://github.com/pvliesdonk/whatshisname/issues/407)).
+  the quality floor's tests keep is not yet decided ([#423](https://github.com/pvliesdonk/whatshisname/issues/423)).
 - When a higher-level test finds a fault that no lower-level test caught, a
   lower-level test is added for it.
 
