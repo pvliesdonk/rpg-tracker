@@ -22,7 +22,8 @@ repository's stack in `fastapi-in-process-tests.md`,
   observe it: normally the module, class or function that owns the
   behaviour.
 - Before adding a test, search `tests/` and `client/` for one that already
-  asserts the same condition at a lower level. If one exists, do not add a higher-level copy.
+  asserts the same condition at a lower level. If one exists, do not add a
+  higher-level copy.
 - Test a unit through the interface it offers its callers, including units in
   modules whose names start with `_`. Never assert on another unit's private
   attributes, and never patch the unit's own private helpers.
@@ -133,11 +134,11 @@ I/O.
 Write a medium test only when the behaviour is the I/O itself: the
 `whatshisname` command in a subprocess, the client build served from disk,
 the repository's own files, a localhost server. Tests that need a browser
-are large: the Playwright tests in `client/e2e/`. The server has none. CI
-runs large tests after merge, on `main` and on a manual run, and of pull
-requests only on Renovate's; before a push whose changes reach `client/`,
-`src/`, the lockfiles or `client/e2e/`, run them with `make test-browser`
-(`AGENTS.md`, Hard PR Acceptance Gates, 7).
+are large: the Playwright tests in `client/e2e/`; the server has no large
+test. CI runs large tests after merge, on `main` and on a manual run, and of
+pull requests only on Renovate's; before a push whose changes reach
+`client/`, `src/`, the lockfiles or `client/e2e/`, run them with
+`make test-browser` (`AGENTS.md`, Hard PR Acceptance Gates, 7).
 
 ## 3. Test doubles
 
