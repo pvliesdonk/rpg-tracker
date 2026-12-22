@@ -2,7 +2,7 @@
 type: Reference
 title: How FastAPI builds the OpenAPI document
 description: How FastAPI forms operation ids, response and component schemas, the 422 response and the document's version and caching, how stable the output is between runs, and what an upgrade can change in it.
-subject_version: "FastAPI 0.168.1 with Pydantic 2.14.4"
+subject_version: "FastAPI 0.168.1 with Pydantic 2.14.4; the testing section: FastAPI 0.168.3"
 valid_for: "FastAPI 0.168.x with Pydantic 2.x"
 generated:
   by: process:researching-references
@@ -11,6 +11,8 @@ stale_after: 2027-06-18T07:14:35+00:00
 verified:
   - by: process:researching-references
     at: 2026-12-18T07:45:00+00:00
+  - by: process:researching-references
+    at: 2026-12-22T18:26:00+01:00
 status: stable
 sources:
   - id: fa-clients
@@ -53,6 +55,10 @@ sources:
     title: Pydantic 2.14.4 source, pydantic/config.py (json_schema_serialization_defaults_required; read in .venv)
     resource: https://github.com/pydantic/pydantic/blob/v2.14.4/pydantic/config.py
     accessed: 2026-12-18
+  - id: fa-routing-0168-3
+    title: FastAPI 0.168.3 source, fastapi/routing.py (serialize_response, get_request_handler; read in .venv)
+    resource: https://github.com/fastapi/fastapi/blob/0.168.3/fastapi/routing.py
+    accessed: 2026-12-22
 ---
 
 # How FastAPI builds the OpenAPI document
@@ -61,7 +67,7 @@ How FastAPI turns this project's routes and Pydantic models into the OpenAPI doc
 
 ## Scope
 
-- Covers: operation ids, response schemas, `components/schemas` and their names, `separate_input_output_schemas`, the 422 response, the `openapi` version, `app.openapi()` caching, determinism, upgrade drift.
+- Covers: operation ids, response schemas, `components/schemas` and their names, `separate_input_output_schemas`, the 422 response, the `openapi` version, `app.openapi()` caching, determinism, upgrade drift; what `make contract` and FastAPI's response validation check (added 22 December 2026).
 - Does not cover: security, callbacks, webhooks, forms and files, streaming, `responses=` beyond the 422 rule, openapi-typescript.
 - Depended on by: `src/whatshisname/api/app.py` (`_operation_id`, `create_app`), `src/whatshisname/api/schemas.py`, `scripts/export_openapi.py`, `Makefile` (`api-client`, `contract`), `.agents/skills/changing-the-api/SKILL.md`.
 
@@ -117,6 +123,13 @@ How FastAPI turns this project's routes and Pydantic models into the OpenAPI doc
 - FastAPI 0.128.1 added `input` and `ctx` to the `ValidationError` schema. [source: fa-release-notes] (0.128.1, PR #14791) Changes of this kind reach `schema.ts` once a route has parameters or a body.
 - Other OpenAPI fixes in recent releases: computed fields with `separate_input_output_schemas=False` (0.123.10), nested computed fields in response models (0.163.1), nullable form unions (0.161.1), form media types (0.158.1). [source: fa-release-notes] Nothing after 0.168.1 up to 0.168.3 touches OpenAPI output. [source: fa-release-notes] (0.168.2, 0.168.3) This sweep was a keyword search of the notes for "OpenAPI", "operation", "ValidationError", "422" and "separate_input", not a full read.
 - Pydantic produces the component schemas, so a Pydantic minor release can change titles, `anyOf` forms, nullable shapes or when `-Input`/`-Output` split, with no FastAPI change. [unverified] Reading Pydantic's changelog for JSON-schema entries between 2.x releases would settle which have.
+
+### Testing the description, and the contract with the client
+
+- `make contract` writes the description with `scripts/export_openapi.py`, generates types from it with the client's locked openapi-typescript into a scratch file, and fails when they differ from the committed `client/src/lib/api/generated/schema.ts`; CI's "Contract (API client)" job runs it, and "CI Success" requires that job. [observed: `Makefile` (`generate-api-schema`, `contract`) and `.github/workflows/ci.yml` (`contract`, `ci-success`), 22 December 2026]
+- So it checks one thing: that the committed types are what the server's current description gives. It does not run the server, and it does not compare the client's calls or its tests' doubles with the description. [observed: the same files] What the client's side checks is on [the client's page](openapi-typescript-client.md#testing-the-client-against-the-description).
+- A route with a response model cannot answer a body outside it: FastAPI validates the return value against the model and raises `ResponseValidationError`, which reaches the client as a 500. [source: fa-routing-0168-3] (`serialize_response`) [observed: an `async def` route annotated `-> V` returning a dict without one of `V`'s required fields, through `ASGITransport`, on FastAPI 0.168.3: `ResponseValidationError` in the test, and a 500 with `raise_app_exceptions=False`] An answer built by hand as a `Response`, such as the 404 of `/api/logout` under a developer's name, is not checked against anything the description says. [source: fa-routing-0168-3] (`get_request_handler`: a returned `Response` is sent as it is)
+- Tests generated from the description, which call every operation and check the answers against it, are #22's to choose (milestone "Storage and the API"); this page names no tool for them.
 
 ## Where this project departs from the subject
 

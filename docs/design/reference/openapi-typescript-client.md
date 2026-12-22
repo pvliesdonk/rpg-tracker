@@ -2,7 +2,7 @@
 type: Reference
 title: The API client's generated types and openapi-fetch
 description: How openapi-typescript turns the server's OpenAPI description into the client's schema.ts, and how openapi-fetch calls the server with those types and reports what came back.
-subject_version: "openapi-typescript 7.13.0, openapi-fetch 0.17.0, on Node 26.13 and TypeScript 6"
+subject_version: "openapi-typescript 7.13.0, openapi-fetch 0.17.0, on Node 26.13 and TypeScript 6; the testing sections: the same, TypeScript 6.0.3, Pact's and PactFlow's documentation as read on 22 December 2026"
 valid_for: "openapi-typescript 7.x, openapi-fetch 0.17.x"
 generated:
   by: process:researching-references
@@ -13,6 +13,8 @@ verified:
     at: 2026-12-18T11:00:00+00:00
   - by: process:researching-references
     at: 2026-12-19T14:00:00+00:00
+  - by: process:researching-references
+    at: 2026-12-22T18:26:00+01:00
 status: stable
 sources:
   - id: ots-intro
@@ -47,6 +49,30 @@ sources:
     title: openapi-fetch CHANGELOG.md (read in client/node_modules)
     resource: https://github.com/openapi-ts/openapi-typescript/blob/openapi-fetch%400.17.0/packages/openapi-fetch/CHANGELOG.md
     accessed: 2026-12-18
+  - id: ofetch-testing
+    title: openapi-fetch 0.17.0 docs, Testing (docs/openapi-fetch/testing.md)
+    resource: https://github.com/openapi-ts/openapi-typescript/blob/openapi-fetch%400.17.0/docs/openapi-fetch/testing.md
+    accessed: 2026-12-22
+  - id: pact-intro
+    title: Pact docs, Introduction (What is contract testing?; Consumer Driven Contracts; Provider contract testing)
+    resource: https://docs.pact.io/
+    accessed: 2026-12-22
+  - id: pact-goodfor
+    title: Pact docs, What is Pact good for?
+    resource: https://docs.pact.io/getting_started/what_is_pact_good_for
+    accessed: 2026-12-22
+  - id: pactflow-schemas
+    title: PactFlow, Contract testing using JSON schemas and Open API (Part 1)
+    resource: https://pactflow.io/blog/contract-testing-using-json-schemas-and-open-api-part-1/
+    accessed: 2026-12-22
+  - id: pactflow-bdct
+    title: PactFlow, Bi-Directional Contract Testing (product page, Frequently Asked Questions)
+    resource: https://pactflow.io/bi-directional-contract-testing/
+    accessed: 2026-12-22
+  - id: robinson-cdc
+    title: "Ian Robinson, Consumer-Driven Contracts: A Service Evolution Pattern (martinfowler.com, 12 June 2006)"
+    resource: https://martinfowler.com/articles/consumerDrivenContracts.html
+    accessed: 2026-12-22
 ---
 
 # The API client's generated types and openapi-fetch
@@ -55,7 +81,7 @@ This page records what `openapi-typescript` writes into `client/src/lib/api/gene
 
 ## Scope
 
-- Covers: the interfaces the generator emits, how an operation id is used, optional and required properties, OpenAPI versions, the header, whether the output is stable; openapi-fetch's addressing, result object, and its handling of error statuses, network failures, non-JSON and empty bodies, `baseUrl` and `fetch`.
+- Covers: the interfaces the generator emits, how an operation id is used, optional and required properties, OpenAPI versions, the header, whether the output is stable; openapi-fetch's addressing, result object, and its handling of error statuses, network failures, non-JSON and empty bodies, `baseUrl` and `fetch`; what the types check in the client's tests, and what published practice calls a contract test between the server and the client (added 22 December 2026).
 - Does not cover: generator flags beyond `--default-non-nullable`, openapi-fetch middleware other than `onResponse`, `parseAs` values other than the default, request bodies and parameters as sent.
 - Depended on by: `client/src/lib/api/client.ts` (`createApi`, `readVersion`), `client/src/routes/+page.ts`, `Makefile` (`generate-api-schema`, `api-client`, `contract`), `client/eslint.config.js` (the restricted imports), `.agents/skills/changing-the-api/SKILL.md`.
 
@@ -105,6 +131,24 @@ The client's own tests are Vitest tests, which `[pins: ...]` cannot name (the ch
 - Middleware is an object with `onRequest()`, `onResponse()` and `onError()`, registered with `client.use(...)` and removed with `client.eject(...)`; `onResponse` returning `undefined` leaves the response untouched. [source: ofetch-api] (Middleware)
 - `onResponse` runs after the `fetch` the client was given (the default `globalThis.fetch` or one passed to `createClient`), for every response whatever its status; error statuses are meant to be checked there, since `onError` sees only a failure of `fetch` itself. [source: ofetch-source] (`coreFetch`, the loop over `onResponse` after `fetch`; read in the installed 0.17.0 `dist/index.mjs` on 19 December 2026) [source: ofetch-api] (Middleware, Error Handling) Asserted by `is told when any call is answered 401` and `is not told about any other answer` (`client/src/lib/api/client.test.ts`).
 - A 2xx whose body is the JSON `null` gives `data: null`, which client.ts's `data === undefined` test lets through as a success. [observed: a Node 26 script with a 200 body of null]
+
+### Testing the client against the description
+
+- openapi-typescript 7.13.0 has a `--check` flag, "Check that the generated types are up-to-date". [observed: `openapi-typescript --help`] It fails on this repository's `schema.ts`, because the `Makefile` puts the SPDX lines in front of the generator's output; the same file without those lines passed. [observed: `--check -o` against a copy of `schema.ts` with and without its first three lines, 22 December 2026] `make contract` regenerates the file and compares it with `diff` ([the server's page](fastapi-openapi.md#testing-the-description-and-the-contract-with-the-client)).
+- openapi-fetch's testing page passes a spy as the client's `fetch` to check the requests it sends, and "highly" recommends Mock Service Worker for answers; neither example types the answer's body with the generated types. [source: ofetch-testing] (Mocking Requests, Mocking Responses) This repository injects a `fetch` that answers `Response` objects written in the test; how and at which size is on [the client component tests page](client-component-tests.md#doubles-for-the-network-and-the-generated-client).
+- Such a double's body is not checked against `schema.ts`: `Response.json` takes `data: any`, and the injected `fetch` returns a plain `Response`. A `fetch` answering `{ name: 42, versoin: true }` to `readVersion` passed `tsc --strict`, while a deliberate type error in the same file was reported. [source: ofetch-source] (index.d.ts, `ClientOptions`) [observed: a scratch file importing `client.ts`, checked with the client's TypeScript 6.0.3, 22 December 2026]
+- What the types do check is the client's own code: a call names a key of `paths`, and code reading `data` reads the generated response type, so a change `make contract` brings into `schema.ts` fails `tsc` where the client's code uses what changed. [source: ofetch-intro] (Basic usage) [observed: a scratch file reading `answer.value.versoin` from `readVersion` failed `tsc --strict` with TS2551, 22 December 2026] The tests' hand-written answers keep the old shape until someone changes them.
+
+### What published practice calls a contract test here
+
+- Pact defines contract testing as "checking each application in isolation to ensure the messages it sends or receives conform to a shared understanding that is documented in a 'contract'", commonly by checking "that all the calls to your test doubles return the same results as a call to the real application would". [source: pact-intro] (What is contract testing?) Fowler's ContractTest and the other sources' meanings are on [the ported page](test-sizes-and-levels.md#integration-and-contract-tests).
+- Pact's contracts are consumer-driven: they come from running the consumer's tests, so "only parts of the communication that are actually used by the consumer(s) get tested", and, unlike a schema "which is a static artefact that describes all possible states of a resource", a Pact contract is "contract by example". [source: pact-intro] (Consumer Driven Contracts)
+- Pact notes that other literature calls a check that a provider's behaviour conforms to its own description, such as an OpenAPI document, "provider contract testing": it keeps code and description in step, but "does not provide any test based assurance that the consumers are calling the provider in the correct manner". [source: pact-intro] (Provider contract testing)
+- Pact lists where it is most valuable: one team or organisation controls both sides, both are under active development, the provider controls its answers' data, consumers' needs drive the provider, and there are few enough consumers for the provider to manage each relationship; it is not for "Functional testing of the provider", which "the provider's own tests should do". [source: pact-goodfor] (What is Pact good for?; What is it not good for?)
+- PactFlow separates a schema test, which "asserts that a single system is compatible with a schema (such as an OAS) at a point in time", from a contract test between two systems. Among schema-based tests' drawbacks it lists that a schema cannot say which inputs give which status, that being "not incompatible with the spec" is not implementing it, and that consumers who generate types from a schema "naturally consume all of the available API surface area", so a provider cannot tell what each consumer needs. [source: pactflow-schemas] (Specification vs Schema vs Contract; Schema-based contract tests: cons)
+- PactFlow's bi-directional contract testing compares a consumer's contract, captured from its mocks (Mock Service Worker among them), with a provider's OpenAPI description, and asks the provider to "ensure that your OAS is compatible with your code"; it is a PactFlow feature, not in the open-source Pact Broker. [source: pactflow-bdct] (Frequently Asked Questions)
+- Robinson's provider contract is "closed and complete" with respect to what the provider offers, and a consumer contract is "open and incomplete", the subset one consumer expects; "document schemas are only a portion" of a provider contract. [source: robinson-cdc] (Provider Contracts; Consumer Contracts; Consumer-Driven Contracts)
+- This page's reading of the claims above, not a source's: `make contract` keeps the client's types in step with the description, and FastAPI's response validation keeps a called route with a response model inside it ([the server's page](fastapi-openapi.md#testing-the-description-and-the-contract-with-the-client)); together they are the provider-side check Pact describes as "provider contract testing". Nothing checks the client's hand-written answers against the server, which is what Pact and Fowler call a contract test. Choosing a tool for tests generated from the description is #22's.
 
 ## Where this project departs from the subject
 
