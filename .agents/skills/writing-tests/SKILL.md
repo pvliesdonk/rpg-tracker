@@ -35,6 +35,40 @@ repository's stack in `fastapi-in-process-tests.md`,
   registered and reachable, its argument validation, the shape of its
   response or output, and how each outcome maps to a status or an error.
 
+In the client:
+
+- Test logic in `.ts` and `.svelte.ts` modules by calling it, without a
+  component. Before writing a component test, ask whether the logic belongs
+  in a module and test it there (`client-component-tests.md`, Where Svelte
+  puts a behaviour).
+- A component test renders the component in jsdom with
+  `@testing-library/svelte` and checks its contract: what it renders for its
+  props, how it answers an interaction, and its error, loading and empty
+  states, not its state variables or CSS classes (same section). Find
+  elements by role first (`getByRole`) and by test id last (Testing Library:
+  what a test looks for). Fire events with `fireEvent` and assert with plain
+  `expect`: `user-event` and jest-dom are not installed (Where this project
+  departs from the subject).
+- Test a route's `+page.svelte` or `+layout.svelte` by rendering it with
+  `data` and `params` as props, and a universal `load` function by calling
+  it with a `fetch` of the test's own (`sveltekit-static-testing.md`,
+  Routes, layouts and load functions outside the router).
+- Write a browser test (Playwright, `client/e2e/`) only for what jsdom cannot
+  show: layout and sizes, focus rings, motion, moving between routes and
+  focus after a navigation, the built page served under a path prefix, the
+  manifest and icons, and the quality floor (`sveltekit-static-testing.md`,
+  Which kind of test shows what; `client-component-tests.md`, What jsdom
+  shows and what only a browser shows). Check what the page shows, not
+  implementation details, and find elements by role
+  (`playwright-browser-tests.md`, What a browser test is for; Locators,
+  assertions and waiting).
+- Run a check again in another state, colour scheme, motion setting or engine
+  only where its result can change with that factor: most failures come
+  from one factor or from two interacting (`playwright-browser-tests.md`,
+  Combinations: published practice). That page's table, Which check depends
+  on which factor, records the evidence for the quality floor's checks. Which
+  combinations `quality-floor.spec.ts` keeps is not yet decided (#407).
+
 ## 2. Make the test small
 
 A small test runs in one process and one thread. It does not sleep, start a
