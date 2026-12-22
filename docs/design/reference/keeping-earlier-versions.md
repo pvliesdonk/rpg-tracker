@@ -255,8 +255,10 @@ what they mean for this notebook is in research issue #310, not here.
   trigger on a view, "No actual insert occurs" and the trigger's
   statements run instead. [source: sqlite-trigger]
 - So a view of the current rows over a table of versions can take writes
-  in SQLite. [unverified] An inference from the claim above; creating such
-  a view and trigger would verify it.
+  in SQLite. A view with INSTEAD OF triggers took INSERT, UPDATE and DELETE,
+  each trigger inserting a version; the view itself can be neither indexed
+  nor the parent of a foreign key.
+  [observed: the INSTEAD OF scripts of [sqlite-constraints.md](sqlite-constraints.md), python:3.15-slim with SQLite 3.46.1, 21 December 2026]
 - Python's `sqlite3` exposes neither the session extension nor the
   pre-update hook. `dir(sqlite3.Connection)` shows no session, preupdate or
   hook member on Python 3.14.9 (SQLite 3.54.1, whose `PRAGMA

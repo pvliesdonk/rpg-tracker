@@ -1,7 +1,84 @@
 # Reference research log
 
+## 2026-12-22
+
+- For #390: re-measured small writes during a one-step backup and `VACUUM INTO` (`synchronous` FULL and NORMAL) and reads by id in [when pictures in an SQLite database become slow](sqlite-pictures-at-scale.md) on SQLite 3.55.0 beside 3.46.1, at 500 and 1,000 pictures. The builds behave alike; NORMAL keeps writes under 0.14 s during a backup but not during `VACUUM INTO` (waits of 3 to 7 s). Added sqlite.org's account of what NORMAL gives up in WAL mode.
+- For #390 (the image moves to uv's managed Python): re-ran every observation of [rules between and inside tables in SQLite](sqlite-constraints.md) on SQLite 3.55.0 (Python 3.15.3 in `ghcr.io/astral-sh/uv:0.13.17-trixie-slim`); each marker now names 3.46.1 and 3.55.0. Differences: an expression in `RAISE()`, `ADD/DROP CONSTRAINT ... CHECK` and `ALTER COLUMN ... NOT NULL` work on 3.55.0 and are syntax errors on 3.46.1; `ADD CONSTRAINT` for UNIQUE and FOREIGN KEY is a syntax error on both; unlike 3.53.1, 3.55.0 adds a CHECK that an existing row makes NULL. Everything else is unchanged.
+- For #390: re-observed [how strictly SQLite types values](sqlite-values.md) on SQLite 3.55.0 (uv's Python 3.15.3 in `ghcr.io/astral-sh/uv:0.13.17-trixie-slim`) beside 3.46.1. Three results differ: STRICT tables type-check generated columns on 3.55.0; input below the millisecond at the end of a second clamps to .999 instead of rolling over; the `end of` and negative `weekday` modifiers work. The rest is the same on both.
+- For #390: re-ran the observations of [text search that ignores case and accents](sqlite-text-search.md) on SQLite 3.55.0 beside 3.46.1. Differences: SQLite is built into uv's Python without the session extension or pre-update hook; `contentless_unindexed`, `locale` and `fts5_insttoken` exist only in 3.55.0; `secure-delete` on a contentless-delete table is an error in 3.55.0; the `integrity-check` message is worded differently. Matching, tokenizing and ranking are unchanged.
+- For #390: re-ran every observation of [changing an SQLite schema over time](sqlite-schema-migrations.md) on SQLite 3.55.0 (Python 3.15.3 in `ghcr.io/astral-sh/uv:0.13.17-trixie-slim`). Only `ALTER COLUMN ... NOT NULL` and `ADD CONSTRAINT ... CHECK` differ from 3.46.1, working on 3.55.0; foreign keys during rebuilds, the AUTOINCREMENT loss, transaction handling and every tool's behaviour are unchanged.
+- For #390 (the storage settings): extended [changing an SQLite schema over time](sqlite-schema-migrations.md) with one end-to-end run on SQLite 3.55.0, SQLAlchemy 2.1.10 and Alembic 1.20.1. A begin hook sending `BEGIN IMMEDIATE` over `isolation_level=None` gives one database transaction per revision; a migration engine with foreign keys off at connect, and a `foreign_key_check` gate in `on_version_apply`, rolled back a failing or orphaning revision completely; a batch rebuild kept STRICT, named constraints, the composite foreign key and an INTEGER PRIMARY KEY's next number, but dropped AUTOINCREMENT and its `sqlite_sequence` row.
+- For #390: re-ran every observation of [how a FastAPI server in Python talks to SQLite](python-sqlite-access.md) on Python 3.15.3 with SQLite 3.55.0; every result matched SQLite 3.46.1, and the markers now name both releases.
+- For #390: re-ran every observation of [copying, restoring and checking an SQLite database](sqlite-backup-and-blobs.md) on SQLite 3.55.0 beside 3.46.1; the behaviour is the same on both. New: `secure_delete` is off by default in uv's build, so a deleted BLOB stays in a backup-API copy until a `VACUUM`; the same writer commits about half as fast there at `synchronous=FULL` (cause not isolated); version notes for the WAL-reset fix, the 3.51.0 lock defences and `sqlite3_rsync`, whose program is in neither image.
+- For #390 (semantic search, at the owner's request): added [semantic search
+  with embeddings beside SQLite](semantic-search-embeddings.md), from
+  markdown-vault-mcp's source and docs, sqlite-vec, Ollama 0.40.25's docs,
+  the Qwen3-Embedding, EmbeddingGemma 1 and 2 and harrier cards, and the MTEB
+  leaderboard's Dutch and multilingual retrieval scores, with runs in the
+  image, in a throwaway Ollama container, and of markdown-vault-mcp with an
+  endpoint that goes down, comes back and is swapped. Findings: vectors are
+  derived and rebuilt on a change of model; brute force in numpy suffices at
+  the notebook's scale; for "the session with the goblin" only EmbeddingGemma
+  300m with its prompts ranked a bugbear text first, and a query instruction
+  did not fix Qwen3-Embedding 0.6B; with its endpoint down, markdown-vault-mcp's
+  keyword search answers but its default search raises, and its model
+  identity leaves out the endpoint's address.
+- For #390 (pictures): added [when pictures in an SQLite database become
+  slow](sqlite-pictures-at-scale.md), from sqlite.org's Appropriate Uses,
+  file format (overflow pages), temporary files, ATTACH, limits and
+  page_size, with the BLOB pages moved from [copying, restoring and checking
+  an SQLite database](sqlite-backup-and-blobs.md), which was retitled.
+  Measured 10 to 5,000 phone pictures in the image pinned by digest against
+  the same pictures as files. Findings: reads by id stay flat as the
+  database grows; backup, `VACUUM INTO`, `integrity_check` and a folder
+  copy grow linearly, past 10 s at about 450 to 950 pictures and past 60 s
+  at about 2,600 to 6,300 on SATA SSDs; during any large copy, commits with
+  `synchronous=FULL` stalled for seconds, and with `NORMAL` they did not.
+- For #390 (which SQLite): added [the SQLite a Python 3.15 server gets in
+  its container image](sqlite-in-the-image.md), from sqlite.org, Debian's
+  archive and security tracker, docker-library/python, python-build-standalone,
+  uv, PyPI, Alpine and Renovate's datasource docs, with each route observed
+  in a throwaway image. Findings: Debian's trixie stays on 3.46.1 with no
+  backport; uv's managed Python bundles 3.55.0 from uv 0.13.15 and loads
+  extensions; the SQLite a managed Python carries follows the uv version.
+
 ## 2026-12-21
 
+- For #390 (storing the whole domain model): added six pages, each
+  observed in the server's image, `python:3.15-slim`, whose `sqlite3`
+  links Debian's SQLite 3.46.1 (Python 3.15.1 under the locally cached tag,
+  3.15.3 under the Dockerfile's digest; SQLite 3.46.1 under both), with the
+  development host's Python 3.15.2 and SQLite 3.53.1 for contrast:
+  - [rules between and inside tables](sqlite-constraints.md): composite
+    foreign keys that carry a campaign id refused every cross-campaign write
+    tried; a view over a table of versions takes writes through INSTEAD OF
+    triggers but can be neither indexed nor a foreign key's parent;
+    `INSERT OR REPLACE` and a rebuild's `DROP TABLE` delete CASCADE
+    children;
+  - [how strictly values are typed](sqlite-values.md): three behaviours
+    differ between 3.46.1 and 3.53.1 (STRICT generated columns, input below
+    the millisecond at the end of a second, `localtime` without a time
+    zone); a UUIDv7 as a 16-byte BLOB sorts in creation order;
+  - [text search that ignores case and accents](sqlite-text-search.md): only
+    FTS5 ignores accents without an extension, ICU is not in the image, and
+    no SQLite mechanism maps one letter to two (ß, æ, ĳ);
+  - [changing the schema](sqlite-schema-migrations.md): a whole migration
+    can be one database transaction, but Alembic's SQLite defaults leave a
+    failed revision half applied, and a 12-step rebuild loses
+    AUTOINCREMENT's high-water mark;
+  - [how the server talks to SQLite](python-sqlite-access.md): under
+    Python's `autocommit=False`, `PRAGMA foreign_keys=ON` does nothing and
+    raises nothing, and `BEGIN IMMEDIATE` cannot be used;
+  - [copying and restoring the database](sqlite-backup-and-blobs.md): a
+    restarted step-wise backup holds the moment of its last restart; a
+    restore with the old `-wal` beside the file mixes two databases and
+    passes `integrity_check`; nothing inside the file marks a restored copy.
+- For #390: settled the [unverified] claim in [keeping every earlier
+  version of a row](keeping-earlier-versions.md) that a view of current
+  rows over a table of versions takes writes, from the observation in
+  [sqlite-constraints.md](sqlite-constraints.md); and qualified two claims of
+  [commit order](database-commit-order.md) on backups and AUTOINCREMENT
+  with what the new pages observed.
 - For #296 (installing on a phone): added [installing a web app on a
   phone](web-app-install.md), from web.dev's install criteria, Chrome's
   post on them, the HTML standard, the manifest's Editor's Draft, Chromium's
