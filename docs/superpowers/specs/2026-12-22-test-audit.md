@@ -1,6 +1,6 @@
 # An audit of the tests against the writing-tests skill
 
-Status: agent-authored, 22 December 2026, for [#407](https://github.com/pvliesdonk/whatshisname/issues/407), measured at 1fbb528. A finding, not a decision: each group worth fixing has a `decay` issue of its own, where the owner decides what to do about it.
+Status: agent-authored, 22 December 2026, for [#407](https://github.com/pvliesdonk/whatshisname/issues/407), measured at 1fbb528. A finding, not a decision: each group worth fixing has a `decay` issue of its own, where the owner decides what to do about it: sections 1 to 5, #423 to #427, and section 7, #108, filed before.
 
 The yardstick is this repository's [`writing-tests` skill](../../../.agents/skills/writing-tests/SKILL.md) and the decisions in [testing](../../design/testing.md), with the reference pages they cite. A violation here breaks a sentence written there; each group names the skill's section and the reference section behind it. What the tests do that no written rule covers is listed at the end, apart from the violations.
 
@@ -23,11 +23,11 @@ The yardstick is this repository's [`writing-tests` skill](../../../.agents/skil
 
 | Section | Group | Count | Cost | Decay issue |
 |---|---|---|---|---|
-| 1 | The quality floor's combinations | 144 runs; 48 certain repeats per check, 48 conditional | about 167 s of 612.7 s summed, plus about 1 s certain | to be filed |
-| 2 | The fake login service has no contract suite | 1 fake, 45 test functions on it | risk: the login passes against a provider unlike Authelia | to be filed |
-| 3 | The client's fetch doubles are not checked against the description | 4 files | risk: answers keep an old shape after `make contract` | to be filed |
-| 4 | Tests that find or check elements by CSS class | 7 in components, 7 in browser tests | brittle under restyling | to be filed |
-| 5 | Stand-ins for what jsdom lacks, written in test files | 2 files, a third `matchMedia` | copies drift; each new screen test copies them | to be filed |
+| 1 | The quality floor's combinations | 144 runs; 48 certain repeats per check, 48 conditional | about 167 s of 612.7 s summed, plus about 1 s certain | [#423](https://github.com/pvliesdonk/whatshisname/issues/423) |
+| 2 | The fake login service has no contract suite | 1 fake, 45 test functions on it | risk: the login passes against a provider unlike Authelia | [#424](https://github.com/pvliesdonk/whatshisname/issues/424) |
+| 3 | The client's fetch doubles are not checked against the description | 4 files | risk: answers keep an old shape after `make contract` | [#425](https://github.com/pvliesdonk/whatshisname/issues/425) |
+| 4 | Tests that find or check elements by CSS class | 7 in components, 7 in browser tests | brittle under restyling | [#426](https://github.com/pvliesdonk/whatshisname/issues/426) |
+| 5 | Stand-ins for what jsdom lacks, written in test files | 2 files, a third `matchMedia` | copies drift; each new screen test copies them | [#427](https://github.com/pvliesdonk/whatshisname/issues/427) |
 | 6 | Browser tests of conditions a lower test already checks | 3 tests, 4 doubtful | about 4.5 s summed | not filed |
 | 7 | Nothing checks the browser tests' size tag | 298 runs, all tagged | risk: an untagged test passes | [#108](https://github.com/pvliesdonk/whatshisname/issues/108) |
 | 8 | Conditions the server tests check at two levels | 5 tests, 2 doubtful groups | a second failure per change | not filed |
@@ -38,7 +38,7 @@ The yardstick is this repository's [`writing-tests` skill](../../../.agents/skil
 
 ## 1. The quality floor's combinations
 
-Decay issue: to be filed with this pull request.
+Decay issue: [#423](https://github.com/pvliesdonk/whatshisname/issues/423).
 
 **Rule.** Skill, section 1: "Run a check again in another state, colour scheme, motion setting or engine only where its result can change with that factor"; [Playwright browser tests](../../design/reference/playwright-browser-tests.md), Combinations: published practice, and its table [Which check depends on which factor](../../design/reference/playwright-browser-tests.md#which-check-depends-on-which-factor). The skill and `testing.md` (The level a behaviour is tested at) leave which combinations `quality-floor.spec.ts` keeps undecided; this section is the input to that decision.
 
@@ -56,7 +56,7 @@ Justified by the table: axe in dark (contrast), focus under reduced motion (the 
 
 ## 2. The fake login service has no contract suite
 
-Decay issue: to be filed with this pull request.
+Decay issue: [#424](https://github.com/pvliesdonk/whatshisname/issues/424).
 
 **Rule.** Skill, section 2: "When the shared fake does not exist yet, add it to `tests/fakes/` ... and run it through the real implementation's contract suite in the same PR"; `testing.md`, Test doubles: "Each shared fake passes the same contract suite as the real implementations". Behind them: [unit test design](../../design/reference/unit-test-design-and-doubles.md#test-doubles) (a fake "must have its own tests") and [test sizes and levels](../../design/reference/test-sizes-and-levels.md#integration-and-contract-tests) (contract tests run "against both the real implementation and the fake"). The skill's table and `testing.md` already record that this fake has none.
 
@@ -68,7 +68,7 @@ Decay issue: to be filed with this pull request.
 
 ## 3. The client's fetch doubles are not checked against the description
 
-Decay issue: to be filed with this pull request.
+Decay issue: [#425](https://github.com/pvliesdonk/whatshisname/issues/425).
 
 **Rule.** Skill, section 2: a shared fake runs "through the real implementation's contract suite"; `testing.md`, Test doubles, as in section 2. The skill's table records the gap: "Its answers are not checked against `schema.ts`" ([the API client's generated types](../../design/reference/openapi-typescript-client.md#testing-the-client-against-the-description)).
 
@@ -78,7 +78,7 @@ Decay issue: to be filed with this pull request.
 
 ## 4. Tests that find or check elements by CSS class
 
-Decay issue: to be filed with this pull request.
+Decay issue: [#426](https://github.com/pvliesdonk/whatshisname/issues/426).
 
 **Rule.** Skill, section 1, for a component test: it "checks its contract ... not its state variables or CSS classes", and finds elements "by role first (`getByRole`) and by test id last" ([component tests](../../design/reference/client-component-tests.md#where-svelte-puts-a-behaviour), Where Svelte puts a behaviour; Testing Library: what a test looks for). For a browser test: "Check what the page shows, not implementation details, and find elements by role" ([Playwright browser tests](../../design/reference/playwright-browser-tests.md#locators-assertions-and-waiting), What a browser test is for; Locators, assertions and waiting).
 
@@ -102,7 +102,7 @@ Left out as needed: `.active-ripple` (`quality-floor.spec.ts:42`, waiting for m3
 
 ## 5. Stand-ins for what jsdom lacks, written in test files
 
-Decay issue: to be filed with this pull request.
+Decay issue: [#427](https://github.com/pvliesdonk/whatshisname/issues/427).
 
 **Rule.** `testing.md`, Test doubles: "In the client, what jsdom lacks is replaced by a stand-in in `client/tests/support/` (a dialog's `showModal`, the visual viewport)". Skill, section 7: "Put a fixture used by more than one test module ... in the client, in `client/tests/support/`." These are stubs, not fakes; the rule is where they live.
 

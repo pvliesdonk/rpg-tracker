@@ -88,7 +88,7 @@ carries `{ tag: '@large' }`; nothing checks that it does ([#108](https://github.
   or engine only where its result can change with that factor
   ([Playwright browser tests](reference/playwright-browser-tests.md#combinations-published-practice),
   and its table of which check depends on which factor). Which combinations
-  the quality floor's tests keep is not yet decided ([#407](https://github.com/pvliesdonk/whatshisname/issues/407)).
+  the quality floor's tests keep is not yet decided ([#423](https://github.com/pvliesdonk/whatshisname/issues/423)).
 - When a higher-level test finds a fault that no lower-level test caught, a
   lower-level test is added for it.
 
