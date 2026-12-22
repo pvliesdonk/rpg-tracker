@@ -30,6 +30,7 @@ Skills live under `.agents/skills/`; Claude Code reads them through the `.claude
 - `changing-the-api` — before adding, changing or removing a route, a request or response shape, an operation id or a docstring in the server's API, or when `make contract` fails.
 - `repository-protection` — before changing rulesets, required checks, merge settings, or the protection workflow.
 - `filing-issues` — when filing an issue or writing up a finding worth tracking.
+- `grilling` — when a plan or decision needs questioning until every open choice is settled. It is copied from `mattpocock/skills`; do not edit it here.
 - `refining` — when turning a milestone into features, or getting an issue ready to build.
 - `shipping-prs` — when starting work on an issue, sizing a change before coding, opening a PR, or marking one ready.
 - `self-reviewing` — before opening a PR, marking one ready, or pushing further commits to a branch with an open PR: self-review the cumulative diff.
@@ -121,7 +122,7 @@ Read `docs/design/roadmap.md` before planning work, and update its argument when
 
 ## Where fixes go
 
-Every fix lands in this repository, including fixes to files ported from `markdown-vault-mcp` and to the `roadmapping` skill copied from the roadmapping plugin; `CONTRIBUTING.md` has the routing ("Where to send fixes"), the issue discipline and the uncertainty rule ("Filing issues"), and the PR discipline ("Pull requests").
+Every fix lands in this repository, including fixes to files ported from `markdown-vault-mcp` and to the `roadmapping` skill copied from the roadmapping plugin. The one exception is the `grilling` skill, an exact copy of someone else's. `CONTRIBUTING.md` has the routing ("Where to send fixes"), the issue discipline and the uncertainty rule ("Filing issues"), and the PR discipline ("Pull requests").
 
 
 ## Key Design Decisions

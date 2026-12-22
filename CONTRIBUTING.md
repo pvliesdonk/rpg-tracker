@@ -137,3 +137,7 @@ time, or as a stack of dependent pull requests (`AGENTS.md`, PR Discipline).
   forms, the pull-request template, the skills) and the `roadmapping`
   skill copied from the roadmapping plugin: open a PR here. No fix needs
   to go to either source.
+- **The `grilling` skill** is the exception: an exact copy from
+  [mattpocock/skills](https://github.com/mattpocock/skills), whose source
+  commit `REUSE.toml` records. A fix to its text goes there; what this
+  repository adds to it goes in the `refining` skill.

@@ -47,6 +47,7 @@ STUB = (
 SKILLS: tuple[str, ...] = (
     "changing-the-api",
     "filing-issues",
+    "grilling",
     "refining",
     "repository-protection",
     "researching-references",
@@ -55,7 +56,7 @@ SKILLS: tuple[str, ...] = (
     "shipping-prs",
     "stacking-prs",
 )
-LIVE_DOCS = ("AGENTS.md", "CONTRIBUTING.md", "GOVERNANCE.md", "REVIEW.md")
+LIVE_DOCS = ("AGENTS.md", "CONTRIBUTING.md", "GOVERNANCE.md", "README.md", "REVIEW.md")
 
 
 def test_agents_md_within_always_loaded_budget() -> None:
@@ -93,6 +94,7 @@ def test_no_live_text_names_a_retired_skill() -> None:
     pages = [REPO_ROOT / name for name in LIVE_DOCS]
     for tree in ("docs/contribute", "docs/design"):
         pages += (REPO_ROOT / tree).rglob("*.md")
+    pages += [page for page in (REPO_ROOT / ".github").rglob("*") if page.is_file()]
     for name in SKILLS:
         pages += (REPO_ROOT / ".agents" / "skills" / name).rglob("*.md")
     stale = [page for page in pages if "authoring-issues-prs" in page.read_text(encoding="utf-8")]
