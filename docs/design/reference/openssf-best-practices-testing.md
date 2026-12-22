@@ -171,6 +171,7 @@ criterion's text in
 
 - How a self-assessment is filed on bestpractices.dev, and whether this project
   holds a badge: no badge link was found in `README.md` or `docs/` on
-  2026-12-10.
+  2026-12-22; the [criteria map](../../contribute/openssf-criteria-map.md)
+  says registering waits for the first release (#222).
 - The badge's newer "baseline" criteria (`baseline_criteria.yml` in the same
   repository) were not read.
