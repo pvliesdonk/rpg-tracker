@@ -55,7 +55,7 @@ description = "Planning work: turn a milestone into feature issues that cover it
 [[label]]
 name = "ready"
 color = "1d76db"
-description = "Refined and unblocked: work may start from this issue"
+description = "Refined: every major question is answered"
 
 # Across kinds.
 

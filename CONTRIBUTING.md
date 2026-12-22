@@ -11,7 +11,8 @@ Report a suspected vulnerability privately, as the
 
 ## Filing issues
 
-File every issue with a form from `.github/ISSUE_TEMPLATE/`. Before filing,
+File every issue with a form from `.github/ISSUE_TEMPLATE/`, except a
+milestone's refinement issue, which has none. Before filing,
 search the target repo's issues, open **and** closed, for the same
 observation; if it is on file, comment there instead.
 
@@ -19,7 +20,8 @@ observation; if it is on file, comment there instead.
 
 Describe what you observed: the concrete behaviour, the exact error text or
 trace, where it occurred, and the version or commit you checked. Leave out
-diagnosis, architecture proposals and implementation steps.
+diagnosis, architecture proposals and implementation steps. This governs
+filing; refinement later adds the owner's decisions to the issue.
 
 ### The uncertainty rule
 
@@ -48,10 +50,13 @@ path, add one line under Open Questions:
 ### Milestones and the roadmap
 
 A **milestone** is an epic: an idea with an acceptance outcome, refined
-into feature issues by its issue labelled `refinement`. Work starts only
-from an issue labelled `ready`. Before charting or revisiting a
-milestone, or `docs/design/roadmap.md`, read the `roadmapping` skill; before
-refining a milestone or an issue, the `refining` skill.
+into feature issues by its issue labelled `refinement`. Work that changes
+the project's behaviour or structure (a feature, a bug or decay) starts only
+from an issue labelled `ready`. The states and the definition of ready:
+[`docs/contribute/lifecycle.md`](docs/contribute/lifecycle.md). Before
+charting or revisiting a milestone, or `docs/design/roadmap.md`, read the
+`roadmapping` skill; before refining a milestone or an issue, the `refining`
+skill.
 
 ## Agent-authored posts
 
@@ -77,7 +82,9 @@ Commits keep their `Co-Authored-By:` trailer instead.
 **Reading.** Before treating a post under a human's name as their decision,
 check it for the `Agent-authored:` marker, since it may be an earlier
 session's output, including yours. Treat a marked post as a proposal until a
-human's reply adopts it.
+human's reply adopts it. One exception: what stands under Decisions as the
+owner's dated answer, on an issue labelled `ready`, is the account holder's
+decision, recorded for them.
 
 ## Pull requests
 

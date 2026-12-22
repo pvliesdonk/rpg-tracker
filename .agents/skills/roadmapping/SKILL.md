@@ -18,7 +18,9 @@ It is to plan at a declared resolution and defend it.
 
 ## The evidence rule
 
-This is the core of the skill and everything else follows from it.
+This is the core of the skill and everything else follows from it. It governs
+charting and revisiting; refining looks its facts up first (the `refining`
+skill).
 
 **If you do not have hard evidence, you cannot be certain. It is not your job
 to obtain that evidence now.**
@@ -85,7 +87,8 @@ It is there for four reasons.
 - An agent looking for work in an unrefined milestone finds only "refine
   this", so the executability rule enforces itself.
 - Its definition of done is the coverage check: features exist that plausibly
-  satisfy the milestone's acceptance criterion.
+  satisfy the milestone's acceptance criterion, and every major question that
+  can be answered now has been.
 
 Two rules keep it from rotting.
 
@@ -99,9 +102,11 @@ That trail is useful signal about where the real uncertainty sits.
 
 Resolution is therefore derived, never stored:
 
-- milestone whose only open issue is its refinement issue → **direction**
-- milestone with feature issues, not yet ready → **refined**
-- issue marked ready → hand off, no longer this skill's business
+- milestone whose refinement issue is open → **direction** (Charted)
+- milestone with a closed refinement issue and no open one → **refined**
+- issue labelled `ready` → hand off, no longer this skill's business
+
+`docs/contribute/lifecycle.md` holds every state and how to recognise it.
 
 Do not add a resolution field. Compute it. A stored value drifts; the graph
 does not.
@@ -118,7 +123,7 @@ Three kinds of issue, distinguished by type or label:
 | Kind | Done when | Produces |
 | --- | --- | --- |
 | Research | The question is answered | Evidence |
-| Refinement | Features exist that cover the acceptance criterion | Features |
+| Refinement | Features exist that cover the acceptance criterion, and every major question that can be answered now has been | Features |
 | Feature | The software works | Software |
 
 This is what makes the evidence rule honest. "It is not your job to obtain
@@ -348,8 +353,8 @@ which document applies.
 
 ## Refining a milestone
 
-The `refining` skill turns a milestone into features and hands the first
-ready one off.
+The `refining` skill turns a milestone into features and gets each of them
+to `ready`.
 
 ## Revisiting
 
@@ -366,7 +371,8 @@ wrong. On revisit:
 - Did any research issue exceed its appetite? That is a finding about the
   direction, not a request for more time.
 - For any milestone whose issues are all closed: is its acceptance criterion
-  actually met? An empty issue list is not delivery.
+  actually met? An empty issue list is not delivery. If it is met, tell the
+  owner, who closes the milestone.
 - Does any evidence now contradict a `stated` item? Surface it; do not edit
   around it.
 
@@ -376,7 +382,7 @@ Update the argument. Do not rewrite history; note what changed and why.
 
 Do not accept work this skill should not do. A defect, or something
 that is wrong and needs investigating, is not roadmap work; that is what the
-`github-issues:writing-issues` skill is for.
+`filing-issues` skill is for.
 
 ## Stop rules
 
