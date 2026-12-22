@@ -8,7 +8,6 @@
     }
   },
   "enabledPlugins": {
-    "test-practice@pvliesdonk": true,
     "svelte@svelte": true,
     "pyright-lsp@claude-plugins-official": true
   }
