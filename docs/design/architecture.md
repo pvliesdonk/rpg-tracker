@@ -20,7 +20,7 @@ browser ── page and scripts ──> client build (vite dev server, or the se
 browser ── JSON under /api ───> server (uvicorn, FastAPI)
 ```
 
-The slice holds no data and has no database. Every request but a bare health answer, the API's description and its page needs a login ([Login](login.md), What is refused): a login session of the notebook's own OpenID Connect login, kept in memory, or, in a developer's run on loopback, a fixed name ([Login](login.md)). Nothing a user writes is stored anywhere.
+The slice holds no data and has no database. Every request but a bare health answer, the API's description and its page needs a login ([Login](login.md), What is refused): a login session of the notebook's own OpenID Connect login, kept in memory, or, in a developer's run on loopback, a fixed name, which only a script outside the package supplies ([Login](login.md), Developer's run). Nothing a user writes is stored anywhere.
 
 ## Server
 

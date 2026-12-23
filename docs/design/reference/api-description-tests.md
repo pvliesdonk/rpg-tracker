@@ -325,10 +325,10 @@ All are on by default except `max_response_time`. [source: st-checks]
   `create_app(WITHOUT_A_LOGIN_SESSION)`]
 - The real description declares no security, so `ignored_auth` had nothing to
   test. With a cookie scheme declared for the whole document it failed all
-  three GET operations: a `DevLogin` names every request without a cookie, and
+  three GET operations: a login under a fixed name names every request without a cookie, and
   `/api/health` is open on purpose. [observed: real application with the
   scheme added to `app.openapi()`]
-- Under a `DevLogin` logout always answers its declared 404, so the generated
+- Under a login without a logout, logging out always answers its declared 404, so the generated
   test passes without ever reaching the 204. [observed: real application]
 - Headers for every call: `headers` in the configuration or the argument of
   `call_and_validate`. [source: st-config] [observed: the argument] Login:
