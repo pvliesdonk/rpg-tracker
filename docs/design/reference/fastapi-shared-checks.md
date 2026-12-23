@@ -141,11 +141,11 @@ Every observation was made on 22 December 2026 with small applications and
 
 ## Where this project departs from the subject
 
-Nothing is built on this yet. Today the login is a middleware
+As the code stood on 22 December 2026: nothing is built on this yet. The login is a middleware
 ([the login](../login.md)), so the description has no `security`. The one
 test that walks the routes,
 `tests/api/test_app.py::test_every_route_is_under_the_api_prefix`, loops over
-`app.routes`; all routes are declared on the application now, and it would not
+`app.routes`; all routes were declared on the application, and it would not
 see those of an included router.
 
 ## Not covered

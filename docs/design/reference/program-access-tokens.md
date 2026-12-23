@@ -257,6 +257,13 @@ Authelia does is what its code says, not something seen.
 - The endpoint has a rate limit per remote address (`openid_connect_introspection`). The documentation calls the limits "enabled by default". [source: au-limits] (enable) The source defines default buckets for it (30 a minute up to 100 an hour), but the validator that copies default buckets into the running configuration does so for the token and pushed-authorization endpoints and not for this one. [source: au-schema] [source: au-server-validator] (L284-297) So, read from the source, nothing is limited here until the operator configures buckets. [unverified] Sending more than 30 bad tokens in a minute to an instance would settle it.
 - With buckets configured, an active answer gives its allowance back, but a full bucket refuses every call from that address, good tokens included. [source: au-introspect] (`UserValueRateLimitExempt`) [source: au-ratelimit] (L227-288) Bad tokens sent to an API could then use up the API's own allowance. Inferred.
 
+### What a running instance publishes
+
+- It lists the device, authorization code, client credentials and refresh token grants, PKCE with `S256` only, and the subject types `public` and `pairwise`. [observed: the discovery document of a running Authelia 4.39.26, read on 22 December 2026]
+- For the introspection endpoint it lists `client_secret_basic`, `client_secret_post`, `client_secret_jwt` and `private_key_jwt`, and no `none`. [observed: the discovery document of a running Authelia 4.39.26, read on 22 December 2026]
+- It names no registration endpoint and has no member about client id metadata documents. [observed: the discovery document of a running Authelia 4.39.26, read on 22 December 2026]
+- What needs a registered test client and a login was not run: the subject in both flows, the audience, and how a refresh token introspects. The claims above on those rest on the source.
+
 ### What the answer says
 
 - An inactive, unknown, expired or revoked token gives `{"active": false}` with status 200 and SHOULD give no reason. Every member but `active` is optional. [source: rfc7662] (§2.2)

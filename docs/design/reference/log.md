@@ -1,5 +1,9 @@
 # Reference research log
 
+## 2026-12-23
+
+- For #391: added to [access tokens for programs](program-access-tokens.md) what a running Authelia 4.39.26 publishes about itself, which agrees with what the source of 4.39.28 says. Dated the correction of 22 December in the frontmatter of [Authelia 4.39](authelia.md), and dated what [one check for many routes](fastapi-shared-checks.md) says about this repository's own test.
+
 ## 2026-12-22
 
 - For #429: added to [refusing colours and typefaces in Svelte components](stylelint-separation.md) why `client/package.json` overrides postcss-html's `domutils`, and when the override can go. The page's other claims were not re-read.

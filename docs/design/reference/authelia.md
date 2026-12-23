@@ -13,6 +13,8 @@ verified:
     at: 2026-12-18T22:30:00+00:00
   - by: process:researching-references
     at: 2026-12-19T12:00:00+00:00
+  - by: process:researching-references
+    at: 2026-12-22T21:40:00+01:00
 status: stable
 sources:
   - id: au-releases
