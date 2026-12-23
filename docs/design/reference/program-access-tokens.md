@@ -17,6 +17,10 @@ sources:
     title: "RFC 6750, The OAuth 2.0 Authorization Framework: Bearer Token Usage (October 2012, Proposed Standard)"
     resource: https://www.rfc-editor.org/rfc/rfc6750.txt
     accessed: 2026-12-22
+  - id: oidc-core
+    title: "OpenID Connect Core 1.0 incorporating errata set 2"
+    resource: https://openid.net/specs/openid-connect-core-1_0.html
+    accessed: 2026-12-23
   - id: rfc7662
     title: "RFC 7662, OAuth 2.0 Token Introspection (October 2015, Proposed Standard)"
     resource: https://www.rfc-editor.org/rfc/rfc7662.txt
@@ -256,6 +260,17 @@ Authelia does is what its code says, not something seen.
 - The request must reach Authelia under the issuer the token was made with. Authelia works its issuer out from the forwarded host and protocol, which must be `https` and match a configured session cookie, and answers a mismatch with `invalid_request`. [source: au-ctx] [source: au-introspect] An API calling Authelia on an internal address must therefore still present the public host. Inferred.
 - The endpoint has a rate limit per remote address (`openid_connect_introspection`). The documentation calls the limits "enabled by default". [source: au-limits] (enable) The source defines default buckets for it (30 a minute up to 100 an hour), but the validator that copies default buckets into the running configuration does so for the token and pushed-authorization endpoints and not for this one. [source: au-schema] [source: au-server-validator] (L284-297) So, read from the source, nothing is limited here until the operator configures buckets. [unverified] Sending more than 30 bad tokens in a minute to an instance would settle it.
 - With buckets configured, an active answer gives its allowance back, but a full bucket refuses every call from that address, good tokens included. [source: au-introspect] (`UserValueRateLimitExempt`) [source: au-ratelimit] (L227-288) Bad tokens sent to an API could then use up the API's own allowance. Inferred.
+
+### Which person a token names
+
+- The issuer and subject together are "the only Claims that an RP can rely upon as a stable identifier for the End-User"; the subject is never reassigned within an issuer. [source: oidc-core] (§5.7) The text is about the ID Token. An introspection answer's `sub` is usually "a machine-readable identifier of the resource owner who authorized this token". [source: rfc7662] (§2.2)
+
+### What a running instance publishes
+
+- It lists the device, authorization code, client credentials and refresh token grants, PKCE with `S256` only, and the subject types `public` and `pairwise`. [observed: the discovery document of a running Authelia 4.39.26, read on 22 December 2026]
+- For the introspection endpoint it lists `client_secret_basic`, `client_secret_post`, `client_secret_jwt` and `private_key_jwt`, and no `none`. [observed: the discovery document of a running Authelia 4.39.26, read on 22 December 2026]
+- It names no registration endpoint and has no member about client id metadata documents. [observed: the discovery document of a running Authelia 4.39.26, read on 22 December 2026]
+- What needs a registered test client and a login was not run: the subject in both flows, the audience, and how a refresh token introspects. The claims above on those rest on the source.
 
 ### What the answer says
 
