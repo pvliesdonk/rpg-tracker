@@ -72,6 +72,9 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
     Args:
         argv: The script's arguments; the process's own when ``None``.
         run: What serves the application; ``uvicorn.run``, replaced in tests.
+
+    Raises:
+        SystemExit: An argument is unknown or unusable, such as a blank name.
     """
     parser = argparse.ArgumentParser(
         prog="python -m scripts.developer_server",
@@ -82,7 +85,10 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
     )
     parser.add_argument("--name", default="dev", help="who every request is from (%(default)s)")
     arguments = parser.parse_args(argv)
-    serve(FixedNameLogin(arguments.name), host=HOST, port=arguments.port, run=run)
+    name = arguments.name.strip()
+    if not name:
+        parser.error("--name must not be blank: it is who every request is from")
+    serve(FixedNameLogin(name), host=HOST, port=arguments.port, run=run)
 
 
 if __name__ == "__main__":

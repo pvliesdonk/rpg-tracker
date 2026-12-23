@@ -47,8 +47,18 @@ def test_the_script_takes_no_address_to_listen_on(capsys: pytest.CaptureFixture[
     assert calls == []
 
 
+@pytest.mark.parametrize("name", ["", " "])
+def test_the_script_takes_no_blank_name(name: str, capsys: pytest.CaptureFixture[str]) -> None:
+    # `make serve-api DEV_USER=` would otherwise log in a user with no name.
+    calls: list[object] = []
+    with pytest.raises(SystemExit):
+        main(["--name", name], run=lambda app, **_kwargs: calls.append(app))
+    assert "--name must not be blank" in capsys.readouterr().err
+    assert calls == []
+
+
 @pytest.mark.anyio
-@pytest.mark.parametrize(("argv", "name"), [([], "dev"), (["--name", "zoë"], "zoë")])
+@pytest.mark.parametrize(("argv", "name"), [([], "dev"), (["--name", " zoë "], "zoë")])
 async def test_every_request_is_from_the_fixed_name(argv: list[str], name: str) -> None:
     apps: list[FastAPI] = []
     main(argv, run=lambda app, **_kwargs: apps.append(app))

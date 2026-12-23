@@ -32,7 +32,7 @@ Branch `refactor/442-no-login-without-check`, base `refactor/442-developer-scrip
 - From `src/`: `DevLogin`, `FixedNameBackend`, `load_dev_login` and `WHATSHISNAME_DEV_USER` (`login.py`), `is_loopback` and `check_listening_address` (`serve.py`), the conflict with it (`oidc.py`). The logout route's docstring in `app.py` names the fixed name and is part of the API's description, so `make api-client` runs too.
 - `make image-check`: the page behind the login, asked in process, needs a login of the check's own, since the image holds no `scripts/`; the start with a fixed name that must be refused goes.
 - Tests: `AS_DEVELOPER` and `test_forgery.py` build a `DevLogin`; `test_serve.py` and `test_serve_process.py` start the command with the setting; `test_login_settings.py` and one test in `test_oidc_settings.py` go with what they test.
-- `login.md`, threats T3 and T13, `architecture.md`, and the `writing-tests` skill's row for `AS_DEVELOPER`.
+- `login.md`, threats T3 and T13, `architecture.md`, `README.md` (what the image refuses), and the `writing-tests` skill's row for `AS_DEVELOPER`.
 - Size: five source files (`login.py`, `serve.py`, `oidc.py`, `app.py`, `Makefile`), at the limit.
 
 ## 5. feat(api)!: answer the framework's errors as problems
