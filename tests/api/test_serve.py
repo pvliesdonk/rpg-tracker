@@ -86,6 +86,20 @@ def test_the_command_does_not_start_without_a_login(monkeypatch: pytest.MonkeyPa
     assert calls == []
 
 
+@pytest.mark.parametrize("value", [None, "", " "], ids=["unset", "empty", "blank"])
+def test_the_command_does_not_start_without_a_data_folder(
+    monkeypatch: pytest.MonkeyPatch, value: str | None
+) -> None:
+    # Compose passes a variable that is not set as an empty one.
+    monkeypatch.delenv(DATA_DIR_VARIABLE)
+    if value is not None:
+        monkeypatch.setenv(DATA_DIR_VARIABLE, value)
+    calls: list[object] = []
+    with pytest.raises(SystemExit, match=rf"^whatshisname: {DATA_DIR_VARIABLE} is not set"):
+        main([], run=lambda app, **_kwargs: calls.append(app))
+    assert calls == []
+
+
 def test_the_command_does_not_start_with_a_data_folder_it_cannot_use(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

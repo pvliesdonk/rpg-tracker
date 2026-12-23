@@ -21,8 +21,9 @@ dist/
 /.agents/skills/fastapi
 /.claude/skills/fastapi
 
-# The database of `make serve-api`
+# The databases of `make serve-api` and of compose.yaml run from the checkout
 /.data/
+/data/
 
 # Agent working files
 .superpowers/

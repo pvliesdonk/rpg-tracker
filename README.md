@@ -46,7 +46,9 @@ make serve-client   # in another
 
 One image serves the API and the client's page from one origin. CI builds it, checks it, and publishes it from `main` as `ghcr.io/pvliesdonk/whatshisname:edge`, together with `sha-<commit>` for each build it publishes. It needs Docker with Compose.
 
-[`compose.yaml`](compose.yaml) is the example to run it from (`docker compose up --detach`). It publishes no port on purpose: the notebook is meant to sit behind your own reverse proxy, which terminates TLS ([threat model](docs/design/threat-model.md), T10). Put the service on your proxy's network and send the proxy to `http://notebook:8000`.
+**If you already run the `edge` image, make the data folder before you update to a build that needs one.** The notebook now keeps a database in a folder of yours and does not start without it. An updater that takes `edge` by itself meets this too. First make the folder ([The data folder](#the-data-folder)), then add to your compose file what [`compose.yaml`](compose.yaml) now has, `WHATSHISNAME_DATA_DIR: /data` under `environment` and the whole `volumes` part, and only then update. If you updated first, the container restarts over and over, the page does not open, and `docker compose logs notebook` says `whatshisname: WHATSHISNAME_DATA_DIR is not set`. Nothing is lost, since earlier builds stored nothing: do the two steps and run `docker compose up --detach`.
+
+[`compose.yaml`](compose.yaml) is the example to run it from. It needs the data folder and the login's settings, both below; then `docker compose up --detach` starts it. It publishes no port on purpose: the notebook is meant to sit behind your own reverse proxy, which terminates TLS ([threat model](docs/design/threat-model.md), T10). Put the service on your proxy's network and send the proxy to `http://notebook:8000`.
 
 To bring a newer build into use, from the directory with your compose file:
 
@@ -60,10 +62,38 @@ To build and check the image from a checkout instead:
 
 ```sh
 make image        # build whatshisname:local
-make image-check  # start the compose example on it, check its API, its login and its page, and stop it
+make image-check  # start the compose example on it with a data folder of its own, check its API, its login, its page and its database, and stop it
 ```
 
 Run your own build with `WHATSHISNAME_IMAGE=whatshisname:local docker compose up --detach`, without `--pull always`, which would look for that tag in a registry. The published image pulls without a login: the package is public, like the repository.
+
+### The data folder
+
+The server keeps its database, `notebook.db`, in one folder on your machine. You make the folder; the server never does, so that a forgotten one is noticed instead of being answered with an empty notebook. In the directory with your compose file:
+
+```sh
+sudo install -d -o 10001 -m 700 data
+```
+
+That makes `data`, which `compose.yaml` binds into the container at `/data`. To keep it elsewhere, make that folder instead and set `WHATSHISNAME_DATA_FOLDER` to its path in the `.env` file beside the compose file.
+
+- **It belongs to user 10001**, the user in the container, who must be able to write to it.
+- **Nobody else should be able to read it**, hence mode 700. The database will hold everything the group writes, not encrypted, and the server does not guard the file against other users of the machine. Whoever is root there, or may run Docker, can read it all the same.
+- **It is on a disk of this machine, not on a network share.** SQLite's write-ahead log does not work over a network file system. The server refuses to start where SQLite says so, but a share may claim to support it, and the database can then be damaged.
+- **It is a folder on the disk, not the disk itself.** On a day the disk is not mounted, a folder on it is missing and Docker refuses to start the container. The disk's own mount point would still be there, empty, and would look like a new notebook.
+
+At the start, the server goes by what is in the folder:
+
+| The folder | What happens |
+|---|---|
+| is empty | a first start: the server makes the database |
+| holds `notebook.db` | the server opens it |
+| holds anything else, but no `notebook.db` | it does not start: the database has gone, and has to be put back |
+| is not there | Docker does not start the container (`bind source path does not exist`) |
+
+A refusal of the server's own is in `docker compose logs notebook`, begins with `whatshisname:` and says what to do. While the server runs, SQLite keeps two more files beside the database, `notebook.db-wal` and `notebook.db-shm`; they are part of it, so leave them there.
+
+### The login
 
 The notebook logs users in itself: it sends them to your OpenID Connect login service, such as Authelia, and keeps a login session of its own ([Login](docs/design/login.md)); the server does not start without it. It has been run against Authelia, on the owner's deployment and phone ([#284](https://github.com/pvliesdonk/whatshisname/issues/284)). Register the notebook there as a confidential client, with the redirect address `<public address>/api/login/callback`, and set:
 
@@ -78,15 +108,17 @@ Login sessions live in the server's memory: restarting the container, as an upda
 
 `WHATSHISNAME_ROOT_PATH` names the path prefix your proxy strips, such as `/tracker`, when the notebook is not at the root of its host; it starts with `/` and does not end with one. The page works without it; the API's documentation page (`/api/docs`) and the server list in its description (`/api/openapi.json`), which other programs use to find the API, need it.
 
-Every page and API call then needs a login; only `/api/health`, the API's description (`/api/openapi.json`), its page (`/api/docs`), the tab's icon (`/favicon.svg`) and an iPhone's home-screen icon (`/apple-touch-icon.png`) answer without one. The description lists routes and shapes, no campaign data. The image has no login but this one: the script behind `make serve-api` is not in it, and `WHATSHISNAME_DEV_USER`, which earlier builds read, no longer does anything. To check on this machine alone that the image starts, publish the port to loopback only; starting does not reach the login service, so stand-in settings do:
+Every page and API call then needs a login; only `/api/health`, the API's description (`/api/openapi.json`), its page (`/api/docs`), the tab's icon (`/favicon.svg`) and an iPhone's home-screen icon (`/apple-touch-icon.png`) answer without one. The description lists routes and shapes, no campaign data. The image has no login but this one: the script behind `make serve-api` is not in it, and `WHATSHISNAME_DEV_USER`, which earlier builds read, no longer does anything. To check on this machine alone that the image starts, publish the port to loopback only; starting does not reach the login service, so stand-in settings do. It needs a data folder as well, `data` in the directory you are in; `--mount` refuses a folder that is not there, where `--volume` would make one:
 
 ```sh
-docker run --rm -p 127.0.0.1:8000:8000 \
+docker run --detach --rm --name notebook-check -p 127.0.0.1:8000:8000 \
+  --mount type=bind,src="$PWD/data",dst=/data -e WHATSHISNAME_DATA_DIR=/data \
   -e WHATSHISNAME_OIDC_ISSUER=https://login.example.invalid \
   -e WHATSHISNAME_OIDC_CLIENT_ID=check -e WHATSHISNAME_OIDC_CLIENT_SECRET=check \
   -e WHATSHISNAME_PUBLIC_URL=https://notebook.example.invalid \
   ghcr.io/pvliesdonk/whatshisname:edge
-curl http://127.0.0.1:8000/api/health
+curl --retry 10 --retry-all-errors http://127.0.0.1:8000/api/health
+docker stop notebook-check
 ```
 
 ### Behind Traefik, with Authelia
@@ -121,7 +153,7 @@ identity_providers:
 
 Authelia matches the redirect address exactly, letter case included. The notebook identifies users by Authelia's issuer and subject, a random identifier Authelia keeps in its database: if that database is lost, everyone is a new user to the notebook, unless its identifiers were exported (`authelia storage user identifiers export`).
 
-In the notebook's compose file, set the login and give the route no ForwardAuth middleware:
+In the notebook's compose file, beside the data folder's part, set the login and give the route no ForwardAuth middleware:
 
 ```yaml
 services:
@@ -165,7 +197,7 @@ Addresses inside the notebook then look like `https://example.org/tracker/#/...`
 
 Who may log in to the notebook is the client's `authorization_policy`: Authelia's `access_control` rules do not apply to OpenID Connect, so the notebook needs no rule there, and its route no ForwardAuth middleware. Then check from outside: `https://notebook.example.org/` sends you to Authelia's login and back, logged in by name, and `https://notebook.example.org/api/me` without a login answers 401.
 
-The container runs one server process as an unprivileged user and keeps no data yet. Never start more than one: the notebook will record every change in its database, but wake the open live-update streams from that process's memory ([decision 0003](docs/decisions/0003-single-server-process.md), [decision 0006](docs/decisions/0006-one-change-log.md)).
+The container runs one server process as an unprivileged user. Never start more than one, and never two on one data folder: the notebook will record every change in its database, but wake the open live-update streams from that process's memory ([decision 0003](docs/decisions/0003-single-server-process.md), [decision 0006](docs/decisions/0006-one-change-log.md)).
 
 ## Feedback and contributing
 

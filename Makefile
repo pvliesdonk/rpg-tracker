@@ -284,23 +284,47 @@ image-check: export WHATSHISNAME_OIDC_CLIENT_ID := image-check
 image-check: export WHATSHISNAME_OIDC_CLIENT_SECRET := image-check-not-a-secret
 image-check: export WHATSHISNAME_PUBLIC_URL := https://notebook.example.invalid
 image-check: export WHATSHISNAME_IMAGE = $(or $(IMAGE),whatshisname:local)
-image-check: ## Start the compose example on IMAGE (default: build it), check its SQLite, that it serves the API, sends a page opening to log in, serves its build past the login and does not start without the login's settings, and stop it (needs Docker)
+image-check: ## Start the compose example on IMAGE (default: build it), check its SQLite, that it serves the API, sends a page opening to log in, serves its build past the login, keeps its database from one start to the next, and does not start without its login or its data folder, and stop it (needs Docker)
 	@# compose waits for the image's health check. The example publishes no
 	@# port, so the page is asked for from inside the container, as a
 	@# browser navigation: without a login it must be a 303 to log in, and
-	@# past the login the build's index.html. Then the image, started with
-	@# no settings, must name the one it misses and stop; timeout, from the
-	@# image, ends a server that started after all.
+	@# past the login the build's index.html.
+	@# The data folder is a new one in the system's temporary folder, which the
+	@# image's user may write to; it stays there afterwards, and its name is
+	@# printed. The first start makes the database, the second opens the same
+	@# file, which its inode number shows. Then what must be refused: by
+	@# Docker, a folder that is not there; by the image, a forgotten one and a
+	@# missing login; timeout, from the image, ends a server that started
+	@# after all.
 	@# --no-build and --pull never: the image checked is exactly the one named.
 	$(if $(IMAGE),,$(MAKE) image)
-	docker compose up --no-build --pull never --detach --wait
-	@status=0; \
-	docker compose exec -T notebook python -c "$$IMAGE_CHECK" || status=1; \
+	@set -e; folder=$$(mktemp -d); chmod 0777 "$$folder"; \
+	echo "image-check: the data folder is $$folder"; \
+	export WHATSHISNAME_DATA_FOLDER="$$folder"; \
+	trap 'docker compose down' EXIT; \
+	fail() { echo "image-check: $$1" >&2; exit 1; }; \
+	start() { docker compose up --no-build --pull never --detach --wait; }; \
+	start; \
+	docker compose exec -T notebook python -c "$$IMAGE_CHECK"; \
+	first=$$(ls -i "$$folder/notebook.db"); \
 	docker compose down; \
-	if docker run --rm --network none --entrypoint timeout "$$WHATSHISNAME_IMAGE" 30 whatshisname --host 0.0.0.0 2>&1 \
-		| grep -q 'WHATSHISNAME_OIDC_ISSUER is not set'; then :; \
-	else echo 'the image did not refuse to start without a login' >&2; status=1; fi; \
-	exit $$status
+	[ "$$(ls -A "$$folder")" = notebook.db ] || fail 'the stop did not leave the one database file'; \
+	start; \
+	[ "$$(ls -i "$$folder/notebook.db")" = "$$first" ] || fail 'the second start did not keep the database'; \
+	docker compose down; \
+	if WHATSHISNAME_DATA_FOLDER="$$folder/missing" docker compose up --no-build --pull never --detach --wait; \
+	then fail 'compose started without the data folder'; fi; \
+	[ ! -e "$$folder/missing" ] || fail 'compose made the missing data folder'; \
+	refused() { \
+		docker run --rm --network none "$$@" --entrypoint timeout "$$WHATSHISNAME_IMAGE" 30 whatshisname --host 0.0.0.0 2>&1; \
+	}; \
+	refused | grep -q 'WHATSHISNAME_OIDC_ISSUER is not set' || fail 'the image did not refuse to start without a login'; \
+	set -- --env WHATSHISNAME_OIDC_ISSUER --env WHATSHISNAME_OIDC_CLIENT_ID \
+		--env WHATSHISNAME_OIDC_CLIENT_SECRET --env WHATSHISNAME_PUBLIC_URL; \
+	refused "$$@" | grep -q 'WHATSHISNAME_DATA_DIR is not set' \
+		|| fail 'the image did not refuse to start without the setting of its data folder'; \
+	refused "$$@" --env WHATSHISNAME_DATA_DIR=/data | grep -q 'there is no folder /data' \
+		|| fail 'the image did not refuse to start without its data folder'
 
 .PHONY: secrets
 secrets: ## Scan the commits in SECRETS_RANGE for secrets (needs Docker)

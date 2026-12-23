@@ -16,7 +16,7 @@ the ASGI root path, the way FastAPI documents it:
 
 import argparse
 import os
-from contextlib import closing, nullcontext
+from contextlib import closing
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
@@ -39,7 +39,7 @@ ROOT_PATH_VARIABLE: Final = "WHATSHISNAME_ROOT_PATH"
 """Names the path prefix the proxy strips, such as ``/tracker``; unset when there is none."""
 
 DATA_DIR_VARIABLE: Final = "WHATSHISNAME_DATA_DIR"
-"""Names the folder that holds the database; the server runs without one when unset."""
+"""Names the folder that holds the database (``docs/design/storage.md``, The data folder)."""
 
 
 class RootPathError(ValueError):
@@ -86,7 +86,7 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
 def serve(
     login: Login,
     *,
-    data_folder: Path | None,
+    data_folder: Path,
     host: str,
     port: int,
     run: Callable[..., None] = uvicorn.run,
@@ -99,8 +99,7 @@ def serve(
 
     Args:
         login: How the server learns who is asking.
-        data_folder: The folder that holds the database; ``None`` to serve
-            without one.
+        data_folder: The folder that holds the database.
         host: The address to listen on.
         port: The port to listen on.
         run: What serves the application; ``uvicorn.run``, replaced in tests.
@@ -116,10 +115,10 @@ def serve(
     except RootPathError as error:
         message = f"whatshisname: {error}"
         raise SystemExit(message) from error
-    database = open_data_folder(data_folder) if data_folder else None
+    database = open_data_folder(data_folder)
     # The application closes the database when it stops, since a SIGTERM can
     # end the process inside run. This does so when the application never ran.
-    with closing(database) if database else nullcontext():
+    with closing(database):
         run(
             create_app(login, database),
             host=host,
@@ -134,7 +133,7 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
     """Start the server with the notebook's own login.
 
     The login's settings are read from the environment first. Without them,
-    with a root path uvicorn would mangle, or with a data folder it cannot
+    with a root path uvicorn would mangle, or without a data folder it can
     use, the server does not start.
 
     Args:
@@ -143,7 +142,8 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
 
     Raises:
         SystemExit: A setting of the login is missing or unusable, or the root
-            path or the data folder is unusable; the message names the setting.
+            path is unusable, or the data folder is missing or unusable; the
+            message names the setting.
     """
     arguments = _parse(argv)
     try:
@@ -151,11 +151,17 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
     except LoginSettingsError as error:
         message = f"whatshisname: {error}"
         raise SystemExit(message) from error
-    folder = os.environ.get(DATA_DIR_VARIABLE)
+    folder = os.environ.get(DATA_DIR_VARIABLE, "").strip()
+    if not folder:
+        message = (
+            f"whatshisname: {DATA_DIR_VARIABLE} is not set. It names the folder that holds "
+            "the notebook's database; README.md, The data folder, says how to make one"
+        )
+        raise SystemExit(message)
     try:
         serve(
             login,
-            data_folder=Path(folder) if folder else None,
+            data_folder=Path(folder),
             host=arguments.host,
             port=arguments.port,
             run=run,

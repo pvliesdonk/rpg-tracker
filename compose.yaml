@@ -5,8 +5,9 @@
 # It publishes no port. The notebook is meant to be reached only through the
 # operator's reverse proxy, which terminates TLS, on a network the two share
 # (docs/design/threat-model.md, T10). The notebook logs users in itself,
-# through your OpenID Connect login service (WHATSHISNAME_OIDC_*); it does not
-# start without it. Join that network
+# through your OpenID Connect login service (WHATSHISNAME_OIDC_*), and keeps its
+# database in a folder of yours; it does not start without either. Make the
+# folder first (README.md, "The data folder"). Join that network
 # here; the proxy then reaches the notebook at http://notebook:8000. For a
 # quick look on this machine alone, see README.md, "Running the image".
 services:
@@ -20,7 +21,7 @@ services:
       - "8000"
     environment:
       # The notebook's own login, through your OpenID Connect login service
-      # (README.md, "With the notebook's own login").
+      # (README.md, "The login").
       WHATSHISNAME_OIDC_ISSUER: ${WHATSHISNAME_OIDC_ISSUER:-}
       WHATSHISNAME_OIDC_CLIENT_ID: ${WHATSHISNAME_OIDC_CLIENT_ID:-}
       WHATSHISNAME_OIDC_CLIENT_SECRET: ${WHATSHISNAME_OIDC_CLIENT_SECRET:-}
@@ -32,6 +33,19 @@ services:
       WHATSHISNAME_SESSION_MAX_HOURS: ${WHATSHISNAME_SESSION_MAX_HOURS:-720}
       # The path prefix your proxy strips, such as /tracker; empty at the root.
       WHATSHISNAME_ROOT_PATH: ${WHATSHISNAME_ROOT_PATH:-}
+      # Where the server finds its database: the folder bound below.
+      WHATSHISNAME_DATA_DIR: /data
+    volumes:
+      # The folder on this machine that holds the database: `data` beside this
+      # file, or the one WHATSHISNAME_DATA_FOLDER names. It must exist, be on a
+      # local disk, and be writable for user 10001 (README.md, "The data folder").
+      - type: bind
+        source: ${WHATSHISNAME_DATA_FOLDER:-./data}
+        target: /data
+        bind:
+          # Docker would otherwise make a missing folder, and a new, empty
+          # database in it would hide that yours is somewhere else.
+          create_host_path: false
     restart: unless-stopped
     # One container, one server process: live updates will be held in its
     # memory (docs/decisions/0003-single-server-process.md), and so are the

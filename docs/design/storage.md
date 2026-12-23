@@ -2,11 +2,11 @@
 
 How the server keeps its data: one SQLite database (decision [0007](../decisions/0007-sqlite.md)), reached through SQLAlchemy Core, synchronously (decision [0011](../decisions/0011-database-access.md)). The [storage design](../superpowers/specs/2026-12-22-storage-design.md) is the plan for what is not built yet.
 
-Built today: finding the database in the operator's folder, making it at a first start, and opening it. The server does this when it is given a folder ([Architecture](architecture.md), Server): a developer's run always is, the `whatshisname` command when `WHATSHISNAME_DATA_DIR` names one. The last part of [#443](https://github.com/pvliesdonk/whatshisname/issues/443) makes that setting required and gives the image its folder. There are no tables, and no route uses the database yet.
+Built today: finding the database in the operator's folder, making it at a first start, and opening it. The server does this at every start ([Architecture](architecture.md), Server). There are no tables, and no route uses the database yet.
 
 ## The data folder
 
-The operator gives the server a folder, and the database is `notebook.db` in it. `open_data_folder(folder)` in `whatshisname.storage.data_folder` opens it. The folder is all it has to go by, so what it holds decides (the owner, [#443](https://github.com/pvliesdonk/whatshisname/issues/443)):
+The operator gives the server a folder with `WHATSHISNAME_DATA_DIR`, without which it does not start, and the database is `notebook.db` in it. `open_data_folder(folder)` in `whatshisname.storage.data_folder` opens it. The folder is all it has to go by, so what it holds decides (the owner, [#443](https://github.com/pvliesdonk/whatshisname/issues/443)):
 
 | The folder | What it means | What happens |
 |---|---|---|
@@ -20,6 +20,8 @@ The operator gives the server a folder, and the database is `notebook.db` in it.
 **A first database is made as `notebook.db.unfinished`** and renamed when it is whole. A server killed on the way leaves only files of that name, which the next start removes and makes again: they held nothing anyone wrote. They are the one exception to "nothing at all". The rename is put on the disk before the database is used, so a power loss cannot bring the unfinished name back over what users wrote since.
 
 It refuses, too, a folder or a database the server's user may not read and write, a `notebook.db` of 0 bytes, which SQLite would take for a new database, and whatever SQLite itself cannot open. Every refusal is a `DataFolderError` whose message says what is wrong and, where the operator can do something, what. `tests/storage/test_data_folder.py` has each case.
+
+How an operator makes the folder, and who should own and read it, is in the README, The data folder. `compose.yaml` binds it with `create_host_path: false`, so that Docker refuses a folder that is missing on the host instead of making it ([reference](reference/container-data-folder.md)). `make image-check` shows a first start, a second one on the same file, and the refusals of a missing folder.
 
 Nothing notices a second server on the same folder, which decision [0003](../decisions/0003-single-server-process.md) rules out.
 

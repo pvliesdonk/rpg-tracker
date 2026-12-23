@@ -48,7 +48,7 @@ The server will keep its database in a folder on a volume the operator binds. Th
 
 - Covers: the folder as a program sees it, Docker's and compose's handling of a missing source, and what four applications check.
 - Does not cover: Podman, Kubernetes, rootless Docker, or who owns a new named volume.
-- Depended on by: [#443](https://github.com/pvliesdonk/whatshisname/issues/443), the server's database: `whatshisname.storage.data_folder`. The compose example does not bind a folder yet.
+- Depended on by: [#443](https://github.com/pvliesdonk/whatshisname/issues/443), the server's database: `whatshisname.storage.data_folder`, `compose.yaml`, `image-check` in the `Makefile`, and the README, The data folder.
 
 ## Claims
 
