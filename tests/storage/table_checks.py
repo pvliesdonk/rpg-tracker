@@ -1,0 +1,126 @@
+# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+# SPDX-License-Identifier: MIT
+"""What every declared table is held to, and the database to the declared tables.
+
+``docs/design/storage.md``, Adding a table, says what these checks are for.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import TYPE_CHECKING, Any, Final
+
+from alembic.autogenerate import compare_metadata
+from alembic.runtime.migration import MigrationContext
+from sqlalchemy import create_engine, inspect
+from sqlalchemy.pool import StaticPool
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator
+
+    from sqlalchemy import Connection, MetaData, Table
+
+type Rule = Callable[[Table], Iterator[str]]
+"""Says what is wrong with one declared table; its ``metadata`` leads to the others."""
+
+
+def is_strict(table: Table) -> Iterator[str]:
+    """Hold a table to SQLite's STRICT, without which a column takes any type."""
+    if not table.dialect_options["sqlite"]["strict"]:
+        yield "is not STRICT"
+
+
+def names_its_constraints(table: Table) -> Iterator[str]:
+    """Hold a table to named constraints.
+
+    ``METADATA`` names them, and refuses a CHECK declared without a name. This
+    finds the one it does not refuse: a CHECK that comes with a column's type.
+    """
+    for constraint in table.constraints:
+        if not isinstance(constraint.name, str):
+            yield f"has a {type(constraint).__name__} without a name"
+
+
+RULES: Final[tuple[Rule, ...]] = (is_strict, names_its_constraints)
+"""Every rule a declared table is held to; a new one joins here."""
+
+
+def broken_rules(metadata: MetaData) -> list[str]:
+    """Walk every declared table past every rule.
+
+    Args:
+        metadata: The declared tables.
+
+    Returns:
+        What is wrong, each naming its table.
+    """
+    return [
+        f"{table.name} {problem}"
+        for table in metadata.tables.values()
+        for rule in RULES
+        for problem in rule(table)
+    ]
+
+
+def differences(connection: Connection, metadata: MetaData) -> list[str]:
+    """Compare a database's tables with the declared ones, in both directions.
+
+    Alembic's comparison, the one behind ``alembic check``, sees tables,
+    columns, types, defaults, foreign keys and indexes. What it does not see
+    of them is read from SQLite, here and in a database made from the declared
+    tables. Neither sees whether an index is descending or a column generated.
+
+    Args:
+        connection: The database.
+        metadata: The declared tables.
+
+    Returns:
+        What differs; empty when the two agree.
+    """
+    context = MigrationContext.configure(
+        connection,
+        opts={"compare_server_default": True},
+    )
+    found = [f"Alembic: {difference}" for difference in compare_metadata(context, metadata)]
+    engine = create_engine("sqlite://", poolclass=StaticPool)
+    try:
+        metadata.create_all(engine)
+        with engine.connect() as declared:
+            for name in set(inspect(connection).get_table_names()) & set(metadata.tables):
+                has, wants = (_unseen_by_alembic(each, name) for each in (connection, declared))
+                found += [
+                    f"{name}, {part}: {has[part]} is declared as {wants[part]}"
+                    for part in wants
+                    if has[part] != wants[part]
+                ]
+    finally:
+        engine.dispose()
+    return found
+
+
+def _unseen_by_alembic(connection: Connection, table: str) -> dict[str, Any]:
+    """Read from SQLite what Alembic does not compare."""
+    inspector = inspect(connection)
+    written = connection.exec_driver_sql(
+        "SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = ?", (table,)
+    ).scalar_one()
+    return {
+        "columns in order": [column["name"] for column in inspector.get_columns(table)],
+        # SQLite tells of these two nowhere else.
+        "words": sorted(re.findall(r"AUTOINCREMENT|COLLATE \w+", written.upper())),
+        "options": inspector.get_table_options(table),
+        "primary key": inspector.get_pk_constraint(table),
+        "checks": {
+            check["name"]: " ".join(check["sqltext"].split())
+            for check in inspector.get_check_constraints(table)
+        },
+        "uniques": {
+            unique["name"]: unique["column_names"]
+            for unique in inspector.get_unique_constraints(table)
+        },
+        "index conditions": {
+            index["name"]: str(index.get("dialect_options", {}).get("sqlite_where"))
+            for index in inspector.get_indexes(table)
+        },
+        "foreign keys": sorted(str(key["name"]) for key in inspector.get_foreign_keys(table)),
+    }

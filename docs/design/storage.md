@@ -50,7 +50,17 @@ The revisions and Alembic's environment are in `src/whatshisname/storage/migrati
 
 `open_for_revisions` in `whatshisname.storage.engines` opens the database for this. It is the writer with foreign keys off, and has no other use.
 
-**Tests** run revisions made for the test in the notebook's own environment (`tests/storage/test_revisions.py`). A test migrates to just before a revision with `apply_revisions(path, up_to=...)`, writes rows, and applies the next. The storage design names pytest-alembic for that. It is not used, since that one argument does the same. Of its four ready-made tests, one head and an upgrade from nothing are held by making the database from the notebook's own revisions, which fails when there are two last ones; downgrades do not exist here; and whether declared tables and database agree is for Alembic's own `alembic check`, once there are declared tables.
+**Tests of revisions** run revisions made for the test in the notebook's own environment (`tests/storage/test_revisions.py`). A test migrates to just before a revision with `apply_revisions(path, up_to=...)`, writes rows, and applies the next. The storage design names pytest-alembic for that. It is not used, since that one argument does the same. Of its four ready-made tests, one head and an upgrade from nothing are held by making the database from the notebook's own revisions, which fails when there are two last ones; downgrades do not exist here; and that declared tables and database agree is checked as below.
+
+## Adding a table
+
+1. **Declare it** in `whatshisname.storage.tables`, on `METADATA` and with `sqlite_strict=True`. `METADATA` names its constraints and indexes; only a CHECK needs a word of its own (`name="id"` on `list` becomes `ck_list_id`).
+2. **Write the revision** that makes it. A revision never imports the declared tables, which go on changing after it; it spells out what it makes. Alembic's `op.create_table` names constraints by the same convention; plain SQL has to spell the names.
+3. **Run the tests.** `tests/storage/test_tables.py` then holds that:
+   - every declared table keeps every rule in `RULES` (`tests/storage/table_checks.py`). Today two: it is STRICT, and every constraint has a name. A rule for all tables is added there. Most CHECKs without a name do not get that far, since `METADATA` refuses them when they are declared;
+   - the database the revisions make has the declared tables, no fewer and no more, and each is alike in columns and their order, types, defaults, keys, constraints and their names, the text of each CHECK, and indexes with their conditions. A column added later is therefore declared last.
+
+The comparison is the one behind `alembic check`, called from the test. Alembic does not see all of this, STRICT, a primary key and a CHECK among it ([reference](reference/sqlite-schema-migrations.md), Alembic), so the test reads the rest from SQLite itself. Neither sees whether an index is descending or a column generated; the storage design uses neither. A CHECK's text is compared as written, apart from spaces: write it the same in both places. The one table outside all this is `alembic_version`, Alembic's own, which is not STRICT.
 
 ## What it rests on
 
