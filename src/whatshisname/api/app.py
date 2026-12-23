@@ -47,7 +47,8 @@ def create_app(login: Login) -> FastAPI:
     ``app.frontend()`` answers every request no route matched from it, and
     ``ClientCacheControl`` says how long a browser may keep each answer.
     The login puts itself in front of everything: it names who is asking
-    and refuses everyone it cannot name, except on ``OPEN_PATHS``.
+    and refuses everyone it cannot name, except on the paths it leaves open
+    (at least ``OPEN_PATHS``).
     Inside the login, ``RefuseForgedRequests`` refuses a request that may
     change something unless the notebook's page sent it. ``/api/logout``
     does what the login says logging out is, and answers 404 when it has none.
