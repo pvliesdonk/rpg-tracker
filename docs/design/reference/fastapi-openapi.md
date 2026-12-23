@@ -140,4 +140,4 @@ How FastAPI turns this project's routes and Pydantic models into the OpenAPI doc
 
 - No test pins the `3.1.0` version, the absence of a 422 on parameterless routes, component naming, `-Input`/`-Output` splitting or determinism; they rest on the source and the observations above. A snapshot test of the exported document would pin them all.
 - How openapi-typescript maps `required`, `default`, `readOnly` and descriptions: [openapi-typescript-client.md](openapi-typescript-client.md). `schema.ts` at d7305b7 carries summaries, docstrings and field titles as comments, so a docstring edit changes it.
-- Security schemes, `responses=`, forms, files and streaming, none of which the API uses yet.
+- Forms, files and streaming, none of which the API uses yet. Security schemes are in [shared checks in FastAPI](fastapi-shared-checks.md), and declaring an error's shape with `responses=` in [one format for HTTP API errors](http-api-errors.md).

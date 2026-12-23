@@ -239,7 +239,7 @@ re-run here.
 
 ### Refresh tokens
 
-- A refresh token is issued only when the client exchanges an authorization code, is configured with the `offline_access` scope and the `refresh_token` grant, and the user consented. [source: au-oidc-claims] (offline_access)
+- By the documentation, a refresh token is issued only when the client exchanges an authorization code, is configured with the `offline_access` scope and the `refresh_token` grant, and the user consented. [source: au-oidc-claims] (offline_access) The source reads as issuing one in the device flow too ([access tokens for programs](program-access-tokens.md)).
 - The configuration validator places no public-client restriction on `refresh_token` (it only warns when `offline_access` or the `code` response type is missing), and the refresh handler checks only the client's grant types, so public clients can receive and use refresh tokens. [source: au-oidc-validator] (L1255-1272) [source: o2-refresh] (L46-48)
 - Refresh tokens are single-use and rotated: each refresh mints a new refresh token and revokes the previous access and refresh tokens. [source: au-oidc-claims] (offline_access) [source: au-oidc-faq] (Why isn't the Access Token a JSON Web Token?)
 - Presenting an already used refresh token revokes the access and refresh tokens of that grant. [source: o2-refresh] (handleRefreshTokenReuse, L254-279)
@@ -252,7 +252,7 @@ re-run here.
 - Opaque tokens carry the prefixes `authelia_at_` (access), `authelia_rt_` (refresh) and `authelia_ac_` (authorization code). [source: au-bearer-doc] (General Protections)
 - JWT access tokens are still introspected against storage unless `enable_jwt_access_token_stateless_introspection` is set, which is discouraged. [source: au-oidc-provider-doc] (enable_jwt_access_token_stateless_introspection)
 - Endpoints, under the Authelia root URL (the issuer): discovery `/.well-known/openid-configuration` and `/.well-known/oauth-authorization-server`, JWKS `/jwks.json`, `/api/oidc/authorization`, `/api/oidc/device-authorization`, `/api/oidc/pushed-authorization-request`, `/api/oidc/token`, `/api/oidc/userinfo`, `/api/oidc/introspection`, `/api/oidc/revocation`. [source: au-oidc-intro] (Endpoint Implementations)
-- The introspection endpoint accepts a caller that authenticates as a client by its `introspection_endpoint_auth_method` (default `client_secret_basic` for confidential clients, `none` for public ones) or presents a bearer access token of its own. [source: au-oidc-clients-doc] (introspection_endpoint_auth_method) [source: o2-introspect]
+- The introspection endpoint accepts a caller that authenticates as a client by its `introspection_endpoint_auth_method` (by the documentation, default `client_secret_basic` for confidential clients and `none` for public ones; the source refuses `none` there, so a public client cannot authenticate, see [access tokens for programs](program-access-tokens.md)) or presents a bearer access token of its own. [source: au-oidc-clients-doc] (introspection_endpoint_auth_method) [source: o2-introspect]
 - Discovery and JWKS always answer CORS; the authorization, device-authorization, PAR, token, revocation, introspection and userinfo endpoints answer CORS only when listed in `cors.endpoints`, and any `https` origin is allowed unless `cors.allowed_origins` is set. [source: au-server-handlers] [source: au-oidc-provider-doc] (cors)
 
 ### Claims and the subject
@@ -279,7 +279,6 @@ re-run here.
 ## Not covered
 
 - Whether continuous requests keep a non-remembered session alive past `expiration`, in practice (above).
-- Whether a public client authenticating with `none` can introspect any token, or only its own. [unverified] read `AuthenticateClientWithAuthHandler` and Authelia's introspection handler, or test against an instance.
 - Whether a refresh token survives the end of the portal session it was granted in (the refresh handler checks no session; not tested). [unverified]
 - The `ExtAuthz`, `AuthRequest` and `Legacy` implementations, and the `HeaderProxyAuthorization` strategies.
 - The deployment's own session and provider settings, which were not read.
