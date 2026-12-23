@@ -18,6 +18,8 @@ from whatshisname.api.app import create_app
 if TYPE_CHECKING:
     from fastapi import FastAPI
 
+    from whatshisname.storage.engines import Database
+
 
 class _NoLogin:
     """Stands where the application takes a login; the description depends on none.
@@ -25,7 +27,7 @@ class _NoLogin:
     Nothing is ever asked of this application, so nobody needs to be named.
     """
 
-    def put_in_front_of(self, app: FastAPI) -> None:
+    def put_in_front_of(self, app: FastAPI, database: Database | None) -> None:
         """Leave the application as it is."""
 
 

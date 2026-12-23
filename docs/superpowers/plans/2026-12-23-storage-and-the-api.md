@@ -121,7 +121,7 @@ A backup first; a failure leaves the database as it was and stops the start. Tes
 
 ## 17. feat(storage): record every write as a change
 
-Branch `feat/446-write-path`, base `feat/445-upgrade`. Refs [#446](https://github.com/pvliesdonk/whatshisname/issues/446).
+Branch `feat/446-write-path`, base `feat/445-upgrade`. Refs [#446](https://github.com/pvliesdonk/whatshisname/issues/446). Done: [#474](https://github.com/pvliesdonk/whatshisname/pull/474).
 
 `change`, `user` and `user_version`; the one write path; the check that a table and its versions have the same columns.
 
@@ -200,6 +200,8 @@ Branch `feat/452-correct-entity`, base `feat/451-entity-api`. Closes [#452](http
 ## 29. feat(api): read the campaign's history
 
 Branch `feat/453-history`, base `feat/452-correct-entity`. Closes [#453](https://github.com/pvliesdonk/whatshisname/issues/453).
+
+**A change to a user must never be in a campaign's history**, which would show that user's issuer and subject to whoever reads it (decision [0018](../../decisions/0018-shape-of-a-change.md)). No table can hold that, since a user carries no campaign. `find_or_add_user`, the one place that writes users, names no campaign; this part has `record_change` refuse one, and tests that a campaign's history shows no user's version.
 
 The changes of a campaign and of an entity in pages, and what came after a position; an unknown position is 410.
 

@@ -180,7 +180,7 @@ identity_providers:
         consent_mode: pre-configured
 ```
 
-Authelia matches the redirect address exactly, letter case included. The notebook identifies users by Authelia's issuer and subject, a random identifier Authelia keeps in its database: if that database is lost, everyone is a new user to the notebook, unless its identifiers were exported (`authelia storage user identifiers export`).
+Authelia matches the redirect address exactly, letter case included. The notebook identifies users by Authelia's issuer and subject, a random identifier Authelia keeps in its database; the notebook stores both at a user's first login, and not their name. If Authelia's database is lost, everyone is a new user to the notebook, unless its identifiers were exported (`authelia storage user identifiers export`).
 
 In the notebook's compose file, beside the data folder's part, set the login and give the route no ForwardAuth middleware:
 

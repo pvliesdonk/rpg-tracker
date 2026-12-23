@@ -30,6 +30,8 @@ if TYPE_CHECKING:
     from starlette.requests import Request
     from starlette.types import ASGIApp, Receive, Scope, Send
 
+    from whatshisname.storage.engines import Database
+
 API_DESCRIPTION_PATH: Final = "/api/openapi.json"
 """Where FastAPI serves the API's description, which the client is generated from."""
 
@@ -71,17 +73,21 @@ type EndLoginSession = Callable[[Request], Awaitable[Response]]
 class Login(Protocol):
     """How the server learns who is asking, as the application takes it."""
 
-    def put_in_front_of(self, app: FastAPI) -> EndLoginSession | None:
+    def put_in_front_of(self, app: FastAPI, database: Database | None) -> EndLoginSession | None:
         """Put this login in front of everything the application answers.
 
         ``create_app`` calls it once, after it added every other middleware,
         so that the login is the outermost layer. The login adds
-        ``AuthenticationMiddleware``, whose user has the ``display_name`` that
-        ``/api/me`` answers, and inside it ``RequireLogin`` with at least
-        ``OPEN_PATHS``, which refuses everyone the first left anonymous.
+        ``AuthenticationMiddleware``, whose user is a ``LoggedInUser``: the
+        ``display_name`` that ``/api/me`` answers, and the ``user_id`` of the
+        user in the database, whom the login adds there at their first login
+        (``find_or_add_user``). Inside that it adds ``RequireLogin`` with at
+        least ``OPEN_PATHS``, which refuses everyone the first left anonymous.
 
         Args:
             app: The application.
+            database: The open database; ``None`` for an application without
+                one, whose users get an identifier that is recorded nowhere.
 
         Returns:
             What logging out does under this login, or ``None`` when it has

@@ -96,9 +96,9 @@ def create_app(login: Login, database: Database | None = None) -> FastAPI:
 
     Args:
         login: How the server learns who is asking.
-        database: The open database, which the application closes when it
-            stops; ``None`` for an application that is only described or
-            tested without one.
+        database: The open database, where the login records who logs in and
+            which the application closes when it stops; ``None`` for an
+            application that is only described or tested without one.
 
     Returns:
         A new application with every route registered.
@@ -144,7 +144,7 @@ def create_app(login: Login, database: Database | None = None) -> FastAPI:
 
     # Inside the login, so a request without one is still refused for that.
     app.add_middleware(RefuseForgedRequests)
-    end_login_session = login.put_in_front_of(app) or _no_log_out
+    end_login_session = login.put_in_front_of(app, database) or _no_log_out
 
     @app.post(
         "/api/logout",

@@ -7,8 +7,14 @@ from typing import TYPE_CHECKING
 
 import pytest
 
+from whatshisname.storage.engines import open_database
+from whatshisname.storage.revisions import make_database
+
 if TYPE_CHECKING:
     from collections.abc import Iterator
+    from pathlib import Path
+
+    from whatshisname.storage.engines import Database
 
 
 @pytest.fixture(autouse=True)
@@ -19,3 +25,12 @@ def _notebook_log_as_it_was() -> Iterator[None]:
     yield
     log.handlers[:] = handlers
     log.setLevel(level)
+
+
+@pytest.fixture
+def database(tmp_path: Path) -> Iterator[Database]:
+    """A new database, open."""
+    make_database(tmp_path / "notebook.db")
+    opened = open_database(tmp_path / "notebook.db")
+    yield opened
+    opened.close()

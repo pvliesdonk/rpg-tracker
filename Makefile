@@ -253,7 +253,7 @@ from whatshisname.api.app import create_app
 
 
 class LetThrough:
-    def put_in_front_of(self, _app):
+    def put_in_front_of(self, _app, _database):
         return None
 
 
