@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 import httpx2
 import pytest
 
+from tests.support.database import read_generation
 from whatshisname.api.app import CLIENT_DIR_VARIABLE
 from whatshisname.api.serve import DATA_DIR_VARIABLE, ROOT_PATH_VARIABLE, main
 
@@ -122,6 +123,21 @@ def test_the_command_has_its_database_open_while_it_serves(tmp_path: Path) -> No
     main([], run=run)
     assert "notebook.db-wal" in while_serving
     assert [path.name for path in tmp_path.iterdir()] == ["notebook.db"]
+
+
+def test_a_start_that_fails_with_the_database_open_is_a_clean_stop(tmp_path: Path) -> None:
+    def fail(_app: FastAPI, **_kwargs: object) -> None:
+        message = "no such address"
+        raise OSError(message)
+
+    main([], run=lambda _app, **_kwargs: None)
+    before = read_generation(tmp_path / "notebook.db")
+    with pytest.raises(OSError, match="no such address"):
+        main([], run=fail)
+
+    main([], run=lambda _app, **_kwargs: None)
+
+    assert read_generation(tmp_path / "notebook.db") == before
 
 
 def test_the_backup_command_needs_no_login_and_prints_the_file(

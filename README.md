@@ -99,6 +99,8 @@ At the start, the server goes by what is in the folder:
 
 A refusal of the server's own is in `docker compose logs notebook`, begins with `whatshisname:` and says what to do. While the server runs, SQLite keeps two more files beside the database, `notebook.db-wal` and `notebook.db-shm`; they are part of it, so leave them there.
 
+When the log says `the server did not stop cleanly last time`, the server was killed, or the machine crashed or lost its power. The server goes on by itself. Only a crash of the machine or a power loss can have undone what was saved in the last moments before it, so have the group look at what they wrote last.
+
 **Back it up with one command**, while the server runs and the group goes on writing. Never copy `notebook.db` itself while the server runs: such a copy can be damaged without anyone noticing. In the directory with your compose file:
 
 ```sh

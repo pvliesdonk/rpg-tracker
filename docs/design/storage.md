@@ -2,7 +2,7 @@
 
 How the server keeps its data: one SQLite database (decision [0007](../decisions/0007-sqlite.md)), reached through SQLAlchemy Core, synchronously (decision [0011](../decisions/0011-database-access.md)). The [storage design](../superpowers/specs/2026-12-22-storage-design.md) is the plan for what is not built yet.
 
-Built today: finding the database in the operator's folder, making it at a first start, bringing it up to date, opening it, backing it up, and the one way to write to it. The server does all but the last at its start ([Architecture](architecture.md), Server); a backup is also a command of its own. The tables are those of the history and of users (Writing, below). What writes to them today is a login, which adds the user at their first one ([Login](login.md), The user behind a login).
+Built today: finding the database in the operator's folder, making it at a first start, bringing it up to date, opening it, noticing that the last stop was not clean, backing it up, and the one way to write to it. The server does all but the last two at its start ([Architecture](architecture.md), Server); a backup is a command of its own, and the server makes one itself before it brings a database up to date. The tables are those of the history and of users (Writing, below), and the generation's. What writes to them today is a login, which adds the user at their first one ([Login](login.md), The user behind a login).
 
 ## The data folder
 
@@ -51,10 +51,10 @@ Every connection of both engines gets these settings when it is made, before any
 |---|---|---|
 | `foreign_keys` | on | SQLite leaves them off on each new connection |
 | `journal_mode` | WAL | Reads go on during a write |
-| `synchronous` | NORMAL | Small writes do not stall beside a large copy. A power loss may undo the last commits but does not damage the file (decision 0011, Durability) |
+| `synchronous` | NORMAL | Small writes do not stall beside a large copy. A power loss may undo the last commits but does not damage the file (decision 0011, Durability). What notices that is The generation, below |
 | busy timeout | 10 seconds | How long a write waits for the one before it, before it fails. A small write took at most 0.14 seconds beside a backup (decision 0011, Durability), so a longer wait means a fault, not a queue |
 
-`tests/storage/test_engines.py` reads each one back.
+`tests/storage/test_engines.py` reads each one back. Two more functions each open the database for one purpose, as the writer but for one setting: `open_for_revisions` (Making the database, below) and `open_for_the_disk` (The generation, below).
 
 ## What is refused
 
@@ -65,6 +65,29 @@ Every connection of both engines gets these settings when it is made, before any
 - the database cannot be kept in WAL. SQLite does not fail then but answers with the mode it kept, so the answer is read. A file system without shared memory for the log shows this way. A network share may answer that it does, though SQLite's WAL [does not work over one](reference/python-sqlite-access.md), so this check is no proof: the database belongs on a disk of the server's own machine.
 
 A file SQLite cannot open or make, as in a folder that is missing, is its own `sqlite3.OperationalError`.
+
+## The generation
+
+A power loss may undo the last commits, and their numbers are then given to other changes. A device that had seen the first ones would hold a number that names something else. So the database carries a **generation**, 16 random bytes, which is to be part of a device's position in the history ([#453](https://github.com/pvliesdonk/whatshisname/issues/453)); nothing reads it yet. A new one makes every earlier position unknown (decisions [0011](../decisions/0011-database-access.md) and [0014](../decisions/0014-backups-and-restores.md)).
+
+The table `generation` has one row: the `value`, and the marker `server_running`, 0 or 1. The revision that makes the table fills it, with 0, so neither a first start nor the first one after that upgrade counts as following a stop that was not clean. `whatshisname.storage.generation` is all that writes it:
+
+- **At a start**, as the last step of `open_data_folder`, in one database transaction: when the marker is still set, a new generation is written and the log tells the operator that the server did not stop cleanly; then the marker is set. It is on the disk before uvicorn runs. When this fails, the server does not start.
+- **At a clean stop**, in `close()` of the database `open_data_folder` gave. The application's lifespan calls it once no request is left; when the application never ran, `serve` does ([Architecture](architecture.md), Server). The marker is cleared first and the connections are closed after it. The clearing waits for a write that has begun, and speaks for none that begins after it. After the lifespan none does: uvicorn waits for every request first, since `serve` gives it no limit on that wait. A second Ctrl+C skips the lifespan and the wait; `serve` then clears the marker, and a write that began after that would not be covered. It clears at most once, since `serve` may close the database a second time, when another server may have started.
+- **When it cannot be cleared**, the log says so and the stop goes on. The next start then writes a new generation without need. That way round is harmless; a marker cleared too early would not be.
+
+| How the server ended | The next start |
+|---|---|
+| SIGTERM (`docker stop`), Ctrl+C, or a start that failed after the marker was set, as on a port in use | keeps the generation |
+| killed, as when Docker's grace period runs out; a crash of the machine; a power loss | writes a new one |
+
+A process that is killed loses no commit, so its new generation costs devices a reading for nothing. The marker cannot tell it from a power loss, and decision 0011 renews the generation after every stop that was not clean.
+
+**Both writes are on the disk when they are committed**: `open_for_the_disk` gives an engine of its own with `synchronous = FULL`, and only this uses it. Such a commit makes every earlier one durable too, those of the writer at `NORMAL` included, so the marker is never found cleared after a power loss that undid a commit before it. That is read in SQLite's source and seen in the calls it makes to the system, but no power was cut ([reference](reference/sqlite-commit-durability.md)). It rests on a disk that does not lie about having written.
+
+The table is no part of the history: a change of it is no change, and it has no versions. The writer refuses to write it, as it refuses every declared table outside `record_change`, which keeps a write that is not on the disk out of it.
+
+`tests/storage/test_generation.py` has the cases of the marker, `tests/api/test_serve.py` a start that failed, and `tests/api/test_serve_process.py` stops a real server with SIGTERM, Ctrl+C's SIGINT and SIGKILL.
 
 ## Backups
 
@@ -78,6 +101,7 @@ A file SQLite cannot open or make, as in a folder that is missing, is its own `s
 - **It has its name only when it is whole**, checked and on the disk. Until then it is `backups/unfinished.db`. A failure, a full disk included, removes that; a killed process leaves it, and the next backup removes it. No other file in the folder is ever removed or replaced.
 - **One at a time.** A backup holds a lock on the folder (`flock`), which ends with its process, so a second one waits and never takes the first one's unfinished copy for a leftover.
 - **The name** is `notebook-<moment>.db`, such as `notebook-2026-12-23T03-00-00.123456Z.db`: the moment the copy was begun, in UTC to the microsecond, so names sort by time, two in one second differ, and no character is one a common file system refuses. `make_backup(database, mark="...")` adds a word after the moment that says why the backup was made. The command gives none; the backup before an upgrade is marked `before-upgrade` (The data folder, above).
+- **It carries the marker of a running server** (The generation, above) when one is running. A start from such a copy therefore writes a new generation; one from a copy of a stopped server's database does not.
 - **Only the user it runs as can read it**: the copy has mode 0600 from before its first byte, and `backups` has 0700 when the command makes it. A `backups` folder that is there already keeps its rights.
 
 `tests/storage/test_backups.py` has each of these. Putting a backup back is [#448](https://github.com/pvliesdonk/whatshisname/issues/448).
@@ -104,7 +128,7 @@ So a write that changes nothing records nothing, and a caller that finds nothing
 - **The order of the numbers is the order of the commits.** SQLite gives the number, one past the largest, while the write holds every other one off. The clock is read then too, so moments follow the numbers unless the clock is set back; nothing may rely on them for an order.
 - **One write inside another does not work.** The inner one waits for the outer one until the busy timeout, and fails.
 - **Changing a thing that is not there is an error** (`LookupError`), since a write that names one has not looked. Removing one is not: it is already as asked.
-- **A write past this path is refused** with `UnrecordedWriteError`. The writer's engine reads the SQL of each statement, a string included, and refuses an insert, update or delete of a declared table that `record_change` did not send. That is a net under a mistake: it does not see a table named with its schema (`main.user`), or a connection opened some other way. The engine for revisions has no such check.
+- **A write past this path is refused** with `UnrecordedWriteError`. The writer's engine reads the SQL of each statement, a string included, and refuses an insert, update or delete of a declared table that `record_change` did not send. That is a net under a mistake: it does not see a table named with its schema (`main.user`), or a connection opened some other way. The engines for revisions and for the generation have no such check.
 
 ### The tables of the history
 
@@ -133,7 +157,7 @@ So a write that changes nothing records nothing, and a caller that finds nothing
 
 `make_database(path)` in `whatshisname.storage.revisions` makes a new database by applying every revision in order, with Alembic. It refuses a file that is already there, makes the new one under another name (The data folder, above), and leaves no file when a revision fails or when SQLite could not write its write-ahead log back, which the rename would leave behind. `apply_revisions(path)` underneath it applies the revisions a database lacks, all in one database transaction. It makes no backup: `open_data_folder` does, before it calls this for a database that is there.
 
-The revisions and Alembic's environment are in `src/whatshisname/storage/migrations/` and ship in the package; there is no `alembic.ini`. Only `whatshisname.storage.revisions` runs them. The first revision makes no table; each table comes with the part that needs it, from `0002`, which makes those of Writing, above.
+The revisions and Alembic's environment are in `src/whatshisname/storage/migrations/` and ship in the package; there is no `alembic.ini`. Only `whatshisname.storage.revisions` runs them. The first revision makes no table; each table comes with the part that needs it, from `0002`, which makes those of Writing, above; `0003` makes that of The generation.
 
 **What holds for a revision**
 
@@ -149,7 +173,7 @@ The revisions and Alembic's environment are in `src/whatshisname/storage/migrati
 
 ## Adding a table
 
-1. **Declare it** in `whatshisname.storage.tables`, on `METADATA` and with `sqlite_strict=True`. `METADATA` names its constraints and indexes; only a CHECK needs a word of its own (`name="id"` on `list` becomes `ck_list_id`). Its identifiers and moments are declared with `identifier_column` and `moment_column` (Values, above). Declare its versions table beside it: the same columns, then `change_number` and `removed`, the current table's primary key with `change_number` as its own, an index on `change_number`, and no foreign key but the one to its change. In a campaign, that key is `(change_number, campaign_id)` to `change (number, campaign_id)`; for the campaign itself, `(change_number, id)`. A table whose current state is no part of the history, such as one for login sessions, has no versions; `record_change` guards every declared table, so the first such table also brings the exception to that.
+1. **Declare it** in `whatshisname.storage.tables`, on `METADATA` and with `sqlite_strict=True`. `METADATA` names its constraints and indexes; only a CHECK needs a word of its own (`name="id"` on `list` becomes `ck_list_id`). Its identifiers and moments are declared with `identifier_column` and `moment_column` (Values, above). Declare its versions table beside it: the same columns, then `change_number` and `removed`, the current table's primary key with `change_number` as its own, an index on `change_number`, and no foreign key but the one to its change. In a campaign, that key is `(change_number, campaign_id)` to `change (number, campaign_id)`; for the campaign itself, `(change_number, id)`. A table whose current state is no part of the history, such as `generation`, has no versions. The writer refuses to write it all the same. `generation` has an engine of its own; the first such table that is written through the writer, that of login sessions ([#279](https://github.com/pvliesdonk/whatshisname/issues/279)), also brings the exception to that.
 2. **Write the revision** that makes it. A revision never imports the declared tables, which go on changing after it; it spells out what it makes. Nor can it do what SQLite does only outside a database transaction, such as `VACUUM` or a change of `foreign_keys` or `journal_mode`: it always runs in one. Alembic's `op.create_table` names constraints by the same convention; plain SQL has to spell the names.
 3. **Run the tests.** `tests/storage/test_tables.py` then holds that:
    - every declared table keeps every rule in `RULES` (`tests/storage/table_checks.py`). Today three: it is STRICT, every constraint has a name, and it has a versions table made as step 1 says, with the same columns. A table without versions is named in `WITHOUT_VERSIONS` there, so that none goes without by oversight. The rule cannot tell which table belongs to a campaign, so it does not see that a versions table's key to its change leaves the campaign out. A rule for all tables is added there. Most CHECKs without a name do not get that far, since `METADATA` refuses them when they are declared;

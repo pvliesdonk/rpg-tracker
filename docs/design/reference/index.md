@@ -235,6 +235,12 @@ frontmatter of every page and of this bundle.
   and `uuid.uuid7()` against RFC 9562, each with the SQLite release it
   holds for. Read it before choosing column types, identifiers or how
   moments are stored.
+- [Which SQLite commits survive a power loss in WAL mode](sqlite-commit-durability.md):
+  what `synchronous` NORMAL and FULL sync and when, why a FULL commit makes
+  every earlier NORMAL one durable, on another connection and across a
+  checkpoint too, and what a damaged log keeps; from SQLite 3.55.0's source,
+  `strace` and logs damaged on purpose. Read it before relying on a commit
+  being on the disk, or changing `synchronous`.
 - [Text search in SQLite that ignores case and accents](sqlite-text-search.md):
   LIKE, NOCASE and `lower()` (ASCII only), the ICU extension (not in the
   image), FTS5's unicode61 and trigram tokenizers with `remove_diacritics`,

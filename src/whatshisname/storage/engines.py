@@ -132,6 +132,27 @@ def open_for_revisions(path: Path) -> Engine:
     return _make_engine(path, begin="BEGIN IMMEDIATE", read_only=False, foreign_keys=False)
 
 
+def open_for_the_disk(path: Path) -> Engine:
+    """Open the database for a write that is on the disk once it is committed.
+
+    A power loss undoes neither it nor any commit before it, of whichever
+    connection. Only ``whatshisname.storage.generation`` needs that: every
+    other write goes through the writer, which does not wait for the disk.
+
+    Args:
+        path: The database file.
+
+    Returns:
+        An engine that is otherwise the writer, without its check on writes;
+        the caller disposes of it.
+
+    Raises:
+        UnusableSqliteError: This Python carries a SQLite that is too old.
+    """
+    check_sqlite_version()
+    return _make_engine(path, begin="BEGIN IMMEDIATE", read_only=False, synchronous="FULL")
+
+
 def open_unchanged(path: Path) -> sqlite3.Connection:
     """Open the database to copy it or look at it, changing no setting of it.
 
@@ -156,7 +177,14 @@ def open_unchanged(path: Path) -> sqlite3.Connection:
     )
 
 
-def _make_engine(path: Path, *, begin: str, read_only: bool, foreign_keys: bool = True) -> Engine:
+def _make_engine(
+    path: Path,
+    *,
+    begin: str,
+    read_only: bool,
+    foreign_keys: bool = True,
+    synchronous: str = "NORMAL",
+) -> Engine:
     """Make an engine whose connections all carry the notebook's settings.
 
     Args:
@@ -164,6 +192,7 @@ def _make_engine(path: Path, *, begin: str, read_only: bool, foreign_keys: bool 
         begin: The statement that begins each database transaction.
         read_only: Whether SQLite refuses writes on its connections.
         foreign_keys: Whether SQLite enforces foreign keys on them.
+        synchronous: When SQLite waits for the disk on them.
 
     Returns:
         The engine, not yet connected.
@@ -182,7 +211,9 @@ def _make_engine(path: Path, *, begin: str, read_only: bool, foreign_keys: bool 
     @event.listens_for(engine, "connect")
     def configure(connection: sqlite3.Connection, _record: ConnectionPoolEntry) -> None:
         # SQLAlchemy closes the connection when this raises.
-        _configure(connection, read_only=read_only, foreign_keys=foreign_keys)
+        _configure(
+            connection, read_only=read_only, foreign_keys=foreign_keys, synchronous=synchronous
+        )
 
     @event.listens_for(engine, "begin")
     def send_begin(connection: Connection) -> None:
@@ -191,13 +222,16 @@ def _make_engine(path: Path, *, begin: str, read_only: bool, foreign_keys: bool 
     return engine
 
 
-def _configure(connection: sqlite3.Connection, *, read_only: bool, foreign_keys: bool) -> None:
+def _configure(
+    connection: sqlite3.Connection, *, read_only: bool, foreign_keys: bool, synchronous: str
+) -> None:
     """Apply the settings to a new connection, outside any database transaction.
 
     Args:
         connection: The driver's connection, just made.
         read_only: Whether SQLite refuses writes on it.
         foreign_keys: Whether SQLite enforces foreign keys on it.
+        synchronous: When SQLite waits for the disk on it.
 
     Raises:
         UnusableSqliteError: Foreign keys are not what they were set to, or
@@ -220,7 +254,7 @@ def _configure(connection: sqlite3.Connection, *, read_only: bool, foreign_keys:
                 "The database must be on a disk of this machine, not on a network share"
             )
             raise UnusableSqliteError(message)
-        cursor.execute("PRAGMA synchronous = NORMAL")
+        cursor.execute(f"PRAGMA synchronous = {synchronous}")
         if read_only:
             # Last, since it would refuse the change to WAL on a new file.
             cursor.execute("PRAGMA query_only = ON")

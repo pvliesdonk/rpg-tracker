@@ -21,6 +21,7 @@ from whatshisname.storage.backups import (
     make_backup,
 )
 from whatshisname.storage.engines import UnusableSqliteError, open_database
+from whatshisname.storage.generation import note_start
 from whatshisname.storage.revisions import (
     NOTEBOOK_REVISIONS,
     UnknownRevisionError,
@@ -58,6 +59,8 @@ def open_data_folder(folder: Path, revisions: Path = NOTEBOOK_REVISIONS) -> Data
     """Open the folder's database, making it when the folder is empty.
 
     A database an older server left is backed up and brought up to date first.
+    The database says from then on that a server is running on it, until it is
+    closed (``whatshisname.storage.generation``).
 
     The folder itself is never made, and a folder that holds anything but the
     database is refused: a new, empty database there would hide that the
@@ -86,7 +89,7 @@ def open_data_folder(folder: Path, revisions: Path = NOTEBOOK_REVISIONS) -> Data
         else:
             _check_first_start(folder)
             make_database(path, revisions)
-        return open_database(path)
+        return note_start(open_database(path), path)
     except (
         OSError,
         sqlite3.Error,

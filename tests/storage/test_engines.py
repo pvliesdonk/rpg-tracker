@@ -18,6 +18,7 @@ from whatshisname.storage.engines import (
     UnusableSqliteError,
     open_database,
     open_for_revisions,
+    open_for_the_disk,
 )
 
 if TYPE_CHECKING:
@@ -70,24 +71,27 @@ def test_every_connection_carries_the_setting(
     assert read == [(value,), (value,)]
 
 
-def test_the_engine_for_revisions_is_the_writer_with_foreign_keys_off(path: Path) -> None:
-    pragmas = ("foreign_keys", "journal_mode", "synchronous", "busy_timeout")
-    engine = open_for_revisions(path)
+@pytest.mark.parametrize(
+    ("open_engine", "differs"),
+    [
+        pytest.param(open_for_revisions, {"foreign_keys": 0}, id="foreign keys off for revisions"),
+        pytest.param(open_for_the_disk, {"synchronous": 2}, id="FULL for the disk"),
+    ],
+)
+def test_an_engine_for_one_purpose_is_the_writer_but_for_one_setting(
+    path: Path, open_engine: Callable[[Path], Engine], differs: dict[str, int]
+) -> None:
+    writer = {"foreign_keys": 1, "journal_mode": "wal", "synchronous": 1, "busy_timeout": 10_000}
+    engine = open_engine(path)
     try:
         with closing(engine.raw_connection()) as held:
             read = {
-                pragma: held.cursor().execute(f"PRAGMA {pragma}").fetchone()[0]
-                for pragma in pragmas
+                pragma: held.cursor().execute(f"PRAGMA {pragma}").fetchone()[0] for pragma in writer
             }
     finally:
         engine.dispose()
 
-    assert read == {
-        "foreign_keys": 0,
-        "journal_mode": "wal",
-        "synchronous": 1,
-        "busy_timeout": 10_000,
-    }
+    assert read == writer | differs
 
 
 def test_a_revision_holds_off_writes_from_its_first_read(path: Path) -> None:
