@@ -34,7 +34,6 @@ def test_a_complete_login_is_read_with_the_issuer_as_given() -> None:
 def test_the_redirect_uri_is_built_from_the_public_address() -> None:
     login = load_oidc_login(COMPLETE)
 
-    assert login is not None
     assert login.redirect_uri == "https://dnd.example.org/tracker/api/login/callback"
 
 
@@ -42,19 +41,9 @@ def test_the_secret_is_kept_out_of_the_settings_repr() -> None:
     assert "s3cret" not in repr(load_oidc_login(COMPLETE))
 
 
-@pytest.mark.parametrize("value", [None, "", "  "], ids=["unset", "empty", "blank"])
-def test_without_an_issuer_another_login_applies(value: str | None) -> None:
-    environ = {key: item for key, item in COMPLETE.items() if key != "WHATSHISNAME_OIDC_ISSUER"}
-    if value is not None:
-        environ["WHATSHISNAME_OIDC_ISSUER"] = value
-
-    assert load_oidc_login(environ) is None
-
-
 def test_the_default_timeouts_are_a_week_idle_and_thirty_days_in_all() -> None:
     login = load_oidc_login(COMPLETE)
 
-    assert login is not None
     assert login.timeouts == LoginSessionTimeouts(
         idle=timedelta(days=7), absolute=timedelta(days=30)
     )
@@ -68,7 +57,6 @@ def test_the_timeouts_can_be_set_in_hours() -> None:
     }
     login = load_oidc_login(environ)
 
-    assert login is not None
     assert login.timeouts == LoginSessionTimeouts(
         idle=timedelta(hours=12), absolute=timedelta(hours=48)
     )
@@ -87,15 +75,21 @@ def test_a_timeout_that_is_not_whole_positive_hours_stops_the_start(
 
 
 @pytest.mark.parametrize(
-    "variable",
+    ("variable", "value"),
     [
-        "WHATSHISNAME_OIDC_CLIENT_ID",
-        "WHATSHISNAME_OIDC_CLIENT_SECRET",
-        "WHATSHISNAME_PUBLIC_URL",
+        ("WHATSHISNAME_OIDC_ISSUER", None),
+        ("WHATSHISNAME_OIDC_CLIENT_ID", None),
+        ("WHATSHISNAME_OIDC_CLIENT_SECRET", None),
+        ("WHATSHISNAME_PUBLIC_URL", None),
+        # An address and a plain setting are read by different code.
+        ("WHATSHISNAME_OIDC_ISSUER", "  "),
+        ("WHATSHISNAME_OIDC_CLIENT_ID", "  "),
     ],
 )
-def test_a_missing_setting_stops_the_start(variable: str) -> None:
+def test_a_missing_or_blank_setting_stops_the_start(variable: str, value: str | None) -> None:
     environ = {key: item for key, item in COMPLETE.items() if key != variable}
+    if value is not None:
+        environ[variable] = value
 
     with pytest.raises(LoginSettingsError, match=f"{variable} is not set"):
         load_oidc_login(environ)
@@ -117,8 +111,3 @@ def test_an_address_that_is_not_plain_https_stops_the_start(variable: str, value
     # The two axes are independent: both addresses are read the same way.
     with pytest.raises(LoginSettingsError, match=f"{variable} must be an https address"):
         load_oidc_login({**COMPLETE, variable: value})
-
-
-def test_the_issuer_beside_a_developers_name_stops_the_start() -> None:
-    with pytest.raises(LoginSettingsError, match=r"OIDC_ISSUER.*DEV_USER"):
-        load_oidc_login({**COMPLETE, "WHATSHISNAME_DEV_USER": "x"})

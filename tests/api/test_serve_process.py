@@ -71,12 +71,18 @@ def _read_lines(stream: IO[str], lines: queue.Queue[str]) -> None:
 
 @pytest.fixture
 def server_url() -> Iterator[str]:
-    """A running ``whatshisname`` on loopback, with a developer's fixed name."""
+    """A running ``whatshisname`` on loopback. Starting does not reach the login service."""
     port = _free_port()
     command = Path(sys.executable).parent / "whatshisname"
     # Only what the command needs: an inherited WHATSHISNAME_OIDC_ISSUER,
     # FORWARDED_ALLOW_IPS or UVICORN_* would change what the test checks.
-    environment = {"PATH": os.environ["PATH"], "WHATSHISNAME_DEV_USER": "process-test"}
+    environment = {
+        "PATH": os.environ["PATH"],
+        "WHATSHISNAME_OIDC_ISSUER": "https://login.example.invalid",
+        "WHATSHISNAME_OIDC_CLIENT_ID": "process-test",
+        "WHATSHISNAME_OIDC_CLIENT_SECRET": "not-a-secret",
+        "WHATSHISNAME_PUBLIC_URL": "https://notebook.example.invalid",
+    }
     with subprocess.Popen(  # noqa: S603 -- the project's own command, with fixed arguments
         [str(command), "--port", str(port)],
         env=environment,

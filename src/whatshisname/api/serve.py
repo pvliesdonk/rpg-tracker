@@ -15,20 +15,14 @@ the ASGI root path, the way FastAPI documents it:
 """
 
 import argparse
-import ipaddress
 import os
 from typing import TYPE_CHECKING, Final
 
 import uvicorn
 
 from whatshisname.api.app import create_app
-from whatshisname.api.login import (
-    DEV_USER_VARIABLE,
-    DevLogin,
-    LoginSettingsError,
-    load_dev_login,
-)
-from whatshisname.api.oidc import ISSUER_VARIABLE, load_oidc_login
+from whatshisname.api.login import LoginSettingsError
+from whatshisname.api.oidc import load_oidc_login
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
@@ -69,70 +63,6 @@ def load_root_path(environ: Mapping[str, str]) -> str:
         )
         raise RootPathError(message)
     return root_path
-
-
-def is_loopback(host: str) -> bool:
-    """Tell whether an address to listen on is reachable from this machine only.
-
-    Args:
-        host: The address given to ``--host``: an IP address or a host name.
-
-    Returns:
-        Whether it is ``localhost`` or a loopback IP address; any other host
-        name is taken as reachable from elsewhere.
-    """
-    if host == "localhost":
-        return True
-    try:
-        return ipaddress.ip_address(host).is_loopback
-    except ValueError:
-        return False
-
-
-def check_listening_address(login: Login, host: str) -> None:
-    """Refuse to serve a developer's fixed name beyond this machine.
-
-    With ``DevLogin`` every request is that user, so anyone who could reach
-    the server would be them (threat model, T13).
-
-    Args:
-        login: The login the server would run with.
-        host: The address it would listen on.
-
-    Raises:
-        LoginSettingsError: The login is a developer's fixed name and the
-            address is not a loopback one.
-    """
-    if isinstance(login, DevLogin) and not is_loopback(host):
-        message = (
-            f"{DEV_USER_VARIABLE} names everyone who reaches the server, so it listens "
-            f"on a loopback address only, such as 127.0.0.1; --host is {host!r}"
-        )
-        raise LoginSettingsError(message)
-
-
-def load_login(environ: Mapping[str, str]) -> Login:
-    """Read the one login the server runs with.
-
-    Args:
-        environ: The process's environment.
-
-    Returns:
-        The notebook's own login when its issuer is set, else a developer's
-        fixed name.
-
-    Raises:
-        LoginSettingsError: Neither is set, or the one set is incomplete or
-            conflicts with the other.
-    """
-    login = load_oidc_login(environ) or load_dev_login(environ)
-    if login is None:
-        message = (
-            f"no login is set: set {ISSUER_VARIABLE} and the rest of the notebook's own "
-            f"login, or {DEV_USER_VARIABLE} for a developer's run on this machine"
-        )
-        raise LoginSettingsError(message)
-    return login
 
 
 def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
@@ -179,26 +109,22 @@ def serve(login: Login, *, host: str, port: int, run: Callable[..., None] = uvic
 
 
 def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.run) -> None:
-    """Start the server with the login its settings choose.
+    """Start the server with the notebook's own login.
 
-    The login's settings are read from the environment first: the notebook's
-    own login when its issuer is set, else a developer's fixed name.
-    With neither, with an incomplete or conflicting login, with a developer's
-    fixed name and an address beyond loopback, or with a root path uvicorn
-    would mangle, the server does not start.
+    The login's settings are read from the environment first. Without them,
+    or with a root path uvicorn would mangle, the server does not start.
 
     Args:
         argv: The command's arguments; the process's own when ``None``.
         run: What serves the application; ``uvicorn.run``, replaced in tests.
 
     Raises:
-        SystemExit: The login's settings, the address to listen on or the
-            root path are missing or unusable; the message names the setting.
+        SystemExit: A setting of the login is missing or unusable, or the root
+            path is unusable; the message names the setting.
     """
     arguments = _parse(argv)
     try:
-        login = load_login(os.environ)
-        check_listening_address(login, arguments.host)
+        login = load_oidc_login(os.environ)
     except LoginSettingsError as error:
         message = f"whatshisname: {error}"
         raise SystemExit(message) from error

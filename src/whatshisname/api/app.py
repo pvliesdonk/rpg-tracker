@@ -108,8 +108,8 @@ def create_app(login: Login) -> FastAPI:
     async def log_out(request: Request) -> Response:
         """Log the user out: end their login session in the notebook.
 
-        The login service's own session stays. Only the notebook's own login
-        has a login session to end; under a developer's fixed name the answer is 404.
+        The login service's own session stays. Under a login that has no
+        login session to end the answer is 404.
         """
         return await end_login_session(request)
 

@@ -194,6 +194,8 @@ description is in [its own page](fastapi-openapi.md); Hypothesis itself is in
 ## How the observations were made
 
 - **Real application:** `create_app(DevLogin(name="alice"))`, four operations.
+  `DevLogin` was the package's login under a fixed name; since #442 that is
+  `FixedNameLogin` in `scripts/developer_server.py`.
 - **Scratch application:** FastAPI routes for a list (`limit`, opaque
   `cursor`), create, read, change and delete of an item under `/api/items`;
   UUID path parameter; a required `If-Match` on PATCH, answered 412 when

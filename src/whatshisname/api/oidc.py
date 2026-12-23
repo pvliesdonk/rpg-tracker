@@ -39,12 +39,7 @@ from starlette.status import (
     HTTP_502_BAD_GATEWAY,
 )
 
-from whatshisname.api.login import (
-    DEV_USER_VARIABLE,
-    OPEN_PATHS,
-    LoginSettingsError,
-    RequireLogin,
-)
+from whatshisname.api.login import OPEN_PATHS, LoginSettingsError, RequireLogin
 from whatshisname.api.login_sessions import (
     LOGIN_SESSION_COOKIE,
     Identity,
@@ -67,7 +62,7 @@ _LOG: Final = logging.getLogger(__name__)
 _LOGGED_CHARACTERS: Final = 200
 
 ISSUER_VARIABLE: Final = "WHATSHISNAME_OIDC_ISSUER"
-"""Names the login service's issuer; set, it selects this login."""
+"""Names the login service's issuer, as its ID tokens carry it."""
 
 CLIENT_ID_VARIABLE: Final = "WHATSHISNAME_OIDC_CLIENT_ID"
 CLIENT_SECRET_VARIABLE: Final = "WHATSHISNAME_OIDC_CLIENT_SECRET"  # noqa: S105 -- the variable's name, not a secret
@@ -205,30 +200,19 @@ def _hours(environ: Mapping[str, str], variable: str, default: timedelta) -> tim
         raise LoginSettingsError(message) from error
 
 
-def load_oidc_login(environ: Mapping[str, str]) -> OidcLogin | None:
+def load_oidc_login(environ: Mapping[str, str]) -> OidcLogin:
     """Read the notebook's own login from the environment.
-
-    It cannot be combined with a developer's fixed name: one deployment has
-    one login.
 
     Args:
         environ: The environment, such as ``os.environ``.
 
     Returns:
-        The login, or ``None`` when ``WHATSHISNAME_OIDC_ISSUER`` is unset or blank.
+        The login.
 
     Raises:
-        LoginSettingsError: The issuer is set beside a fixed name, or another
-            setting is missing or unusable.
+        LoginSettingsError: A setting is missing or unusable; the message
+            names it.
     """
-    if not environ.get(ISSUER_VARIABLE, "").strip():
-        return None
-    if environ.get(DEV_USER_VARIABLE, "").strip():
-        message = (
-            f"{ISSUER_VARIABLE} selects the notebook's own login; "
-            f"it cannot be set with {DEV_USER_VARIABLE}"
-        )
-        raise LoginSettingsError(message)
     defaults = LoginSessionTimeouts()
     return OidcLogin(
         issuer=_https_url(environ, ISSUER_VARIABLE, keep_slash=True),

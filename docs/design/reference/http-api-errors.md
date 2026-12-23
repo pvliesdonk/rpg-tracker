@@ -349,13 +349,14 @@ versions in `subject_version`.
   `HTTPException`. [source: st-exceptions] (HTTPException) So a shared shape
   needs the middleware to build it too; `JSONResponse` takes a `media_type`.
 - In this repository, with all three handlers replaced, these stayed as they
-  are [observed: a script on `create_app(DevLogin(...))` and on
+  are [observed: a script on `create_app(DevLogin(...))`, now
+  `FixedNameLogin` in `scripts/developer_server.py`, and on
   `RequireLogin` with an anonymous backend, under `/api`; the plain text
   outside it read in the source]:
   - `forgery.py`: 403 `{"detail":"Not sent by the notebook's page"}`, plain
     text outside `/api`;
   - `login.py`: 401 `{"detail":"Not logged in"}`, plain text outside `/api`;
-  - `app.py`: `/api/logout`'s 404 under a fixed name, a returned
+  - `app.py`: `/api/logout`'s 404 under a login without a logout, a returned
     `JSONResponse`, not a raised exception.
 - `oidc.py` answers its failures (400, 409, 502) as small HTML pages, since a
   person's browser opens those addresses, not the API client. [observed:
