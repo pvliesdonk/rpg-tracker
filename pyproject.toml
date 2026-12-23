@@ -32,7 +32,11 @@ build-backend = "uv_build"
 # refuses to run outside it, and CI installs the newest version inside it.
 # Keep it in step with the uv_build range under [build-system], and with
 # uv's image in Dockerfile, which renovate.json5 holds inside it.
-required-version = ">=0.13.7,<0.14.0"
+required-version = ">=0.14.0,<0.15.0"
+# Only the Pythons uv installs, never the system's: SQLite comes with the
+# interpreter, and uv's carry a recent one, in development, CI and the image
+# (docs/decisions/0013-sqlite-from-uv-python.md).
+python-preference = "only-managed"
 
 [tool.ruff]
 line-length = 100

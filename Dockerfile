@@ -18,25 +18,39 @@ RUN npm run build
 
 # The server and its locked dependencies, installed into a virtual environment
 # as a wheel, not as an editable checkout, so no source tree is needed at runtime.
-# Python's minor version follows .python-version; uv stays inside the
-# required-version range of pyproject.toml.
+# Python is uv's managed build, as in development and CI, because it carries
+# its own, recent SQLite (docs/decisions/0013-sqlite-from-uv-python.md). Its
+# minor version follows .python-version; its patch, and so the SQLite, is the
+# newest this uv knows, so both move with uv's image. uv stays inside the
+# required-version range of pyproject.toml. With downloads "manual", only
+# `uv python install` fetches a Python; `uv sync` uses that one or fails.
 # --no-build refuses to build any dependency from source, so no dependency's
 # setup code runs; uv still builds this project's own wheel with uv_build.
-FROM python:3.15-slim@sha256:614f36057c9e5cc2d5e0f537d9e6986170e27bc010d05aefe969ab3e11da9f5f AS server
-COPY --from=ghcr.io/astral-sh/uv:0.13.7@sha256:96f40d3904aad8d0bd010539001d36c8e2188b981e1334471a90c4a1d93bb490 /uv /bin/uv
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS server
+COPY --from=ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f /uv /bin/uv
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
-    UV_PYTHON_DOWNLOADS=never \
+    UV_PYTHON_DOWNLOADS=manual \
+    UV_PYTHON_INSTALL_DIR=/python \
     UV_PROJECT_ENVIRONMENT=/app/.venv
 WORKDIR /src
+COPY .python-version ./
+RUN uv python install --no-bin
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project --no-build
 COPY README.md LICENSE ./
 COPY src/ src/
 RUN uv sync --locked --no-dev --no-editable --no-build
 
-FROM python:3.15-slim@sha256:614f36057c9e5cc2d5e0f537d9e6986170e27bc010d05aefe969ab3e11da9f5f
+# The base of the server's stage. It carries no certificate authorities, which
+# a login needs to check the login service's certificate.
+FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --no-create-home --uid 10001 notebook
+# At the same path as in the server's stage: the environment points to it.
+COPY --from=server /python /python
 COPY --from=server /app/.venv /app/.venv
 COPY --from=client /src/client/build /app/client
 ENV PATH=/app/.venv/bin:$PATH \

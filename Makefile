@@ -194,11 +194,26 @@ GITLEAKS_IMAGE := ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79
 # with a stand-in login service it never reaches: the API's description
 # answers, a call without a login is refused, and a navigation to / is sent
 # to log in. That the client's build is there shows in the start itself:
-# the server does not start without it.
+# the server does not start without it. Before that, two things the image's
+# Python must bring: the SQLite the storage design needs (the same release
+# as in tests/test_sqlite.py), and the certificate authorities by which a
+# login checks the login service, which debian:trixie-slim does not carry.
 define IMAGE_CHECK
 import json
+import os
+import sqlite3
+import ssl
 import urllib.error
 import urllib.request
+
+print('SQLite', sqlite3.sqlite_version)
+assert sqlite3.sqlite_version_info >= (3, 55, 0), (
+    f'the image carries SQLite {sqlite3.sqlite_version}, older than 3.55.0'
+)
+authorities = ssl.get_default_verify_paths()
+assert authorities.cafile or (authorities.capath and os.listdir(authorities.capath)), (
+    'the image carries no certificate authorities where its Python looks for them'
+)
 
 
 class Stay(urllib.request.HTTPRedirectHandler):
@@ -263,7 +278,7 @@ image-check: export WHATSHISNAME_OIDC_CLIENT_ID := image-check
 image-check: export WHATSHISNAME_OIDC_CLIENT_SECRET := image-check-not-a-secret
 image-check: export WHATSHISNAME_PUBLIC_URL := https://notebook.example.invalid
 image-check: export WHATSHISNAME_IMAGE = $(or $(IMAGE),whatshisname:local)
-image-check: ## Start the compose example on IMAGE (default: build it), check that it serves the API, sends a page opening to log in, serves its build behind the login and refuses a fixed name, and stop it (needs Docker)
+image-check: ## Start the compose example on IMAGE (default: build it), check its SQLite, that it serves the API, sends a page opening to log in, serves its build behind the login and refuses a fixed name, and stop it (needs Docker)
 	@# compose waits for the image's health check. The example publishes no
 	@# port, so the page is asked for from inside the container, as a
 	@# browser navigation: without a login it must be a 303 to log in, and

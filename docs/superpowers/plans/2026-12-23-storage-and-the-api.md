@@ -7,7 +7,7 @@ Status: agent-authored, 23 December 2026. Milestone [Storage and the API](https:
 - **A section is marked done in the pull request above it**, since a commit on a settled branch would restack everything above.
 - **Every section ends with the same task**: pass the gates in `AGENTS.md`, run the `self-reviewing` skill against the pull request's base, fix or justify every finding, push, open the pull request as a draft on its base, add it to the stack, and take it through the `shipping-prs` skill, steps 5 and 6, until it is settled.
 
-## 1. build(image): run on uv's managed Python and its SQLite 3.55
+## 1. build(image): take SQLite 3.55 from uv's managed Python
 
 Branch `build/440-sqlite-from-uv`, base `main`. Closes [#440](https://github.com/pvliesdonk/whatshisname/issues/440).
 

@@ -89,6 +89,14 @@ sources:
     title: uv documentation, "Python versions" (managed Python distributions, python-preference)
     resource: https://docs.astral.sh/uv/concepts/python-versions/
     accessed: 2026-12-22
+  - id: uv-python-0-14
+    title: uv documentation at tag 0.14.0, "Python versions" (upgrading Python versions, disabling automatic Python downloads)
+    resource: https://github.com/astral-sh/uv/blob/0.14.0/docs/concepts/python-versions.md
+    accessed: 2026-12-23
+  - id: uv-downloads
+    title: uv source at tag 0.14.0, crates/uv-python-managed/src/downloads.rs (the hash check) and download-metadata.json
+    resource: https://github.com/astral-sh/uv/blob/0.14.0/crates/uv-python-managed/src/downloads.rs
+    accessed: 2026-12-23
   - id: uv-env
     title: uv documentation, "Environment variables" (UV_PYTHON_CPYTHON_BUILD, UV_PYTHON_INSTALL_DIR)
     resource: https://docs.astral.sh/uv/reference/environment/
@@ -194,8 +202,9 @@ the SQLite version, `PRAGMA compile_options`, the result of
 - Does not cover: performance, other architectures (arm64), Windows and
   macOS, the SQLite features themselves (other pages of this bundle), and
   how `sqlite-vec` behaves once loaded.
-- Depended on by: no code yet. Informs research issue #390 and the
-  `Dockerfile`; [container-image-ci](container-image-ci.md) covers the
+- Depended on by: `Dockerfile`, `[tool.uv]` in `pyproject.toml`,
+  `tests/test_sqlite.py`, the `image-check` target of the `Makefile`, and
+  `docs/design/architecture.md` § Image. Informed research issue #390; [container-image-ci](container-image-ci.md) covers the
   image's build, [renovate](renovate.md) the update bot.
 
 ## Claims
@@ -326,6 +335,23 @@ the SQLite version, `PRAGMA compile_options`, the result of
   3.15.2 still reports SQLite 3.53.1 under uv 0.13.17.
   [observed: `probe.py` run with `uvx --from 'uv>=0.13.7,<0.14' uv run
   --no-project --python 3.15` on the host]
+- `uv python upgrade 3.15` installs the newest patch release that uv knows
+  and keeps the older one; environments made on the minor version follow,
+  "automatically upgraded to the new patch", while one made on a named patch
+  release does not. [source: uv-python-0-14] `uv python install 3.15` leaves an installed
+  3.15.2 as it is. [observed: with uv 0.14.0 on 23 December 2026, an
+  environment `uv sync` made on 3.15.2 (SQLite 3.53.1) reported the same after
+  `uv python install 3.15`, and 3.15.3 (SQLite 3.55.0) after `uv python
+  upgrade 3.15`, with no new sync]
+- With `python-preference = "only-managed"` in `[tool.uv]`, `uv sync` replaced
+  an environment made on the system's Python with one on a managed Python;
+  without it, it kept the system's. [observed: uv 0.14.0, 23 December 2026, a
+  scratch project with Arch's Python 3.14.10]
+- `python-downloads = "manual"` allows Python downloads only "during `uv python
+  install`". [source: uv-python-0-14]
+- uv compares a downloaded Python with the SHA-256 its own list of builds gives
+  and refuses another one; the list gives one for CPython 3.15.3 on x86_64
+  Linux. [source: uv-downloads]
 - setup-uv takes the uv version from `required-version` in
   `pyproject.toml` and resolves a range to the highest match by default
   (`resolution-strategy: "highest"`); `cache-python` defaults to false.
@@ -456,11 +482,10 @@ and math functions are in every route's list.
 
 ## Where this project departs from the subject
 
-Nothing departs yet: no code uses SQLite. The `Dockerfile` today takes
-route 1 (SQLite 3.46.1) and sets `UV_PYTHON_DOWNLOADS=never`, while CI and
-the development host get a python-build-standalone build through uv (route
-2), so the three run different SQLite releases on 22 December 2026: 3.46.1,
-3.55.0 (inferred above) and 3.53.1.
+Nothing departs. Since #440 the image takes route 2, as development and CI
+do: `python-preference = "only-managed"`, uv 0.14 and its Python 3.15.3 with
+SQLite 3.55.0. Before, the image took route 1. How the three are held to
+3.55.0 or later: [architecture](../architecture.md), Image.
 
 ## Not covered
 

@@ -123,7 +123,7 @@
       groupName: 'Node',
     },
     {
-      description: 'A new Python release (.python-version, which CI installs; the python base of the Dockerfile goes to the Image group below) comes in a group of its own: the dependencies may not support it yet, and a failure would hold back the other routine updates. A minor one merges itself once CI Success passes.',
+      description: 'A new Python release (.python-version, which development, CI and the Dockerfile install through uv) comes in a group of its own: the dependencies may not support it yet, and a failure would hold back the other routine updates. A minor one merges itself once CI Success passes.',
       matchPackageNames: ['python'],
       groupName: 'Python',
     },
@@ -138,10 +138,10 @@
       automerge: false,
     },
     {
-      description: "uv's image in the Dockerfile must stay inside [tool.uv] required-version in pyproject.toml too, or the image build fails: raise this bound by hand with that range.",
+      description: "uv's image in the Dockerfile must stay inside [tool.uv] required-version in pyproject.toml too, or the image build fails: raise this bound by hand with that range. This image also decides the Python patch release and the SQLite the notebook runs on, which no manager reads.",
       matchDatasources: ['docker'],
       matchPackageNames: ['ghcr.io/astral-sh/uv'],
-      allowedVersions: '<0.14.0',
+      allowedVersions: '<0.15.0',
     },
     {
       description: 'The images in the Dockerfile come in a group of their own and wait for a person. CI builds and checks the image on their pull request, because it changes the Dockerfile (docs/design/architecture.md, Image).',

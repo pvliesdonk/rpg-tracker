@@ -17,6 +17,7 @@ pytestmark = pytest.mark.small
 
 def test_the_build_context_is_read_from_dockerignore() -> None:
     assert context_paths(DOCKERIGNORE) == (
+        ".python-version",
         "pyproject.toml",
         "uv.lock",
         "README.md",

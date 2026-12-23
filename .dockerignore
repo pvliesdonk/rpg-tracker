@@ -4,6 +4,7 @@
 # Only what the Dockerfile copies reaches the build, so a local build output,
 # environment or secret never does.
 *
+!.python-version
 !pyproject.toml
 !uv.lock
 !README.md
