@@ -482,6 +482,10 @@ host. Read it before changing `Dockerfile`, `compose.yaml`, the `image` and
   `--timeout` counts as a failure, and failures in `--start-period` do not
   count towards `--retries`, while a success in it marks the container
   started. [source: dockerfile-ref]
+- This image, with a command that never answers its health check, turned
+  `unhealthy` 70 s after its start; Compose's `restart: unless-stopped`
+  left it running, for the 100 s it was watched after that. [observed:
+  `docker inspect` every second, Docker 29, 23 December 2026]
 
 ### Publishing to ghcr.io and updating a compose deployment
 

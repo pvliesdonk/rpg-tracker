@@ -218,7 +218,7 @@ The run used the tables `campaign`, `list` (STRICT, 16-byte BLOB ids checked by 
 - The batch rebuild of `change` kept `number` as the rowid (`number INTEGER, PRIMARY KEY (number)`), and the next insert got 6 after rows 1 to 5. The batch rebuild of the AUTOINCREMENT variant dropped the AUTOINCREMENT keyword and its `sqlite_sequence` row, so after row 5 had been deleted the next insert got 5 again. [observed: obs_end_to_end.py, SQLite 3.55.0 on Python 3.15.3, Alembic 1.20.1 with SQLAlchemy 2.1.10]
 
 - When the first revision of a new file raises, Alembic's version table goes too: the file is left without any table. [observed: `apply_revisions` on a new file with one raising revision, for #443; SQLite 3.55.0 on Python 3.15.3, Alembic 1.20.1 with SQLAlchemy 2.1.10]
-- With `transactional_ddl=True` in `context.configure`, on the same engine settings, two revisions that were due ran inside one `BEGIN IMMEDIATE` ... `COMMIT`, with the `on_version_apply` callback after each. When the second raised, or orphaned a row, one `ROLLBACK` undid both, and the database file was byte for byte as before. [observed: the script in the body of #445's first pull request, 23 December 2026; SQLite 3.55.0 on Python 3.15.3, Alembic 1.20.1 with SQLAlchemy 2.1.10]
+- With `transactional_ddl=True` in `context.configure`, on the same engine settings, two revisions that were due ran inside one `BEGIN IMMEDIATE` ... `COMMIT`, with the `on_version_apply` callback after each. When the second raised, or orphaned a row, one `ROLLBACK` undid both, and the database file was byte for byte as before. [observed: the script in the body of #445's first pull request, 23 December 2026; SQLite 3.55.0 on Python 3.15.3, Alembic 1.20.1 with SQLAlchemy 2.1.10] [pins: tests/storage/test_revisions.py::test_a_failure_undoes_the_revisions_applied_before_it]
 - Alembic needs no ini file, and no `script.py.mako` to apply revisions: a `Config()` made in code with `script_location`, `version_locations` and `path_separator` set, and the connection in its `attributes`, is enough. [observed: `src/whatshisname/storage/revisions.py`, Alembic 1.20.1] [pins: tests/storage/test_revisions.py::test_the_package_as_installed_makes_the_database]
 
 ### yoyo-migrations
@@ -244,7 +244,7 @@ The run used the tables `campaign`, `list` (STRICT, 16-byte BLOB ids checked by 
 
 ## Where this project departs from the subject
 
-It does not: `src/whatshisname/storage/` follows In combination. pytest-alembic is not used ([Storage](../storage.md), Making the database).
+`src/whatshisname/storage/` follows In combination, but with `transactional_ddl=True`, so that all revisions of a run are one database transaction instead of one each ([Storage](../storage.md), Making the database). pytest-alembic is not used ([Storage](../storage.md), Making the database).
 
 ## Not covered
 

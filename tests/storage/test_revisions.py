@@ -15,10 +15,11 @@ import sys
 import zipfile
 from contextlib import closing
 from pathlib import Path
-from textwrap import dedent, indent
+from textwrap import dedent
 
 import pytest
 
+from tests.support.revisions import Revisions
 from whatshisname.storage.revisions import (
     OrphanedRowsError,
     UnwrittenLogError,
@@ -48,25 +49,6 @@ REBUILD_SHELF = """
 
 HELD: list[sqlite3.Connection] = []
 """Connections a revision opened and the test closes."""
-
-
-class Revisions:
-    """A folder of revisions the test writes, each following the one before it."""
-
-    def __init__(self, folder: Path) -> None:
-        """Start with an empty folder."""
-        self.folder = folder
-        self._count = 0
-
-    def add(self, upgrade: str) -> None:
-        """Add a revision numbered one higher, whose upgrade runs these statements."""
-        before = str(self._count) if self._count else None
-        self._count += 1
-        (self.folder / f"r{self._count}.py").write_text(
-            "import sqlalchemy as sa\nfrom alembic import op\n"
-            f"revision = '{self._count}'\ndown_revision = {before!r}\n"
-            f"def upgrade():\n{indent(dedent(upgrade), '    ')}\n"
-        )
 
 
 @pytest.fixture
@@ -139,7 +121,7 @@ def test_a_failure_leaves_no_write_ahead_log_for_the_next_database(
         import sqlite3
 
         held = sqlite3.connect(op.get_bind().engine.url.database)
-        held.execute("SELECT * FROM shelf").fetchall()
+        held.execute("SELECT * FROM sqlite_schema").fetchall()
         raise RuntimeError(held)
     """)
 
@@ -161,7 +143,7 @@ def test_a_database_whose_log_is_not_written_back_is_not_kept(
         from tests.storage.test_revisions import HELD
 
         HELD.append(sqlite3.connect(op.get_bind().engine.url.database))
-        HELD[0].execute("SELECT * FROM shelf").fetchall()
+        HELD[0].execute("SELECT * FROM sqlite_schema").fetchall()
     """)
 
     with pytest.raises(UnwrittenLogError):
@@ -192,15 +174,25 @@ def test_a_revision_that_fails_leaves_the_database_as_it_was(
     assert contents(path) == before
 
 
-def test_a_failure_keeps_the_revisions_before_it(path: Path, revisions: Revisions) -> None:
+@pytest.mark.parametrize(
+    ("last", "error"),
+    [
+        pytest.param("raise RuntimeError('stop')", RuntimeError, id="raises"),
+        pytest.param('op.execute("DELETE FROM shelf")', OrphanedRowsError, id="orphans a row"),
+    ],
+)
+def test_a_failure_undoes_the_revisions_applied_before_it(
+    path: Path, revisions: Revisions, last: str, error: type[Exception]
+) -> None:
     make_database(path, revisions.folder)
+    before = path.read_bytes()
     revisions.add(REBUILD_SHELF)
-    revisions.add("raise RuntimeError('stop')")
+    revisions.add(last)
 
-    with pytest.raises(RuntimeError, match="stop"):
+    with pytest.raises(error):
         apply_revisions(path, revisions.folder)
 
-    assert query(path, "SELECT version_num FROM alembic_version") == [("2",)]
+    assert path.read_bytes() == before
 
 
 def test_a_revision_rebuilds_a_table_that_others_point_at(path: Path, revisions: Revisions) -> None:

@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from whatshisname.storage.backups import DamagedCopyError, make_backup
+from whatshisname.storage.backups import DamagedCopyError, find_unchanged_backup, make_backup
 from whatshisname.storage.engines import open_database
 
 if TYPE_CHECKING:
@@ -266,3 +266,43 @@ def test_a_second_backup_waits_for_the_first(database: Database, path: Path) -> 
     second.join(WAIT)
 
     assert backups_beside(path) == [made[0].name]
+
+
+def test_a_backup_of_what_the_database_still_holds_is_found(path: Path) -> None:
+    with closing(open_database(path)) as opened, opened.writer.begin() as connection:
+        connection.exec_driver_sql("CREATE TABLE t (id INTEGER PRIMARY KEY) STRICT")
+    older = make_backup(path, now=lambda: MOMENT, mark="why")
+    newest = make_backup(path, mark="why")
+
+    assert find_unchanged_backup(path, mark="why") == newest
+    assert older != newest
+    assert find_unchanged_backup(path, mark="other") is None
+
+
+@pytest.mark.parametrize("place", [17, 20, 23, 28, 39, 44, 91, 5000])
+def test_a_backup_that_differs_in_one_byte_is_not_found(path: Path, place: int) -> None:
+    with closing(open_database(path)) as opened, opened.writer.begin() as connection:
+        connection.exec_driver_sql("CREATE TABLE t (id INTEGER PRIMARY KEY) STRICT")
+    backup = make_backup(path, mark="why")
+    changed = bytearray(backup.read_bytes())
+    changed[place] ^= 1
+    backup.write_bytes(changed)
+
+    assert find_unchanged_backup(path, mark="why") is None
+
+
+def test_no_backup_is_found_while_the_log_may_hold_more(path: Path) -> None:
+    with closing(open_database(path)) as opened, opened.writer.begin() as connection:
+        connection.exec_driver_sql("CREATE TABLE t (id INTEGER PRIMARY KEY) STRICT")
+    make_backup(path, mark="why")
+
+    with closing(open_database(path)):
+        assert find_unchanged_backup(path, mark="why") is None
+
+
+def test_a_backup_that_cannot_be_read_is_not_found(path: Path) -> None:
+    open_database(path).close()
+    make_backup(path, mark="why").unlink()
+    (path.parent / "backups" / "notebook-0-why.db").mkdir()
+
+    assert find_unchanged_backup(path, mark="why") is None

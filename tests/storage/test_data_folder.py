@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 import pytest
 from sqlalchemy.exc import OperationalError
 
+from tests.support.revisions import Revisions
 from whatshisname.storage.data_folder import (
     DATABASE_NAME,
     DataFolderError,
@@ -187,7 +188,7 @@ def test_a_database_the_server_may_not_write_to_is_refused(folder: Path) -> None
 def test_a_first_database_that_cannot_be_made_is_refused_without_the_statement(
     folder: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def fail(_path: Path) -> None:
+    def fail(_path: Path, _revisions: Path) -> None:
         # As a full disk shows: SQLAlchemy's error around SQLite's.
         cause = sqlite3.OperationalError("database or disk is full")
         statement = "CREATE TABLE t"
@@ -284,3 +285,177 @@ def test_a_backup_that_fails_says_why(folder: Path) -> None:
         back_up_data_folder(folder)
 
     assert names(folder / "backups") == []
+
+
+@pytest.fixture
+def revisions(tmp_path: Path) -> Revisions:
+    """Revisions of which the first makes a shelf."""
+    made = Revisions(tmp_path)
+    made.add("op.execute('CREATE TABLE shelf (name TEXT NOT NULL) STRICT')")
+    return made
+
+
+ADD_A_PLACE = "op.add_column('shelf', sa.Column('place', sa.INTEGER))"
+FAIL = "raise RuntimeError('stop')"
+
+
+def write_a_shelf(folder: Path) -> None:
+    with closing(sqlite3.connect(folder / DATABASE_NAME)) as connection, connection:
+        connection.execute("INSERT INTO shelf (name) VALUES ('top')")
+
+
+def contents(path: Path) -> list[str]:
+    with closing(sqlite3.connect(path)) as connection:
+        return list(connection.iterdump())
+
+
+def backups_in(folder: Path) -> list[Path]:
+    return sorted((folder / "backups").glob("*"))
+
+
+def start_and_fail(folder: Path, revisions: Revisions) -> str:
+    with pytest.raises(DataFolderError) as failure:
+        open_data_folder(folder, revisions.folder)
+    return str(failure.value)
+
+
+@pytest.fixture
+def older(folder: Path, revisions: Revisions) -> list[str]:
+    """What the folder's database holds, at the first revision and with a shelf."""
+    open_data_folder(folder, revisions.folder).close()
+    write_a_shelf(folder)
+    return contents(folder / DATABASE_NAME)
+
+
+def test_an_older_database_is_backed_up_and_brought_up_to_date(
+    folder: Path, revisions: Revisions, older: list[str], caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level("INFO", "whatshisname")
+    revisions.add(ADD_A_PLACE)
+    revisions.add("op.execute('UPDATE shelf SET place = 1')")
+
+    open_data_folder(folder, revisions.folder).close()
+
+    with closing(sqlite3.connect(folder / DATABASE_NAME)) as connection:
+        assert connection.execute("SELECT * FROM shelf").fetchall() == [("top", 1)]
+    (backup,) = backups_in(folder)
+    assert backup.name.endswith("Z-before-upgrade.db")
+    assert contents(backup) == older
+    told = [record.getMessage() for record in caplog.records if record.name.startswith("whats")]
+    assert "at revision 1 and this server needs 3" in told[0]
+    assert str(backup) in told[1]
+    assert told[2:] == ["the database is at revision 3 now"]
+
+
+@pytest.mark.usefixtures("older")
+def test_a_database_that_is_up_to_date_is_not_backed_up(folder: Path, revisions: Revisions) -> None:
+    open_data_folder(folder, revisions.folder).close()
+
+    assert names(folder) == [DATABASE_NAME]
+
+
+def test_an_upgrade_that_fails_leaves_the_database_as_it_was_and_names_the_backup(
+    folder: Path, revisions: Revisions, older: list[str]
+) -> None:
+    revisions.add(ADD_A_PLACE)
+    revisions.add(FAIL)
+
+    message = start_and_fail(folder, revisions)
+
+    (backup,) = backups_in(folder)
+    assert "from revision 1 to 3, and is as it was: RuntimeError: stop" in message
+    assert str(backup) in message
+    assert contents(folder / DATABASE_NAME) == older
+
+
+@pytest.mark.usefixtures("older")
+def test_a_start_that_keeps_failing_makes_one_backup(folder: Path, revisions: Revisions) -> None:
+    revisions.add(FAIL)
+    # In a rollback journal, as a backup is, so that the first try turns it into WAL.
+    with closing(sqlite3.connect(folder / DATABASE_NAME)) as connection:
+        connection.execute("PRAGMA journal_mode = DELETE")
+
+    said = {start_and_fail(folder, revisions) for _ in range(3)}
+
+    assert len(said) == 1
+    assert len(backups_in(folder)) == 1
+
+
+@pytest.mark.usefixtures("older")
+def test_a_database_changed_since_a_failure_is_backed_up_again(
+    folder: Path, revisions: Revisions
+) -> None:
+    # As when the operator goes back to the older server for a while.
+    revisions.add(FAIL)
+    start_and_fail(folder, revisions)
+    write_a_shelf(folder)
+
+    start_and_fail(folder, revisions)
+
+    _, second = backups_in(folder)
+    assert contents(second) == contents(folder / DATABASE_NAME)
+
+
+def test_the_backup_command_leaves_an_older_database_as_it_is(
+    folder: Path, older: list[str]
+) -> None:
+    # Its revision is not one of the notebook's own either.
+    before = (folder / DATABASE_NAME).read_bytes()
+
+    backup = back_up_data_folder(folder)
+
+    assert contents(backup) == older
+    assert (folder / DATABASE_NAME).read_bytes() == before
+
+
+def test_without_a_backup_nothing_is_upgraded(
+    folder: Path, revisions: Revisions, older: list[str]
+) -> None:
+    revisions.add(ADD_A_PLACE)
+    (folder / "backups").touch()
+
+    assert "for want of a backup" in start_and_fail(folder, revisions)
+
+    assert contents(folder / DATABASE_NAME) == older
+
+
+def start_in_a_process(folder: Path, revisions: Revisions, first: str = "") -> int:
+    program = (
+        "import sys; from pathlib import Path;"
+        "from whatshisname.storage.data_folder import open_data_folder;"
+        f"{first}"
+        "open_data_folder(Path(sys.argv[1]), Path(sys.argv[2])).close()"
+    )
+    return subprocess.run(  # noqa: S603 -- a fixed command
+        [sys.executable, "-c", program, folder, revisions.folder], check=False
+    ).returncode
+
+
+def test_an_upgrade_killed_halfway_is_undone_and_done_again(
+    folder: Path, revisions: Revisions, older: list[str]
+) -> None:
+    revisions.add(ADD_A_PLACE)
+    revisions.add("import os, signal\nos.kill(os.getpid(), signal.SIGKILL)")
+    assert start_in_a_process(folder, revisions) == -signal.SIGKILL
+    assert contents(folder / DATABASE_NAME) == older
+    (revisions.folder / "r3.py").unlink()
+
+    open_data_folder(folder, revisions.folder).close()
+
+    assert len(backups_in(folder)) == 1
+    with closing(sqlite3.connect(folder / DATABASE_NAME)) as connection:
+        assert connection.execute("SELECT * FROM shelf").fetchall() == [("top", None)]
+
+
+def test_an_upgrade_that_runs_out_of_room_is_undone(
+    folder: Path, revisions: Revisions, older: list[str]
+) -> None:
+    revisions.add(ADD_A_PLACE)
+    revisions.add("op.execute('INSERT INTO shelf VALUES (hex(randomblob(4000000)), 1)')")
+    # A limit on the size of a file stands in for a full disk.
+    limit = "import resource; resource.setrlimit(resource.RLIMIT_FSIZE, (1 << 20, 1 << 20));"
+
+    assert start_in_a_process(folder, revisions, first=limit) == 1
+
+    assert len(backups_in(folder)) == 1
+    assert contents(folder / DATABASE_NAME) == older

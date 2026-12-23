@@ -27,6 +27,8 @@ BACKUPS_NAME: Final = "backups"
 _UNFINISHED: Final = "unfinished.db"
 _UNFINISHED_FILES: Final = tuple(_UNFINISHED + end for end in ("", "-journal", "-wal", "-shm"))
 
+_PART: Final = 1 << 20
+
 
 class DamagedCopyError(Exception):
     """The copy did not pass SQLite's check, so it is no backup."""
@@ -80,6 +82,52 @@ def make_backup(
             _remove_unfinished(folder)
         put_on_disk(folder)
     return backup
+
+
+def find_unchanged_backup(database: Path, *, mark: str) -> Path | None:
+    """Find a backup that still holds exactly what the database does.
+
+    Both files are read whole and compared. In any doubt there is none, so
+    that a new one is made. Nothing in this process may have the database
+    open: closing a file it reads would drop SQLite's locks on it.
+
+    Args:
+        database: The database file.
+        mark: Why the backup was made; only the newest with it is looked at.
+
+    Returns:
+        The backup, or ``None``.
+    """
+    if database.with_name(f"{database.name}-wal").exists():
+        # Some of what the database holds is in there.
+        return None
+    try:
+        newest = max((database.parent / BACKUPS_NAME).glob(f"notebook-*-{mark}.db"), default=None)
+        return newest if newest and _hold_the_same(database, newest) else None
+    except OSError:
+        return None
+
+
+def _hold_the_same(database: Path, backup: Path) -> bool:
+    """Compare two database files, byte for byte but for SQLite's own counters."""
+    with database.open("rb") as one, backup.open("rb") as other:
+        if _without_counters(one.read(100)) != _without_counters(other.read(100)):
+            return False
+        while (part := one.read(_PART)) == other.read(_PART):
+            if not part:
+                return True
+        return False
+
+
+def _without_counters(header: bytes) -> bytes:
+    """Leave out of a database's header what a backup writes anew there.
+
+    That is the journal mode (bytes 18 and 19), the count of changes to the
+    file (24 to 27) and to its tables' layout (40 to 43, always 1 in a
+    backup), and at which count by which SQLite the file was written (92 to
+    99). None says what the database holds; any other difference counts.
+    """
+    return header[:18] + header[20:24] + header[28:40] + header[44:92]
 
 
 def _name(moment: datetime, mark: str) -> str:

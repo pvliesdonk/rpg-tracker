@@ -16,6 +16,7 @@ the ASGI root path, the way FastAPI documents it:
 """
 
 import argparse
+import logging
 import os
 import sys
 from contextlib import closing
@@ -143,6 +144,7 @@ def serve(
     except RootPathError as error:
         message = f"whatshisname: {error}"
         raise SystemExit(message) from error
+    _log_to_standard_error()
     database = open_data_folder(data_folder)
     # The application closes the database when it stops, since a SIGTERM can
     # end the process inside run. This does so when the application never ran.
@@ -165,6 +167,20 @@ def _back_up(data_folder: Path) -> None:
         message = f"whatshisname: {DATA_DIR_VARIABLE}: {error}"
         raise SystemExit(message) from error
     sys.stdout.write(f"{backup}\n")
+
+
+def _log_to_standard_error() -> None:
+    """Show the operator what the notebook logs, and no other package's log.
+
+    uvicorn sets up its own loggers only, and only once it runs: after the
+    database is opened.
+    """
+    log = logging.getLogger("whatshisname")
+    log.setLevel(logging.INFO)
+    if not log.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter("whatshisname: %(message)s"))
+        log.addHandler(handler)
 
 
 def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.run) -> None:

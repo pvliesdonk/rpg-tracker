@@ -103,7 +103,7 @@ One step of the online backup API into `backups`, dated; never deletes one. The 
 
 ## 15. feat(server): refuse a database a newer server has changed
 
-Branch `feat/445-newer-database`, base `feat/444-backup`. Refs [#445](https://github.com/pvliesdonk/whatshisname/issues/445).
+Branch `feat/445-newer-database`, base `feat/444-backup`. Refs [#445](https://github.com/pvliesdonk/whatshisname/issues/445). Done: [#472](https://github.com/pvliesdonk/whatshisname/pull/472).
 
 Recognised by a revision this server does not know, before anything is written. With the upgrade it would be six source files.
 
@@ -117,7 +117,7 @@ A backup first; a failure leaves the database as it was and stops the start. Tes
 - **A start that keeps failing must not fill the disk.** Compose's `restart` starts the server again and again, and each start would make a backup that nothing deletes. So a start uses the newest backup made before an upgrade again when it still equals the database byte for byte, apart from the header fields the switch to a rollback journal changes.
 - The log has to reach the operator: `open_data_folder` runs before uvicorn sets up logging, and Python drops what is below a warning until then.
 
-`apply_revisions` in `whatshisname.storage.revisions` applies what a database lacks and takes another folder of revisions for a test. It makes no backup. `make_backup(path, mark="before-upgrade")` in `whatshisname.storage.backups` makes one and says in its name why.
+`open_data_folder` takes another folder of revisions for a test (`tests/support/revisions.py` writes one).
 
 ## 17. feat(storage): record every write as a change
 
