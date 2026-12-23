@@ -35,6 +35,6 @@ The reasoning below is the record writer's.
 
 - **The `change` table gains two columns**, `request_id` and `request_fingerprint` ([storage design](../superpowers/specs/2026-12-22-storage-design.md), section 2). They are a device of storage and do not appear in the history. Decision [0009](0009-current-and-versions-tables.md) stands.
 - **The client keeps the whole request with the unsaved text**, and sends the same one on a retry.
-- **A test holds every write to one of the three.**
+- **A test fails when a write carries none of `request_id`, `based_on` and `follows`**, or adds something without a `request_id`.
 - **A start by hand may be refused on a late retry** although it worked. It holds no text, so nothing is lost.
 - **Revisit** if use at the table shows refusals people do not understand.
