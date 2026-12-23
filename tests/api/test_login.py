@@ -13,7 +13,7 @@ import httpx2
 import pytest
 from starlette.authentication import SimpleUser, UnauthenticatedUser
 
-from tests.support.login import AS_DEVELOPER, NOTEBOOK_URL, WITHOUT_A_LOGIN_SESSION
+from tests.support.login import AS_DEVELOPER, NOTEBOOK_URL, WITHOUT_A_LOGIN_SESSION, HeaderLogin
 from whatshisname.api.app import create_app
 from whatshisname.api.forgery import REQUEST_HEADER
 from whatshisname.api.login import OPEN_PATHS, RequireLogin
@@ -184,3 +184,16 @@ async def test_logging_out_is_not_possible_with_a_dev_login() -> None:
 
     assert response.status_code == 404
     assert response.json() == {"detail": "This login has no logout"}
+
+
+async def test_the_application_takes_a_login_made_outside_the_package() -> None:
+    transport = httpx2.ASGITransport(app=create_app(HeaderLogin()))
+    zoe = {"x-test-user": "zoe", REQUEST_HEADER: "whatshisname"}
+    async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as http:
+        refused = await http.get("/api/me")
+        named = await http.get("/api/me", headers=zoe)
+        logged_out = await http.post("/api/logout", headers=zoe)
+
+    assert refused.status_code == 401
+    assert named.json() == {"name": "zoe"}
+    assert logged_out.json() == {"logged out": "zoe"}

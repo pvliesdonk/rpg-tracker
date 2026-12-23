@@ -56,10 +56,12 @@ from whatshisname.api.login_sessions import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable
+    from collections.abc import Callable
 
     from authlib.integrations.starlette_client import StarletteOAuth2App
     from fastapi import FastAPI
+
+    from whatshisname.api.login import EndLoginSession
 
 _LOG: Final = logging.getLogger(__name__)
 _LOGGED_CHARACTERS: Final = 200
@@ -127,6 +129,42 @@ class OidcLogin:
     def redirect_uri(self) -> str:
         """Where the login service sends the browser back to."""
         return self.public_url + CALLBACK_PATH
+
+    def put_in_front_of(self, app: FastAPI) -> EndLoginSession:
+        """Put the notebook's own login in front of everything the application answers.
+
+        A navigation without a login session is sent to log in; every other
+        request without one is refused with 401.
+
+        Args:
+            app: The application.
+
+        Returns:
+            What logging out does under this login.
+        """
+        store = LoginSessionStore(self.timeouts, clock=self.clock)
+        routes = OidcRoutes(self, store)
+        app.add_api_route(LOGIN_PATH, routes.start_login, methods=["GET"], include_in_schema=False)
+        app.add_api_route(
+            CALLBACK_PATH, routes.finish_login, methods=["GET"], include_in_schema=False
+        )
+        app.add_middleware(
+            RequireLogin,
+            open_paths=OPEN_PATHS | {LOGIN_PATH, CALLBACK_PATH},
+            login_url=self.public_url + LOGIN_PATH,
+        )
+        app.add_middleware(AuthenticationMiddleware, backend=LoginSessionBackend(store))
+        # Its key is the process's own: a login in progress need not outlive a restart.
+        app.add_middleware(
+            SessionMiddleware,
+            secret_key=secrets.token_urlsafe(32),
+            session_cookie=LOGIN_COOKIE,
+            max_age=LOGIN_COOKIE_SECONDS,
+            path="/",
+            same_site="lax",
+            https_only=True,
+        )
+        return routes.end_login_session
 
 
 def _https_url(environ: Mapping[str, str], variable: str, *, keep_slash: bool = False) -> str:
@@ -423,41 +461,3 @@ def _name(claims: Mapping[str, object]) -> str | None:
         if isinstance(value, str) and value.strip():
             return value.strip()
     return None
-
-
-def add_oidc_login(app: FastAPI, login: OidcLogin) -> Callable[[Request], Awaitable[Response]]:
-    """Put the notebook's own login in front of everything the application answers.
-
-    Call it after every other middleware is added, so that the login is the
-    outermost layer. A navigation without a login session is sent to log in;
-    every other request without one is refused with 401.
-
-    Args:
-        app: The application.
-        login: The login's settings.
-
-    Returns:
-        What logging out does under this login, for the application's
-        logout route.
-    """
-    store = LoginSessionStore(login.timeouts, clock=login.clock)
-    routes = OidcRoutes(login, store)
-    app.add_api_route(LOGIN_PATH, routes.start_login, methods=["GET"], include_in_schema=False)
-    app.add_api_route(CALLBACK_PATH, routes.finish_login, methods=["GET"], include_in_schema=False)
-    app.add_middleware(
-        RequireLogin,
-        open_paths=OPEN_PATHS | {LOGIN_PATH, CALLBACK_PATH},
-        login_url=login.public_url + LOGIN_PATH,
-    )
-    app.add_middleware(AuthenticationMiddleware, backend=LoginSessionBackend(store))
-    # Its key is the process's own: a login in progress need not outlive a restart.
-    app.add_middleware(
-        SessionMiddleware,
-        secret_key=secrets.token_urlsafe(32),
-        session_cookie=LOGIN_COOKIE,
-        max_age=LOGIN_COOKIE_SECONDS,
-        path="/",
-        same_site="lax",
-        https_only=True,
-    )
-    return routes.end_login_session

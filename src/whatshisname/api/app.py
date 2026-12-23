@@ -3,8 +3,7 @@
 """The application factory."""
 
 import os
-from collections.abc import Awaitable, Callable
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
@@ -14,18 +13,17 @@ from starlette.status import HTTP_204_NO_CONTENT, HTTP_404_NOT_FOUND
 from whatshisname import __version__
 from whatshisname.api.client_files import CLIENT_DIR_VARIABLE, FALLBACK_PAGE, ClientCacheControl
 from whatshisname.api.forgery import RefuseForgedRequests
-from whatshisname.api.login import API_DESCRIPTION_PATH, API_DOCS_PATH, DevLogin, add_dev_login
-from whatshisname.api.oidc import OidcLogin, add_oidc_login
+from whatshisname.api.login import API_DESCRIPTION_PATH, API_DOCS_PATH
 from whatshisname.api.schemas import Health, User, VersionInfo
+
+if TYPE_CHECKING:
+    from whatshisname.api.login import Login
 
 _NAME = "Whatshisname"
 
 NO_LOGOUT: Final = "This login has no logout"
 
-__all__ = ["CLIENT_DIR_VARIABLE", "AnyLogin", "create_app"]
-
-type AnyLogin = OidcLogin | DevLogin
-"""How the server learns who is asking: its own login, or a developer's fixed name."""
+__all__ = ["CLIENT_DIR_VARIABLE", "create_app"]
 
 
 def _operation_id(route: APIRoute) -> str:
@@ -40,7 +38,7 @@ def _operation_id(route: APIRoute) -> str:
     return route.name
 
 
-def create_app(login: AnyLogin) -> FastAPI:
+def create_app(login: Login) -> FastAPI:
     """Build the application.
 
     The API description and its interactive page are served under /api as
@@ -48,18 +46,14 @@ def create_app(login: AnyLogin) -> FastAPI:
     variable ``WHATSHISNAME_CLIENT_DIR`` names the client's build, FastAPI's
     ``app.frontend()`` answers every request no route matched from it, and
     ``ClientCacheControl`` says how long a browser may keep each answer.
-    In front of everything, the notebook's own ``OidcLogin`` refuses every
-    request without a login session, except the health answer, the API
-    description and its page, the tab's icon and an iPhone's home-screen
-    icon (``OPEN_PATHS``), and sends a browser's navigation to log in;
-    a developer's ``DevLogin`` names every request instead.
+    The login puts itself in front of everything: it names who is asking
+    and refuses everyone it cannot name, except on ``OPEN_PATHS``.
     Inside the login, ``RefuseForgedRequests`` refuses a request that may
     change something unless the notebook's page sent it. ``/api/logout``
-    ends the login session under the notebook's own login, and answers 404 under
-    a developer's fixed name.
+    does what the login says logging out is, and answers 404 when it has none.
 
     Args:
-        login: The notebook's own login, or a developer's fixed name.
+        login: How the server learns who is asking.
 
     Returns:
         A new application with every route registered.
@@ -103,11 +97,7 @@ def create_app(login: AnyLogin) -> FastAPI:
 
     # Inside the login, so a request without one is still refused for that.
     app.add_middleware(RefuseForgedRequests)
-    end_login_session: Callable[[Request], Awaitable[Response]] = _no_log_out
-    if isinstance(login, OidcLogin):
-        end_login_session = add_oidc_login(app, login)
-    else:
-        add_dev_login(app, login)
+    end_login_session = login.put_in_front_of(app) or _no_log_out
 
     @app.post(
         "/api/logout",
@@ -126,5 +116,5 @@ def create_app(login: AnyLogin) -> FastAPI:
 
 
 async def _no_log_out(_request: Request) -> Response:
-    """Logging out under a developer's fixed name: not possible."""
+    """Logging out under a login that has no logout: not possible."""
     return JSONResponse({"detail": NO_LOGOUT}, status_code=HTTP_404_NOT_FOUND)

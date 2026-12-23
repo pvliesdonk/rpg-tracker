@@ -1,16 +1,17 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""Who is asking: the refusal every login shares, and a developer's fixed name.
+"""Who is asking: what every login is and shares, and a developer's fixed name.
 
 The notebook's own login names a user from their login session
 (``whatshisname.api.oidc``); this module holds what it shares with a
-developer's run: ``RequireLogin``, the open paths, and ``DevLogin``. How the
-parts behave, and why: ``docs/design/login.md``. What the outside pieces do:
+developer's run: ``Login``, what the application asks of one, ``RequireLogin``
+and the open paths; and ``DevLogin``. How the parts behave, and why:
+``docs/design/login.md``. What the outside pieces do:
 ``docs/design/reference/starlette-authentication.md``.
 """
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, Protocol
 
 # Private, and what Starlette's routing and FastAPI's frontend() match on; the
 # same function keeps this check in step with them (docs/design/reference/asgi-root-path.md).
@@ -24,10 +25,10 @@ from starlette.status import HTTP_303_SEE_OTHER, HTTP_401_UNAUTHORIZED, WS_1008_
 from whatshisname.api.client_files import is_api_path
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Awaitable, Callable, Mapping
 
     from fastapi import FastAPI
-    from starlette.requests import HTTPConnection
+    from starlette.requests import HTTPConnection, Request
     from starlette.types import ASGIApp, Receive, Scope, Send
 
 DEV_USER_VARIABLE: Final = "WHATSHISNAME_DEV_USER"
@@ -67,6 +68,32 @@ class LoginSettingsError(ValueError):
     """The login's settings are missing or unusable, so the server must not start."""
 
 
+type EndLoginSession = Callable[[Request], Awaitable[Response]]
+"""Ends the login session of the request to log out, and answers that request."""
+
+
+class Login(Protocol):
+    """How the server learns who is asking, as the application takes it."""
+
+    def put_in_front_of(self, app: FastAPI) -> EndLoginSession | None:
+        """Put this login in front of everything the application answers.
+
+        ``create_app`` calls it once, after it added every other middleware,
+        so that the login is the outermost layer. The login adds
+        ``AuthenticationMiddleware``, whose user has the ``display_name`` that
+        ``/api/me`` answers, and inside it ``RequireLogin`` with at least
+        ``OPEN_PATHS``, which refuses everyone the first left anonymous.
+
+        Args:
+            app: The application.
+
+        Returns:
+            What logging out does under this login, or ``None`` when it has
+            no logout.
+        """
+        ...
+
+
 @dataclass(frozen=True)
 class DevLogin:
     """A developer's run without a login service: every request is from one user.
@@ -76,6 +103,15 @@ class DevLogin:
     """
 
     name: str
+
+    def put_in_front_of(self, app: FastAPI) -> None:
+        """Name every request as the one user; there is no logout.
+
+        Args:
+            app: The application.
+        """
+        app.add_middleware(RequireLogin, open_paths=OPEN_PATHS)
+        app.add_middleware(AuthenticationMiddleware, backend=FixedNameBackend(self))
 
 
 def load_dev_login(environ: Mapping[str, str]) -> DevLogin | None:
@@ -195,17 +231,3 @@ class FixedNameBackend(AuthenticationBackend):
             The fixed user.
         """
         return AuthCredentials(["authenticated"]), SimpleUser(self.login.name)
-
-
-def add_dev_login(app: FastAPI, login: DevLogin) -> None:
-    """Put a developer's fixed name in front of everything the application answers.
-
-    Call it after every other middleware is added, so that the login is the
-    outermost layer: authentication first, then the refusal.
-
-    Args:
-        app: The application.
-        login: The user every request is from.
-    """
-    app.add_middleware(RequireLogin, open_paths=OPEN_PATHS)
-    app.add_middleware(AuthenticationMiddleware, backend=FixedNameBackend(login))

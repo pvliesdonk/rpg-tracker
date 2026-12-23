@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Final
 
 import uvicorn
 
-from whatshisname.api.app import AnyLogin, create_app
+from whatshisname.api.app import create_app
 from whatshisname.api.login import (
     DEV_USER_VARIABLE,
     DevLogin,
@@ -31,6 +31,8 @@ from whatshisname.api.oidc import ISSUER_VARIABLE, load_oidc_login
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
+
+    from whatshisname.api.login import Login
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8000
@@ -86,7 +88,7 @@ def is_loopback(host: str) -> bool:
         return False
 
 
-def check_listening_address(login: AnyLogin, host: str) -> None:
+def check_listening_address(login: Login, host: str) -> None:
     """Refuse to serve a developer's fixed name beyond this machine.
 
     With ``DevLogin`` every request is that user, so anyone who could reach
@@ -108,7 +110,7 @@ def check_listening_address(login: AnyLogin, host: str) -> None:
         raise LoginSettingsError(message)
 
 
-def load_login(environ: Mapping[str, str]) -> AnyLogin:
+def load_login(environ: Mapping[str, str]) -> Login:
     """Read the one login the server runs with.
 
     Args:
