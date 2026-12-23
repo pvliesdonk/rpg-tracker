@@ -109,7 +109,7 @@ Recognised by a revision this server does not know, before anything is written. 
 
 ## 16. feat(server): bring the database up to date at a start
 
-Branch `feat/445-upgrade`, base `feat/445-newer-database`. Closes [#445](https://github.com/pvliesdonk/whatshisname/issues/445).
+Branch `feat/445-upgrade`, base `feat/445-newer-database`. Closes [#445](https://github.com/pvliesdonk/whatshisname/issues/445). Done: [#473](https://github.com/pvliesdonk/whatshisname/pull/473).
 
 A backup first; a failure leaves the database as it was and stops the start. Tested with a revision made for the test.
 
@@ -181,7 +181,7 @@ The members, as a collection.
 
 Branch `feat/451-entity`, base `feat/450-roster-api`. Refs [#451](https://github.com/pvliesdonk/whatshisname/issues/451).
 
-`entity` and its versions; `request_id` and its fingerprint in the write path.
+`entity` and its versions; `request_id` and its fingerprint in the write path. This section also adds the two columns to `change`, as its last, with the partial unique index.
 
 ## 27. feat(api): add an entity and read the campaign's entities
 

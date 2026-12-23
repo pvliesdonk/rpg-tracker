@@ -2,13 +2,25 @@
 # SPDX-License-Identifier: MIT
 """Every table of the notebook's database, declared once, on ``METADATA``.
 
-There is none yet. How to add one, and what is checked of it, is in
-``docs/design/storage.md``, Adding a table.
+How to add one, and what is checked of it, is in ``docs/design/storage.md``,
+Adding a table. All of them are written through ``whatshisname.storage.changes``.
 """
 
 from typing import Final
 
-from sqlalchemy import MetaData
+from sqlalchemy import (
+    CheckConstraint,
+    Column,
+    ForeignKeyConstraint,
+    Integer,
+    MetaData,
+    PrimaryKeyConstraint,
+    Table,
+    Text,
+    UniqueConstraint,
+)
+
+from whatshisname.storage.values import identifier_column, moment_column
 
 METADATA: Final = MetaData(
     # Each name holds every column, since a key within a campaign starts with
@@ -25,3 +37,55 @@ METADATA: Final = MetaData(
 
 A CHECK needs a word of its own for its name.
 """
+
+USER: Final = Table(
+    "user",
+    METADATA,
+    identifier_column("id"),
+    Column("issuer", Text, nullable=False),
+    Column("subject", Text, nullable=False),
+    PrimaryKeyConstraint("id"),
+    UniqueConstraint("issuer", "subject"),
+    sqlite_strict=True,
+)
+"""Who has logged in: the login service that says so, and its name for them."""
+
+CHANGE: Final = Table(
+    "change",
+    METADATA,
+    # Without AUTOINCREMENT the next number is one past the largest, and no
+    # change is ever removed.
+    Column("number", Integer, nullable=False),
+    # No key to the campaign: the versions a change made hold it (storage.md,
+    # The tables of the history).
+    identifier_column("campaign_id", nullable=True),
+    identifier_column("user_id", nullable=True),
+    moment_column("moment"),
+    PrimaryKeyConstraint("number"),
+    # What a version in a campaign points at, so that it cannot belong to a
+    # change of another campaign's history.
+    UniqueConstraint("number", "campaign_id"),
+    ForeignKeyConstraint(["user_id"], ["user.id"]),
+    sqlite_strict=True,
+)
+"""Every change, numbered in the order of the commits.
+
+Its campaign is null in the notebook's own history, its user when the notebook
+itself made it.
+"""
+
+USER_VERSION: Final = Table(
+    "user_version",
+    METADATA,
+    identifier_column("id"),
+    Column("issuer", Text, nullable=False),
+    Column("subject", Text, nullable=False),
+    Column("change_number", Integer, nullable=False, index=True),
+    Column(
+        "removed", Integer, CheckConstraint("removed IN (0, 1)", name="removed"), nullable=False
+    ),
+    PrimaryKeyConstraint("id", "change_number"),
+    ForeignKeyConstraint(["change_number"], ["change.number"]),
+    sqlite_strict=True,
+)
+"""Each user as each change that touched them left them."""

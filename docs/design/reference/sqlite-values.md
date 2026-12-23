@@ -101,8 +101,8 @@ Decision 0007 asked for this page before the first feature that stores data.
   backups and how Python's `sqlite3` opens database transactions, which
   have pages of their own; performance beyond the one size measurement
   below.
-- Depended on by: no code yet. Informs research issue #390 and the design
-  of the first feature that stores data.
+- Depended on by: `src/whatshisname/storage/values.py`, `tables.py` beside it,
+  and [`docs/design/storage.md`](../storage.md). Informed research issue #390.
 
 ## Claims
 
@@ -198,6 +198,15 @@ Decision 0007 asked for this page before the first feature that stores data.
   strftime('%Y-%m-%dT%H:%M:%fZ', at))` accepted `'2026-12-21T09:00:00.000Z'`
   and refused `'2026-12-21 09:00:00'` and a `+01:00` offset. [observed: `check_coerce.py` and
   `strict.py`, SQLite 3.46.1, 3.53.1 and 3.55.0]
+- That CHECK with `=` accepted `'junk'`, because `strftime` answers NULL to it
+  and NULL passes. With `at IS strftime('%Y-%m-%dT%H:%M:%fZ', at)` it was
+  refused, and so were the empty text, `'12:00'`, `'2026-02-30T00:00:00.000Z'`
+  and a moment without its milliseconds; all 1,000 milliseconds of a second
+  passed. `'now'` failed with "non-deterministic use of strftime() in a CHECK
+  constraint" (`OperationalError`). [observed:
+  `moment_check.py`, for #446, SQLite 3.55.0] [pins:
+  tests/storage/test_values.py::test_sqlite_refuses_a_moment_in_another_form,
+  tests/storage/test_values.py::test_every_millisecond_passes_the_check]
 - Release 3.51.0 notes "Enforce STRICT typing on computed columns".
   [source: sqlite-releases] (3.51.0, item 14) On 3.46.1 a STRICT table
   stored `'xyz'` in an `INTEGER GENERATED ALWAYS AS (a)` column, stored or
@@ -448,7 +457,8 @@ Decision 0007 asked for this page before the first feature that stores data.
 
 ## Where this project departs from the subject
 
-Nothing is built yet.
+It does not: identifiers and moments have the forms observed here
+([Storage](../storage.md), Values).
 
 ## Not covered
 

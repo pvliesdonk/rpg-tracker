@@ -109,8 +109,8 @@ in the working notes on issue #390, not in this repository.
   layouts for earlier versions, which are in
   [keeping-earlier-versions.md](keeping-earlier-versions.md).
 - Depended on by: `src/whatshisname/storage/engines.py`, on turning foreign
-  keys on. Informed research issue #390 and informs the design of the first
-  feature that stores data.
+  keys on, and `tables.py` beside it, on what a key may point at. Informed
+  research issue #390.
 
 ## Claims
 
@@ -153,6 +153,9 @@ in the working notes on issue #390, not in this repository.
   parent, inserts into its parent while foreign keys were deferred, and
   `PRAGMA foreign_key_check` itself, all with `OperationalError`; a plain
   insert into the parent passed. [observed: `fk_basics.py`, SQLite 3.46.1, 3.53.1 and 3.55.0]
+- A key to a table that does not exist can be declared, and then every insert
+  into the child fails with "no such table", one whose key is NULL too.
+  [observed: `missing_parent.py`, for #446, SQLite 3.55.0]
 - A view cannot be a parent: a child declared `REFERENCES` a view failed its
   first insert with "foreign key mismatch". [observed: `view_instead.py`, SQLite 3.46.1, 3.53.1 and 3.55.0]
 - `PRAGMA foreign_key_check` returns one row per violating child row: child
@@ -450,7 +453,7 @@ of versions read through a view, the previous section's refusals apply.
 
 ## Where this project departs from the subject
 
-Nothing is built yet.
+It does not ([Storage](../storage.md), The tables of the history).
 
 ## Not covered
 

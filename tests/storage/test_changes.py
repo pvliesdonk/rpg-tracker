@@ -1,0 +1,285 @@
+# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+# SPDX-License-Identifier: MIT
+"""What a write through the one path records, on a database the revisions made."""
+
+from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+from threading import Barrier
+from typing import TYPE_CHECKING, Any
+from uuid import uuid7
+
+import pytest
+from sqlalchemy import insert, select, text
+from sqlalchemy.exc import IntegrityError
+
+from tests.fakes.clock import FakeWallClock
+from whatshisname.storage.changes import UnrecordedWriteError, record_change, wall_clock
+from whatshisname.storage.engines import open_database, open_for_revisions
+from whatshisname.storage.revisions import make_database
+from whatshisname.storage.tables import CHANGE, USER, USER_VERSION
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Iterator
+    from pathlib import Path
+
+    from sqlalchemy import Executable, Table
+
+    from whatshisname.storage.changes import Write
+    from whatshisname.storage.engines import Database
+
+pytestmark = pytest.mark.medium
+
+
+@pytest.fixture
+def database(tmp_path: Path) -> Iterator[Database]:
+    """A new database, open."""
+    make_database(tmp_path / "notebook.db")
+    opened = open_database(tmp_path / "notebook.db")
+    yield opened
+    opened.close()
+
+
+def user(subject: str) -> dict[str, Any]:
+    """A row for a user the login service knows by this subject."""
+    return {"id": uuid7(), "issuer": "https://login.example", "subject": subject}
+
+
+def rows(database: Database, table: Table) -> list[dict[str, Any]]:
+    """Every row of a table, in the order of its primary key."""
+    with database.reader.connect() as connection:
+        found = connection.execute(select(table).order_by(*table.primary_key))
+        return [dict(row) for row in found.mappings()]
+
+
+def add(database: Database, *users: dict[str, Any]) -> int | None:
+    """Add users in one change of the notebook's own."""
+    with record_change(database, user_id=None, campaign_id=None) as write:
+        for each in users:
+            write.add(USER, each)
+    return write.number
+
+
+def test_a_write_records_who_where_and_when_with_a_version(database: Database) -> None:
+    anna, bram, campaign = user("anna"), user("bram"), uuid7()
+    first = add(database, anna)
+
+    clock = FakeWallClock()
+    told = clock.next
+    with record_change(database, user_id=anna["id"], campaign_id=campaign, clock=clock) as write:
+        write.add(USER, bram)
+
+    assert (first, write.number) == (1, 2)
+    assert rows(database, CHANGE)[1] == {
+        "number": 2,
+        "campaign_id": campaign,
+        "user_id": anna["id"],
+        "moment": told,
+    }
+    assert rows(database, USER) == [anna, bram]
+    assert rows(database, USER_VERSION) == [
+        {**anna, "change_number": 1, "removed": 0},
+        {**bram, "change_number": 2, "removed": 0},
+    ]
+
+
+@pytest.mark.parametrize("clock", [wall_clock, FakeWallClock()], ids=["the real", "the fake"])
+def test_a_clock_tells_a_moment_in_utc(clock: Callable[[], datetime]) -> None:
+    assert clock().utcoffset() == timedelta(0)
+
+
+def test_the_moment_is_the_servers_unless_told_otherwise(database: Database) -> None:
+    add(database, user("anna"))
+
+    # A day is loose on purpose: which clock it was, not how long the write took.
+    assert abs(rows(database, CHANGE)[0]["moment"] - datetime.now(UTC)) < timedelta(days=1)
+
+
+def test_a_user_may_make_the_change_that_adds_them(database: Database) -> None:
+    anna = user("anna")
+    with record_change(database, user_id=anna["id"], campaign_id=None) as write:
+        write.add(USER, anna)
+
+    assert rows(database, CHANGE)[0]["user_id"] == anna["id"]
+
+
+def test_a_change_leaves_the_rest_of_the_thing(database: Database) -> None:
+    anna = user("anna")
+    add(database, anna)
+    with record_change(database, user_id=None, campaign_id=None) as write:
+        write.change(USER, {"id": anna["id"], "subject": "anne"})
+
+    changed = {**anna, "subject": "anne"}
+    assert rows(database, USER) == [changed]
+    assert rows(database, USER_VERSION)[-1] == {**changed, "change_number": 2, "removed": 0}
+
+
+def test_what_is_removed_keeps_its_versions_and_can_come_back(database: Database) -> None:
+    anna = user("anna")
+    add(database, anna)
+    with record_change(database, user_id=None, campaign_id=None) as write:
+        write.remove(USER, {"id": anna["id"]})
+    after_removing = rows(database, USER)
+    add(database, anna)
+
+    assert after_removing == []
+    assert rows(database, USER) == [anna]
+    assert rows(database, USER_VERSION) == [
+        {**anna, "change_number": 1, "removed": 0},
+        {**anna, "change_number": 2, "removed": 1},
+        {**anna, "change_number": 3, "removed": 0},
+    ]
+
+
+def test_a_thing_written_twice_has_one_version_as_the_change_left_it(database: Database) -> None:
+    # As the sessions of one date trade places, through one that is free.
+    anna, bram = user("anna"), user("bram")
+    add(database, anna, bram)
+    with record_change(database, user_id=None, campaign_id=None) as write:
+        write.change(USER, {"id": anna["id"], "subject": "free"})
+        write.change(USER, {"id": bram["id"], "subject": "anna"})
+        write.change(USER, {"id": anna["id"], "subject": "bram"})
+
+    assert rows(database, USER_VERSION)[1::2] == [
+        {**anna, "subject": "bram", "change_number": 2, "removed": 0},
+        {**bram, "subject": "anna", "change_number": 2, "removed": 0},
+    ]
+
+
+def nothing(_write: Write, _anna: dict[str, Any]) -> None:
+    """Write nothing at all."""
+
+
+def the_same(write: Write, anna: dict[str, Any]) -> None:
+    """Write what is there already."""
+    write.change(USER, anna)
+
+
+def there_and_back(write: Write, anna: dict[str, Any]) -> None:
+    """Change a thing and change it back."""
+    write.change(USER, {**anna, "subject": "anne"})
+    write.change(USER, anna)
+
+
+def come_and_gone(write: Write, _anna: dict[str, Any]) -> None:
+    """Add a thing and remove it."""
+    bram = user("bram")
+    write.add(USER, bram)
+    write.remove(USER, bram)
+
+
+def remove_what_is_not_there(write: Write, _anna: dict[str, Any]) -> None:
+    """Remove a thing that does not exist."""
+    write.remove(USER, {"id": uuid7()})
+
+
+@pytest.mark.parametrize(
+    "leave", [nothing, the_same, there_and_back, come_and_gone, remove_what_is_not_there]
+)
+def test_a_write_that_changes_nothing_records_no_change(
+    database: Database, leave: Callable[[Write, dict[str, Any]], None]
+) -> None:
+    anna = user("anna")
+    add(database, anna)
+
+    with record_change(database, user_id=None, campaign_id=None) as write:
+        leave(write, anna)
+
+    assert write.number is None
+    assert len(rows(database, CHANGE)) == 1
+    assert len(rows(database, USER_VERSION)) == 1
+
+
+def test_a_failure_undoes_the_write_and_its_number_goes_to_the_next(database: Database) -> None:
+    anna = user("anna")
+    with pytest.raises(IntegrityError, match="UNIQUE"):
+        add(database, anna, anna)
+
+    assert [rows(database, table) for table in (USER, USER_VERSION, CHANGE)] == [[], [], []]
+    assert add(database, user("bram")) == 1
+
+
+def test_a_change_by_nobody_known_is_refused_whole(database: Database) -> None:
+    with (
+        pytest.raises(IntegrityError, match="FOREIGN KEY"),
+        record_change(database, user_id=uuid7(), campaign_id=None) as write,
+    ):
+        write.add(USER, user("anna"))
+
+    assert rows(database, USER) == []
+
+
+def test_changing_what_is_not_there_is_an_error(database: Database) -> None:
+    with (
+        pytest.raises(LookupError, match="no such user"),
+        record_change(database, user_id=None, campaign_id=None) as write,
+    ):
+        write.change(USER, user("anna"))
+
+
+def test_writers_at_once_are_numbered_in_the_order_they_commit(database: Database) -> None:
+    # The clock is read while the write holds off every other one until it has
+    # committed, so its readings are in the order of the commits.
+    clock = FakeWallClock()
+    first = clock.next
+    together = Barrier(2)
+
+    def write_many(name: str) -> list[int | None]:
+        together.wait(timeout=30)
+        numbers = []
+        for turn in range(20):
+            with record_change(database, user_id=None, campaign_id=None, clock=clock) as write:
+                write.add(USER, user(f"{name} {turn}"))
+            numbers.append(write.number)
+        return numbers
+
+    with ThreadPoolExecutor(2) as threads:
+        given = [number for numbers in threads.map(write_many, "ab") for number in numbers]
+
+    changes = rows(database, CHANGE)
+    assert sorted(number or 0 for number in given) == list(range(1, 41))
+    assert [change["number"] for change in changes] == list(range(1, 41))
+    assert [change["moment"] for change in changes] == [
+        first + timedelta(seconds=reading) for reading in range(40)
+    ]
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        pytest.param(insert(USER).values(user("anna")), id="Core"),
+        pytest.param(text('insert into "user" values (null, null, null)'), id="text"),
+        pytest.param(text("INSERT OR REPLACE INTO user DEFAULT VALUES"), id="or replace"),
+        pytest.param(text("UPDATE change SET user_id = null"), id="an update"),
+        pytest.param(text("UPDATE OR IGNORE change SET user_id = null"), id="or ignore"),
+        pytest.param(text("DELETE FROM user_version"), id="a delete"),
+        pytest.param(text("WITH a AS (SELECT 1) DELETE FROM user"), id="after WITH"),
+    ],
+)
+def test_a_write_past_the_path_is_refused(database: Database, statement: Executable) -> None:
+    with (
+        pytest.raises(UnrecordedWriteError, match="only through record_change"),
+        record_change(database, user_id=None, campaign_id=None) as write,
+    ):
+        write.connection.execute(statement)
+
+
+def test_a_string_sent_straight_to_the_driver_is_refused_too(database: Database) -> None:
+    with (
+        pytest.raises(UnrecordedWriteError, match="user is written only"),
+        database.writer.begin() as connection,
+    ):
+        connection.exec_driver_sql("DELETE FROM user")
+
+
+def test_a_revision_may_write_the_tables(database: Database, tmp_path: Path) -> None:
+    add(database, user("anna"))
+    engine = open_for_revisions(tmp_path / "notebook.db")
+    try:
+        with engine.begin() as connection:
+            connection.exec_driver_sql("UPDATE user SET issuer = 'https://new.example'")
+    finally:
+        engine.dispose()
+
+    assert [row["issuer"] for row in rows(database, USER)] == ["https://new.example"]

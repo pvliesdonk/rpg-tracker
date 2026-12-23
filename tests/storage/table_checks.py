@@ -18,10 +18,14 @@ from sqlalchemy.pool import StaticPool
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
 
-    from sqlalchemy import Connection, MetaData, Table
+    from sqlalchemy import Column, Connection, MetaData, Table
 
 type Rule = Callable[[Table], Iterator[str]]
 """Says what is wrong with one declared table; its ``metadata`` leads to the others."""
+
+
+WITHOUT_VERSIONS: Final = frozenset({"change"})
+"""The tables that have no versions, on purpose."""
 
 
 def is_strict(table: Table) -> Iterator[str]:
@@ -41,7 +45,41 @@ def names_its_constraints(table: Table) -> Iterator[str]:
             yield f"has a {type(constraint).__name__} without a name"
 
 
-RULES: Final[tuple[Rule, ...]] = (is_strict, names_its_constraints)
+def matches_its_versions(table: Table) -> Iterator[str]:
+    """Hold a table to its versions table, which repeats it for every change.
+
+    A table without one has to be named in ``WITHOUT_VERSIONS``, so that none
+    goes without by oversight.
+    """
+    tables = table.metadata.tables
+    current = tables.get(table.name.removesuffix("_version"), table)
+    if table.name in WITHOUT_VERSIONS or current is not table:
+        return
+    versions = tables.get(f"{table.name}_version")
+    if versions is None:
+        yield "has no versions table"
+        return
+    added = {"change_number", "removed"}
+    if missing := added - set(versions.columns.keys()):
+        yield f"has a versions table without {', '.join(sorted(missing))}"
+    wants = [_described(column) for column in table.columns]
+    has = [_described(column) for column in versions.columns if column.name not in added]
+    if has != wants:
+        yield f"has the columns {wants}, and its versions table {has}"
+    key = [*table.primary_key.columns.keys(), "change_number"]
+    if versions.primary_key.columns.keys() != key:
+        yield f"has a versions table whose primary key is not {key}"
+    if {to.referred_table.name for to in versions.foreign_key_constraints} != {"change"}:
+        yield "has a versions table that points at something else than its change"
+    if ["change_number"] not in [index.columns.keys() for index in versions.indexes]:
+        yield "has a versions table without an index on change_number"
+
+
+def _described(column: Column[Any]) -> tuple[str, str, bool]:
+    return column.name, repr(column.type), bool(column.nullable)
+
+
+RULES: Final[tuple[Rule, ...]] = (is_strict, names_its_constraints, matches_its_versions)
 """Every rule a declared table is held to; a new one joins here."""
 
 
