@@ -291,11 +291,12 @@ image-check: ## Start the compose example on IMAGE (default: build it), check it
 	@# past the login the build's index.html.
 	@# The data folder is a new one in the system's temporary folder, which the
 	@# image's user may write to; it stays there afterwards, and its name is
-	@# printed. The first start makes the database, the second opens the same
-	@# file, which its inode number shows. Then what must be refused: by
-	@# Docker, a folder that is not there; by the image, a forgotten one and a
-	@# missing login; timeout, from the image, ends a server that started
-	@# after all.
+	@# printed. Mode 0777 is for this check only: giving the folder to user
+	@# 10001, as the README asks of an operator, takes root. The first start
+	@# makes the database, the second opens the same file, which its inode number
+	@# shows. Then what must be refused: by Docker, a folder that is not there;
+	@# by the image, a forgotten one and a missing login; timeout, from the
+	@# image, ends a server that started after all.
 	@# --no-build and --pull never: the image checked is exactly the one named.
 	$(if $(IMAGE),,$(MAKE) image)
 	@set -e; folder=$$(mktemp -d); chmod 0777 "$$folder"; \
