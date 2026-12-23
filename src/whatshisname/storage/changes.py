@@ -101,7 +101,9 @@ class Write:
             row: Its primary key.
 
         Raises:
-            sqlalchemy.exc.IntegrityError: Something still names it.
+            sqlalchemy.exc.IntegrityError: Something still names it. A change
+                names its user too, but its row goes in last: removing the
+                user who makes this change fails only when the block ends.
         """
         self._touch(table, row)
         self._execute(delete(table).where(_same_key(table, row)))

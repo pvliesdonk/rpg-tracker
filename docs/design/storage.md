@@ -96,7 +96,7 @@ The block is one database transaction, begun with `BEGIN IMMEDIATE`. In it a cal
 
 1. Each thing written is compared with what it was before the block. One that is the same is left out, so changing a thing and changing it back is no change.
 2. If anything differs, the change is recorded: its campaign, or none for the notebook's own history; its user, or none when the notebook itself made it; and the moment.
-3. Each thing that differs gets one version, with the change's number: the whole thing as the block left it, or, when it is gone, what it last was, with `removed` 1. A thing written twice still has one version.
+3. Each thing that differs gets one version, with the change's number: the whole thing as the block left it, or, when it is gone, what it was before the block, with `removed` 1. A thing written twice still has one version.
 4. It is committed. When anything fails before that, nothing is written and no number is used.
 
 So a write that changes nothing records nothing, and a caller that finds nothing to do just leaves the block.

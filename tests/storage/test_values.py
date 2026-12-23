@@ -76,8 +76,10 @@ def test_every_millisecond_passes_the_check(connection: Connection) -> None:
 
 
 def test_a_moment_without_a_time_zone_is_refused(connection: Connection) -> None:
+    row = insert(VALUES).values(id=ID, moment=MOMENT.replace(tzinfo=None))
+
     with pytest.raises(StatementError, match="without a time zone"):
-        connection.execute(insert(VALUES).values(id=ID, moment=MOMENT.replace(tzinfo=None)))
+        connection.execute(row)
 
 
 @pytest.mark.parametrize(

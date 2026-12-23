@@ -115,6 +115,16 @@ def test_a_change_leaves_the_rest_of_the_thing(database: Database) -> None:
     assert rows(database, USER_VERSION)[-1] == {**changed, "change_number": 2, "removed": 0}
 
 
+def test_what_is_changed_and_then_removed_was_what_it_was_before(database: Database) -> None:
+    anna = user("anna")
+    add(database, anna)
+    with record_change(database, user_id=None, campaign_id=None) as write:
+        write.change(USER, {"id": anna["id"], "subject": "anne"})
+        write.remove(USER, {"id": anna["id"]})
+
+    assert rows(database, USER_VERSION)[1:] == [{**anna, "change_number": 2, "removed": 1}]
+
+
 def test_what_is_removed_keeps_its_versions_and_can_come_back(database: Database) -> None:
     anna = user("anna")
     add(database, anna)
@@ -201,21 +211,23 @@ def test_a_failure_undoes_the_write_and_its_number_goes_to_the_next(database: Da
 
 
 def test_a_change_by_nobody_known_is_refused_whole(database: Database) -> None:
+    anna, nobody = user("anna"), uuid7()
     with (
         pytest.raises(IntegrityError, match="FOREIGN KEY"),
-        record_change(database, user_id=uuid7(), campaign_id=None) as write,
+        record_change(database, user_id=nobody, campaign_id=None) as write,
     ):
-        write.add(USER, user("anna"))
+        write.add(USER, anna)
 
     assert rows(database, USER) == []
 
 
 def test_changing_what_is_not_there_is_an_error(database: Database) -> None:
+    anna = user("anna")
     with (
         pytest.raises(LookupError, match="no such user"),
         record_change(database, user_id=None, campaign_id=None) as write,
     ):
-        write.change(USER, user("anna"))
+        write.change(USER, anna)
 
 
 def test_writers_at_once_are_numbered_in_the_order_they_commit(database: Database) -> None:
