@@ -24,3 +24,8 @@ Each record has the same sections: status, context, the options that were consid
 | [0012](0012-pictures-in-the-database.md) | A picture's bytes are stored in the database, in a table of their own | Accepted |
 | [0013](0013-sqlite-from-uv-python.md) | The image carries the latest SQLite, through uv's managed Python | Accepted |
 | [0014](0014-backups-and-restores.md) | A backup is one step of SQLite's online backup API, and every restore writes a new generation | Accepted |
+| [0015](0015-api-resources.md) | The API serves resources, addressed by identifier, and changes to it only add | Accepted |
+| [0016](0016-writes-that-meet-and-repeat.md) | A write carries what makes it safe to repeat and to meet another | Accepted |
+| [0017](0017-one-format-for-errors.md) | Every error of the API is an RFC 9457 problem, and each client writes the text a user reads | Accepted |
+| [0018](0018-shape-of-a-change.md) | A change has one shape everywhere, and every read names its position in the history | Accepted |
+| [0019](0019-programs-and-permission.md) | A program logs in by the OAuth standards and acts as a person, and being a member is checked in one place | Accepted |

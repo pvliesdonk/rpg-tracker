@@ -2,7 +2,7 @@
 
 Status: agent-authored, 23 December 2026, from the owner's answers in the conversation that researched it. The agent put 17 numbered questions to the owner in two rounds, each with a recommended answer (the round comments on [#391](https://github.com/pvliesdonk/whatshisname/issues/391)). The owner agreed to each as proposed, except where their words are quoted. Working the answers out against each other raised three more. The owner answered them on 23 December 2026: "18, 19 agreed", and refused Q20 (§14). The wording and the details below the level of the answers are the agent's; §15 lists what the owner was not asked. Issue: #391, milestone Storage and the API.
 
-This page is a proposal for the owner to decide. Nothing of it is built. Once a feature builds a part, that part is described in `docs/design/`.
+The owner approved this page on 23 December 2026, and its decisions are recorded in [0015](../../decisions/0015-api-resources.md) (resources), [0016](../../decisions/0016-writes-that-meet-and-repeat.md) (writes), [0017](../../decisions/0017-one-format-for-errors.md) (errors), [0018](../../decisions/0018-shape-of-a-change.md) (the shape of a change, and positions) and [0019](../../decisions/0019-programs-and-permission.md) (programs and permission). Nothing of it is built. Once a feature builds a part, that part is described in `docs/design/`.
 
 It builds on these and repeats none of them:
 
@@ -335,4 +335,4 @@ The agent's proposal, for refining Storage and the API ([#392](https://github.co
 
 The milestone's acceptance asks for the machinery and the checks, not for each product milestone's routes. At least one real resource has to go through all of it to show that it works: the campaign with its lists, which the server makes itself (flow page, section 6), needs no screen.
 
-**Decision records**, once the owner approves this page: the API serves resources, addressed by identifier and only ever added to; how writes meet and repeat (`request_id`, `based_on`, `follows`); one format for errors; one shape for a change, and positions; and how a program logs in, with the one member check.
+**Decision records**, added once the owner approved the page: [0015](../../decisions/0015-api-resources.md) (resources), [0016](../../decisions/0016-writes-that-meet-and-repeat.md) (writes), [0017](../../decisions/0017-one-format-for-errors.md) (errors), [0018](../../decisions/0018-shape-of-a-change.md) (the shape of a change, and positions) and [0019](../../decisions/0019-programs-and-permission.md) (programs and permission).
