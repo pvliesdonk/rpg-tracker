@@ -42,8 +42,11 @@ def make_database(path: Path, revisions: Path = NOTEBOOK_REVISIONS) -> None:
     try:
         apply_revisions(path, revisions)
     except BaseException:
-        # The revisions before the one that failed were committed.
-        path.unlink()
+        # The revisions before the one that failed were committed. SQLite's
+        # write-ahead log stays when it could not be written back, as on a
+        # full disk, and would be replayed over the next file made here.
+        for suffix in ("", "-wal", "-shm"):
+            path.with_name(path.name + suffix).unlink(missing_ok=True)
         raise
 
 

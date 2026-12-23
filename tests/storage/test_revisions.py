@@ -120,6 +120,27 @@ def test_a_database_that_cannot_be_made_leaves_no_file(path: Path, revisions: Re
     assert list(path.parent.iterdir()) == [revisions.folder]
 
 
+def test_a_failure_leaves_no_write_ahead_log_for_the_next_database(
+    path: Path, revisions: Revisions
+) -> None:
+    # SQLite keeps its write-ahead log while a connection is open, as it does
+    # when it cannot write the log back, and would replay it over a new file.
+    revisions.add("""
+        import sqlite3
+
+        held = sqlite3.connect(op.get_bind().engine.url.database)
+        held.execute("SELECT * FROM shelf").fetchall()
+        raise RuntimeError(held)
+    """)
+
+    with pytest.raises(RuntimeError) as failure:
+        make_database(path, revisions.folder)
+    left = list(path.parent.iterdir())
+    failure.value.args[0].close()
+
+    assert left == [revisions.folder]
+
+
 @pytest.mark.parametrize(
     ("last_step", "error"),
     [
@@ -176,7 +197,6 @@ def test_the_package_as_installed_makes_the_database(path: Path, tmp_path: Path)
         [uv, "build", "--wheel", "--offline", "--out-dir", tmp_path / "dist"],
         cwd=Path(__file__).parents[2],
         check=True,
-        capture_output=True,
     )
     (wheel,) = (tmp_path / "dist").glob("*.whl")
     installed = tmp_path / "installed"
