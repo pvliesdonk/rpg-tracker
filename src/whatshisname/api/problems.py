@@ -1,0 +1,172 @@
+# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+# SPDX-License-Identifier: MIT
+"""Every error under /api as an RFC 9457 problem.
+
+``problem_response`` is the one place that makes such an answer, for a route,
+an exception handler or a middleware. What each error answers, and the types:
+``docs/design/errors.md``; what FastAPI and Starlette answer by themselves:
+``docs/design/reference/http-api-errors.md``.
+"""
+
+from http import HTTPStatus
+from typing import TYPE_CHECKING, Any, Final
+
+from fastapi.exception_handlers import http_exception_handler
+from fastapi.exceptions import RequestValidationError
+
+# Private, and what Starlette's routing matches on; the same function keeps
+# this check in step with it (docs/design/reference/asgi-root-path.md).
+from starlette._utils import get_route_path
+from starlette.exceptions import HTTPException
+from starlette.responses import JSONResponse, PlainTextResponse, Response
+from starlette.status import (
+    HTTP_400_BAD_REQUEST,
+    HTTP_422_UNPROCESSABLE_CONTENT,
+    HTTP_500_INTERNAL_SERVER_ERROR,
+)
+
+from whatshisname.api.client_files import is_api_path
+from whatshisname.api.schemas import InvalidRequest, Mistake, PlainProblem, Problem
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from fastapi import FastAPI
+    from starlette.requests import Request
+
+PROBLEM_MEDIA_TYPE: Final = "application/problem+json"
+
+ABOUT_BLANK: Final = "about:blank"
+"""The type of a problem that says no more than its status (RFC 9457, 4.2.1)."""
+
+INVALID_REQUEST: Final = (
+    "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#invalid-request"
+)
+"""The type of a request that does not fit the description. It never changes."""
+
+_SCHEMA_REF: Final = "#/components/schemas/"
+_FASTAPI_ERROR_SCHEMAS: Final = ("HTTPValidationError", "ValidationError")
+
+
+def problem_response(problem: Problem, headers: Mapping[str, str] | None = None) -> Response:
+    """Answer a request with a problem.
+
+    Args:
+        problem: What went wrong; its status is the answer's.
+        headers: Header fields the answer keeps, such as a 405's ``Allow``.
+
+    Returns:
+        The answer, which no cache may keep.
+    """
+    response = JSONResponse(
+        problem.model_dump(exclude_none=True),
+        status_code=problem.status,
+        headers=headers,
+        media_type=PROBLEM_MEDIA_TYPE,
+    )
+    response.headers["cache-control"] = "no-store"
+    return response
+
+
+def plain_problem(status: int, detail: str | None = None) -> PlainProblem:
+    """Make a problem whose type says no more than its status.
+
+    Args:
+        status: The HTTP status.
+        detail: What else helps whoever builds a client, never what was sent.
+            Left out when it only repeats the status's own phrase.
+
+    Returns:
+        The problem, titled with the status's phrase.
+    """
+    title = HTTPStatus(status).phrase
+    return PlainProblem(
+        type=ABOUT_BLANK,
+        title=title,
+        status=status,
+        detail=None if detail == title else detail,
+    )
+
+
+def answer_errors_as_problems(app: FastAPI) -> None:
+    """Make the framework's own errors under /api problems.
+
+    An answer outside /api stays as the framework makes it, since it is for a
+    browser opening a page.
+
+    Args:
+        app: The application whose exception handlers are replaced.
+    """
+
+    # Starlette's exception and not FastAPI's subclass of it: the router
+    # raises the first for an unknown address and a wrong method.
+    @app.exception_handler(HTTPException)
+    async def answer_http_exception(request: Request, exc: HTTPException) -> Response:
+        is_error = exc.status_code >= HTTP_400_BAD_REQUEST
+        if not is_error or not is_api_path(get_route_path(request.scope)):
+            return await http_exception_handler(request, exc)
+        # FastAPI's HTTPException takes any value here; RFC 9457 only a string.
+        detail = exc.detail if isinstance(exc.detail, str) else None
+        return problem_response(plain_problem(exc.status_code, detail), exc.headers)
+
+    # Only a route reads input, and every route is under /api.
+    @app.exception_handler(RequestValidationError)
+    async def answer_invalid_request(_request: Request, exc: RequestValidationError) -> Response:
+        return problem_response(_invalid_request(exc))
+
+    # Starlette raises the exception again after this answer, so that the
+    # server still logs it with its traceback.
+    @app.exception_handler(Exception)
+    async def answer_failure(request: Request, _exc: Exception) -> Response:
+        if is_api_path(get_route_path(request.scope)):
+            return problem_response(plain_problem(HTTP_500_INTERNAL_SERVER_ERROR))
+        return PlainTextResponse("Internal Server Error", HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+def _invalid_request(exc: RequestValidationError) -> InvalidRequest:
+    """Name the place and the kind of each mistake, and nothing else.
+
+    Pydantic's ``input`` is what was sent, and its ``msg`` and ``ctx`` can
+    quote it, so none of the three is passed on.
+    """
+    return InvalidRequest(
+        type=INVALID_REQUEST,
+        title="The request does not fit the API's description",
+        status=HTTP_422_UNPROCESSABLE_CONTENT,
+        errors=[Mistake(place=list(error["loc"]), kind=error["type"]) for error in exc.errors()],
+    )
+
+
+def describe_problems(description: dict[str, Any]) -> dict[str, Any]:
+    """Name the problems in the API's description, in place of FastAPI's error schemas.
+
+    Every operation gets ``PlainProblem`` as its ``default`` answer: any error
+    it does not name by status says no more than that status. An operation that
+    takes input, for which FastAPI describes a 422, gets ``InvalidRequest``
+    there. Describing a description again changes nothing.
+
+    Args:
+        description: The OpenAPI description FastAPI made, changed in place.
+
+    Returns:
+        The same description.
+    """
+    schemas = description.setdefault("components", {}).setdefault("schemas", {})
+    for name in _FASTAPI_ERROR_SCHEMAS:
+        schemas.pop(name, None)
+    for path in description["paths"].values():
+        for operation in path.values():
+            responses = operation["responses"]
+            if "422" in responses:
+                responses["422"] = _described(InvalidRequest, "Invalid request", schemas)
+            responses["default"] = _described(PlainProblem, "Any other error", schemas)
+    return description
+
+
+def _described(problem: type[Problem], description: str, schemas: dict[str, Any]) -> dict[str, Any]:
+    """One answer of an operation, with the schemas it refers to added to ``schemas``."""
+    schema = problem.model_json_schema(ref_template=_SCHEMA_REF + "{model}")
+    schemas.update(schema.pop("$defs", {}))
+    schemas[problem.__name__] = schema
+    reference = {"$ref": _SCHEMA_REF + problem.__name__}
+    return {"description": description, "content": {PROBLEM_MEDIA_TYPE: {"schema": reference}}}

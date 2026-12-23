@@ -162,9 +162,9 @@ in the generated client.
   published guidelines say about codes, texts and languages; Python packages.
 - Does not cover: which status code fits which situation, retries, errors
   inside an event stream or a WebSocket, and MCP's error format.
-- Depended on by: the API design of issue #391; nothing is built yet. Touches
-  `src/whatshisname/api/app.py`, `forgery.py`, `login.py`, `oidc.py` and
-  `client/src/lib/api/client.ts` as they are.
+- Depended on by: the API design of issue #391, `docs/design/errors.md` and
+  `src/whatshisname/api/problems.py`. Touches `app.py`, `forgery.py`,
+  `login.py`, `oidc.py` and `client/src/lib/api/client.ts`.
 
 The observations come from scratch scripts, not kept in the repository, that
 called a bare `FastAPI()` and this repository's `create_app()` in-process
@@ -498,8 +498,20 @@ dates. [source: pypi]
 
 ## Where this project departs from the subject
 
-Nothing is decided yet; issue #391 decides. Today the API answers FastAPI's
-defaults and the middleware bodies listed above.
+Decision [0017](../../decisions/0017-one-format-for-errors.md) chose RFC 9457,
+and #441 builds it; [Errors](../errors.md) says what is built.
+
+- The framework's own errors under `/api` are problems; the answers made
+  outside the handlers are still the bodies listed above.
+- A 422 passes on only each error's `loc` and `type`: Pydantic's `msg` and
+  `ctx` can quote the input too, as its `union_tag_invalid` does. [observed:
+  a discriminated union given the tag `hunter2`, Pydantic 2.14.4, 23 December
+  2026]
+- The description is completed after FastAPI made it, by a subclass that
+  extends `openapi()`, with the problem schemas added by hand; no `responses=`
+  is used, so no media type needs renaming.
+- The `default` answer names a model whose `type` is only `about:blank`, so
+  that it does not spoil telling the other types apart.
 
 ## Not covered
 

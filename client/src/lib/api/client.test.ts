@@ -36,7 +36,7 @@ describe('readVersion', { tags: ['small'] }, () => {
 	});
 
 	it('names the status when the server answers with an error', async () => {
-		const server = answering(() => Response.json({ detail: 'Not Found' }, { status: 404 }));
+		const server = answering(() => Response.json({ title: 'Not Found' }, { status: 404 }));
 
 		const answer = await readVersion(createApi({ baseUrl: BASE, fetch: server.fetch }));
 

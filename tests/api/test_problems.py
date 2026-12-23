@@ -1,0 +1,282 @@
+# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+# SPDX-License-Identifier: MIT
+"""Tests of the errors under /api: what each answers, and how the description names it.
+
+No route of the notebook takes input or fails yet, so these tests put the
+handlers around an application with routes of their own. That the notebook's
+application has them is tested in ``test_version.py`` and ``test_app.py``.
+"""
+
+from pathlib import Path
+from typing import TYPE_CHECKING, Annotated, Any
+
+import httpx2
+import pytest
+from fastapi import FastAPI, Header, HTTPException
+from pydantic import BaseModel, SecretStr
+
+from whatshisname.api.problems import (
+    ABOUT_BLANK,
+    INVALID_REQUEST,
+    PROBLEM_MEDIA_TYPE,
+    answer_errors_as_problems,
+    describe_problems,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncIterator
+
+SENT = "hunter2"
+
+
+class _Password(BaseModel, extra="forbid"):
+    """A request body with something in it that must never come back."""
+
+    name: str
+    password: SecretStr
+
+
+def _application() -> FastAPI:
+    """An application whose routes fail in each way a route can."""
+    app = FastAPI(redirect_slashes=False)
+    answer_errors_as_problems(app)
+
+    @app.post("/api/password")
+    async def set_password(_body: _Password) -> None: ...
+
+    @app.get("/api/limit")
+    async def read_limit(x_limit: Annotated[int, Header()]) -> int:
+        return x_limit
+
+    @app.get("/api/plain")
+    async def read_plain() -> None: ...
+
+    @app.get("/api/refused/{status}")
+    async def refuse(status: int) -> None:
+        raise HTTPException(status, "Ask later", headers={"Cache-Control": "max-age=60"})
+
+    @app.get("/api/odd")
+    async def refuse_oddly() -> None:
+        raise HTTPException(409, {"code": "taken"})
+
+    @app.get("/api/broken")
+    async def fail() -> None:
+        raise RuntimeError(SENT)
+
+    @app.get("/broken")
+    async def fail_outside_the_api() -> None:
+        raise RuntimeError(SENT)
+
+    return app
+
+
+@pytest.fixture
+async def http() -> AsyncIterator[httpx2.AsyncClient]:
+    """A client of ``_application`` that gets a failure's answer, as a real one does."""
+    transport = httpx2.ASGITransport(app=_application(), raise_app_exceptions=False)
+    async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as client:
+        yield client
+
+
+@pytest.mark.small
+@pytest.mark.anyio
+async def test_an_error_that_says_no_more_than_its_status_is_about_blank(
+    http: httpx2.AsyncClient,
+) -> None:
+    response = await http.get("/api/nope")
+    assert response.status_code == 404
+    assert response.headers["content-type"] == PROBLEM_MEDIA_TYPE
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json() == {"type": ABOUT_BLANK, "title": "Not Found", "status": 404}
+
+
+@pytest.mark.small
+@pytest.mark.anyio
+async def test_a_wrong_method_still_says_which_are_allowed(http: httpx2.AsyncClient) -> None:
+    response = await http.post("/api/limit")
+    assert response.status_code == 405
+    assert response.headers["allow"] == "GET"
+    assert response.json()["title"] == "Method Not Allowed"
+
+
+@pytest.mark.small
+@pytest.mark.anyio
+async def test_a_routes_own_words_are_the_detail_and_no_cache_keeps_them(
+    http: httpx2.AsyncClient,
+) -> None:
+    response = await http.get("/api/refused/503")
+    assert response.json() == {
+        "type": ABOUT_BLANK,
+        "title": "Service Unavailable",
+        "status": 503,
+        "detail": "Ask later",
+    }
+    assert response.headers.get_list("cache-control") == ["no-store"]
+
+
+@pytest.mark.small
+@pytest.mark.anyio
+async def test_a_detail_that_is_no_text_is_left_out(http: httpx2.AsyncClient) -> None:
+    # RFC 9457 allows only a string; FastAPI's exception takes any value.
+    response = await http.get("/api/odd")
+    assert response.json() == {"type": ABOUT_BLANK, "title": "Conflict", "status": 409}
+
+
+@pytest.mark.small
+@pytest.mark.anyio
+async def test_an_answer_that_is_no_error_stays_as_it_is(http: httpx2.AsyncClient) -> None:
+    response = await http.get("/api/refused/304")
+    assert response.status_code == 304
+    assert response.content == b""
+
+
+@pytest.mark.small
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("body", "mistakes"),
+    [
+        (
+            # Pydantic's input for a missing field is the whole object around it.
+            b'{"password": "hunter2"}',
+            [{"place": ["body", "name"], "kind": "missing"}],
+        ),
+        (
+            b'{"name": "alice", "password": ["hunter2"], "pasword": "hunter2"}',
+            [
+                {"place": ["body", "password"], "kind": "string_type"},
+                {"place": ["body", "pasword"], "kind": "extra_forbidden"},
+            ],
+        ),
+        (b'{"password": hunter2}', [{"place": ["body", 13], "kind": "json_invalid"}]),
+    ],
+    ids=["missing", "two-mistakes", "not-json"],
+)
+async def test_an_invalid_body_names_each_mistake_and_repeats_nothing(
+    http: httpx2.AsyncClient, body: bytes, mistakes: list[dict[str, Any]]
+) -> None:
+    response = await http.post(
+        "/api/password", content=body, headers={"content-type": "application/json"}
+    )
+    assert response.status_code == 422
+    assert response.headers["content-type"] == PROBLEM_MEDIA_TYPE
+    assert SENT not in response.text
+    problem = response.json()
+    assert problem["type"] == INVALID_REQUEST
+    assert problem["errors"] == mistakes
+
+
+@pytest.mark.small
+@pytest.mark.anyio
+async def test_a_body_that_is_neither_json_nor_text_is_an_invalid_request(
+    http: httpx2.AsyncClient,
+) -> None:
+    # FastAPI's own handler fails on it, since it encodes the bytes it repeats.
+    response = await http.post(
+        "/api/password", content=b"\xff", headers={"content-type": "application/x-protobuf"}
+    )
+    assert response.status_code == 422
+
+
+@pytest.mark.small
+@pytest.mark.anyio
+async def test_an_invalid_header_is_not_repeated(http: httpx2.AsyncClient) -> None:
+    response = await http.get("/api/limit", headers={"x-limit": SENT})
+    assert response.json()["errors"] == [{"place": ["header", "x-limit"], "kind": "int_parsing"}]
+    assert SENT not in response.text
+
+
+@pytest.mark.small
+@pytest.mark.anyio
+async def test_a_failure_of_the_server_says_nothing_about_itself(
+    http: httpx2.AsyncClient,
+) -> None:
+    response = await http.get("/api/broken")
+    assert response.status_code == 500
+    assert response.headers["content-type"] == PROBLEM_MEDIA_TYPE
+    assert response.json() == {
+        "type": ABOUT_BLANK,
+        "title": "Internal Server Error",
+        "status": 500,
+    }
+
+
+@pytest.mark.small
+@pytest.mark.anyio
+async def test_a_failure_still_reaches_the_servers_log() -> None:
+    # uvicorn logs, with its traceback, what the application raises.
+    transport = httpx2.ASGITransport(app=_application())
+    async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as client:
+        with pytest.raises(RuntimeError, match=SENT):
+            await client.get("/api/broken")
+
+
+@pytest.mark.small
+@pytest.mark.anyio
+async def test_outside_the_api_errors_stay_as_the_framework_makes_them(
+    http: httpx2.AsyncClient,
+) -> None:
+    missing = await http.get("/nope")
+    broken = await http.get("/broken")
+    assert missing.json() == {"detail": "Not Found"}
+    assert (broken.status_code, broken.text) == (500, "Internal Server Error")
+    assert broken.headers["content-type"] == "text/plain; charset=utf-8"
+
+
+@pytest.mark.small
+@pytest.mark.anyio
+async def test_under_a_root_path_an_api_address_is_still_told_apart() -> None:
+    # uvicorn puts the root path in front of the request's path
+    # (docs/design/reference/asgi-root-path.md).
+    transport = httpx2.ASGITransport(
+        app=_application(), root_path="/tracker", raise_app_exceptions=False
+    )
+    async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as client:
+        missing = await client.get("/tracker/api/nope")
+        broken = await client.get("/tracker/api/broken")
+        outside = await client.get("/tracker/nope")
+    assert missing.headers["content-type"] == PROBLEM_MEDIA_TYPE
+    assert broken.headers["content-type"] == PROBLEM_MEDIA_TYPE
+    assert outside.headers["content-type"] == "application/json"
+
+
+def _error_schema(description: dict[str, Any], path: str, method: str, status: str) -> str:
+    """The name of the schema an operation gives for one status, as a problem."""
+    answer = description["paths"][path][method]["responses"][status]
+    reference: str = answer["content"][PROBLEM_MEDIA_TYPE]["schema"]["$ref"]
+    return reference.rpartition("/")[2]
+
+
+@pytest.mark.small
+def test_the_description_names_the_problems_instead_of_fastapis_schemas() -> None:
+    description = describe_problems(_application().openapi())
+    assert _error_schema(description, "/api/password", "post", "422") == "InvalidRequest"
+    assert _error_schema(description, "/api/password", "post", "default") == "PlainProblem"
+    assert set(description["components"]["schemas"]) == {
+        "_Password",
+        "InvalidRequest",
+        "Mistake",
+        "PlainProblem",
+    }
+
+
+@pytest.mark.small
+def test_an_operation_without_input_has_no_invalid_request() -> None:
+    description = describe_problems(_application().openapi())
+    assert set(description["paths"]["/api/plain"]["get"]["responses"]) == {"200", "default"}
+
+
+@pytest.mark.small
+def test_describing_the_problems_again_changes_nothing() -> None:
+    # FastAPI keeps the description it made and gives the same object again.
+    app = _application()
+    once = str(describe_problems(app.openapi()))
+    assert str(describe_problems(app.openapi())) == once
+
+
+@pytest.mark.medium
+def test_every_problem_type_leads_to_its_section_of_the_documentation() -> None:
+    # The address is part of the API: neither the page nor its heading may move.
+    page = Path(__file__).parents[2] / "docs" / "design" / "errors.md"
+    address, _, name = INVALID_REQUEST.partition("#")
+    assert address.endswith("/blob/main/docs/design/errors.md")
+    assert f"\n### {name}\n" in page.read_text(encoding="utf-8")

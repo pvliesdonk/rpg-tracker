@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: MIT
 """Shapes of what the API sends and receives."""
 
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from pydantic.json_schema import SkipJsonSchema
 
 
 class Health(BaseModel):
@@ -24,3 +25,49 @@ class VersionInfo(BaseModel):
 
     name: str
     version: str
+
+
+def _without_default(schema: dict[str, Any]) -> None:
+    """Describe a member that is left out when it has no value, not sent as null."""
+    del schema["default"]
+
+
+class Problem(BaseModel):
+    """What every error under /api answers (RFC 9457).
+
+    Each kind of problem is a subclass that fixes its ``type``, the member a
+    client decides by. ``title`` and ``detail`` are for whoever builds a
+    client; neither repeats what was sent.
+    """
+
+    type: str
+    title: str
+    status: int
+    detail: str | SkipJsonSchema[None] = Field(default=None, json_schema_extra=_without_default)
+
+
+class PlainProblem(Problem):
+    """An error that says no more than its status."""
+
+    type: Literal["about:blank"]
+
+
+class Mistake(BaseModel):
+    """One thing in a request that does not fit the API's description.
+
+    ``place`` leads to it: the part of the request (``body``, ``query``,
+    ``path``, ``header`` or ``cookie``), then names and positions inside it.
+    ``kind`` is Pydantic's name for what is wrong, such as ``missing``.
+    """
+
+    place: list[str | int]
+    kind: str
+
+
+class InvalidRequest(Problem):
+    """A request that does not fit the API's description, and each mistake in it."""
+
+    type: Literal[
+        "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#invalid-request"
+    ]
+    errors: list[Mistake]

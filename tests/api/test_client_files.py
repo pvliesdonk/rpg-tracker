@@ -23,6 +23,7 @@ from whatshisname.api.client_files import (
     cache_control,
 )
 from whatshisname.api.forgery import REQUEST_HEADER
+from whatshisname.api.problems import PROBLEM_MEDIA_TYPE
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -207,12 +208,37 @@ async def test_a_missing_asset_is_a_404_not_the_page(served: httpx2.AsyncClient)
 
 @pytest.mark.medium
 @pytest.mark.anyio
-async def test_the_api_clients_unknown_path_is_still_a_json_404(
-    served: httpx2.AsyncClient,
+@pytest.mark.parametrize(
+    ("method", "path", "headers"),
+    [
+        ("GET", "/api/nope", SCRIPT),
+        ("GET", "/api/nope", NAVIGATION),
+        ("GET", "/api", NAVIGATION),
+        # Not GET or HEAD, so frontend() answers it without its dependencies.
+        ("POST", "/api/nope", SCRIPT | {REQUEST_HEADER: "whatshisname"}),
+    ],
+    ids=["script", "navigation", "prefix-itself", "other-method"],
+)
+async def test_an_unknown_api_address_is_a_404_never_the_page(
+    served: httpx2.AsyncClient, method: str, path: str, headers: dict[str, str]
 ) -> None:
-    response = await served.get("/api/nope", headers=SCRIPT)
+    response = await served.request(method, path, headers=headers)
     assert response.status_code == 404
-    assert response.headers["content-type"] == "application/json"
+    assert response.headers["content-type"] == PROBLEM_MEDIA_TYPE
+
+
+@pytest.mark.medium
+@pytest.mark.anyio
+async def test_under_a_root_path_an_unknown_api_address_is_still_not_the_page(
+    build: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(CLIENT_DIR_VARIABLE, str(build))
+    transport = httpx2.ASGITransport(app=create_app(AS_DEVELOPER), root_path="/tracker")
+    async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as http:
+        unknown = await http.get("/tracker/api/nope", headers=NAVIGATION)
+        page = await http.get("/tracker/nope", headers=NAVIGATION)
+    assert unknown.status_code == 404
+    assert page.text == PAGE
 
 
 @pytest.mark.medium
@@ -221,6 +247,7 @@ async def test_a_wrong_method_on_an_api_route_is_still_a_405(served: httpx2.Asyn
     # Sent as the page would: without the header, the forged-request defence answers first.
     response = await served.post("/api/version", headers={REQUEST_HEADER: "whatshisname"})
     assert response.status_code == 405
+    assert response.headers["allow"] == "GET"
 
 
 @pytest.mark.medium

@@ -134,6 +134,7 @@ How FastAPI turns this project's routes and Pydantic models into the OpenAPI doc
 ## Where this project departs from the subject
 
 - Operation ids are `route.name` (`_operation_id` in `src/whatshisname/api/app.py`), not FastAPI's default, so the client's names read `read_version`; uniqueness is kept by tests, not by construction.
+- The two error components and the 422 that names them are replaced by the notebook's own (`describe_problems` in `src/whatshisname/api/problems.py`; [Errors](../errors.md)).
 - A duplicate id fails the tests only because `pyproject.toml` sets pytest's `filterwarnings = ["error"]` and a test builds the document (`tests/scripts/test_export_openapi.py`); `make contract` alone does not catch it.
 
 ## Not covered
