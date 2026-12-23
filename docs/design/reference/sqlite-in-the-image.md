@@ -355,9 +355,13 @@ the SQLite version, `PRAGMA compile_options`, the result of
 - setup-uv takes the uv version from `required-version` in
   `pyproject.toml` and resolves a range to the highest match by default
   (`resolution-strategy: "highest"`); `cache-python` defaults to false.
-  [source: setup-uv] So CI on a fresh runner gets the newest uv inside
-  `>=0.13.7,<0.14.0` and that uv's newest 3.15; on 22 December 2026 that
-  is 0.13.17 and SQLite 3.55.0, an inference not observed in a CI run.
+  [source: setup-uv] It also sets `UV_PYTHON_INSTALL_DIR` to an empty folder
+  of its own, so a GitHub-hosted runner starts without a managed Python. With
+  `>=0.14.0,<0.15.0` CI got uv 0.14.0, which downloaded its own
+  CPython 3.15.3 and ran the tests on it, `tests/test_sqlite.py` (SQLite
+  3.55.0 or later) included; the image job's check printed SQLite 3.55.0.
+  [observed: logs of the jobs "Tests and coverage (server)" and "Image" of CI
+  run 51349538898, 23 December 2026]
 - `UV_PYTHON_INSTALL_DIR` sets where managed Pythons go, and
   `UV_PYTHON_CPYTHON_BUILD` pins "the build date (e.g., "20250814")".
   [source: uv-env]
@@ -496,8 +500,6 @@ SQLite 3.55.0. Before, the image took route 1. How the three are held to
   `Modules/_sqlite` would settle it.
 - Whether SQLite 3.53.x is a maintained line or the patch releases on old
   lines are one-off: no SQLite page says so.
-- A CI run printing its SQLite version would replace the inference about
-  CI.
 - `cysqlite` (0.4.1, cp315 wheels) was found but not observed.
 - Debian's guidance on mixing suites was not read (its wiki page did not
   load).
