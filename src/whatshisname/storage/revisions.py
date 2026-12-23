@@ -6,6 +6,7 @@ What a revision must be is in ``docs/design/storage.md``; how Alembic behaves
 on SQLite, in ``docs/design/reference/sqlite-schema-migrations.md``.
 """
 
+import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
@@ -27,8 +28,28 @@ class OrphanedRowsError(Exception):
     """A revision left rows that point at a row that is not there."""
 
 
+class UnwrittenLogError(Exception):
+    """SQLite did not write its write-ahead log back into a new database."""
+
+
+def unfinished_files(path: Path) -> tuple[Path, ...]:
+    """Name the files of a database that is still being made.
+
+    Args:
+        path: The database file it is to become.
+
+    Returns:
+        The database under its other name, then what SQLite keeps beside it.
+    """
+    return tuple(path.with_name(f"{path.name}.unfinished{end}") for end in ("", "-wal", "-shm"))
+
+
 def make_database(path: Path, revisions: Path = NOTEBOOK_REVISIONS) -> None:
     """Make a new database by applying every revision, or make nothing.
+
+    It is made under another name and renamed when it is whole, so a server
+    killed on the way leaves no file at ``path``. What it does leave is
+    removed first: it held nothing anyone wrote.
 
     Args:
         path: The file to make; its folder must exist.
@@ -36,18 +57,48 @@ def make_database(path: Path, revisions: Path = NOTEBOOK_REVISIONS) -> None:
 
     Raises:
         FileExistsError: There is a file already; it is left alone.
+        UnwrittenLogError: SQLite kept its write-ahead log, as on a full disk.
     """
-    # SQLite takes an empty file for a new database.
-    path.touch(exist_ok=False)
+    if path.exists():
+        raise FileExistsError(path)
+    # SQLite would replay an old write-ahead log over the new file.
+    _remove_unfinished(path)
     try:
-        apply_revisions(path, revisions)
+        apply_revisions(unfinished_files(path)[0], revisions)
+        _put_in_place(path)
     except BaseException:
-        # The revisions before the one that failed were committed. SQLite's
-        # write-ahead log stays when it could not be written back, as on a
-        # full disk, and would be replayed over the next file made here.
-        for suffix in ("", "-wal", "-shm"):
-            path.with_name(path.name + suffix).unlink(missing_ok=True)
+        _remove_unfinished(path)
         raise
+    _sync_folder(path.parent)
+
+
+def _put_in_place(path: Path) -> None:
+    """Give the database that was made for ``path`` its name."""
+    unfinished, log, _ = unfinished_files(path)
+    if log.exists():
+        # It would not follow the rename, and what it holds would be lost.
+        message = "SQLite could not write its write-ahead log back; is the disk full?"
+        raise UnwrittenLogError(message)
+    unfinished.rename(path)
+
+
+def _remove_unfinished(path: Path) -> None:
+    """Remove what making a database at ``path`` left behind."""
+    for file in unfinished_files(path):
+        file.unlink(missing_ok=True)
+
+
+def _sync_folder(folder: Path) -> None:
+    """Put a rename on the disk.
+
+    Otherwise a power loss could undo it after someone has written to the
+    database, and the next start would remove that as unfinished.
+    """
+    descriptor = os.open(folder, os.O_RDONLY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
 
 
 def apply_revisions(

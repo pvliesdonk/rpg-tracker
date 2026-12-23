@@ -2,7 +2,26 @@
 
 How the server keeps its data: one SQLite database (decision [0007](../decisions/0007-sqlite.md)), reached through SQLAlchemy Core, synchronously (decision [0011](../decisions/0011-database-access.md)). The [storage design](../superpowers/specs/2026-12-22-storage-design.md) is the plan for what is not built yet.
 
-Built today: making a database file and opening it. The server does neither yet, and there are no tables; [#443](https://github.com/pvliesdonk/whatshisname/issues/443) goes on to add the operator's folder.
+Built today: finding the database in the operator's folder, making it at a first start, and opening it. The server does none of this yet, and there are no tables; the next parts of [#443](https://github.com/pvliesdonk/whatshisname/issues/443) give the server its folder.
+
+## The data folder
+
+The operator gives the server a folder, and the database is `notebook.db` in it. `open_data_folder(folder)` in `whatshisname.storage.data_folder` opens it. The folder is all it has to go by, so what it holds decides (the owner, [#443](https://github.com/pvliesdonk/whatshisname/issues/443)):
+
+| The folder | What it means | What happens |
+|---|---|---|
+| is not there | the volume was forgotten | refused; the server never makes the folder |
+| is empty | a first start | the database is made |
+| holds `notebook.db` | any later start | the database is opened, whatever else is there |
+| holds anything else | the database has gone | refused; an empty one would hide the loss |
+
+**Empty means nothing at all.** A `backups` folder alone is refused: there was a database. So is `lost+found` alone: it means that the folder is a whole disk, and on a day that disk is not mounted, its empty mount point would pass for a first start. The operator binds a folder on the disk instead.
+
+**A first database is made as `notebook.db.unfinished`** and renamed when it is whole. A server killed on the way leaves only files of that name, which the next start removes and makes again: they held nothing anyone wrote. They are the one exception to "nothing at all". The rename is put on the disk before the database is used, so a power loss cannot bring the unfinished name back over what users wrote since.
+
+It refuses, too, a folder or a database the server's user may not read and write, a `notebook.db` of 0 bytes, which SQLite would take for a new database, and whatever SQLite itself cannot open. Every refusal is a `DataFolderError` whose message says what is wrong and, where the operator can do something, what. `tests/storage/test_data_folder.py` has each case.
+
+Nothing notices a second server on the same folder, which decision [0003](../decisions/0003-single-server-process.md) rules out.
 
 ## Opening the database
 
@@ -30,13 +49,14 @@ Every connection of both engines gets these settings when it is made, before any
 `open_database` raises `UnusableSqliteError`, which says what is wrong, when:
 
 - the SQLite this Python carries is older than 3.55.0 (`OLDEST_SQLITE`); no file is made then;
-- `foreign_keys` does not read back as on. It is read on every new connection, and opening makes one for each engine, so this shows at the start.
+- `foreign_keys` does not read back as on. It is read on every new connection, and opening makes one for each engine, so this shows at the start;
+- the database cannot be kept in WAL. SQLite does not fail then but answers with the mode it kept, so the answer is read. A file system without shared memory for the log shows this way. A network share may answer that it does, though SQLite's WAL [does not work over one](reference/python-sqlite-access.md), so this check is no proof: the database belongs on a disk of the server's own machine.
 
 A file SQLite cannot open or make, as in a folder that is missing, is its own `sqlite3.OperationalError`.
 
 ## Making the database
 
-`make_database(path)` in `whatshisname.storage.revisions` makes a new database by applying every revision in order, with Alembic. It refuses a file that is already there, and leaves no file when a revision fails. `apply_revisions(path)` underneath it applies the revisions a database lacks. It makes no backup first, so nothing else calls it yet: bringing an existing database up to date is [#445](https://github.com/pvliesdonk/whatshisname/issues/445).
+`make_database(path)` in `whatshisname.storage.revisions` makes a new database by applying every revision in order, with Alembic. It refuses a file that is already there, makes the new one under another name (The data folder, above), and leaves no file when a revision fails or when SQLite could not write its write-ahead log back, which the rename would leave behind. `apply_revisions(path)` underneath it applies the revisions a database lacks. It makes no backup first, so nothing else calls it yet: bringing an existing database up to date is [#445](https://github.com/pvliesdonk/whatshisname/issues/445).
 
 The revisions and Alembic's environment are in `src/whatshisname/storage/migrations/` and ship in the package; there is no `alembic.ini`. Only `whatshisname.storage.revisions` runs them. The first revision makes no table: each table comes with the part that writes it.
 

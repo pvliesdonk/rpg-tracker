@@ -19,7 +19,12 @@ from textwrap import dedent, indent
 
 import pytest
 
-from whatshisname.storage.revisions import OrphanedRowsError, apply_revisions, make_database
+from whatshisname.storage.revisions import (
+    OrphanedRowsError,
+    UnwrittenLogError,
+    apply_revisions,
+    make_database,
+)
 
 pytestmark = pytest.mark.medium
 
@@ -39,6 +44,10 @@ REBUILD_SHELF = """
     with op.batch_alter_table("shelf", recreate="always") as batch:
         batch.alter_column("place", nullable=False)
 """
+
+
+HELD: list[sqlite3.Connection] = []
+"""Connections a revision opened and the test closes."""
 
 
 class Revisions:
@@ -138,6 +147,27 @@ def test_a_failure_leaves_no_write_ahead_log_for_the_next_database(
         make_database(path, revisions.folder)
     left = list(path.parent.iterdir())
     failure.value.args[0].close()
+
+    assert left == [revisions.folder]
+
+
+def test_a_database_whose_log_is_not_written_back_is_not_kept(
+    path: Path, revisions: Revisions
+) -> None:
+    # Its log would stay under the other name, with what was made. Another open
+    # connection keeps SQLite from writing it back, as a full disk does.
+    revisions.add("""
+        import sqlite3
+        from tests.storage.test_revisions import HELD
+
+        HELD.append(sqlite3.connect(op.get_bind().engine.url.database))
+        HELD[0].execute("SELECT * FROM shelf").fetchall()
+    """)
+
+    with pytest.raises(UnwrittenLogError):
+        make_database(path, revisions.folder)
+    left = list(path.parent.iterdir())
+    HELD.pop().close()
 
     assert left == [revisions.folder]
 

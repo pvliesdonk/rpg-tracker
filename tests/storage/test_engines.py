@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 import sqlite3
 from contextlib import closing
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -21,7 +22,6 @@ from whatshisname.storage.engines import (
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
-    from pathlib import Path
 
     from sqlalchemy import Engine
 
@@ -166,6 +166,13 @@ def test_an_older_sqlite_is_refused_before_a_file_is_made(
         open_database(path)
 
     assert not path.exists()
+
+
+def test_a_database_without_a_write_ahead_log_is_refused() -> None:
+    # SQLite answers the same way, with the mode it kept, on a file system that
+    # lacks what the log needs; a database in memory is one to be had anywhere.
+    with pytest.raises(UnusableSqliteError, match=r"write-ahead log .* stays memory"):
+        open_database(Path(":memory:"))
 
 
 @pytest.mark.parametrize("refused", [0, 1], ids=["the writer's", "the reader's"])
