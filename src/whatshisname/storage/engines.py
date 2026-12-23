@@ -44,8 +44,9 @@ class Database:
         writer: Its database transactions begin with ``BEGIN IMMEDIATE``, so
             each waits for the write before it at its start and never fails
             half-way on another's commit.
-        reader: Its database transactions wait for no write and each see one
-            state of the database throughout; SQLite refuses a write in them.
+        reader: Its database transactions wait for no write, and each sees one
+            state of the database from its first read on; SQLite refuses a
+            write in them.
     """
 
     writer: Engine

@@ -11,7 +11,7 @@ Built today: opening a database file. The server does not do it yet, and there a
 | | `writer` | `reader` |
 |---|---|---|
 | A database transaction begins with | `BEGIN IMMEDIATE` | `BEGIN` |
-| So it | waits for the write before it at its start, and cannot fail half-way because another one committed | waits for no write and holds none up, and sees one state of the database throughout |
+| So it | waits for the write before it at its start, and cannot fail half-way because another one committed | waits for no write and holds none up, and sees one state of the database from its first read on |
 | Writing | allowed | refused by SQLite (`PRAGMA query_only`), so that a write sent through the wrong engine fails at once instead of skipping the wait |
 
 Every connection of both engines gets these settings when it is made, before any database transaction:
