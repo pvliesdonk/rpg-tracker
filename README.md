@@ -18,10 +18,10 @@ Nothing is released, and there is no notebook to use yet. The repository holds t
 
 You need [uv](https://docs.astral.sh/uv/), `make`, and [Node.js](https://nodejs.org/) 26 with its npm. uv must be a release `pyproject.toml` accepts (`required-version`; `uv self update` brings a uv installed by its own installer up to date), and it fetches the right Python itself: the project uses only uv's own builds, never the system's Python, because SQLite comes with the interpreter and the notebook needs 3.55.0 or later.
 
-A Python 3.15 that uv installed earlier keeps the older SQLite it came with, and `make test` then fails and names the version. Bring it up to date with the command below; an environment made on 3.15 (`.venv`) follows, and if yours does not, remove `.venv` and run `make install` again. The command changes uv's Python 3.15 for your other projects too, and leaves the older patch release installed.
+A Python that uv installed earlier keeps the older SQLite it came with, and `make test` then fails and names the version. Bring it up to date with the command below; the environment in `.venv` follows, and if yours does not, remove `.venv` and run `make install` again. The command changes that minor version of uv's Python for your other projects too, and leaves the older patch release installed.
 
 ```sh
-uv python upgrade 3.15
+uv python upgrade "$(cat .python-version)"
 ```
 
 Working with Claude Code, `.claude/settings.json` enables the plugins the repository expects. Claude Code registers their marketplaces once you trust the folder; then install each plugin it enables once per clone, one command per plugin:

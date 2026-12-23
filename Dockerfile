@@ -43,12 +43,13 @@ COPY src/ src/
 RUN uv sync --locked --no-dev --no-editable --no-build
 
 # The base of the server's stage. It carries no certificate authorities, which
-# a login needs to check the login service's certificate.
+# a login needs to check the login service's certificate. Their version is not
+# pinned: Debian drops the old package when it publishes a new one.
 FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
-RUN useradd --system --no-create-home --uid 10001 notebook
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --no-create-home --uid 10001 notebook
 # At the same path as in the server's stage: the environment points to it.
 COPY --from=server /python /python
 COPY --from=server /app/.venv /app/.venv

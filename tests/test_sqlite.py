@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import sqlite3
+import sys
 
 import pytest
 
@@ -14,5 +15,6 @@ def test_python_carries_the_sqlite_the_storage_design_needs() -> None:
     # The same release stands in the Makefile's IMAGE_CHECK, for the image.
     assert sqlite3.sqlite_version_info >= (3, 55, 0), (
         f"this Python carries SQLite {sqlite3.sqlite_version}, older than 3.55.0; "
-        "run `uv python upgrade 3.15` (README.md, Development)"
+        f"run `uv python upgrade {sys.version_info.major}.{sys.version_info.minor}` "
+        "(README.md, Development)"
     )
