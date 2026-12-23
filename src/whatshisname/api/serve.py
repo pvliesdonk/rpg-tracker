@@ -16,6 +16,8 @@ the ASGI root path, the way FastAPI documents it:
 
 import argparse
 import os
+from contextlib import closing, nullcontext
+from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
 import uvicorn
@@ -23,6 +25,7 @@ import uvicorn
 from whatshisname.api.app import create_app
 from whatshisname.api.login import LoginSettingsError
 from whatshisname.api.oidc import load_oidc_login
+from whatshisname.storage.data_folder import DataFolderError, open_data_folder
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
@@ -34,6 +37,9 @@ DEFAULT_PORT = 8000
 
 ROOT_PATH_VARIABLE: Final = "WHATSHISNAME_ROOT_PATH"
 """Names the path prefix the proxy strips, such as ``/tracker``; unset when there is none."""
+
+DATA_DIR_VARIABLE: Final = "WHATSHISNAME_DATA_DIR"
+"""Names the folder that holds the database; the server runs without one when unset."""
 
 
 class RootPathError(ValueError):
@@ -77,42 +83,61 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def serve(login: Login, *, host: str, port: int, run: Callable[..., None] = uvicorn.run) -> None:
+def serve(
+    login: Login,
+    *,
+    data_folder: Path | None,
+    host: str,
+    port: int,
+    run: Callable[..., None] = uvicorn.run,
+) -> None:
     """Serve the notebook behind a login: one uvicorn process, until it is stopped.
 
     Proxy headers and the Server header are off, and the root path is read
-    from the environment.
+    from the environment. The database is opened before uvicorn starts, so
+    that a folder it cannot use ends the start with a message.
 
     Args:
         login: How the server learns who is asking.
+        data_folder: The folder that holds the database; ``None`` to serve
+            without one.
         host: The address to listen on.
         port: The port to listen on.
         run: What serves the application; ``uvicorn.run``, replaced in tests.
 
     Raises:
-        SystemExit: uvicorn would mangle the root path; the message names the
-            setting.
+        SystemExit: uvicorn would mangle the root path, or the data folder
+            cannot be used; the message names the setting.
     """
     try:
         root_path = load_root_path(os.environ)
     except RootPathError as error:
         message = f"whatshisname: {error}"
         raise SystemExit(message) from error
-    run(
-        create_app(login),
-        host=host,
-        port=port,
-        proxy_headers=False,
-        server_header=False,
-        root_path=root_path,
-    )
+    try:
+        database = open_data_folder(data_folder) if data_folder else None
+    except DataFolderError as error:
+        message = f"whatshisname: {DATA_DIR_VARIABLE}: {error}"
+        raise SystemExit(message) from error
+    # The application closes the database when it stops, since a SIGTERM can
+    # end the process inside run. This does so when the application never ran.
+    with closing(database) if database else nullcontext():
+        run(
+            create_app(login, database),
+            host=host,
+            port=port,
+            proxy_headers=False,
+            server_header=False,
+            root_path=root_path,
+        )
 
 
 def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.run) -> None:
     """Start the server with the notebook's own login.
 
     The login's settings are read from the environment first. Without them,
-    or with a root path uvicorn would mangle, the server does not start.
+    with a root path uvicorn would mangle, or with a data folder it cannot
+    use, the server does not start.
 
     Args:
         argv: The command's arguments; the process's own when ``None``.
@@ -120,7 +145,7 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
 
     Raises:
         SystemExit: A setting of the login is missing or unusable, or the root
-            path is unusable; the message names the setting.
+            path or the data folder is unusable; the message names the setting.
     """
     arguments = _parse(argv)
     try:
@@ -128,4 +153,11 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
     except LoginSettingsError as error:
         message = f"whatshisname: {error}"
         raise SystemExit(message) from error
-    serve(login, host=arguments.host, port=arguments.port, run=run)
+    folder = os.environ.get(DATA_DIR_VARIABLE)
+    serve(
+        login,
+        data_folder=Path(folder) if folder else None,
+        host=arguments.host,
+        port=arguments.port,
+        run=run,
+    )

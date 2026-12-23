@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+- For #443: added to [building and checking a container image in CI](container-image-ci.md) that uvicorn raises the signal that stopped it again, so that only the lifespan's shutdown is sure to run, read in uvicorn 0.57.0's source and observed. [Testing a FastAPI application in-process](fastapi-in-process-tests.md) now says when this repository's application has a lifespan. Their other claims were not re-read.
 - For #443: added to [how a FastAPI server in Python talks to SQLite](python-sqlite-access.md) what SQLite answers when it cannot use WAL, and that WAL does not work over a network file system. [A container's data folder](container-data-folder.md) now names the code that rests on it. Their other claims were not re-read, so their `verified` dates stay.
 - For #443: added to [changing an SQLite schema](sqlite-schema-migrations.md) what Alembic's comparison of a database with the declared tables does not see on SQLite (STRICT, a primary key and the text of a CHECK among it), and when an unnamed CHECK is refused. Its other claims were not re-read, so its `verified` dates stay.
 - For #443: added to [changing an SQLite schema](sqlite-schema-migrations.md) what a new file holds after its first revision fails, and that Alembic applies revisions without an ini file or a template; the page now names the code that rests on it. Its other claims were not re-read, so its `verified` dates stay.

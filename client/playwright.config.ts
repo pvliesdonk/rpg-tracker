@@ -7,7 +7,10 @@
 // `make test-browser` runs them.
 
 import { randomUUID } from 'node:crypto';
+import { mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
 import { webkitContainer } from './e2e/webkit-teardown.ts';
@@ -35,6 +38,22 @@ const NODE_MODULES = fileURLToPath(new URL('node_modules', import.meta.url));
 // Made once, in the run's first process, so every worker it starts reads the same.
 process.env['WEBKIT_SERVER_PATH'] ??= randomUUID();
 const WEBKIT_SERVER_PATH = process.env['WEBKIT_SERVER_PATH'];
+
+// A new folder for each run, once as above; each server keeps its own database in
+// it. It stays afterwards, as pytest's do: the system clears its temporary files.
+process.env['BROWSER_TEST_DATA'] ??= mkdtempSync(path.join(tmpdir(), 'whatshisname-browser-'));
+const DATA = process.env['BROWSER_TEST_DATA'];
+
+/**
+ * The command that starts the server for a developer, with a database of its own.
+ *
+ * @param port - The port it listens on, which also names its folder.
+ * @returns A command to run in the repository's root.
+ */
+function developerServer(port: number): string {
+	const folder = JSON.stringify(path.join(DATA, String(port)));
+	return `uv run python -m scripts.developer_server --port ${String(port)} --name browser-test --data-folder ${folder}`;
+}
 
 export default defineConfig({
 	testDir: './e2e',
@@ -68,7 +87,7 @@ export default defineConfig({
 	webServer: [
 		{
 			// The real server behind a login that checks nothing: every request is from browser-test.
-			command: 'uv run python -m scripts.developer_server --port 8790 --name browser-test',
+			command: developerServer(8790),
 			cwd: '..',
 			// A path that answers without a login.
 			url: `${API_URL}/api/health`,
@@ -87,7 +106,7 @@ export default defineConfig({
 			// The server serving the build itself, as the image does: Vite's
 			// preview serves SvelteKit's own output, not the adapter's build/,
 			// so it would not show the files the image ships (#262).
-			command: 'uv run python -m scripts.developer_server --port 8791 --name browser-test',
+			command: developerServer(8791),
 			cwd: '..',
 			env: { WHATSHISNAME_CLIENT_DIR: 'client/build' },
 			url: `${IMAGE_LIKE_URL}/api/health`,

@@ -8,23 +8,27 @@ import httpx2
 import pytest
 
 from whatshisname.api.app import CLIENT_DIR_VARIABLE
-from whatshisname.api.serve import ROOT_PATH_VARIABLE, main
+from whatshisname.api.serve import DATA_DIR_VARIABLE, ROOT_PATH_VARIABLE, main
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from fastapi import FastAPI
 
-pytestmark = pytest.mark.small
+# The command makes its database in a real folder.
+pytestmark = pytest.mark.medium
 
 
 @pytest.fixture(autouse=True)
-def _login_settings_only(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Set a complete login, and keep the shell's other settings out of the server."""
+def _required_settings_only(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Set a login and an empty data folder, and keep the shell's settings out."""
     monkeypatch.delenv(CLIENT_DIR_VARIABLE, raising=False)
     monkeypatch.delenv(ROOT_PATH_VARIABLE, raising=False)
     monkeypatch.setenv("WHATSHISNAME_OIDC_ISSUER", "https://login.example.org")
     monkeypatch.setenv("WHATSHISNAME_OIDC_CLIENT_ID", "whatshisname")
     monkeypatch.setenv("WHATSHISNAME_OIDC_CLIENT_SECRET", "s3cret")
     monkeypatch.setenv("WHATSHISNAME_PUBLIC_URL", "https://dnd.example.org")
+    monkeypatch.setenv(DATA_DIR_VARIABLE, str(tmp_path))
 
 
 def test_the_command_starts_uvicorn_with_proxy_headers_and_server_header_off() -> None:
@@ -80,6 +84,30 @@ def test_the_command_does_not_start_without_a_login(monkeypatch: pytest.MonkeyPa
     with pytest.raises(SystemExit, match="WHATSHISNAME_OIDC_ISSUER is not set"):
         main([], run=lambda app, **_kwargs: calls.append(app))
     assert calls == []
+
+
+def test_the_command_does_not_start_with_a_data_folder_it_cannot_use(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv(DATA_DIR_VARIABLE, str(tmp_path / "forgotten"))
+    calls: list[object] = []
+    with pytest.raises(
+        SystemExit, match=rf"^whatshisname: {DATA_DIR_VARIABLE}: there is no folder"
+    ):
+        main([], run=lambda app, **_kwargs: calls.append(app))
+    assert calls == []
+
+
+def test_the_command_has_its_database_open_while_it_serves(tmp_path: Path) -> None:
+    # SQLite keeps its write-ahead log beside the file while it is open.
+    while_serving: list[str] = []
+
+    def run(_app: FastAPI, **_kwargs: object) -> None:
+        while_serving.extend(path.name for path in tmp_path.iterdir())
+
+    main([], run=run)
+    assert "notebook.db-wal" in while_serving
+    assert [path.name for path in tmp_path.iterdir()] == ["notebook.db"]
 
 
 @pytest.mark.anyio

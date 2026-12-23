@@ -7,21 +7,28 @@ from typing import TYPE_CHECKING
 import httpx2
 import pytest
 
+from scripts import developer_server
 from scripts.developer_server import main
 from whatshisname.api.app import CLIENT_DIR_VARIABLE
 from whatshisname.api.serve import ROOT_PATH_VARIABLE
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from fastapi import FastAPI
 
-pytestmark = pytest.mark.small
+# The script makes its database in a real folder.
+pytestmark = pytest.mark.medium
 
 
 @pytest.fixture(autouse=True)
-def _no_settings(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Keep the settings of the shell that runs the tests out of the server."""
+def data_folder(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    """Stand in for the developer's own folder, and keep the shell's settings out."""
     monkeypatch.delenv(CLIENT_DIR_VARIABLE, raising=False)
     monkeypatch.delenv(ROOT_PATH_VARIABLE, raising=False)
+    folder = tmp_path / ".data"
+    monkeypatch.setattr(developer_server, "DATA_FOLDER", folder)
+    return folder
 
 
 def test_the_script_serves_on_loopback_with_the_options_of_the_package() -> None:
@@ -55,6 +62,21 @@ def test_the_script_takes_no_blank_name(name: str, capsys: pytest.CaptureFixture
         main(["--name", name], run=lambda app, **_kwargs: calls.append(app))
     assert "--name must not be blank" in capsys.readouterr().err
     assert calls == []
+
+
+def test_the_script_makes_the_developers_folder_and_a_database_in_it(data_folder: Path) -> None:
+    main([], run=lambda _app, **_kwargs: None)
+    assert [path.name for path in data_folder.iterdir()] == ["notebook.db"]
+
+
+def test_the_script_keeps_its_database_in_the_folder_it_is_given(
+    data_folder: Path, tmp_path: Path
+) -> None:
+    # The browser tests give each run a new one.
+    given = tmp_path / "run" / "8790"
+    main(["--data-folder", str(given)], run=lambda _app, **_kwargs: None)
+    assert [path.name for path in given.iterdir()] == ["notebook.db"]
+    assert not data_folder.exists()
 
 
 @pytest.mark.anyio

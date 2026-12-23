@@ -3,6 +3,7 @@
 """The application factory."""
 
 import os
+from contextlib import asynccontextmanager, closing
 from typing import TYPE_CHECKING, Any, Final
 
 from fastapi import FastAPI, Request
@@ -23,7 +24,11 @@ from whatshisname.api.problems import (
 from whatshisname.api.schemas import Health, User, VersionInfo
 
 if TYPE_CHECKING:
+    from collections.abc import AsyncIterator, Callable
+    from contextlib import AbstractAsyncContextManager
+
     from whatshisname.api.login import Login
+    from whatshisname.storage.engines import Database
 
 _NAME = "Whatshisname"
 
@@ -54,7 +59,25 @@ def _operation_id(route: APIRoute) -> str:
     return route.name
 
 
-def create_app(login: Login) -> FastAPI:
+def _closing_at_the_stop(
+    database: Database,
+) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
+    """Make the lifespan that closes the database once no request is left.
+
+    Code after ``uvicorn.run`` may never run: once the application has
+    stopped, uvicorn raises the signal that stopped it again, and a SIGTERM
+    then ends the process.
+    """
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        with closing(database):
+            yield
+
+    return lifespan
+
+
+def create_app(login: Login, database: Database | None = None) -> FastAPI:
     """Build the application.
 
     The API description and its interactive page are served under /api as
@@ -73,6 +96,9 @@ def create_app(login: Login) -> FastAPI:
 
     Args:
         login: How the server learns who is asking.
+        database: The open database, which the application closes when it
+            stops; ``None`` for an application that is only described or
+            tested without one.
 
     Returns:
         A new application with every route registered.
@@ -91,6 +117,7 @@ def create_app(login: Login) -> FastAPI:
         # so that an ended login stays a plain 401 to it.
         redirect_slashes=False,
         generate_unique_id_function=_operation_id,
+        lifespan=_closing_at_the_stop(database) if database else None,
     )
     answer_errors_as_problems(app)
 
