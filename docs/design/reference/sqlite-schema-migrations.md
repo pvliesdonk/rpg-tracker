@@ -121,8 +121,9 @@ research issue #390, not here.
   [database-commit-order.md](database-commit-order.md); how the earlier
   states of rows survive a schema migration is in
   [keeping-earlier-versions.md](keeping-earlier-versions.md).
-- Depended on by: `src/whatshisname/storage/engines.py`, on the engine
-  settings of the combined run; no migration yet. Informs research issue #390 and decision
+- Depended on by: `src/whatshisname/storage/engines.py`, `revisions.py` and
+  `migrations/env.py` beside it, on the combined run, and
+  [`docs/design/storage.md`](../storage.md). Informed research issue #390 and decision
   [0007](../../decisions/0007-sqlite.md).
 
 Observations ran on 21 December 2026, with scripts kept in the working notes on issue #390, not in the
@@ -207,9 +208,12 @@ The run used the tables `campaign`, `list` (STRICT, 16-byte BLOB ids checked by 
 
 - Engine settings, both for the application and for migrations: `isolation_level = None` on the DBAPI connection in a connect event, `PRAGMA foreign_keys`, `journal_mode = wal` and `synchronous = normal` in the same event, and a `begin` event that sends `BEGIN IMMEDIATE`. The migration engine differs only in setting `foreign_keys` OFF in its connect event, outside any database transaction. The environment passes the connection to `context.configure` with an `on_version_apply` callback that runs `PRAGMA foreign_key_check` and raises when it reports a row. [observed: obs_end_to_end.py, SQLite 3.55.0 on Python 3.15.3, Alembic 1.20.1 with SQLAlchemy 2.1.10]
 - Each revision ran inside exactly one `BEGIN IMMEDIATE` ... `COMMIT`, or `ROLLBACK` on failure, with Alembic's default `transactional_ddl`. The `on_version_apply` callback runs inside that database transaction, before its COMMIT. Any statement on such a connection, a PRAGMA read included, began a `BEGIN IMMEDIATE`. [observed: obs_end_to_end.py, SQLite 3.55.0 on Python 3.15.3, Alembic 1.20.1 with SQLAlchemy 2.1.10]
-- One revision rebuilt `list` with `batch_alter_table(recreate="always")`, added a NOT NULL `sort_key` worked out from `title` to `entity` and `entity_version` (add nullable, UPDATE, then a batch to NOT NULL), and trimmed `title` in both tables. When it raised at its end, or when it orphaned a child row and the `foreign_key_check` callback raised, the schema, every row, `alembic_version` and `sqlite_sequence` matched the state before, and no `_alembic_tmp_` table was left. A new application connection read `foreign_keys` 1, `journal_mode` wal and `synchronous` 1, and refused an orphaned insert. [observed: obs_end_to_end.py, SQLite 3.55.0 on Python 3.15.3, Alembic 1.20.1 with SQLAlchemy 2.1.10]
-- When it succeeded, the child rows were intact, `foreign_key_check` was empty and foreign keys were still enforced on the application's connections. The rebuilt tables kept STRICT, the named CHECK, the named UNIQUE and the named composite foreign key, and both tables held the reshaped rows. [observed: obs_end_to_end.py, SQLite 3.55.0 on Python 3.15.3, Alembic 1.20.1 with SQLAlchemy 2.1.10]
+- One revision rebuilt `list` with `batch_alter_table(recreate="always")`, added a NOT NULL `sort_key` worked out from `title` to `entity` and `entity_version` (add nullable, UPDATE, then a batch to NOT NULL), and trimmed `title` in both tables. When it raised at its end, or when it orphaned a child row and the `foreign_key_check` callback raised, the schema, every row, `alembic_version` and `sqlite_sequence` matched the state before, and no `_alembic_tmp_` table was left. [pins: tests/storage/test_revisions.py::test_a_revision_that_fails_leaves_the_database_as_it_was] A new application connection read `foreign_keys` 1, `journal_mode` wal and `synchronous` 1, and refused an orphaned insert. [observed: obs_end_to_end.py, SQLite 3.55.0 on Python 3.15.3, Alembic 1.20.1 with SQLAlchemy 2.1.10]
+- When it succeeded, the child rows were intact, `foreign_key_check` was empty and foreign keys were still enforced on the application's connections. [pins: tests/storage/test_revisions.py::test_a_revision_rebuilds_a_table_that_others_point_at] The rebuilt tables kept STRICT, the named CHECK, the named UNIQUE and the named composite foreign key, and both tables held the reshaped rows. [observed: obs_end_to_end.py, SQLite 3.55.0 on Python 3.15.3, Alembic 1.20.1 with SQLAlchemy 2.1.10]
 - The batch rebuild of `change` kept `number` as the rowid (`number INTEGER, PRIMARY KEY (number)`), and the next insert got 6 after rows 1 to 5. The batch rebuild of the AUTOINCREMENT variant dropped the AUTOINCREMENT keyword and its `sqlite_sequence` row, so after row 5 had been deleted the next insert got 5 again. [observed: obs_end_to_end.py, SQLite 3.55.0 on Python 3.15.3, Alembic 1.20.1 with SQLAlchemy 2.1.10]
+
+- When the first revision of a new file raises, Alembic's version table goes too: the file is left without any table. [observed: `apply_revisions` on a new file with one raising revision, for #443; SQLite 3.55.0 on Python 3.15.3, Alembic 1.20.1 with SQLAlchemy 2.1.10]
+- Alembic needs no ini file, and no `script.py.mako` to apply revisions: a `Config()` made in code with `script_location`, `version_locations` and `path_separator` set, and the connection in its `attributes`, is enough. [observed: `src/whatshisname/storage/revisions.py`, Alembic 1.20.1] [pins: tests/storage/test_revisions.py::test_the_package_as_installed_makes_the_database]
 
 ### yoyo-migrations
 
@@ -234,7 +238,7 @@ The run used the tables `campaign`, `list` (STRICT, 16-byte BLOB ids checked by 
 
 ## Where this project departs from the subject
 
-Nothing is built yet.
+It does not: `src/whatshisname/storage/` follows In combination. pytest-alembic is not used ([Storage](../storage.md), Making the database).
 
 ## Not covered
 
