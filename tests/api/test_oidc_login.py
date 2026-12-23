@@ -235,6 +235,19 @@ async def test_a_userinfo_for_someone_else_logs_nobody_in(
     assert "two different people" in answer.text
 
 
+async def test_a_signed_userinfo_for_another_client_logs_nobody_in(
+    browser: Browser, provider: FakeOidcProvider
+) -> None:
+    provider.sign_userinfo = True
+    provider.userinfo["aud"] = "another-client"
+
+    answer = await browser.log_in()
+
+    assert answer.status_code == 400
+    assert "answer is invalid" in answer.text
+    assert LOGIN_SESSION_COOKIE not in browser.http.cookies
+
+
 async def test_no_name_at_all_logs_nobody_in(browser: Browser, provider: FakeOidcProvider) -> None:
     provider.userinfo = {"sub": provider.userinfo["sub"]}
 
@@ -364,17 +377,18 @@ async def test_the_redirect_uri_keeps_the_path_prefix(
     assert query["redirect_uri"] == PUBLIC_URL + "/tracker" + CALLBACK_PATH
 
 
-async def test_an_id_token_from_the_issuer_discovery_names_instead_of_the_configured_one_is_refused(
+async def test_a_discovery_document_without_the_configured_issuer_starts_no_login(
     browser: Browser, provider: FakeOidcProvider
 ) -> None:
     # The issuer is pinned to the setting, not taken from the discovery document.
-    provider.discovery = {"issuer": "https://elsewhere.example.org"}
-    provider.id_token_claims = {"iss": "https://elsewhere.example.org"}
+    # Without the pin, Authlib accepts any issuer the document's address can be
+    # built from, with or without a trailing slash.
+    provider.discovery = {"issuer": ISSUER + "/"}
 
-    answer = await browser.log_in()
+    answer = await browser.start()
 
-    assert answer.status_code == 400
-    assert LOGIN_SESSION_COOKIE not in browser.http.cookies
+    assert answer.status_code == 502
+    assert "not the one this notebook is set up for" in answer.text
 
 
 async def test_a_callback_used_twice_logs_in_only_once(browser: Browser) -> None:

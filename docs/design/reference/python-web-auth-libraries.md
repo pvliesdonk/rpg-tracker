@@ -2,8 +2,8 @@
 type: Reference
 title: "Authentication building blocks for a FastAPI server: fastapi.security, Starlette sessions, Authlib and others"
 description: What fastapi.security's classes do and do not do at request time, how Starlette's SessionMiddleware stores and scopes its cookie, how Authlib's Starlette OAuth client runs an OIDC code flow, what PyJWT, joserfc and token introspection offer a resource server, which FastAPI auth packages are maintained, and how a WebSocket handshake carries credentials.
-subject_version: "FastAPI 0.168.1, Starlette 1.10.0, Authlib 1.9.12, joserfc 1.8.0, PyJWT 2.15.1, itsdangerous 2.2.0, uvicorn 0.56.0; the testing section: Authlib 1.9.12, httpx2 2.18.1, Starlette 1.11.2"
-valid_for: "FastAPI 0.168.x, Starlette 1.x, Authlib 1.9.x"
+subject_version: "FastAPI 0.168.1, Starlette 1.10.0, Authlib 1.10.0, joserfc 1.8.0, PyJWT 2.15.1, itsdangerous 2.2.0, uvicorn 0.56.0; the testing section: Authlib 1.9.12, httpx2 2.18.1, Starlette 1.11.2"
+valid_for: "FastAPI 0.168.x, Starlette 1.x, Authlib 1.10.x"
 generated:
   by: process:researching-references
   at: 2026-12-18T22:00:00+00:00
@@ -15,6 +15,8 @@ verified:
     at: 2026-12-19T12:00:00+00:00
   - by: process:researching-references
     at: 2026-12-22T18:26:00+01:00
+  - by: process:researching-references
+    at: 2026-12-23T12:45:08+01:00
 status: stable
 sources:
   - id: fa-security
@@ -70,25 +72,29 @@ sources:
     resource: https://github.com/Kludex/uvicorn/tree/0.56.0/uvicorn
     accessed: 2026-12-18
   - id: authlib-src
-    title: Authlib 1.9.12 sdist, authlib/integrations/starlette_client/, authlib/integrations/base_client/, authlib/oidc/core/claims.py, authlib/oauth2/
-    resource: https://github.com/authlib/authlib/tree/v1.9.12/authlib
-    accessed: 2026-12-18
+    title: Authlib 1.10.0 wheel, authlib/integrations/starlette_client/, authlib/integrations/base_client/, authlib/integrations/httpx_client/, authlib/oidc/core/claims.py, authlib/oauth2/
+    resource: https://github.com/authlib/authlib/tree/v1.10.0/authlib
+    accessed: 2026-12-23
+  - id: authlib-changelog
+    title: Authlib 1.10.0 docs, docs/upgrades/changelog.rst, Version 1.10.0, Breaking changes, Client
+    resource: https://github.com/authlib/authlib/blob/v1.10.0/docs/upgrades/changelog.rst
+    accessed: 2026-12-23
   - id: authlib-doc-starlette
-    title: Authlib 1.9.12 docs, docs/oauth2/client/web/starlette.rst and fastapi.rst
-    resource: https://github.com/authlib/authlib/blob/v1.9.12/docs/oauth2/client/web/starlette.rst
-    accessed: 2026-12-18
+    title: Authlib 1.10.0 docs, docs/oauth2/client/web/starlette.rst and fastapi.rst
+    resource: https://github.com/authlib/authlib/blob/v1.10.0/docs/oauth2/client/web/starlette.rst
+    accessed: 2026-12-23
   - id: authlib-doc-web
-    title: Authlib 1.9.12 docs, docs/oauth2/client/web/index.rst (flow, OAuth 2.0 Code Challenge)
-    resource: https://github.com/authlib/authlib/blob/v1.9.12/docs/oauth2/client/web/index.rst
-    accessed: 2026-12-18
+    title: Authlib 1.10.0 docs, docs/oauth2/client/web/index.rst (flow, OAuth 2.0 Code Challenge, OpenID Connect & UserInfo)
+    resource: https://github.com/authlib/authlib/blob/v1.10.0/docs/oauth2/client/web/index.rst
+    accessed: 2026-12-23
   - id: authlib-readme
-    title: Authlib 1.9.12 README.md, License
-    resource: https://github.com/authlib/authlib/blob/v1.9.12/README.md
-    accessed: 2026-12-18
+    title: Authlib 1.10.0 README.md, License
+    resource: https://github.com/authlib/authlib/blob/v1.10.0/README.md
+    accessed: 2026-12-23
   - id: pypi-authlib
     title: PyPI JSON, authlib
     resource: https://pypi.org/pypi/authlib/json
-    accessed: 2026-12-18
+    accessed: 2026-12-23
   - id: joserfc-src
     title: joserfc 1.8.0 sdist, src/joserfc/jwt.py, src/joserfc/_rfc7519/claims.py, docs/guide/jwt.rst
     resource: https://github.com/authlib/joserfc/tree/1.8.0
@@ -137,10 +143,6 @@ sources:
     title: PyPI JSON, starlette-oauth2-api
     resource: https://pypi.org/pypi/starlette-oauth2-api/json
     accessed: 2026-12-18
-  - id: pypi-types-authlib
-    title: PyPI JSON, types-Authlib
-    resource: https://pypi.org/pypi/types-Authlib/json
-    accessed: 2026-12-19
   - id: rfc6265
     title: RFC 6265, HTTP State Management Mechanism, §6.1 Limits
     resource: https://www.rfc-editor.org/rfc/rfc6265#section-6.1
@@ -222,8 +224,7 @@ behaviour, not this project's choice between them.
   `__init__.py`. [source: fa-compare]
 - FastAPI's latest release on PyPI is 0.168.3, uploaded 2026-12-17.
   [source: pypi-fastapi]
-- Authlib 1.9.12 was uploaded 2026-12-16; 1.10.0b1 to 1.10.0b3 are
-  pre-releases, the last uploaded 2026-12-11. [source: pypi-authlib]
+- Authlib 1.10.0 was uploaded 2026-12-21. [source: pypi-authlib]
 - joserfc 1.8.0 was uploaded 2026-11-03, BSD-3-Clause. [source: pypi-joserfc]
 - PyJWT 2.15.1 was uploaded 2026-09-28, MIT. [source: pypi-pyjwt]
 - itsdangerous 2.2.0 (2024-04-16) is its latest release. [source: pypi-itsdangerous]
@@ -340,8 +341,9 @@ behaviour, not this project's choice between them.
   [source: authlib-doc-starlette]
 - `server_metadata_url` is fetched once, on first use, and cached in memory
   for the life of the client object. [source: authlib-src]
-- PKCE is on when `client_kwargs` has `code_challenge_method: "S256"`, the
-  only method supported; Authlib generates a 48-character `code_verifier`.
+- PKCE is on when `client_kwargs` has a `code_challenge_method`, `S256` or
+  `plain`; any other value raises `ValueError`. Authlib generates a
+  48-character `code_verifier`. [source: authlib-changelog]
   [source: authlib-doc-web] [source: authlib-src]
 - With `openid` in the scope, `authorize_redirect` generates a nonce.
   [source: authlib-src]
@@ -349,13 +351,15 @@ behaviour, not this project's choice between them.
   `nonce` under `_state_<name>_<state>` in `request.session`, so it needs
   `SessionMiddleware`; its FastAPI page adds it "to save temporary code &
   state in session". [source: authlib-src] [source: authlib-doc-starlette]
-- The stored data also holds the authorization `url`. Starting a new flow
-  does not remove older `_state_<name>_*` entries: `set_state_data` only
-  adds one, with an expiry an hour on, and expired entries are removed only
-  when a callback clears its own state (`clear_state_data`). So each
-  abandoned start adds an entry to the session cookie. [source: authlib-src]
-  (`base_client/framework_integration.py`) An earlier version of this page
-  said a new flow deleted the older entries; that was wrong.
+- Each start adds an entry, with an expiry an hour on, after removing the
+  expired ones and, when the session is a cookie and no cache is set, the
+  oldest past four, so at most five are kept. A callback removes its own
+  entry when its `state` matches, not when it carries an `error`. The
+  authorization `url` is no longer stored. [source: authlib-src]
+  (`base_client/framework_integration.py`, `starlette_client/integration.py`
+  and `apps.py`) In 1.9.12 the Starlette client
+  kept only the newest entry; an earlier version of this page said it kept
+  them all, which was wrong.
   [pins: tests/api/test_oidc_login.py::test_abandoned_logins_do_not_pile_up_in_the_cookie]
 - The stored flow data therefore travels in the signed, client-readable
   session cookie. An `OAuth(cache=...)` keeps the data server-side and only
@@ -367,27 +371,35 @@ behaviour, not this project's choice between them.
 - It validates the ID token only when the token response has `id_token`
   and the stored state has a `nonce`; it then puts the claims in
   `token["userinfo"]`. [source: authlib-src]
-- ID token validation fetches `jwks_uri` from the metadata (re-fetching once
-  on an unknown key id), allows the provider's
-  `id_token_signing_alg_values_supported` (default `RS256`), requires
-  `iss`, `sub`, `aud`, `exp` and `iat`, checks `iss` against the metadata's
-  issuer, the time claims with 120 s leeway by default, the nonce and
-  `at_hash`. It decodes with joserfc. [source: authlib-src]
-- Passing `claims_options` to `authorize_access_token` replaces the default
-  options, dropping the issuer check unless the caller adds it.
-  [source: authlib-src]
-- It does not compare `aud` with the client id directly: when `aud` is not
-  the client id alone, it requires an `azp` equal to the client id.
-  [source: authlib-src]
-- So, with the default options, an ID token whose `aud` names another
-  client but whose `azp` is this client's id passes; and when the discovery
-  document has no `issuer`, no issuer check runs at all. An `aud` option
-  with `values` makes joserfc require one of them in `aud` (a string, or
-  any member of a list). [source: authlib-src] (`base_client/async_openid.py`
-  `parse_id_token`) [source: joserfc-src] (`_rfc7519/claims.py`
-  `check_value`, `validate_aud`)
+- ID token validation fetches `jwks_uri` from the metadata (re-fetching on
+  an unknown key id, at most once a minute), allows the provider's
+  `id_token_signing_alg_values_supported` without `none` (default `RS256`),
+  requires `iss`, `sub`, `aud`, `exp` and `iat`, checks `iss` against the
+  metadata's issuer, the time claims with 120 s leeway by default, the
+  nonce and `at_hash`. It decodes with joserfc. [source: authlib-src]
+- `aud` must be or contain the client id, whatever `azp` says; an `aud`
+  list of several needs an `azp` equal to the client id. Up to 1.9.12 a
+  matching `azp` was enough. [source: authlib-src] (`oidc/core/claims.py`
+  `validate_aud`, `validate_azp`) [source: authlib-changelog]
   [pins: tests/api/test_oidc_login.py::test_a_wrong_id_token_logs_nobody_in]
-  [pins: tests/api/test_oidc_login.py::test_an_id_token_from_the_issuer_discovery_names_instead_of_the_configured_one_is_refused]
+- `claims_options` passed to `authorize_access_token` no longer drop the
+  issuer check: it is added unless they check the issuer themselves.
+  [source: authlib-src] (`base_client/sync_openid.py` `_get_claims_options`)
+- An `issuer` given to `register` is the one the discovery document must
+  name exactly, and so the `iss` every ID token must carry; the document
+  does not replace it. Without one, the document must name an issuer the
+  metadata URL can be built from. A document that names another issuer, or
+  none, raises `MismatchingIssuerError` (an `OAuthError`) where it is first
+  fetched, which is `authorize_redirect`. [source: authlib-src]
+  (`base_client/sync_app.py` `_update_server_metadata`)
+  [source: authlib-changelog] [source: authlib-doc-web]
+  [pins: tests/api/test_oidc_login.py::test_a_discovery_document_without_the_configured_issuer_starts_no_login]
+- With `client_secret_basic`, the default, the client URL-encodes the client
+  id and the secret before it sends them (RFC 6749 §2.3.1), so it must be
+  given them as they are, not already encoded; `encode_client_credentials=False`
+  turns that off. Up to 1.9.12 it sent them raw. [source: authlib-changelog]
+  [source: authlib-src] (`oauth2/auth.py` `encode_client_secret_basic`)
+  [pins: tests/api/test_oidc_login.py::test_a_user_who_logs_in_is_recognised_by_name]
 - Authlib does not build `redirect_uri` itself: the caller passes it to
   `authorize_redirect`, and the docs' Starlette and FastAPI examples pass
   `request.url_for("<route name>")`. [source: authlib-src]
@@ -415,24 +427,32 @@ behaviour, not this project's choice between them.
 - `authorize_access_token` raises `OAuthError` with the callback's `error`
   and `error_description` when the redirect back carries `error`, before
   any token request; a `state` with no stored flow data raises
-  `MismatchingStateError` (`error` is `mismatching_state`), and the stored
-  data is cleared either way. [source: authlib-src]
+  `MismatchingStateError` (`error` is `mismatching_state`).
+  [source: authlib-src]
   (`starlette_client/apps.py` `authorize_access_token`)
   [pins: tests/api/test_oidc_login.py::test_a_state_that_matches_no_login_in_progress_logs_nobody_in]
 - A token response without `id_token` comes back with no `userinfo` key and
   no error: the caller has to refuse it. [source: authlib-src]
   [pins: tests/api/test_oidc_login.py::test_an_answer_without_an_id_token_logs_nobody_in]
-- A failed ID-token check raises a joserfc error (`joserfc.errors.JoseError`
-  and its subclasses, such as `InvalidClaimError` and `ExpiredTokenError`).
-  [source: authlib-src] [source: joserfc-src]
+- A failed ID-token check raises `InvalidIDTokenError`, an `OAuthError` whose
+  `error` and `description` come from the joserfc error, its `__cause__`. Up
+  to 1.9.12 the joserfc error itself was raised. [source: authlib-src]
+  [source: authlib-changelog]
   [pins: tests/api/test_oidc_login.py::test_a_wrong_id_token_logs_nobody_in]
 - `userinfo(token=...)` GETs the metadata's `userinfo_endpoint` with the
-  access token as a bearer and returns its JSON as a `UserInfo`; it does not
-  compare the answer's `sub` with the ID token's. [source: authlib-src]
-  (`base_client/async_openid.py` `userinfo`)
-- `types-Authlib` (typeshed, `1.9.12.20261218`) types the package for mypy;
-  Authlib itself ships no `py.typed`. [source: pypi-types-authlib]
-  [observed: `uv run mypy` on `src/rpg_tracker/api/oidc.py` without the stubs reported a missing-stubs error for `authlib.integrations.starlette_client`, 19 December 2026]
+  access token as a bearer and returns its claims as a `UserInfo`, from JSON
+  or from a signed JWT (`application/jwt`), whose signature, `iss` and `aud`
+  it checks. When the token holds the ID token's claims, it compares the
+  `sub` with theirs. A failure raises `InvalidUserInfoError`, an
+  `OAuthError`: with the joserfc error as `__cause__` for a signed answer,
+  without a cause for another `sub`, and for an unsigned answer when
+  `userinfo_signed_response_alg` was given to `register`. [source: authlib-src]
+  (`base_client/async_openid.py` `userinfo`, `sync_openid.py`
+  `_check_userinfo_sub`) [source: authlib-doc-web]
+  [pins: tests/api/test_oidc_login.py::test_a_userinfo_for_someone_else_logs_nobody_in, tests/api/test_oidc_login.py::test_a_signed_userinfo_for_another_client_logs_nobody_in]
+- Authlib ships its own type hints (`py.typed`) from 1.10.0, so the
+  `types-Authlib` stubs are not needed. [source: authlib-src]
+  [observed: `uv run mypy` with Authlib 1.10.0 and without the stubs, 23 December 2026]
 - `logout_redirect` and `validate_logout_response` implement RP-initiated
   logout against `end_session_endpoint`. [source: authlib-src]
   [source: authlib-doc-starlette]
@@ -449,7 +469,7 @@ behaviour, not this project's choice between them.
   `aud`). [source: authlib-src]
 - `authlib.jose` emits a deprecation warning, "please use joserfc
   instead", adding "It will be compatible before version 2.0.0"; Authlib
-  1.9.12 depends on `joserfc>=1.6.8`. [source: authlib-src]
+  1.10.0 depends on `joserfc>=1.6.8`. [source: authlib-src]
 - Authlib is BSD-3-Clause; its README also offers a paid commercial licence
   for commercial support, and says any project may use the BSD one.
   [source: authlib-readme] [source: pypi-authlib]
@@ -514,7 +534,7 @@ behaviour, not this project's choice between them.
 - Authlib's documentation says nothing about testing an application that uses its client. [observed: `grep -rni "test\|mock"` over `docs/` of the v1.9.12 source, whose only hit on the subject is a signing helper for ID-JAG grants] Its own Starlette client tests pass `httpx2.ASGITransport` over `AsyncPathMapDispatch`, a small ASGI application that answers each path with a canned body, in `client_kwargs`. In `test_oauth_client.py` the token answers carry no ID token, and the tests that fetch a discovery document validate none; `test_user_mixin.py` signs ID tokens with joserfc (HS256 and RS256) and calls `parse_id_token` directly, with the key set given or fetched through the same kind of transport. [source: authlib-tests] (`tests/clients/test_starlette/test_oauth_client.py`, `test_user_mixin.py`, `tests/clients/asgi_helper.py`, `tests/clients/util.py` `get_bearer_token`)
 - httpx2's own way to answer requests in a test is `MockTransport`, which "accepts a handler function" mapping each request to a response; for more, its documentation points to two plugins, httpx2-pytest (a fork of pytest-httpx) and pytest-HTTPX2 (built on respx). [source: httpx2-transports] (Mock transports) [source: httpx2-third-party] (Plugins)
 - respx 0.23.1 (8 April 2026) requires `httpx>=0.25` and calls itself a utility for "the Python HTTPX and HTTP Core libraries"; pytest-httpx 0.36.2 requires `httpx==0.28.*`; httpx2-pytest 2.0.0 requires `httpx2==2.*`, and pytest-httpx2 1.0.0 requires respx. [source: pypi-respx] [source: pypi-pytest-httpx] [source: pypi-httpx2-pytest] [source: pypi-pytest-httpx2] None of them is installed here; a transport passed in needs none. [observed: `uv.lock`] Whether respx alone mocks httpx2 was not tried. [unverified]
-- `tests/fakes/oidc_provider.py` is an OpenID Connect provider in memory, behind `httpx2.MockTransport`: it answers discovery, the key set, the token endpoint (checking the client's secret, the code, the redirect URI and the PKCE verifier) and userinfo, and signs ID tokens with one RSA key per test run, through joserfc. The test plays the browser, reading the notebook's redirect and calling `authorize` for a code. Attributes make it answer wrongly: other ID-token claims, no ID token, changed discovery entries, an HTML page for discovery, or no answer from any endpoint. [observed: `tests/fakes/oidc_provider.py` at 2158cff] [pins: tests/api/test_oidc_login.py::test_a_user_who_logs_in_is_recognised_by_name, tests/api/test_oidc_login.py::test_a_wrong_id_token_logs_nobody_in]
+- `tests/fakes/oidc_provider.py` is an OpenID Connect provider in memory, behind `httpx2.MockTransport`: it answers discovery, the key set, the token endpoint (checking the client's secret, the code, the redirect URI and the PKCE verifier) and userinfo, and signs ID tokens with one RSA key per test run, through joserfc. The test plays the browser, reading the notebook's redirect and calling `authorize` for a code. Attributes change its answers: other ID-token claims, no ID token, a signed userinfo, changed discovery entries, an HTML page for discovery, or no answer from any endpoint. [observed: `tests/fakes/oidc_provider.py`, 23 December 2026] [pins: tests/api/test_oidc_login.py::test_a_user_who_logs_in_is_recognised_by_name, tests/api/test_oidc_login.py::test_a_wrong_id_token_logs_nobody_in]
 - The ported practice asks a fake to have tests of its own, and a contract suite run against both the real implementation and the fake by the fake's owners. ([unit test design](unit-test-design-and-doubles.md), [test sizes and levels](test-sizes-and-levels.md#integration-and-contract-tests)) This fake has neither: no test exercises it apart from the login's, and no suite runs against a real provider. Its docstring names Authlib's client, which checks every answer, as what keeps it honest. [observed: `tests/fakes/oidc_provider.py` and `grep -rn oidc_provider tests`, 22 December 2026]
 - Authlib's checks cover what the client verifies (state, nonce, ID token signature and claims, above), not what the provider decides: which requests the token endpoint refuses and how, and what userinfo holds, are the fake's own guesses at Authelia. [observed: the fake's `_token` and `_userinfo`] Authelia's behaviour is on [its own page](authelia.md).
 - The fake clock, by contrast, shares one test with the real `time.monotonic`, which runs against both. [observed: `tests/fakes/clock.py`] [pins: tests/api/test_login_sessions.py::test_a_clock_reads_floats_that_never_go_backwards]
@@ -531,12 +551,7 @@ behaviour, not this project's choice between them.
   server (above).
 - It passes `redirect_uri` from a setting, not `request.url_for`, because it
   runs with proxy headers off and would build an `http` address.
-- It compares the userinfo's `sub` with the ID token's itself (OpenID
-  Connect Core §5.3.2), and refuses a token response without an ID token.
-- It passes its own `claims_options`: the issuer it is configured with and
-  its client id as a required audience (OpenID Connect Core §3.1.3.7),
-  instead of Authlib's default, which takes the issuer from the discovery
-  document and checks the audience only through `azp`.
+- It refuses a token response without an ID token, which Authlib lets pass.
 - It empties the session before each new flow, so only one flow's data is
   ever in the cookie.
 
@@ -546,5 +561,4 @@ behaviour, not this project's choice between them.
   token formats, introspection support.
 - CSRF defences for a cookie session beyond `SameSite=Lax`.
 - Behaviour of a browser with a cookie over 4 KB.
-- Authlib 1.10 pre-releases.
 - Whether the fake provider's token and userinfo answers match Authelia's: a contract suite run against both, with Authelia in a container (a large test), would settle it.

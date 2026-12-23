@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+- For #455: re-read the Authlib claims of [the authentication building blocks](python-web-auth-libraries.md) against Authlib 1.10.0's source, documentation and changelog; the page's other sections, and what it says of Authlib's own tests, were not re-read. Findings: Authlib now checks the discovery document's issuer, the ID token's audience and the userinfo's subject itself; a failed check raises an `OAuthError` of its own where a joserfc error came through before; the client id and secret are sent URL-encoded; up to five logins in progress are kept in the cookie; and it ships its own type hints. Corrected two claims: a callback carrying an `error` does not clear the stored login, and in 1.9.12 the Starlette client did remove older logins in progress when a new one started.
 - For #392: added [a container's data folder](container-data-folder.md), on what a server can learn from it about a forgotten volume, from Docker's documentation, four applications and runs on Docker 29.9.3.
 - For #391: added to [access tokens for programs](program-access-tokens.md) what a running Authelia 4.39.26 publishes about itself, which agrees with what the source of 4.39.28 says, and which claims identify a person (OpenID Connect Core §5.7). The correction of [Authelia 4.39](authelia.md) on 22 December covered two claims and was no check of the whole page, so its `verified` dates stay as they were. Dated what [one check for many routes](fastapi-shared-checks.md) says about this repository's own test.
 
