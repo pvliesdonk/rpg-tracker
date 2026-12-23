@@ -25,6 +25,7 @@ from starlette.middleware.authentication import AuthenticationMiddleware
 
 from whatshisname.api.login import OPEN_PATHS, RequireLogin
 from whatshisname.api.serve import DEFAULT_PORT, serve
+from whatshisname.storage.data_folder import DataFolderError
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -104,13 +105,16 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
     if not name:
         parser.error("--name must not be blank: it is who every request is from")
     arguments.data_folder.mkdir(parents=True, exist_ok=True)
-    serve(
-        FixedNameLogin(name),
-        data_folder=arguments.data_folder,
-        host=HOST,
-        port=arguments.port,
-        run=run,
-    )
+    try:
+        serve(
+            FixedNameLogin(name),
+            data_folder=arguments.data_folder,
+            host=HOST,
+            port=arguments.port,
+            run=run,
+        )
+    except DataFolderError as error:
+        parser.error(f"--data-folder: {error}")
 
 
 if __name__ == "__main__":

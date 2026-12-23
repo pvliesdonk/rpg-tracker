@@ -79,6 +79,18 @@ def test_the_script_keeps_its_database_in_the_folder_it_is_given(
     assert not data_folder.exists()
 
 
+def test_a_folder_the_script_cannot_use_is_named_by_its_option(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Not by the setting of the whatshisname command, which the script does not read.
+    (tmp_path / "backups").mkdir()
+    calls: list[object] = []
+    with pytest.raises(SystemExit):
+        main(["--data-folder", str(tmp_path)], run=lambda app, **_kwargs: calls.append(app))
+    assert "error: --data-folder: the folder" in capsys.readouterr().err
+    assert calls == []
+
+
 @pytest.mark.anyio
 @pytest.mark.parametrize(("argv", "name"), [([], "dev"), (["--name", " zoë "], "zoë")])
 async def test_every_request_is_from_the_fixed_name(argv: list[str], name: str) -> None:

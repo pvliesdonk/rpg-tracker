@@ -106,19 +106,17 @@ def serve(
         run: What serves the application; ``uvicorn.run``, replaced in tests.
 
     Raises:
-        SystemExit: uvicorn would mangle the root path, or the data folder
-            cannot be used; the message names the setting.
+        SystemExit: uvicorn would mangle the root path; the message names the
+            setting.
+        DataFolderError: The data folder cannot be used; the caller says where
+            it was named.
     """
     try:
         root_path = load_root_path(os.environ)
     except RootPathError as error:
         message = f"whatshisname: {error}"
         raise SystemExit(message) from error
-    try:
-        database = open_data_folder(data_folder) if data_folder else None
-    except DataFolderError as error:
-        message = f"whatshisname: {DATA_DIR_VARIABLE}: {error}"
-        raise SystemExit(message) from error
+    database = open_data_folder(data_folder) if data_folder else None
     # The application closes the database when it stops, since a SIGTERM can
     # end the process inside run. This does so when the application never ran.
     with closing(database) if database else nullcontext():
@@ -154,10 +152,14 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
         message = f"whatshisname: {error}"
         raise SystemExit(message) from error
     folder = os.environ.get(DATA_DIR_VARIABLE)
-    serve(
-        login,
-        data_folder=Path(folder) if folder else None,
-        host=arguments.host,
-        port=arguments.port,
-        run=run,
-    )
+    try:
+        serve(
+            login,
+            data_folder=Path(folder) if folder else None,
+            host=arguments.host,
+            port=arguments.port,
+            run=run,
+        )
+    except DataFolderError as error:
+        message = f"whatshisname: {DATA_DIR_VARIABLE}: {error}"
+        raise SystemExit(message) from error
