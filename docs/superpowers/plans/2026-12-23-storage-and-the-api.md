@@ -49,7 +49,7 @@ Not logged in, forged request, no logout; described on every route that can give
 
 ## 7. feat(client): tell an ended login by its type
 
-Branch `feat/441-ended-login`, base `feat/441-refusals`. Closes [#441](https://github.com/pvliesdonk/whatshisname/issues/441).
+Branch `feat/441-ended-login`, base `feat/441-refusals`. Closes [#441](https://github.com/pvliesdonk/whatshisname/issues/441). Done: [#464](https://github.com/pvliesdonk/whatshisname/pull/464).
 
 `client/src/lib/api/client.ts` takes a login for ended when the answer's `type` is `not-logged-in`, not on 401 alone. What section 6 left ready, and found:
 
@@ -71,11 +71,15 @@ Branch `feat/443-first-revision`, base `feat/443-engines`. Refs [#443](https://g
 
 Alembic as the storage design's section 7 sets it up; the first revision; a revision that fails leaves nothing behind; `alembic check`.
 
+Section 8 left ready: `_make_engine` in `whatshisname.storage.engines` builds each engine, and `_configure` holds the settings of a connection. The migration engine is the writer with foreign keys off, so `_configure` has to be told which it sets and reads back.
+
 ## 10. feat(server)!: keep the database in a folder the operator names
 
 Branch `feat/443-data-folder`, base `feat/443-first-revision`. Closes [#443](https://github.com/pvliesdonk/whatshisname/issues/443).
 
 The required setting and the four start-up cases; `compose.yaml`, README, the image check, the browser tests, the threat model.
+
+`open_database` makes the file when there is none, as SQLite does, so the start-up cases are checked before it is called. `UnusableSqliteError` says why the database was not opened; a missing folder reaches the caller as `sqlite3.OperationalError`. The start-up also closes the database (`Database.close`), and `architecture.md` and `storage.md` stop saying that the server does not use it.
 
 ## 11. feat(server): back up the database with one command
 

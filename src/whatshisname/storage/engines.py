@@ -1,0 +1,165 @@
+# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+# SPDX-License-Identifier: MIT
+"""The one place that opens the database, and so owns every connection setting.
+
+What the server relies on is in ``docs/design/storage.md``; how Python,
+SQLAlchemy and SQLite behave here, in
+``docs/design/reference/python-sqlite-access.md``.
+"""
+
+import sqlite3
+from contextlib import closing
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Final
+
+from sqlalchemy import URL, create_engine, event
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from sqlalchemy import Connection, Engine
+    from sqlalchemy.pool import ConnectionPoolEntry
+
+OLDEST_SQLITE: Final = (3, 55, 0)
+"""The oldest SQLite release the notebook runs on (decision record 0013)."""
+
+BUSY_TIMEOUT_SECONDS: Final = 10.0
+"""How long a write waits for the one before it, before it fails.
+
+Far longer than a small write takes, a backup beside it included: at most 0.14
+seconds (``docs/decisions/0011-database-access.md``, Durability). A write that
+waits this long meets a fault, not a queue.
+"""
+
+
+class UnusableSqliteError(Exception):
+    """The SQLite this Python carries cannot hold the notebook's database safely."""
+
+
+@dataclass(frozen=True)
+class Database:
+    """An open database: one engine to write through and one to read through.
+
+    Attributes:
+        writer: Its database transactions begin with ``BEGIN IMMEDIATE``, so
+            each waits for the write before it at its start and never fails
+            half-way on another's commit.
+        reader: Its database transactions wait for no write and each see one
+            state of the database throughout; SQLite refuses a write in them.
+    """
+
+    writer: Engine
+    reader: Engine
+
+    def close(self) -> None:
+        """Close every connection that is not in use."""
+        self.reader.dispose()
+        self.writer.dispose()
+
+
+def check_sqlite_version() -> None:
+    """Refuse a SQLite older than the notebook is designed and tested on.
+
+    Raises:
+        UnusableSqliteError: This Python carries an older SQLite.
+    """
+    if sqlite3.sqlite_version_info < OLDEST_SQLITE:
+        oldest = ".".join(str(part) for part in OLDEST_SQLITE)
+        message = (
+            f"this Python carries SQLite {sqlite3.sqlite_version}; "
+            f"the notebook needs {oldest} or later"
+        )
+        raise UnusableSqliteError(message)
+
+
+def open_database(path: Path) -> Database:
+    """Open the notebook's database, and refuse when it could not be trusted.
+
+    SQLite makes the file when there is none; its folder must exist.
+
+    Args:
+        path: The database file.
+
+    Returns:
+        The open database; the caller closes it.
+
+    Raises:
+        UnusableSqliteError: This Python carries a SQLite that is too old, or
+            foreign keys stay off on a connection.
+        sqlite3.OperationalError: SQLite cannot open or make the file, as when
+            its folder is missing.
+    """
+    check_sqlite_version()
+    database = Database(
+        writer=_make_engine(path, begin="BEGIN IMMEDIATE", read_only=False),
+        reader=_make_engine(path, begin="BEGIN", read_only=True),
+    )
+    try:
+        # Connecting applies the settings, so a refusal comes now, not at the
+        # first request.
+        for engine in (database.writer, database.reader):
+            engine.raw_connection().close()
+    except BaseException:
+        database.close()
+        raise
+    return database
+
+
+def _make_engine(path: Path, *, begin: str, read_only: bool) -> Engine:
+    """Make an engine whose connections all carry the notebook's settings.
+
+    Args:
+        path: The database file.
+        begin: The statement that begins each database transaction.
+        read_only: Whether SQLite refuses writes on its connections.
+
+    Returns:
+        The engine, not yet connected.
+    """
+    engine = create_engine(
+        URL.create("sqlite", database=str(path)),
+        connect_args={
+            "timeout": BUSY_TIMEOUT_SECONDS,
+            # The way sqlite3 controls database transactions that lets us send
+            # BEGIN ourselves. Python will change the default, and SQLAlchemy
+            # expects 3.16 to remove it.
+            "autocommit": sqlite3.LEGACY_TRANSACTION_CONTROL,
+        },
+    )
+
+    @event.listens_for(engine, "connect")
+    def configure(connection: sqlite3.Connection, _record: ConnectionPoolEntry) -> None:
+        # SQLAlchemy closes the connection when this raises.
+        _configure(connection, read_only=read_only)
+
+    @event.listens_for(engine, "begin")
+    def send_begin(connection: Connection) -> None:
+        connection.exec_driver_sql(begin)
+
+    return engine
+
+
+def _configure(connection: sqlite3.Connection, *, read_only: bool) -> None:
+    """Apply the settings to a new connection, outside any database transaction.
+
+    Args:
+        connection: The driver's connection, just made.
+        read_only: Whether SQLite refuses writes on it.
+
+    Raises:
+        UnusableSqliteError: Foreign keys stay off.
+    """
+    # sqlite3 then sends no BEGIN of its own.
+    connection.isolation_level = None
+    with closing(connection.cursor()) as cursor:
+        # Inside a database transaction this does nothing and says nothing, and
+        # a SQLite built without foreign keys answers with no row: so read it back.
+        cursor.execute("PRAGMA foreign_keys = ON")
+        if cursor.execute("PRAGMA foreign_keys").fetchone() != (1,):
+            message = "SQLite does not enforce foreign keys on a new connection"
+            raise UnusableSqliteError(message)
+        cursor.execute("PRAGMA journal_mode = WAL")
+        cursor.execute("PRAGMA synchronous = NORMAL")
+        if read_only:
+            # Last, since it would refuse the change to WAL on a new file.
+            cursor.execute("PRAGMA query_only = ON")

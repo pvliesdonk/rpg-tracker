@@ -108,8 +108,9 @@ in the working notes on issue #390, not in this repository.
   control, which are in [database-commit-order.md](database-commit-order.md);
   layouts for earlier versions, which are in
   [keeping-earlier-versions.md](keeping-earlier-versions.md).
-- Depended on by: no code yet. Informs research issue #390 and the design of
-  the first feature that stores data.
+- Depended on by: `src/whatshisname/storage/engines.py`, on turning foreign
+  keys on. Informed research issue #390 and informs the design of the first
+  feature that stores data.
 
 ## Claims
 
