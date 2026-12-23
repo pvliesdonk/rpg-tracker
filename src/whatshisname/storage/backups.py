@@ -110,7 +110,9 @@ def find_unchanged_backup(database: Path, *, mark: str) -> Path | None:
 
 def _hold_the_same(database: Path, backup: Path) -> bool:
     """Compare two database files, byte for byte but for SQLite's own counters."""
-    with database.open("rb") as one, backup.open("rb") as other:
+    # SonarQube takes the paths for ones an attacker chose (pythonsecurity:S8707).
+    # They are in the folder the operator named, and nothing read is shown.
+    with database.open("rb") as one, backup.open("rb") as other:  # NOSONAR
         if _without_counters(one.read(100)) != _without_counters(other.read(100)):
             return False
         while (part := one.read(_PART)) == other.read(_PART):
