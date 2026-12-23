@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+- For #392: added [a container's data folder](container-data-folder.md), on what a server can learn from it about a forgotten volume, from Docker's documentation, four applications and runs on Docker 29.9.3.
 - For #391: added to [access tokens for programs](program-access-tokens.md) what a running Authelia 4.39.26 publishes about itself, which agrees with what the source of 4.39.28 says, and which claims identify a person (OpenID Connect Core §5.7). The correction of [Authelia 4.39](authelia.md) on 22 December covered two claims and was no check of the whole page, so its `verified` dates stay as they were. Dated what [one check for many routes](fastapi-shared-checks.md) says about this repository's own test.
 
 ## 2026-12-22
