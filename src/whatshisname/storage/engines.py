@@ -8,7 +8,7 @@ SQLAlchemy and SQLite behave here, in
 """
 
 import sqlite3
-from contextlib import closing
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
@@ -17,6 +17,7 @@ from sqlalchemy import URL, create_engine, event
 from whatshisname.storage.changes import refuse_unrecorded_writes
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from pathlib import Path
 
     from sqlalchemy import Connection, Engine
@@ -48,8 +49,8 @@ class Database:
     Attributes:
         writer: Its database transactions begin with ``BEGIN IMMEDIATE``, so
             each waits for the write before it at its start and never fails
-            half-way on another's commit. What it writes to a declared table
-            goes through ``whatshisname.storage.changes.record_change``.
+            half-way on another's commit. What it writes to a table of the
+            history goes through ``whatshisname.storage.changes.record_change``.
         reader: Its database transactions wait for no write, and each sees one
             state of the database from its first read on; SQLite refuses a
             write in them.
@@ -178,6 +179,37 @@ def open_unchanged(path: Path) -> sqlite3.Connection:
     return sqlite3.connect(
         f"{path.absolute().as_uri()}?mode=rw", uri=True, timeout=BUSY_TIMEOUT_SECONDS
     )
+
+
+@contextmanager
+def write_without_waiting(database: Database) -> Iterator[Connection]:
+    """Write through the writer, or fail at once when another write is going on.
+
+    For a write that a read brings with it and that may be left out: the read
+    does not wait for it.
+
+    Args:
+        database: The open database.
+
+    Yields:
+        A connection in a database transaction, committed when the block ends.
+
+    Raises:
+        sqlalchemy.exc.OperationalError: Another write is going on, or the
+            database cannot be written.
+    """
+    with database.writer.connect() as connection:
+        # Through SQLAlchemy the pragma would begin a database transaction
+        # first, and wait there.
+        driver = connection.connection.cursor()
+        driver.execute("PRAGMA busy_timeout = 0")
+        try:
+            with connection.begin():
+                yield connection
+        finally:
+            # The connection goes back to the pool, for writes that do wait.
+            driver.execute(f"PRAGMA busy_timeout = {int(BUSY_TIMEOUT_SECONDS * 1000)}")
+            driver.close()
 
 
 def _make_engine(

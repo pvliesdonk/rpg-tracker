@@ -11,14 +11,14 @@ from typing import TYPE_CHECKING, Any
 from uuid import uuid7
 
 import pytest
-from sqlalchemy import insert, text
+from sqlalchemy import delete, insert, text
 from sqlalchemy.exc import IntegrityError
 
 from tests.fakes.clock import FakeWallClock
 from tests.support.database import rows
 from whatshisname.storage.changes import UnrecordedWriteError, record_change, wall_clock
 from whatshisname.storage.engines import open_for_revisions
-from whatshisname.storage.tables import CHANGE, USER, USER_VERSION
+from whatshisname.storage.tables import CHANGE, GENERATION, LOGIN_SESSION, USER, USER_VERSION
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -267,6 +267,13 @@ def test_a_string_sent_straight_to_the_driver_is_refused_too(database: Database)
         database.writer.begin() as connection,
     ):
         connection.exec_driver_sql("DELETE FROM user")
+
+
+def test_a_table_outside_the_history_is_written_without_a_change(database: Database) -> None:
+    with database.writer.begin() as connection:
+        connection.execute(delete(LOGIN_SESSION))
+        with pytest.raises(UnrecordedWriteError, match="generation is written only"):
+            connection.execute(delete(GENERATION))
 
 
 def test_a_revision_may_write_the_tables(database: Database, tmp_path: Path) -> None:

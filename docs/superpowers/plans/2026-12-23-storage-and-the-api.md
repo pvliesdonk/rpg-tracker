@@ -141,7 +141,7 @@ Branch `feat/447-generation`, base `feat/446-first-login`. Closes [#447](https:/
 
 ## 20a. fix(storage): keep stored values out of the log
 
-Branch `fix/279-values-out-of-the-log`, base `feat/447-generation`. Refs [#279](https://github.com/pvliesdonk/whatshisname/issues/279).
+Branch `fix/279-values-out-of-the-log`, base `feat/447-generation`. Refs [#279](https://github.com/pvliesdonk/whatshisname/issues/279). Done: [#478](https://github.com/pvliesdonk/whatshisname/pull/478).
 
 `hide_parameters` on every engine, before the login writes names and hashes too.
 
@@ -151,7 +151,7 @@ Section 20 was one pull request until it was sized: it would have changed seven 
 
 Branch `feat/279-login-session-table`, base `fix/279-values-out-of-the-log`. Refs [#279](https://github.com/pvliesdonk/whatshisname/issues/279).
 
-`login_session` with a hash of the id, written through the writer: with it comes the exception to `refuse_unrecorded_writes`, which section 19 did not need, since the generation has an engine of its own. The functions that begin, find and end a login session, on a clock that survives a restart; not every request writes the last use. Nothing uses them yet.
+`login_session` with a hash of the id, written through the writer: with it comes the exception to `refuse_unrecorded_writes`, which section 19 did not need, since the generation has an engine of its own. What begins, finds and ends a login session, on a clock that survives a restart; not every request writes the last use. Nothing uses them yet.
 
 ## 20c. feat(login): keep login sessions in the database
 
@@ -166,6 +166,8 @@ Branch `feat/448-restore`, base `feat/279-login-sessions`. Closes [#448](https:/
 Refuses while the server runs, removes `-wal` and `-shm`, keeps the replaced database, writes a new generation, ends every login session.
 
 What it can rely on from section 19: a backup of a running server's database carries the marker, so the start after it writes a new generation by itself; a backup of a stopped server's, or one made before an upgrade, may not. So the restore writes one itself, whatever the marker says, through `open_for_the_disk`. A backup from before revision 0003 has no `generation` table: the start's upgrade makes it, with a new value. The marker cannot tell a running server from one that was killed.
+
+What it can rely on from section 20b: the writer lets a plain `DELETE FROM login_session` through, which ends every login session. A backup from before revision 0004 has no such table.
 
 An idea for noticing a running server, neither built nor tried: the server holds a lock on a file in the data folder (`fcntl.flock`) for as long as it runs, and the restore refuses when it cannot take it. The system drops the lock when the process ends, however it ends, so a killed server leaves nothing to clear. The same lock would refuse a second server on the folder, which decision 0003 rules out and nothing notices today. To find out first: whether it holds between two containers bound to the same folder, and that the file does not make an empty folder look otherwise to `open_data_folder`.
 

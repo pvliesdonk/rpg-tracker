@@ -2,7 +2,7 @@
 
 How the server keeps its data: one SQLite database (decision [0007](../decisions/0007-sqlite.md)), reached through SQLAlchemy Core, synchronously (decision [0011](../decisions/0011-database-access.md)). The [storage design](../superpowers/specs/2026-12-22-storage-design.md) is the plan for what is not built yet.
 
-Built today: finding the database in the operator's folder, making it at a first start, bringing it up to date, opening it, noticing that the last stop was not clean, backing it up, and the one way to write to it. The server does all but the last two at its start ([Architecture](architecture.md), Server); a backup is a command of its own, and the server makes one itself before it brings a database up to date. The tables are those of the history and of users (Writing, below), and the generation's. What writes to them today is a login, which adds the user at their first one ([Login](login.md), The user behind a login).
+Built today: finding the database in the operator's folder, making it at a first start, bringing it up to date, opening it, noticing that the last stop was not clean, backing it up, and the one way to write to it, with the login sessions it keeps beside that. The server does all but the last three at its start ([Architecture](architecture.md), Server); a backup is a command of its own, and the server makes one itself before it brings a database up to date. The tables are those of the history and of users (Writing, below), the generation's, and that of the login sessions (below), which nothing uses yet. What writes to the history today is a login, which adds the user at their first one ([Login](login.md), The user behind a login).
 
 ## The data folder
 
@@ -43,7 +43,7 @@ Nothing notices a second server on the same folder, which decision [0003](../dec
 |---|---|---|
 | A database transaction begins with | `BEGIN IMMEDIATE` | `BEGIN` |
 | So it | waits for the write before it at its start, and cannot fail half-way because another one committed | waits for no write and holds none up, and sees one state of the database from its first read on |
-| Writing | allowed, to a declared table only through `record_change` (Writing, below) | refused by SQLite (`PRAGMA query_only`), so that a write sent through the wrong engine fails at once instead of skipping the wait |
+| Writing | allowed, to a table of the history only through `record_change` (Writing, below) | refused by SQLite (`PRAGMA query_only`), so that a write sent through the wrong engine fails at once instead of skipping the wait |
 
 Every connection of both engines gets these settings when it is made, before any database transaction:
 
@@ -130,7 +130,7 @@ So a write that changes nothing records nothing, and a caller that finds nothing
 - **The order of the numbers is the order of the commits.** SQLite gives the number, one past the largest, while the write holds every other one off. The clock is read then too, so moments follow the numbers unless the clock is set back; nothing may rely on them for an order.
 - **One write inside another does not work.** The inner one waits for the outer one until the busy timeout, and fails.
 - **Changing a thing that is not there is an error** (`LookupError`), since a write that names one has not looked. Removing one is not: it is already as asked.
-- **A write past this path is refused** with `UnrecordedWriteError`. The writer's engine reads the SQL of each statement, a string included, and refuses an insert, update or delete of a declared table that `record_change` did not send. That is a net under a mistake: it does not see a table named with its schema (`main.user`), or a connection opened some other way. The engines for revisions and for the generation have no such check.
+- **A write past this path is refused** with `UnrecordedWriteError`. The writer's engine reads the SQL of each statement, a string included, and refuses an insert, update or delete of a declared table that `record_change` did not send. That is a net under a mistake: it does not see a table named with its schema (`main.user`), or a connection opened some other way. It lets one table through by name, `login_session`, which is no part of the history (Login sessions, below). The engines for revisions and for the generation have no such check.
 
 ### The tables of the history
 
@@ -155,11 +155,26 @@ So a write that changes nothing records nothing, and a caller that finds nothing
 
 `tests/storage/test_changes.py` and `tests/storage/test_values.py` have each of these.
 
+## Login sessions
+
+`LoginSessions` in `whatshisname.storage.login_sessions` keeps the login sessions ([#279](https://github.com/pvliesdonk/whatshisname/issues/279); storage design, section 11), so that they outlive a restart. The login does not use it yet: it still keeps its own in memory ([Login](login.md), Login sessions).
+
+The table `login_session` has a row for each: `id_hash`, `user_id`, `name` (what the login service called the user at that login), `began` and `last_used`. It is no part of the history: beginning, using and ending one is no change, and it has no versions.
+
+- **The database never gets the id**, only its SHA-256 hash, so whoever reads the file or a backup of it cannot log in with what they find. A slow or salted hash, as for a password, would add nothing: an id is 256 random bits, which nobody can guess and try.
+- **It ends** when no request used it for the idle timeout, or when the absolute timeout has passed since the login. `find` then no longer finds it. Its row, with the name, stays until the next login of anyone, which removes every ended one, so that a request never has to write to be answered. `end`, for logging out, removes the row at once, and raises when it cannot: the login session then lives on.
+- **Not every use is written**, only one that comes a sixtieth of the idle timeout or more after the last one written. A login session can therefore end up to that much too early: 2.8 hours with a timeout of a week, a minute with one of an hour.
+- **A use holds no request up and fails none.** It is written through `write_without_waiting` (`whatshisname.storage.engines`), which fails at once when another write is going on. Whatever keeps it from being written goes to the log, and the next request tries again. If no use can be written for a whole idle timeout, the login session ends. One wait is left: for a connection, when fifteen other writes already wait.
+- **The clock is the server's own**, since no other survives a restart. Set forward, it ends login sessions too early, by as much as it was set. Set back, it lets one live longer by as much; but one that then began, or was last used, more than a minute in the future counts as ended, so a login made under a clock that was years ahead does not last for years. The minute is there because two requests at once may read the clock in another order than they reach the database, and because clocks are corrected by a little all the time.
+- **A user with a login session cannot be removed** (a foreign key without a cascade). Nothing removes a user yet.
+
+`tests/storage/test_login_sessions.py` has each of these but the wait for a connection.
+
 ## Making the database
 
 `make_database(path)` in `whatshisname.storage.revisions` makes a new database by applying every revision in order, with Alembic. It refuses a file that is already there, makes the new one under another name (The data folder, above), and leaves no file when a revision fails or when SQLite could not write its write-ahead log back, which the rename would leave behind. `apply_revisions(path)` underneath it applies the revisions a database lacks, all in one database transaction. It makes no backup: `open_data_folder` does, before it calls this for a database that is there.
 
-The revisions and Alembic's environment are in `src/whatshisname/storage/migrations/` and ship in the package; there is no `alembic.ini`. Only `whatshisname.storage.revisions` runs them. The first revision makes no table; each table comes with the part that needs it, from `0002`, which makes those of Writing, above; `0003` makes that of The generation.
+The revisions and Alembic's environment are in `src/whatshisname/storage/migrations/` and ship in the package; there is no `alembic.ini`. Only `whatshisname.storage.revisions` runs them. The first revision makes no table; each table comes with the part that needs it, from `0002`, which makes those of Writing, above; `0003` makes that of The generation, and `0004` that of Login sessions.
 
 **What holds for a revision**
 
@@ -175,7 +190,7 @@ The revisions and Alembic's environment are in `src/whatshisname/storage/migrati
 
 ## Adding a table
 
-1. **Declare it** in `whatshisname.storage.tables`, on `METADATA` and with `sqlite_strict=True`. `METADATA` names its constraints and indexes; only a CHECK needs a word of its own (`name="id"` on `list` becomes `ck_list_id`). Its identifiers and moments are declared with `identifier_column` and `moment_column` (Values, above). Declare its versions table beside it: the same columns, then `change_number` and `removed`, the current table's primary key with `change_number` as its own, an index on `change_number`, and no foreign key but the one to its change. In a campaign, that key is `(change_number, campaign_id)` to `change (number, campaign_id)`; for the campaign itself, `(change_number, id)`. A table whose current state is no part of the history, such as `generation`, has no versions. The writer refuses to write it all the same. `generation` has an engine of its own; the first such table that is written through the writer, that of login sessions ([#279](https://github.com/pvliesdonk/whatshisname/issues/279)), also brings the exception to that.
+1. **Declare it** in `whatshisname.storage.tables`, on `METADATA` and with `sqlite_strict=True`. `METADATA` names its constraints and indexes; only a CHECK needs a word of its own (`name="id"` on `list` becomes `ck_list_id`). Its identifiers and moments are declared with `identifier_column` and `moment_column` (Values, above). Declare its versions table beside it: the same columns, then `change_number` and `removed`, the current table's primary key with `change_number` as its own, an index on `change_number`, and no foreign key but the one to its change. In a campaign, that key is `(change_number, campaign_id)` to `change (number, campaign_id)`; for the campaign itself, `(change_number, id)`. A table whose current state is no part of the history, such as `generation` or `login_session`, has no versions. The writer refuses to write it all the same, unless `whatshisname.storage.changes` names it in `_OUTSIDE_THE_HISTORY`, as it does `login_session`; `generation` has an engine of its own.
 2. **Write the revision** that makes it. A revision never imports the declared tables, which go on changing after it; it spells out what it makes. Nor can it do what SQLite does only outside a database transaction, such as `VACUUM` or a change of `foreign_keys` or `journal_mode`: it always runs in one. Alembic's `op.create_table` names constraints by the same convention; plain SQL has to spell the names.
 3. **Run the tests.** `tests/storage/test_tables.py` then holds that:
    - every declared table keeps every rule in `RULES` (`tests/storage/table_checks.py`). Today three: it is STRICT, every constraint has a name, and it has a versions table made as step 1 says, with the same columns. A table without versions is named in `WITHOUT_VERSIONS` there, so that none goes without by oversight. The rule cannot tell which table belongs to a campaign, so it does not see that a versions table's key to its change leaves the campaign out. A rule for all tables is added there. Most CHECKs without a name do not get that far, since `METADATA` refuses them when they are declared;

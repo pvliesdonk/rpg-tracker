@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import re
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -20,6 +21,7 @@ from whatshisname.storage.engines import (
     open_database,
     open_for_revisions,
     open_for_the_disk,
+    write_without_waiting,
 )
 
 if TYPE_CHECKING:
@@ -169,6 +171,29 @@ def test_the_reader_refuses_a_write(database: Database) -> None:
         pytest.raises(OperationalError, match="attempt to write a readonly database"),
     ):
         connection.exec_driver_sql("INSERT INTO word VALUES ('second')")
+
+
+def test_a_write_that_does_not_wait_fails_at_once_and_leaves_the_others_waiting(
+    database: Database,
+) -> None:
+    def write() -> None:
+        with write_without_waiting(database) as connection:
+            connection.exec_driver_sql("INSERT INTO word VALUES ('second')")
+
+    with ThreadPoolExecutor(1) as other, database.writer.begin():
+        # One that waited would take ten seconds.
+        failure = other.submit(write).exception(timeout=5)
+    write()
+    # Two held at once: the pool's idle ones, the one that did not wait among them.
+    with (
+        closing(database.writer.raw_connection()) as one,
+        closing(database.writer.raw_connection()) as two,
+    ):
+        timeouts = [held.cursor().execute("PRAGMA busy_timeout").fetchone() for held in (one, two)]
+
+    assert isinstance(failure, OperationalError)
+    assert "database is locked" in str(failure)
+    assert timeouts == [(10_000,), (10_000,)]
 
 
 def test_closing_leaves_the_one_file(database: Database, path: Path) -> None:
