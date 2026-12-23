@@ -107,20 +107,30 @@ def _unseen_by_alembic(connection: Connection, table: str) -> dict[str, Any]:
     return {
         "columns in order": [column["name"] for column in inspector.get_columns(table)],
         # SQLite tells of these two nowhere else.
-        "words": sorted(re.findall(r"AUTOINCREMENT|COLLATE \w+", written.upper())),
+        "words": sorted(re.findall(r"AUTOINCREMENT|COLLATE \w+", _spaced_once(written.upper()))),
         "options": inspector.get_table_options(table),
         "primary key": inspector.get_pk_constraint(table),
         "checks": {
-            check["name"]: " ".join(check["sqltext"].split())
+            check["name"]: _spaced_once(check["sqltext"])
             for check in inspector.get_check_constraints(table)
         },
         "uniques": {
             unique["name"]: unique["column_names"]
             for unique in inspector.get_unique_constraints(table)
         },
+        # Not the inspector's, which ends a condition at a line break.
         "index conditions": {
-            index["name"]: str(index.get("dialect_options", {}).get("sqlite_where"))
-            for index in inspector.get_indexes(table)
+            name: _spaced_once(re.split(r"\bWHERE\b", sql, maxsplit=1, flags=re.IGNORECASE)[-1])
+            for name, sql in connection.exec_driver_sql(
+                "SELECT name, sql FROM sqlite_schema"
+                " WHERE type = 'index' AND tbl_name = ? AND sql LIKE '%WHERE%'",
+                (table,),
+            )
         },
         "foreign keys": sorted(str(key["name"]) for key in inspector.get_foreign_keys(table)),
     }
+
+
+def _spaced_once(sql: str) -> str:
+    """Take out what differs only in how the SQL is laid out."""
+    return " ".join(sql.split())

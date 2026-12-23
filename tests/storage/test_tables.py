@@ -150,6 +150,13 @@ def test_a_database_with_the_declared_tables_is_no_different() -> None:
 
 
 @pytest.mark.small
+def test_spaces_in_a_condition_are_no_difference() -> None:
+    index = INDEX.replace("shelf_id IS NULL", "shelf_id  IS\n    NULL")
+
+    assert compare(SHELF, BOOK, index) == []
+
+
+@pytest.mark.small
 @pytest.mark.parametrize(
     ("written", "instead", "found"),
     [
