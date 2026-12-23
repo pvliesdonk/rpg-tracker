@@ -97,7 +97,9 @@ def put_on_disk(path: Path) -> None:
         path: A file, for what is in it, or a folder, for the names in it: a
             power loss can undo a rename until its folder is written.
     """
-    descriptor = os.open(path, os.O_RDONLY)
+    # SonarQube takes the path for one an attacker chose (pythonsecurity:S8707).
+    # It is in the folder the operator named, and nothing is read or written.
+    descriptor = os.open(path, os.O_RDONLY)  # NOSONAR
     try:
         os.fsync(descriptor)
     finally:
