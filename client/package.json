@@ -63,6 +63,9 @@
 	"overrides": {
 		"openapi-typescript": {
 			"typescript": "$typescript"
+		},
+		"postcss-html": {
+			"domutils": "^4.1.0"
 		}
 	}
 }
