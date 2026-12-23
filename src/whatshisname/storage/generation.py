@@ -55,6 +55,7 @@ class _RunningMarker:
             now: dict[str, Any] = {"server_running": 1}
             if was_set:
                 now["value"] = secrets.token_bytes(16)
+            # Of the one row: the table takes no other.
             connection.execute(update(GENERATION).values(**now))
         self._is_set = True
         if was_set:

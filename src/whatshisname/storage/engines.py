@@ -33,6 +33,9 @@ seconds (``docs/decisions/0011-database-access.md``, Durability). A write that
 waits this long meets a fault, not a queue.
 """
 
+_BEGIN_TO_WRITE: Final = "BEGIN IMMEDIATE"
+"""Begins a database transaction that waits for the write before it at its start."""
+
 
 class UnusableSqliteError(Exception):
     """The SQLite this Python carries cannot hold the notebook's database safely."""
@@ -96,7 +99,7 @@ def open_database(path: Path) -> Database:
     """
     check_sqlite_version()
     database = Database(
-        writer=_make_engine(path, begin="BEGIN IMMEDIATE", read_only=False),
+        writer=_make_engine(path, begin=_BEGIN_TO_WRITE, read_only=False),
         reader=_make_engine(path, begin="BEGIN", read_only=True),
     )
     refuse_unrecorded_writes(database.writer)
@@ -129,7 +132,7 @@ def open_for_revisions(path: Path) -> Engine:
         UnusableSqliteError: This Python carries a SQLite that is too old.
     """
     check_sqlite_version()
-    return _make_engine(path, begin="BEGIN IMMEDIATE", read_only=False, foreign_keys=False)
+    return _make_engine(path, begin=_BEGIN_TO_WRITE, read_only=False, foreign_keys=False)
 
 
 def open_for_the_disk(path: Path) -> Engine:
@@ -150,7 +153,7 @@ def open_for_the_disk(path: Path) -> Engine:
         UnusableSqliteError: This Python carries a SQLite that is too old.
     """
     check_sqlite_version()
-    return _make_engine(path, begin="BEGIN IMMEDIATE", read_only=False, synchronous="FULL")
+    return _make_engine(path, begin=_BEGIN_TO_WRITE, read_only=False, synchronous="FULL")
 
 
 def open_unchanged(path: Path) -> sqlite3.Connection:
