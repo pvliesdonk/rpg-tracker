@@ -1,6 +1,6 @@
 # How the notebook's API looks and behaves (#391)
 
-Status: agent-authored, 23 December 2026, from the owner's answers in the conversation that researched it. The agent put 17 numbered questions to the owner in two rounds, each with a recommended answer (the round comments on [#391](https://github.com/pvliesdonk/whatshisname/issues/391)). The owner agreed to each as proposed, except where their words are quoted. Working the answers out against each other raised three more, Q18 to Q20, which **the owner has not answered** (§14). The wording and the details below the level of the answers are the agent's; §15 lists what the owner was not asked. Issue: #391, milestone Storage and the API.
+Status: agent-authored, 23 December 2026, from the owner's answers in the conversation that researched it. The agent put 17 numbered questions to the owner in two rounds, each with a recommended answer (the round comments on [#391](https://github.com/pvliesdonk/whatshisname/issues/391)). The owner agreed to each as proposed, except where their words are quoted. Working the answers out against each other raised three more. The owner answered them on 23 December 2026: "18, 19 agreed", and refused Q20 (§14). The wording and the details below the level of the answers are the agent's; §15 lists what the owner was not asked. Issue: #391, milestone Storage and the API.
 
 This page is a proposal for the owner to decide. Nothing of it is built. Once a feature builds a part, that part is described in `docs/design/`.
 
@@ -121,7 +121,7 @@ It is a device of storage and not a fact the model records, so it does not appea
 - **`based_on` is the `position` of the read the user started from.** One value covers every field and every kind of thing, and no resource needs a version of its own. Correcting without it is refused.
 - **A correction is refused per field** (Q6): only when a field it would change was changed after that position. That includes a field it changes without naming it: moving an entity to another list also clears its parent. Two people correcting an entity's title and its summary do not meet.
 - **The refusal is 409**, `changed-since`, with each refused field's present value and the position at which that was read. The client shows both texts (flow page, section 2), and sends the user's choice based on that new position, so a third change in between is refused again. Nothing of the refused request is saved. 412 is for conditions in a request's header fields, which this is not ([reference](../../design/reference/http-conditional-requests.md), 412 or 409).
-- **A field that already has the value sent is no conflict** and changes nothing. If nothing is left to change, the answer is 200 and no change is recorded. Without this rule, a correction whose answer was lost would be refused on its retry, showing the user their own text twice. RFC 9110 allows the same for `If-Match`, and warns against it only for things like counters (Q18, open).
+- **A field that already has the value sent is no conflict** and changes nothing. If nothing is left to change, the answer is 200 and no change is recorded. Without this rule, a correction whose answer was lost would be refused on its retry, showing the user their own text twice. RFC 9110 allows the same for `If-Match`, and warns against it only for things like counters (Q18).
 - **A field that was changed and changed back counts as changed**, so a late repeat cannot redo what someone reversed.
 - **With an unknown position** the server cannot tell what the user had seen, so it refuses every field that differs, in the same way.
 - **An action follows the same rule** for the fact it changes. Deleting what is already deleted succeeds and records nothing. An undo is based on the change it undoes: it is refused when a field that change altered was altered again since, and an undo that arrives twice finds everything as it would leave it and succeeds. What a user is offered after a refusal is for Nothing is lost.
@@ -153,7 +153,6 @@ The types this design needs:
 | 401 | `not-logged-in` | No live login session, or a token that is not accepted |
 | 403 | `forged-request` | [Login](../../design/login.md), Forged requests |
 | 403 | `not-a-member` | A write in a campaign where the user has no member |
-| 403 | `log-in-first` | A program's token names somebody the notebook does not know (§9) |
 | 404 | `about:blank` | No such address, or no such thing in this campaign |
 | 409 | `changed-since` | §4 |
 | 409 | `request-id-reused` | §4 |
@@ -199,7 +198,7 @@ None of the five published change feeds that were read sends the state before as
 
 - **`GET /api/campaigns/{campaign_id}/changes`** gives the campaign's history, newest first, in pages. With `after=<position>` it gives what came after that position, oldest first. `GET …/entities/{entity_id}/changes` gives one entity's. The notebook's own history, which holds users first seen, gets no address: whether every user may see the list of users is open (model page, section 10).
 - **The live updates are the same changes over server-sent events**, at an address of their own, with the position as the event's id (decision [0006](../../decisions/0006-one-change-log.md)).
-- **An open screen reads again what it shows** when a change arrives (Q19, open). One change can alter facts on things it did not touch: renaming an entity changes the titles shown in every entry that mentions it, and a new session changes numbers. A client that patched its own copy would have to know those rules, which live in the server. The change says who did what; the resources say what is now true.
+- **An open screen reads again what it shows** when a change arrives (Q19). One change can alter facts on things it did not touch: renaming an entity changes the titles shown in every entry that mentions it, and a new session changes numbers. A client that patched its own copy would have to know those rules, which live in the server. The change says who did what; the resources say what is now true.
 - **An unknown position** gets 410 on a read. On the stream it gets a normal answer whose first event says to start over, since any other status ends a browser's `EventSource` for good (decision 0006).
 
 Decision 0006 left to Live between devices whether an event carries the change or only a position. This page answers that: it carries the change. When a long gap gets a fresh read instead of a replay stays there, and so does what happens to an open stream when its login ends.
@@ -214,35 +213,39 @@ Decision 0006 left to Live between devices whether an event carries the change o
 
 ## 9. A program outside the browser
 
-### Getting a token
+This is OAuth 2.0 as the standards describe it, with the login service as the authorization server and the notebook's API as the resource server. The notebook adds no step or rule of its own. The owner, on a rule the agent had proposed here: this "is a typical oauth flow that you should not be inventing yourself" (Q20). The evidence is in the [reference](../../design/reference/program-access-tokens.md).
 
-- **A program acts as a person, with that person's permissions** (Q12). It gets an access token from the login service: by the device grant when it has no browser, or by the authorization code grant.
-- **The operator registers the program** with the login service. Authelia offers no way for a program to register itself.
-- **The token must be made for the notebook.** The notebook's name for this is its public address followed by `/api`. The program asks for a token for that address.
+| Part | Follows |
+|---|---|
+| A program without a browser gets a token | the device grant, RFC 8628 |
+| A program with a browser gets a token | the authorization code grant with PKCE, RFC 8252 |
+| It asks for a token for the notebook | `resource`, RFC 8707. The notebook's identifier is its public address followed by `/api` |
+| It sends the token | `Authorization: Bearer`, RFC 6750 |
+| The server checks the token | introspection, RFC 7662, on every request (Q12), as the client the notebook already is at the login service |
+| The token must be meant for the notebook | its audience, RFC 9700 §2.3 |
+| Who the person is | the token's issuer and subject, OpenID Connect Core §5.7 |
+| A token without a person is refused | RFC 9700 §4.15: a client must not pass for a person. Authelia gives such a token the client's own id as its subject |
+| A refusal | 401 with `WWW-Authenticate: Bearer` and at least one parameter, `error="invalid_token"` when a token was sent, RFC 6750 §3. Today's 401 lacks the header |
+| Where to get a token | protected resource metadata, RFC 9728, below |
 
-### Checking it
-
-- **A program sends `Authorization: Bearer <token>`.** Any other scheme in that header is ignored, since a proxy or browser may add one by itself.
-- **The server asks the login service about the token on every request** (introspection), as the client it already is there. A token that is withdrawn stops working at once.
-- **A token is accepted only when** the login service calls it active; it was made for the notebook; and it names a person. A token a program got for itself is refused, which in Authelia shows as a subject equal to the program's own client id.
-- **The person must be a user the notebook knows**, so they log in once with a browser first (Q20, open). The alternative, making a user from the token, would hide a wrong registration: if the login service gives the program another subject for the same person, that person would silently become a second user.
+- **A program acts as a person, with that person's permissions** (Q12). The issuer and subject are what the web login identifies a user by, so both lead to the same user. A user first seen through a program is made in the same way as one first seen through the web login.
+- **The operator registers the program** with the login service, since Authelia offers no way for a program to register itself.
 - **When the login service does not answer**, or refuses because of too many requests, the program gets 503. Nobody using a browser notices, because a login session does not depend on it.
 
 ### Token and cookie
 
-- **With a bearer token, only the token counts** (Q13). The cookie is not looked at, also when the token is refused.
+- **With a bearer token, only the token counts** (Q13). The cookie is not looked at, also when the token is refused. Another scheme in `Authorization` does not count as a token, since a proxy or browser may add one by itself.
 - **So the forged-request check is skipped for a request whose user came from a token.** A browser never adds one by itself, and the cookie that it does add has no effect.
 
 ### Finding out how, from the description
 
-- **Every refusal of a login carries `WWW-Authenticate: Bearer realm="…"`**, with `error="invalid_token"` when a token was sent and not accepted ([reference](../../design/reference/program-access-tokens.md), Presenting a token, and refusing one). Today's 401 lacks the header.
-- **The API's description names both ways to log in**: the cookie, and the login service by the address of its discovery document, which lists the device grant's address. OpenAPI 3.1 cannot describe that grant itself. The description says in words which address to ask a token for.
+- **The API's description names both ways to log in**: the cookie, and the login service by the address of its discovery document, which lists the device grant's address. OpenAPI 3.1 cannot describe that grant itself.
 - **A dependency on every route that needs a login declares this**, with the 401 and 403 it can give, because a check in a middleware leaves nothing in the description.
-- **Protected resource metadata (RFC 9728) is not served.** Its rule that the document names exactly the address called fits a server with one address, such as an MCP server, and not an API with many. An MCP server built later would serve its own.
+- **The metadata document** names the notebook's identifier and its login service. RFC 9728 §3.1 puts it on the host, before the path: for `https://example.org/tracker/api` at `https://example.org/.well-known/oauth-protected-resource/tracker/api`. A proxy that passes on only `/tracker` has to pass on that address too, which the README says once it is built. The 401 does not point to it, because a client that comes that way must refuse a document whose identifier is not exactly the address it called (§3.3), and the API has many addresses.
 
 ### What is not certain
 
-- **That the login service gives a program the same subject as the web login** follows from Authelia's documentation and source and was not run. It is settled by registering a test program and logging in once, when [#278](https://github.com/pvliesdonk/whatshisname/issues/278) is built.
+- **That Authelia gives a program and the web login the same subject** follows from its documentation and source and was not run. It holds unless the operator registers one of them with a sector identifier of its own. It is settled by registering a test program and logging in once, when [#278](https://github.com/pvliesdonk/whatshisname/issues/278) is built.
 - **A refresh token also counts as active at Authelia**, whose answer does not say which kind a token is. A program that sent its refresh token by mistake would be let in as the same person. The threat model takes this in when #278 is built.
 - **Anybody who reaches the server can make it ask the login service**, by sending made-up tokens. If the operator limits how often that may be asked, such tokens can use the allowance up, and programs then get 503. The server does not know a caller's address behind the proxy, so it cannot limit them itself; the proxy can. Addresses that are open without a login never ask. This too goes to the threat model with #278.
 
@@ -263,7 +266,7 @@ No separate linter for the description is used (Q16). Two kinds of test hold the
 - the body of a write under a campaign has none of `request_id`, `based_on` and `follows`;
 - a read's answer lacks the envelope, or an error has another format;
 - a name is not `snake_case`, or a request accepts an unknown field;
-- a route is outside `/api`.
+- a route is outside `/api`, except the metadata document (§9), which is also open without a login.
 
 They use FastAPI's `iter_route_contexts`. The present test for the `/api` prefix loops over `app.routes`, which does not see the routes of an included router; it moves to the same walk.
 
@@ -292,13 +295,13 @@ They cannot tell whether a rule is right, only whether the answer fits the descr
 | [Login](../../design/login.md) | Refusals are `{"detail": …}` | Problem details under `/api`, once built (§5) |
 | `client/src/lib/domain/purse.ts` | The client works out the purse's totals | The server does (§10) |
 
-## 14. Questions still open
+## 14. Questions raised while writing
 
-Working the accepted answers out against each other raised these. The page is written as recommended.
+Working the accepted answers out against each other raised these. The owner answered them on 23 December 2026. No question is open.
 
-- **Q18. A correction that arrives twice succeeds quietly when the text already is what was sent.** The agent told the owner, when asking Q7, that sending a correction twice gives the same result. Under the refusal of Q6 that is not so by itself: the second would be refused, because the first changed the field. *Recommended:* the rule in §4.
-- **Q19. When a change arrives, an open screen reads again what it shows**, and does not patch its own copy from the change. *Recommended*, because worked-out facts elsewhere may have changed too (§7). It costs one or two small requests per change.
-- **Q20. Somebody logs in once with a browser before a program can act as them.** *Recommended*, because the alternative can silently make a second user of the same person (§9).
+- **Q18. A correction that arrives twice succeeds quietly when the text already is what was sent.** The agent told the owner, when asking Q7, that sending a correction twice gives the same result. Under the refusal of Q6 that is not so by itself: the second would be refused, because the first changed the field. Agreed: the rule in §4.
+- **Q19. When a change arrives, an open screen reads again what it shows**, and does not patch its own copy from the change. Agreed, because worked-out facts elsewhere may have changed too (§7). It costs one or two small requests per change.
+- **Q20. Somebody logs in once with a browser before a program can act as them.** Refused: "20 is a typical oauth flow that you should not be inventing yourself". The rule is gone, and §9 was rewritten to name the standard each part follows. That also brought in the metadata document of RFC 9728, which the agent had left out.
 
 ## 15. What the agent filled in without asking
 
@@ -315,7 +318,7 @@ Working the accepted answers out against each other raised these. The page is wr
 - `changed` in a change (§6).
 - Serving the moment at which the question about a new session starts (§1).
 - That a program's login has no narrower permissions, such as read-only: Q12 says it has the person's.
-- What happens when the login service does not answer, and that no metadata document is served (§9).
+- What happens when the login service does not answer, and that the 401 does not point to the metadata document (§9).
 
 ## 16. What it means for the roadmap
 
