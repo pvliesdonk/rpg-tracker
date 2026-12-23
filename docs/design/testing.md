@@ -110,6 +110,9 @@ carries `{ tag: '@large' }`; nothing checks that it does ([#108](https://github.
   the network by a `fetch` the unit takes: the generated client's
   (`createApi`) and a route's `load`
   ([component tests](reference/client-component-tests.md#doubles-for-the-network-and-the-generated-client)).
+  The server's refusal of a request without a login is written once, with the
+  generated type, in `client/tests/support/problems.ts`, for the browser tests
+  too.
 - Each shared fake passes the same contract suite as the real
   implementations, so it stays faithful. The fake clock shares a test with
   `time.monotonic`; the fake login service has none yet, and Authlib's

@@ -3,6 +3,7 @@
 
 import { m } from '#lib/paraglide/messages.js';
 import { expect, test, type Page } from '@playwright/test';
+import { NOT_LOGGED_IN } from '../tests/support/problems.ts';
 
 /** Opens the top bar's menu, which holds who is logged in, the version and Log out. */
 async function openMenu(page: Page): Promise<void> {
@@ -83,7 +84,7 @@ test(
 	async ({ page }) => {
 		// The server's answer to a call without a live login, which the fixed
 		// name of the browser tests cannot produce on its own.
-		await page.route('**/api/me', (route) => route.fulfill({ status: 401 }));
+		await page.route('**/api/me', (route) => route.fulfill(NOT_LOGGED_IN));
 
 		await page.goto('/');
 
@@ -141,8 +142,8 @@ test(
 		await openMenu(page);
 		const name = page.getByText(m.me_logged_in({ name: 'browser-test' }));
 		await expect(name).toBeVisible();
-		// The login ends: from now on the server answers 401.
-		await page.route('**/api/me', (route) => route.fulfill({ status: 401 }));
+		// The login ends: from now on the server says nobody is logged in.
+		await page.route('**/api/me', (route) => route.fulfill(NOT_LOGGED_IN));
 
 		// What the browser fires when the page is shown again; headless
 		// Chromium keeps the page visible, so the event is sent by hand.

@@ -13,7 +13,7 @@
  */
 export const login = $state({ ended: false, loggedOut: false });
 
-/** Note that the server answered a call with 401. */
+/** Note that the server answered a call by saying nobody is logged in. */
 export function endLogin(): void {
 	login.ended = true;
 }

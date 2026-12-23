@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { goto } from '$app/navigation';
 import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
+import { notLoggedIn } from '../../tests/support/problems.ts';
 import Layout from './+layout.svelte';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn(() => Promise.resolve()) }));
@@ -74,7 +75,7 @@ describe('the layout', { tags: ['medium'] }, () => {
 		const asked: string[] = [];
 		vi.stubGlobal('fetch', (request: Request) => {
 			asked.push(new URL(request.url).pathname);
-			return Promise.resolve(new Response(null, { status: 401 }));
+			return Promise.resolve(notLoggedIn());
 		});
 		vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
 		render(Layout, { data: {}, params: {}, children });
@@ -89,7 +90,7 @@ describe('the layout', { tags: ['medium'] }, () => {
 		const asked: string[] = [];
 		vi.stubGlobal('fetch', (request: Request) => {
 			asked.push(request.url);
-			return Promise.resolve(new Response(null, { status: 401 }));
+			return Promise.resolve(notLoggedIn());
 		});
 		vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
 		render(Layout, { data: {}, params: {}, children });

@@ -7,6 +7,7 @@
 
 import { m } from '#lib/paraglide/messages.js';
 import { expect, test, type Page } from '@playwright/test';
+import { NOT_LOGGED_IN } from '../tests/support/problems.ts';
 import {
 	accessibilityProblems,
 	focusWithoutRing,
@@ -211,7 +212,7 @@ const STATES: State[] = [
 		name: 'the notice that the login has ended',
 		reach: async (page) => {
 			// What the server answers once a login has ended.
-			await page.route('**/api/me', (route) => route.fulfill({ status: 401 }));
+			await page.route('**/api/me', (route) => route.fulfill(NOT_LOGGED_IN));
 			await page.goto('/');
 			await expect(page.getByRole('link', { name: m.login_again() })).toBeVisible();
 		}

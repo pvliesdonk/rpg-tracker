@@ -16,8 +16,9 @@ export type User = components['schemas']['User'];
 
 /**
  * Why there is no usable answer: the login has ended (the server answered
- * 401, which it does for a missing or ended login and never redirects), the
- * server answered with another error status, the request never reached it,
+ * with its not-logged-in problem, which it does for a missing or ended login
+ * and never redirects), an error status came back for any other reason (a 401
+ * from something in front of the server is one), the request never reached it,
  * or a success came back empty or not as JSON (the client's own fallback
  * page, say, when /api is not passed on). The shape of a JSON answer is not
  * checked here; the contract check keeps the types and the server in step.
@@ -36,12 +37,37 @@ export interface ApiOptions {
 	baseUrl: string;
 	/** The fetch to call through; SvelteKit's in a load function. */
 	fetch?: (request: Request) => Promise<Response>;
-	/** Called whenever the server answers 401: the login has ended. */
+	/** Called whenever the server answers that nobody is logged in: the login has ended. */
 	onLoginEnded?: () => void;
 }
 
-/** The server's answer to a request without a live login. */
-const LOGIN_ENDED = 401;
+/**
+ * The type of the server's problem for a request without a live login
+ * (docs/design/errors.md, not-logged-in). It is declared with the generated
+ * type, so an address that differs from the server's fails the type check.
+ */
+const NOT_LOGGED_IN: components['schemas']['NotLoggedIn']['type'] =
+	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-logged-in';
+
+/** Whether an answer with this body, parsed if it was JSON, says the login has ended. */
+function saysLoginEnded(response: Response, body: unknown): boolean {
+	return (
+		response.status === 401 &&
+		typeof body === 'object' &&
+		body !== null &&
+		'type' in body &&
+		body.type === NOT_LOGGED_IN
+	);
+}
+
+/** A copy of an answer's body as JSON, or `undefined` when it is none; the answer stays unread. */
+async function peekJson(response: Response): Promise<unknown> {
+	try {
+		return await response.clone().json();
+	} catch {
+		return undefined;
+	}
+}
 
 /**
  * Marks a call as the notebook's own. The server refuses a call that may
@@ -56,8 +82,8 @@ export function createApi({ onLoginEnded, ...options }: ApiOptions) {
 		// openapi-fetch runs onResponse for every answer, whatever its status,
 		// so every call made through this client is watched in one place.
 		client.use({
-			onResponse({ response }) {
-				if (response.status === LOGIN_ENDED) onLoginEnded();
+			async onResponse({ response }) {
+				if (!response.ok && saysLoginEnded(response, await peekJson(response))) onLoginEnded();
 				return undefined;
 			}
 		});
@@ -67,18 +93,23 @@ export function createApi({ onLoginEnded, ...options }: ApiOptions) {
 
 export type Api = ReturnType<typeof createApi>;
 
-/** Why an answer is a failure, by its status; `undefined` for a success. */
-function failureOf(response: Response): Failure | undefined {
-	if (response.status === LOGIN_ENDED) return { reason: 'login-ended' };
+/**
+ * Why an answer is a failure, by its status and the error body openapi-fetch
+ * read; `undefined` for a success.
+ */
+function failureOf(response: Response, error: unknown): Failure | undefined {
+	if (saysLoginEnded(response, error)) return { reason: 'login-ended' };
 	if (!response.ok) return { reason: 'status', status: response.status };
 	return undefined;
 }
 
 /** Turn one openapi-fetch call into an Answer, telling its failures apart. */
-async function answerOf<T>(call: Promise<{ data?: T; response: Response }>): Promise<Answer<T>> {
+async function answerOf<T>(
+	call: Promise<{ data?: T; error?: unknown; response: Response }>
+): Promise<Answer<T>> {
 	try {
-		const { data, response } = await call;
-		const failure = failureOf(response);
+		const { data, error, response } = await call;
+		const failure = failureOf(response, error);
 		if (failure) return { ok: false, ...failure };
 		return data === undefined ? { ok: false, reason: 'unreadable' } : { ok: true, value: data };
 	} catch (error) {
@@ -93,7 +124,7 @@ export function readVersion(api: Api): Promise<Answer<VersionInfo>> {
 	return answerOf(api.GET('/api/version'));
 }
 
-/** Ask the server who is logged in; a 401 means the login has ended. */
+/** Ask the server who is logged in. */
 export function readCurrentUser(api: Api): Promise<Answer<User>> {
 	return answerOf(api.GET('/api/me'));
 }
@@ -105,8 +136,8 @@ export function readCurrentUser(api: Api): Promise<Answer<User>> {
  */
 export async function logOut(api: Api): Promise<Answer<null>> {
 	try {
-		const { response } = await api.POST('/api/logout');
-		const failure = failureOf(response);
+		const { error, response } = await api.POST('/api/logout');
+		const failure = failureOf(response, error);
 		return failure ? { ok: false, ...failure } : { ok: true, value: null };
 	} catch {
 		return { ok: false, reason: 'unreachable' };

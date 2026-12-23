@@ -78,7 +78,7 @@ Threats that arrive with later milestones and are written down when they are bui
 
 - **Input is validated where it crosses a boundary.** Everything the API receives is parsed by a schema before any rule sees it; anything that fails is refused, not repaired. Domain rules on both sides check their own preconditions and raise instead of returning a guess.
 - **Domain code imports no framework** (`make boundary-server`, `make boundary-client`), so the rules that protect the notebook's data can be tested without the web layer in the way.
-- **Everything the server answers lives under `/api`,** and under `/api` the server never answers a missing or ended login with a redirect: the client tells an ended login by its 401. The only redirects under `/api` are the two steps of the notebook's own login, which a browser navigates to and the client never calls (`/api/login`, `/api/login/callback`).
+- **Everything the server answers lives under `/api`,** and under `/api` the server never answers a missing or ended login with a redirect: the client tells an ended login by its problem's type, `not-logged-in` ([Errors](errors.md)). The only redirects under `/api` are the two steps of the notebook's own login, which a browser navigates to and the client never calls (`/api/login`, `/api/login/callback`).
 
 ## Trade-offs
 

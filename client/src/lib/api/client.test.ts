@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
+import { notLoggedIn } from '../../../tests/support/problems.ts';
 import { createApi, logOut, readCurrentUser, readVersion } from './client.ts';
 
 const BASE = 'http://api.test';
@@ -90,8 +91,8 @@ describe('readCurrentUser', { tags: ['small'] }, () => {
 		expect(answer).toEqual({ ok: true, value: { name: 'Zoë' } });
 	});
 
-	it('says the login has ended when the server answers 401', async () => {
-		const server = answering(() => Response.json({ detail: 'Not logged in' }, { status: 401 }));
+	it('says the login has ended when the server says nobody is logged in', async () => {
+		const server = answering(notLoggedIn);
 
 		const answer = await readCurrentUser(createApi({ baseUrl: BASE, fetch: server.fetch }));
 
@@ -105,15 +106,17 @@ describe('createApi with onLoginEnded', { tags: ['small'] }, () => {
 		return { calls, onLoginEnded: () => (calls.count += 1) };
 	}
 
-	it('is told when any call is answered 401', async () => {
+	it('is told when any call finds nobody logged in', async () => {
 		const { calls, onLoginEnded } = counting();
-		const server = answering(() => new Response(null, { status: 401 }));
+		const server = answering(notLoggedIn);
 		const api = createApi({ baseUrl: BASE, fetch: server.fetch, onLoginEnded });
 
-		await readVersion(api);
-		await readCurrentUser(api);
+		const answers = [await readVersion(api), await readCurrentUser(api)];
 
 		expect(calls.count).toBe(2);
+		// Watching the answers leaves each call its own to read.
+		const ended = { ok: false, reason: 'login-ended' };
+		expect(answers).toEqual([ended, ended]);
 	});
 
 	it('is not told about any other answer', async () => {
@@ -129,6 +132,32 @@ describe('createApi with onLoginEnded', { tags: ['small'] }, () => {
 
 		expect(calls.count).toBe(0);
 	});
+
+	// A proxy in front can refuse with a 401 of its own (docs/design/login.md, Telling the client).
+	it.each<[string, BodyInit | null, Record<string, string>]>([
+		['has no body', null, {}],
+		['says its body is empty', '', { 'Content-Length': '0' }],
+		['is a page', '<a href="https://auth.test">Unauthorized</a>', { 'Content-Type': 'text/html' }],
+		['is JSON without members', 'null', { 'Content-Type': 'application/json' }],
+		[
+			'is a problem of another type',
+			'{"type":"about:blank","title":"Unauthorized","status":401}',
+			{ 'Content-Type': 'application/problem+json' }
+		]
+	])(
+		'takes a 401 that %s for an error status, not for an ended login',
+		async (_, body, headers) => {
+			const { calls, onLoginEnded } = counting();
+			const server = answering(() => new Response(body, { status: 401, headers }));
+
+			const answer = await readCurrentUser(
+				createApi({ baseUrl: BASE, fetch: server.fetch, onLoginEnded })
+			);
+
+			expect(answer).toEqual({ ok: false, reason: 'status', status: 401 });
+			expect(calls.count).toBe(0);
+		}
+	);
 });
 
 describe('createApi', { tags: ['small'] }, () => {
@@ -167,8 +196,8 @@ describe('logOut', { tags: ['small'] }, () => {
 		expect(answer).toEqual({ ok: false, reason: 'status', status: 404 });
 	});
 
-	it('says the login has ended on a 401', async () => {
-		const server = answering(() => Response.json({ detail: 'x' }, { status: 401 }));
+	it('says the login has ended when the server says nobody is logged in', async () => {
+		const server = answering(notLoggedIn);
 
 		const answer = await logOut(createApi({ baseUrl: BASE, fetch: server.fetch }));
 
