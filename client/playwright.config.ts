@@ -67,10 +67,9 @@ export default defineConfig({
 	],
 	webServer: [
 		{
-			command: 'uv run whatshisname --port 8790',
+			// The real server behind a login that checks nothing: every request is from browser-test.
+			command: 'uv run python -m scripts.developer_server --port 8790 --name browser-test',
 			cwd: '..',
-			// Every request is from browser-test: the developer's fixed name, on loopback.
-			env: { WHATSHISNAME_DEV_USER: 'browser-test' },
 			// A path that answers without a login.
 			url: `${API_URL}/api/health`,
 			reuseExistingServer: false,
@@ -88,9 +87,9 @@ export default defineConfig({
 			// The server serving the build itself, as the image does: Vite's
 			// preview serves SvelteKit's own output, not the adapter's build/,
 			// so it would not show the files the image ships (#262).
-			command: 'uv run whatshisname --port 8791',
+			command: 'uv run python -m scripts.developer_server --port 8791 --name browser-test',
 			cwd: '..',
-			env: { WHATSHISNAME_DEV_USER: 'browser-test', WHATSHISNAME_CLIENT_DIR: 'client/build' },
+			env: { WHATSHISNAME_CLIENT_DIR: 'client/build' },
 			url: `${IMAGE_LIKE_URL}/api/health`,
 			reuseExistingServer: false,
 			timeout: 60_000

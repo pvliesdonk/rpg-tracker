@@ -51,7 +51,8 @@ servers than uvicorn.
   what they do to `scope["client"]`; their defaults on the command line and
   in `uvicorn.run`; turning them off.
 - Does not cover: TLS, `--root-path`, Gunicorn or other ASGI servers.
-- Depended on by: `src/whatshisname/api/serve.py` (the `whatshisname` command),
+- Depended on by: `src/whatshisname/api/serve.py` (`serve`, which the
+  `whatshisname` command and `scripts/developer_server.py` start uvicorn with),
   `docs/design/architecture.md` § Server.
 
 ## Claims
@@ -112,7 +113,8 @@ servers than uvicorn.
   [source: uv-config-src] [observed: the same app and request with
   `--no-proxy-headers` answered `('127.0.0.1', 39610)`]
   [pins: tests/api/test_serve.py::test_the_command_starts_uvicorn_with_proxy_headers_and_server_header_off]
-- The project starts uvicorn only through its own command, which passes
+- The project starts uvicorn only through `whatshisname.api.serve.serve`, which passes
   `proxy_headers=False`, so that no launch can leave the rewrite on
   (`docs/superpowers/specs/2026-12-18-proxy-login-design.md`, "What is
   decided about the how").
+  [pins: tests/scripts/test_developer_server.py::test_the_script_serves_on_loopback_with_the_options_of_the_package]
