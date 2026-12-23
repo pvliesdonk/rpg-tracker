@@ -27,7 +27,7 @@ The API serves **resources**: a campaign, an entity with its journal, a session,
 - **Readable addresses may come later, as an alias.** The owner: "ideally we would have recognizable urls. I understand the difficulty though. So this, with maybe an alias later". An alias would lead to the same resource, whose own address stays the one with the identifier. None is built.
 - **Names** are the ontology's words in `snake_case`: collections in the plural (`entities`), fields as storage names them (`list_id`, `done_session_id`).
 - **Moments** are UTC text, `YYYY-MM-DDTHH:MM:SS.sssZ`. **Dates** are `YYYY-MM-DD`.
-- **There is no version in the address** (Q15; §12).
+- **There is no API version in the address** (Q15; §12).
 
 ## 3. Reading
 
@@ -133,6 +133,8 @@ A start names the latest session the client knows, or null for none, and the sta
 - If that session is still the latest, the server makes the next one.
 - If exactly one session has been started after it, that is the one meant: the server uses it and makes none. Two phones that start at the same moment get one session (flow page, section 3), and so does a start that arrives twice.
 - In any other case, two sessions further on or with the named session taken back, the start is refused (`session-moved-on`) with the latest session. Text would otherwise land in an evening that is over.
+
+A start by hand carries no `request_id`. If its answer is lost and another phone starts the session after it before the retry, the retry is refused although the first attempt worked. Nothing is lost by that: such a start holds no text, and the refusal shows the latest session, from which the user can go on. A start inside a write of text has the text's `request_id`, so its retry is recognised first.
 
 A write of text either names its session or carries such a start.
 
@@ -263,7 +265,7 @@ No separate linter for the description is used (Q16). Two kinds of test hold the
 **Our own tests** walk the routes and the description, and fail when:
 
 - a route that can change something lacks the member check, or a route that needs a login does not declare it;
-- the body of a write under a campaign has none of `request_id`, `based_on` and `follows`;
+- the body of a write has none of `request_id`, `based_on` and `follows`, or one that adds has no `request_id`. Writes that touch none of the notebook's data are listed by name, such as logging out;
 - a read's answer lacks the envelope, or an error has another format;
 - a name is not `snake_case`, or a request accepts an unknown field;
 - a route is outside `/api`, except the metadata document (§9), which is also open without a login.

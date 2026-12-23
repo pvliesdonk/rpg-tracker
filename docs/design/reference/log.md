@@ -2,7 +2,7 @@
 
 ## 2026-12-23
 
-- For #391: added to [access tokens for programs](program-access-tokens.md) what a running Authelia 4.39.26 publishes about itself, which agrees with what the source of 4.39.28 says, and which claims identify a person (OpenID Connect Core §5.7). Dated the correction of 22 December in the frontmatter of [Authelia 4.39](authelia.md), and dated what [one check for many routes](fastapi-shared-checks.md) says about this repository's own test.
+- For #391: added to [access tokens for programs](program-access-tokens.md) what a running Authelia 4.39.26 publishes about itself, which agrees with what the source of 4.39.28 says, and which claims identify a person (OpenID Connect Core §5.7). The correction of [Authelia 4.39](authelia.md) on 22 December covered two claims and was no check of the whole page, so its `verified` dates stay as they were. Dated what [one check for many routes](fastapi-shared-checks.md) says about this repository's own test.
 
 ## 2026-12-22
 
