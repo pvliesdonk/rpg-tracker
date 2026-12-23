@@ -19,7 +19,7 @@ import hashlib
 import secrets
 import time
 from typing import Any, Final
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, quote
 
 import httpx2
 from joserfc import jwt
@@ -27,7 +27,7 @@ from joserfc.jwk import RSAKey
 
 ISSUER: Final = "https://login.example.org"
 CLIENT_ID: Final = "whatshisname"
-CLIENT_SECRET: Final = "a-client-secret"  # noqa: S105 -- a test's made-up secret
+CLIENT_SECRET: Final = "a+client/secret%"  # noqa: S105 -- made up, with characters a client must URL-encode
 
 _KEY: RSAKey | None = None
 
@@ -45,6 +45,8 @@ class FakeOidcProvider:
 
     Attributes:
         userinfo: What the userinfo endpoint answers, ``sub`` included.
+        sign_userinfo: Whether it answers a signed JWT, with ``iss`` and
+            ``aud`` added, or plain JSON.
         id_token_claims: Claims put over the ID token's own, to make it wrong.
         send_id_token: Whether the token answer has an ID token at all.
         reachable: Whether any endpoint answers, or the connection fails.
@@ -64,6 +66,7 @@ class FakeOidcProvider:
         self.userinfo: dict[str, Any] = {"sub": subject, "preferred_username": "alice"}
         if name is not None:
             self.userinfo["name"] = name
+        self.sign_userinfo = False
         self.id_token_claims: dict[str, Any] = {}
         self.send_id_token = True
         self.reachable = True
@@ -126,7 +129,9 @@ class FakeOidcProvider:
         return httpx2.Response(200, json={"keys": [_key().as_dict(private=False)]})
 
     def _token(self, request: httpx2.Request) -> httpx2.Response:
-        expected = base64.b64encode(f"{CLIENT_ID}:{CLIENT_SECRET}".encode()).decode()
+        # RFC 6749 §2.3.1: the id and the secret come URL-encoded.
+        credentials = f"{quote(CLIENT_ID, safe='')}:{quote(CLIENT_SECRET, safe='')}"
+        expected = base64.b64encode(credentials.encode()).decode()
         if request.headers.get("authorization") != f"Basic {expected}":
             return httpx2.Response(401, json={"error": "invalid_client"})
         form = {key: values[0] for key, values in parse_qs(request.content.decode()).items()}
@@ -164,4 +169,8 @@ class FakeOidcProvider:
         token = request.headers.get("authorization", "").removeprefix("Bearer ")
         if token not in self._access_tokens:
             return httpx2.Response(401, json={"error": "invalid_token"})
-        return httpx2.Response(200, json=self.userinfo)
+        if not self.sign_userinfo:
+            return httpx2.Response(200, json=self.userinfo)
+        claims = {"iss": ISSUER, "aud": CLIENT_ID, **self.userinfo}
+        signed = jwt.encode({"alg": "RS256", "kid": "fake"}, claims, _key())
+        return httpx2.Response(200, text=signed, headers={"content-type": "application/jwt"})

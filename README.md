@@ -62,7 +62,7 @@ Run your own build with `WHATSHISNAME_IMAGE=whatshisname:local docker compose up
 The notebook logs users in itself: it sends them to your OpenID Connect login service, such as Authelia, and keeps a login session of its own ([Login](docs/design/login.md)); the server does not start without it. It has been run against Authelia, on the owner's deployment and phone ([#284](https://github.com/pvliesdonk/whatshisname/issues/284)). Register the notebook there as a confidential client, with the redirect address `<public address>/api/login/callback`, and set:
 
 - `WHATSHISNAME_OIDC_ISSUER`: the login service's issuer, exactly as its tokens carry it, such as `https://auth.example.org`.
-- `WHATSHISNAME_OIDC_CLIENT_ID` and `WHATSHISNAME_OIDC_CLIENT_SECRET`: the client id and secret you registered. Keep the secret out of the compose file, in an `.env` file beside it that only you can read.
+- `WHATSHISNAME_OIDC_CLIENT_ID` and `WHATSHISNAME_OIDC_CLIENT_SECRET`: the client id and secret you registered, as they are: the notebook URL-encodes them itself, so do not give it a secret that is already encoded. Keep the secret out of the compose file, in an `.env` file beside it that only you can read.
 - `WHATSHISNAME_PUBLIC_URL`: the `https` address browsers open, with the path prefix if there is one, such as `https://notebook.example.org` or `https://example.org/tracker`.
 - `WHATSHISNAME_SESSION_IDLE_HOURS` and `WHATSHISNAME_SESSION_MAX_HOURS`: when a login session ends, in hours without a request and in hours after the login; 168 (a week) and 720 (30 days) by default.
 

@@ -11,7 +11,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "Peter van Liesdonk" }]
 requires-python = ">=3.14"
 dependencies = [
-    "authlib>=1.9.12",
+    "authlib>=1.10.0",
     "fastapi>=0.168.0",
     "httpx2>=2.18.1",
     "itsdangerous>=2.2.0",
@@ -100,7 +100,6 @@ dev = [
     "reuse>=6.3.0",
     "ruff>=0.17.7",
     "starlette>=1.10.0",
-    "types-authlib>=1.9.12.20261218",
     "types-pyyaml>=6.0.12.20261206",
 ]
 

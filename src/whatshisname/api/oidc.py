@@ -21,9 +21,13 @@ from typing import TYPE_CHECKING, Any, Final
 from urllib.parse import urlsplit
 
 import httpx2
+from authlib.integrations.base_client import (
+    InvalidIDTokenError,
+    InvalidUserInfoError,
+    MismatchingIssuerError,
+)
 from authlib.integrations.starlette_client import OAuth, OAuthError
 from authlib.oauth2 import OAuth2Error
-from joserfc.errors import JoseError
 from starlette.middleware.authentication import AuthenticationMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.requests import Request
@@ -232,6 +236,8 @@ class OidcRoutes:
             "provider",
             client_id=login.client_id,
             client_secret=login.client_secret,
+            # The discovery document and every ID token must name this issuer.
+            issuer=login.issuer,
             # OpenID Connect Discovery §4: drop a trailing slash before the path.
             server_metadata_url=login.issuer.rstrip("/") + "/.well-known/openid-configuration",
             client_kwargs=client_kwargs,
@@ -262,8 +268,8 @@ class OidcRoutes:
             come back, a page that says so instead of going round again.
         """
         completed = request.session.get(_COMPLETED)
-        # One login in progress per browser: an abandoned one would otherwise
-        # stay in the cookie for an hour, and a few would pass 4 KB.
+        # One login in progress per browser: Authlib would otherwise keep up
+        # to five in the cookie, each for an hour.
         request.session.clear()
         if isinstance(completed, float) and self.login.clock() - completed < LOOP_SECONDS:
             _LOG.warning("Login loop stopped: the login session cookie did not come back.")
@@ -273,6 +279,8 @@ class OidcRoutes:
             )
         try:
             return await self.provider.authorize_redirect(request, self.login.redirect_uri)
+        except MismatchingIssuerError:
+            return self._failed(HTTP_502_BAD_GATEWAY, WRONG_ISSUER)
         except httpx2.HTTPError:
             return self._failed(HTTP_502_BAD_GATEWAY, UNREACHABLE)
         except _UNREADABLE:
@@ -290,6 +298,8 @@ class OidcRoutes:
         """
         try:
             identity = await self._identity(request)
+        except InvalidIDTokenError:
+            return self._failed(HTTP_400_BAD_REQUEST, INVALID)
         except (OAuthError, OAuth2Error) as error:
             # Not the traceback: anyone can send the callback an error, so its
             # words go to the log quoted and cut short, never raw.
@@ -299,8 +309,6 @@ class OidcRoutes:
                 str(error.description)[:_LOGGED_CHARACTERS],
             )
             return self._start_again(HTTP_400_BAD_REQUEST, _failure(error.error))
-        except JoseError:
-            return self._failed(HTTP_400_BAD_REQUEST, "The login service's answer is invalid.")
         except httpx2.HTTPError:
             return self._failed(HTTP_502_BAD_GATEWAY, UNREACHABLE)
         except _RefusedError as error:
@@ -338,22 +346,22 @@ class OidcRoutes:
 
     async def _identity(self, request: Request) -> Identity:
         """Exchange the code, check the ID token and read who logged in."""
-        # Replacing Authlib's default, which takes the issuer from the
-        # discovery document and leaves the audience to the azp rule
+        # Authlib checks the ID token's issuer against the one registered and
+        # its audience for the client id
         # (docs/design/reference/python-web-auth-libraries.md).
-        claims_options = {
-            "iss": {"essential": True, "values": [self.login.issuer]},
-            "aud": {"essential": True, "values": [self.login.client_id]},
-        }
-        token = await self.provider.authorize_access_token(request, claims_options=claims_options)
+        token = await self.provider.authorize_access_token(request)
         claims = token.get("userinfo")
         if not isinstance(claims, Mapping):
             message = "The login service sent no ID token."
             raise _RefusedError(message)
-        info = await self.provider.userinfo(token=token)
-        if info.get("sub") != claims["sub"]:
-            message = "The login service named two different people."
-            raise _RefusedError(message)
+        try:
+            info = await self.provider.userinfo(token=token)
+        except InvalidUserInfoError as error:
+            # A signed answer that fails a check has a cause. Without one, the
+            # answer is for another subject: Authlib's third case, an unsigned
+            # answer, needs a signing algorithm registered, and none is.
+            message = INVALID if error.__cause__ else TWO_PEOPLE
+            raise _RefusedError(message) from error
         name = _name(info) or _name(claims)
         if not name:
             message = "The login service sent no name for you."
@@ -362,7 +370,7 @@ class OidcRoutes:
 
 
 class _RefusedError(Exception):
-    """The login service's answer was valid, but is not one to log in with."""
+    """The login service's answer is not one to log in with; the message is the page's."""
 
 
 _UNREADABLE: Final = (ValueError, KeyError, RuntimeError)
@@ -371,6 +379,9 @@ a body that is not JSON, or a discovery document without an address it needs."""
 
 UNREACHABLE: Final = "The login service cannot be reached."
 UNREADABLE: Final = "The login service answered something the notebook cannot read."
+WRONG_ISSUER: Final = "The login service is not the one this notebook is set up for."
+INVALID: Final = "The login service's answer is invalid."
+TWO_PEOPLE: Final = "The login service named two different people."
 
 KNOWN_ERRORS: Final = frozenset(
     {
