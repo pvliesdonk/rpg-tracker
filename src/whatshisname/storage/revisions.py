@@ -69,7 +69,9 @@ def make_database(path: Path, revisions: Path = NOTEBOOK_REVISIONS) -> None:
     except BaseException:
         _remove_unfinished(path)
         raise
-    _sync_folder(path.parent)
+    # Otherwise a power loss could undo the rename after someone has written to
+    # the database, and the next start would remove that as unfinished.
+    put_on_disk(path.parent)
 
 
 def _put_in_place(path: Path) -> None:
@@ -88,13 +90,14 @@ def _remove_unfinished(path: Path) -> None:
         file.unlink(missing_ok=True)
 
 
-def _sync_folder(folder: Path) -> None:
-    """Put a rename on the disk.
+def put_on_disk(path: Path) -> None:
+    """Have the operating system write a file or folder to the disk now.
 
-    Otherwise a power loss could undo it after someone has written to the
-    database, and the next start would remove that as unfinished.
+    Args:
+        path: A file, for what is in it, or a folder, for the names in it: a
+            power loss can undo a rename until its folder is written.
     """
-    descriptor = os.open(folder, os.O_RDONLY)
+    descriptor = os.open(path, os.O_RDONLY)
     try:
         os.fsync(descriptor)
     finally:

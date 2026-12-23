@@ -62,7 +62,7 @@ To build and check the image from a checkout instead:
 
 ```sh
 make image        # build whatshisname:local
-make image-check  # start the compose example on it with a data folder of its own, check its API, its login, its page and its database, and stop it
+make image-check  # start the compose example on it with a data folder of its own, check its API, its login, its page, its database and a backup, and stop it
 ```
 
 Run your own build with `WHATSHISNAME_IMAGE=whatshisname:local docker compose up --detach`, without `--pull always`, which would look for that tag in a registry. The published image pulls without a login: the package is public, like the repository.
@@ -92,6 +92,29 @@ At the start, the server goes by what is in the folder:
 | is not there | Docker does not start the container (`bind source path does not exist`) |
 
 A refusal of the server's own is in `docker compose logs notebook`, begins with `whatshisname:` and says what to do. While the server runs, SQLite keeps two more files beside the database, `notebook.db-wal` and `notebook.db-shm`; they are part of it, so leave them there.
+
+**Back it up with one command**, while the server runs and the group goes on writing. Never copy `notebook.db` itself while the server runs: such a copy can be damaged without anyone noticing. In the directory with your compose file:
+
+```sh
+docker compose exec -T notebook whatshisname backup
+```
+
+It makes a complete copy in `backups`, a folder beside the database that it makes itself, and prints the copy's name as the container sees it, such as `/data/backups/notebook-2026-12-23T03-00-00.123456Z.db`. The time in the name is UTC, so the names sort by age. When it cannot make a complete copy, it says why, beginning with `whatshisname:`, and ends with a status other than 0.
+
+The notebook makes no backups by itself, so have your machine run the command. With cron, every night at three, under an account that may run Docker:
+
+```
+0 3 * * * cd /srv/notebook && docker compose exec -T notebook whatshisname backup >/dev/null
+```
+
+What is left to cron is then only the reason of a failure, which it mails if your machine can send mail.
+
+- **Copy `backups` to another machine too.** It is on the same disk as the database, and a broken disk takes both.
+- **Delete old backups yourself.** The notebook never deletes one, and each is as large as the database.
+- **Keep them as private as the database.** A backup holds everything the database does, not encrypted. The command lets only the user in the container read it (and root), so copy it as root.
+- **Leave `unfinished.db` out of your copies.** That is a backup being made, or one that was cut off; the next backup removes it.
+
+There is no command yet to put a backup back ([#448](https://github.com/pvliesdonk/whatshisname/issues/448)).
 
 ### The login
 
