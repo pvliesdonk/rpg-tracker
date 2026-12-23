@@ -15,7 +15,13 @@ from sqlalchemy.exc import SQLAlchemyError, StatementError
 
 from whatshisname.storage.backups import DamagedCopyError, make_backup
 from whatshisname.storage.engines import UnusableSqliteError, open_database
-from whatshisname.storage.revisions import UnwrittenLogError, make_database, unfinished_files
+from whatshisname.storage.revisions import (
+    UnknownRevisionError,
+    UnwrittenLogError,
+    make_database,
+    refuse_unknown_revision,
+    unfinished_files,
+)
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -50,18 +56,28 @@ def open_data_folder(folder: Path) -> Database:
 
     Raises:
         DataFolderError: The folder is missing or cannot be written to, its
-            database has gone, or SQLite cannot make, open or keep one there.
+            database has gone or was changed by a newer server, or SQLite
+            cannot make, open or keep one there.
     """
     _check_folder(folder)
     path = folder / DATABASE_NAME
     try:
         if path.exists():
             _check_file(path)
+            # Before the first connection that sets anything on it.
+            refuse_unknown_revision(path)
         else:
             _check_first_start(folder)
             make_database(path)
         return open_database(path)
-    except (OSError, sqlite3.Error, SQLAlchemyError, UnusableSqliteError, UnwrittenLogError) as e:
+    except (
+        OSError,
+        sqlite3.Error,
+        SQLAlchemyError,
+        UnusableSqliteError,
+        UnknownRevisionError,
+        UnwrittenLogError,
+    ) as e:
         # SQLAlchemy's own text adds the statement and a link to its manual.
         reason = e.orig if isinstance(e, StatementError) else e
         message = f"the database {path} cannot be used: {reason}"

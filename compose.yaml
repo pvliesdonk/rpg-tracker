@@ -15,7 +15,8 @@ services:
     # The image CI checked and published from main. Update to the newest with
     # `docker compose up -d --pull always`; to go back, set WHATSHISNAME_IMAGE
     # to an earlier ghcr.io/pvliesdonk/whatshisname:sha-<commit>, or to
-    # whatshisname:local after `make image`.
+    # whatshisname:local after `make image`. An earlier one does not start on
+    # a database a newer one has changed (README.md, "Running the image").
     image: ${WHATSHISNAME_IMAGE:-ghcr.io/pvliesdonk/whatshisname:edge}
     expose:
       - "8000"

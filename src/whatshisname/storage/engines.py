@@ -128,12 +128,13 @@ def open_for_revisions(path: Path) -> Engine:
     return _make_engine(path, begin="BEGIN IMMEDIATE", read_only=False, foreign_keys=False)
 
 
-def open_for_copy(path: Path) -> sqlite3.Connection:
-    """Open the database to copy it, changing no setting of it.
+def open_unchanged(path: Path) -> sqlite3.Connection:
+    """Open the database to copy it or look at it, changing no setting of it.
 
-    Nothing but ``whatshisname.storage.backups`` may use this. It may write,
-    although a copy does not: a connection that may only read leaves SQLite's
-    ``-wal`` and ``-shm`` files behind when the server is stopped.
+    Only for a backup, and for what is asked before the server uses the
+    database. The connection may write, although neither does: one that may
+    only read leaves SQLite's ``-wal`` and ``-shm`` files behind when the
+    server is stopped.
 
     Args:
         path: The database file, which is not made when it is missing.

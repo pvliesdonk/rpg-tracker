@@ -12,12 +12,14 @@ The operator gives the server a folder with `WHATSHISNAME_DATA_DIR`, without whi
 |---|---|---|
 | is not there | the volume was forgotten | refused; the server never makes the folder |
 | is empty | a first start | the database is made |
-| holds `notebook.db` | any later start | the database is opened, whatever else is there |
+| holds `notebook.db` | any later start | the database is opened, whatever else is there, unless it is at a revision this server does not know (below) |
 | holds anything else | the database has gone | refused; an empty one would hide the loss |
 
 **Empty means nothing at all.** A `backups` folder alone is refused: there was a database. So is `lost+found` alone: it means that the folder is a whole disk, and on a day that disk is not mounted, its empty mount point would pass for a first start. The operator binds a folder on the disk instead.
 
 **A first database is made as `notebook.db.unfinished`** and renamed when it is whole. A server killed on the way leaves only files of that name, which the next start removes and makes again: they held nothing anyone wrote. They are the one exception to "nothing at all". The rename is put on the disk before the database is used, so a power loss cannot bring the unfinished name back over what users wrote since.
+
+**A database of a newer server is refused** ([#445](https://github.com/pvliesdonk/whatshisname/issues/445)). `refuse_unknown_revision(path)` in `whatshisname.storage.revisions` reads the revision the database says it is at. One this server does not have came with a newer server, since a revision is never removed. It is asked before the first connection that sets anything, so the file stays byte for byte as it was; only after a server was killed does SQLite first write its own log back into it. A database that names no revision is refused as well: the notebook did not make it, and Alembic would take it for a new one. `whatshisname backup` does not ask, since a copy needs no knowledge of the tables: any build backs up a database of any revision, and changes nothing in it.
 
 It refuses, too, a folder or a database the server's user may not read and write, a `notebook.db` of 0 bytes, which SQLite would take for a new database, and whatever SQLite itself cannot open. Every refusal is a `DataFolderError` whose message says what is wrong and, where the operator can do something, what. `tests/storage/test_data_folder.py` has each case.
 
@@ -62,7 +64,7 @@ A file SQLite cannot open or make, as in a folder that is missing, is its own `s
 
 `back_up_data_folder(folder)` in `whatshisname.storage.data_folder` checks the folder and turns a failure into a `DataFolderError`; `make_backup(database)` in `whatshisname.storage.backups` makes the copy (decision [0014](../decisions/0014-backups-and-restores.md)):
 
-- **It is one step of SQLite's online backup API**, from a connection of its own that sets nothing on the database (`open_for_copy`). The copy is the database as it was when the step began; writes go on meanwhile and are not in it. A database that another program keeps locked fails the backup after the busy timeout, where Python would go on trying for ever.
+- **It is one step of SQLite's online backup API**, from a connection of its own that sets nothing on the database (`open_unchanged`). The copy is the database as it was when the step began; writes go on meanwhile and are not in it. A database that another program keeps locked fails the backup after the busy timeout, where Python would go on trying for ever.
 - **It is one file that opens by itself.** The copy would say of itself that it has a write-ahead log, and SQLite then does not open it where it may write nothing beside it. So the copy is set to a rollback journal, the one way in which it differs from the database; opening it as the notebook's database sets it back to WAL.
 - **It is checked** with `PRAGMA quick_check`, which reads all of it and took 2 seconds for a copy of 2 GB that took 30 ([reference](reference/sqlite-backup-and-blobs.md), Observed for the backup command). A copy that fails is no backup, and the message says that the database may be damaged.
 - **It has its name only when it is whole**, checked and on the disk. Until then it is `backups/unfinished.db`. A failure, a full disk included, removes that; a killed process leaves it, and the next backup removes it. No other file in the folder is ever removed or replaced.

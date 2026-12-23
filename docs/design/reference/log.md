@@ -2,6 +2,7 @@
 
 ## 2026-12-23
 
+- For #445: added to [changing an SQLite schema](sqlite-schema-migrations.md) that `transactional_ddl=True` makes several revisions one database transaction on the notebook's own engine, observed. Its other claims were not re-read, so its `verified` dates stay.
 - For #444: added to [copying, restoring and checking an SQLite database](sqlite-backup-and-blobs.md) what the copy of a WAL-mode database says of itself and when it opens, what `quick_check` of it costs, what a read-only connection leaves behind, how `Connection.backup` meets a lock, and what a kill leaves, all observed on SQLite 3.55.0. The page now names the code that rests on it. Its other claims were not re-read, so its `verified` date stays.
 - For #443: added to [building and checking a container image in CI](container-image-ci.md) that uvicorn raises the signal that stopped it again, so that only the lifespan's shutdown is sure to run, read in uvicorn 0.57.0's source and observed. [Testing a FastAPI application in-process](fastapi-in-process-tests.md) now says when this repository's application has a lifespan. Their other claims were not re-read.
 - For #443: added to [how a FastAPI server in Python talks to SQLite](python-sqlite-access.md) what SQLite answers when it cannot use WAL, and that WAL does not work over a network file system. [A container's data folder](container-data-folder.md) now names the code that rests on it. Their other claims were not re-read, so their `verified` dates stay.

@@ -121,6 +121,52 @@ def test_a_file_that_is_no_database_is_refused(folder: Path) -> None:
         open_data_folder(folder)
 
 
+def changed_by_a_newer_server(folder: Path) -> Path:
+    """Make the folder's database as a newer server leaves it, not in WAL either."""
+    start_and_stop(folder)
+    path = folder / DATABASE_NAME
+    with closing(sqlite3.connect(path, isolation_level=None)) as connection:
+        connection.execute("UPDATE alembic_version SET version_num = '9999'")
+        connection.execute("PRAGMA journal_mode = DELETE")
+    return path
+
+
+def test_a_database_a_newer_server_has_changed_is_refused_and_left_alone(folder: Path) -> None:
+    path = changed_by_a_newer_server(folder)
+    before = path.read_bytes()
+
+    with pytest.raises(DataFolderError, match=r"newer version .* 9999.* put back a backup"):
+        open_data_folder(folder)
+
+    assert path.read_bytes() == before
+    assert names(folder) == [DATABASE_NAME]
+
+
+def test_a_database_a_newer_server_has_changed_can_be_backed_up(folder: Path) -> None:
+    changed_by_a_newer_server(folder)
+
+    backup = back_up_data_folder(folder)
+
+    with closing(sqlite3.connect(backup)) as connection:
+        assert connection.execute("SELECT * FROM alembic_version").fetchall() == [("9999",)]
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        pytest.param("DROP TABLE alembic_version", id="without Alembic's table"),
+        pytest.param("DELETE FROM alembic_version", id="with nothing in it"),
+    ],
+)
+def test_a_database_the_notebook_did_not_make_is_refused(folder: Path, statement: str) -> None:
+    start_and_stop(folder)
+    with closing(sqlite3.connect(folder / DATABASE_NAME, isolation_level=None)) as connection:
+        connection.execute(statement)
+
+    with pytest.raises(DataFolderError, match="the notebook did not make it"):
+        open_data_folder(folder)
+
+
 @pytest.mark.skipif(os.geteuid() == 0, reason="root may write anywhere")
 def test_a_folder_the_server_may_not_write_to_is_refused(folder: Path) -> None:
     folder.chmod(0o500)

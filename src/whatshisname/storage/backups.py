@@ -14,7 +14,7 @@ from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Final
 
-from whatshisname.storage.engines import open_for_copy
+from whatshisname.storage.engines import open_unchanged
 from whatshisname.storage.revisions import put_on_disk
 
 if TYPE_CHECKING:
@@ -106,7 +106,7 @@ def _remove_unfinished(folder: Path) -> None:
 
 def _copy(database: Path, copy: Path) -> None:
     """Copy the database in one step, and check the copy."""
-    with closing(open_for_copy(database)) as source, closing(sqlite3.connect(copy)) as target:
+    with closing(open_unchanged(database)) as source, closing(sqlite3.connect(copy)) as target:
         source.backup(target, progress=_refuse_to_wait)
         # The copy says of itself that it has a write-ahead log. Without one it
         # can be opened where nothing may be written beside it.
