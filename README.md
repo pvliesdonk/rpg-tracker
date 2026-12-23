@@ -62,6 +62,8 @@ A newer build may need another layout of the database. The server then changes i
 - **The disk needs room** for the backup and for what the change writes.
 - **When it fails, the database is as it was** and the server does not start; the log says why. The container then starts over and over, and tries again each time. It makes no new backup while the database stays the same. To go on playing, go back to the build you came from.
 
+One update logs everyone out, once: the one to the first build that keeps login sessions in the database. Earlier builds kept them in memory.
+
 To go back, set `WHATSHISNAME_IMAGE` to an earlier `ghcr.io/pvliesdonk/whatshisname:sha-<commit>` and run the same command. That works until a newer build has changed the layout of the database: an earlier one then refuses it and changes nothing. The container restarts over and over, and `docker compose logs notebook` says that `a newer version of the server has changed it`. Go forward again, to the build you came from or a later one; the way back past such a change is the backup from before it ([The data folder](#the-data-folder)). `edge` follows `main`: there are no releases or version tags yet ([#11](https://github.com/pvliesdonk/whatshisname/milestone/11)).
 
 To build and check the image from a checkout instead:
@@ -119,7 +121,7 @@ What is left to cron is then only the reason of a failure, which it mails if you
 
 - **Copy `backups` to another machine too.** It is on the same disk as the database, and a broken disk takes both.
 - **Delete old backups yourself.** The notebook never deletes one, and each is as large as the database.
-- **Keep them as private as the database.** A backup holds everything the database does, not encrypted. The command lets only the user in the container read it (and root), so copy it as root.
+- **Keep them as private as the database.** A backup holds everything the database does, not encrypted, the names of who was logged in included. Nobody can log in with what is in it. The command lets only the user in the container read it (and root), so copy it as root.
 - **Leave `unfinished.db` out of your copies.** That is a backup being made, or one that was cut off; the next backup removes it.
 
 There is no command yet to put a backup back ([#448](https://github.com/pvliesdonk/whatshisname/issues/448)).
@@ -135,7 +137,7 @@ The notebook logs users in itself: it sends them to your OpenID Connect login se
 
 On an Android phone, once logged in, Chrome's menu installs the notebook as an app that opens without the browser's address bar, under whatever path prefix it is served ([#296](https://github.com/pvliesdonk/whatshisname/issues/296)).
 
-Login sessions live in the server's memory: restarting the container, as an update does, logs everyone out. The login session cookie covers the whole host, whatever the path prefix, so give the notebook a host of its own if anything else you do not trust runs on that host.
+Login sessions are kept in the database, so nobody has to log in again after a restart or an update. The login session cookie covers the whole host, whatever the path prefix, so give the notebook a host of its own if anything else you do not trust runs on that host.
 
 `WHATSHISNAME_ROOT_PATH` names the path prefix your proxy strips, such as `/tracker`, when the notebook is not at the root of its host; it starts with `/` and does not end with one. The page works without it; the API's documentation page (`/api/docs`) and the server list in its description (`/api/openapi.json`), which other programs use to find the API, need it.
 

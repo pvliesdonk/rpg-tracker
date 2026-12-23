@@ -2,12 +2,13 @@
 # SPDX-License-Identifier: MIT
 """Tests of the notebook's own login, through the application, against a fake provider.
 
-The test plays the browser (``tests.support.browser``). What a first login
-records is tested in ``test_first_login.py``.
+The test plays the browser (``tests.support.browser``). What a login does
+with its database is tested in ``test_login_database.py``.
 """
 
 import logging
 from dataclasses import replace
+from datetime import timedelta
 from typing import TYPE_CHECKING
 from urllib.parse import parse_qsl, urlsplit
 
@@ -25,21 +26,28 @@ from whatshisname.api.problems import NOT_LOGGED_IN
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
 
-    from tests.fakes.clock import FakeClock
+    from tests.fakes.clock import FakeClock, FakeWallClock
     from tests.fakes.oidc_provider import FakeOidcProvider
+    from whatshisname.storage.engines import Database
 
-pytestmark = [pytest.mark.small, pytest.mark.anyio]
+# A login writes to a real database, from a thread.
+pytestmark = [pytest.mark.medium, pytest.mark.anyio]
 
 FROM_PAGE = {REQUEST_HEADER: "whatshisname", "sec-fetch-site": "same-origin"}
 
 
 @pytest.fixture
 async def browser(
-    monkeypatch: pytest.MonkeyPatch, provider: FakeOidcProvider, clock: FakeClock
+    monkeypatch: pytest.MonkeyPatch,
+    provider: FakeOidcProvider,
+    clock: FakeClock,
+    login_session_clock: FakeWallClock,
+    database: Database,
 ) -> AsyncIterator[Browser]:
     """A browser at a notebook that uses its own login, serving no client build."""
     monkeypatch.delenv(CLIENT_DIR_VARIABLE, raising=False)
-    transport = httpx2.ASGITransport(app=create_app(oidc_login(provider, clock)))
+    app = create_app(oidc_login(provider, clock, login_session_clock), database)
+    transport = httpx2.ASGITransport(app=app)
     async with httpx2.AsyncClient(transport=transport, base_url=PUBLIC_URL) as http:
         yield Browser(http, provider)
 
@@ -292,28 +300,32 @@ async def test_the_api_without_a_login_session_is_refused_never_redirected(
 
 
 async def test_a_login_session_past_its_idle_time_is_refused(
-    browser: Browser, clock: FakeClock
+    browser: Browser, login_session_clock: FakeWallClock
 ) -> None:
     await browser.log_in()
-    clock.advance(7 * 24 * 3600)
+    login_session_clock.next += timedelta(days=7)
 
     assert (await browser.http.get("/api/me")).status_code == 401
 
 
 async def test_the_login_routes_are_not_in_the_api_description(
-    provider: FakeOidcProvider, clock: FakeClock
+    provider: FakeOidcProvider, clock: FakeClock, login_session_clock: FakeWallClock
 ) -> None:
-    paths = create_app(oidc_login(provider, clock)).openapi()["paths"]
+    paths = create_app(oidc_login(provider, clock, login_session_clock)).openapi()["paths"]
 
     assert LOGIN_PATH not in paths
     assert CALLBACK_PATH not in paths
 
 
 async def test_the_redirect_uri_keeps_the_path_prefix(
-    monkeypatch: pytest.MonkeyPatch, provider: FakeOidcProvider, clock: FakeClock
+    monkeypatch: pytest.MonkeyPatch,
+    provider: FakeOidcProvider,
+    clock: FakeClock,
+    login_session_clock: FakeWallClock,
 ) -> None:
     monkeypatch.delenv(CLIENT_DIR_VARIABLE, raising=False)
-    login = replace(oidc_login(provider, clock), public_url=PUBLIC_URL + "/tracker")
+    login = oidc_login(provider, clock, login_session_clock)
+    login = replace(login, public_url=PUBLIC_URL + "/tracker")
     transport = httpx2.ASGITransport(app=create_app(login), root_path="/tracker")
     async with httpx2.AsyncClient(transport=transport, base_url=PUBLIC_URL) as http:
         start = await http.get("/tracker" + LOGIN_PATH, headers=NAVIGATION)

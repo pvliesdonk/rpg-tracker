@@ -17,7 +17,8 @@ import subprocess
 import sys
 import threading
 import time
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
+from datetime import timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -26,7 +27,11 @@ import pytest
 
 from tests.support.database import read_generation
 from tests.support.revisions import Revisions
+from whatshisname.api.login_sessions import LOGIN_SESSION_COOKIE
+from whatshisname.storage.engines import open_database
+from whatshisname.storage.login_sessions import LoginSessions
 from whatshisname.storage.revisions import make_database
+from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -130,6 +135,27 @@ def test_the_health_answer_does_not_name_the_server_software(
         health = http.get("/api/health")
     assert health.status_code == 200
     assert "server" not in health.headers
+
+
+def test_a_login_session_outlives_a_restart(data_folder: Path) -> None:
+    statuses = []
+    session_id = ""
+    for _ in range(2):
+        with _running(data_folder) as (_, url), httpx2.Client(base_url=url) as http:
+            # Logged in once, as the server would, whose login service does not exist.
+            session_id = session_id or _log_in(data_folder)
+            cookie = {"cookie": f"{LOGIN_SESSION_COOKIE}={session_id}"}
+            statuses.append(http.get("/api/me", headers=cookie).status_code)
+
+    assert statuses == [200, 200]
+
+
+def _log_in(data_folder: Path) -> str:
+    """Begin a login session in the database of a running server, and give its id."""
+    with closing(open_database(data_folder / "notebook.db")) as database:
+        alice = find_or_add_user(database, issuer="https://login.example.invalid", subject="a1b2")
+        login_sessions = LoginSessions(database, idle=timedelta(days=7), absolute=timedelta(days=7))
+        return login_sessions.begin(user_id=alice, name="Alice")
 
 
 def test_a_stopped_server_has_closed_its_database(

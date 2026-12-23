@@ -1,27 +1,27 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""The notebook's own login sessions, kept in the server's memory.
+"""The notebook's own login sessions, as a request carries them.
 
-A login session is an id in a cookie and an entry here, which end with the
-process. The user it belongs to is in the database and stays
-(``whatshisname.storage.users``).
+A login session is an id in a cookie and a row in the database
+(``whatshisname.storage.login_sessions``). This module has the cookie and
+names the user a request is from.
 How the parts behave: ``docs/design/login.md``, Login sessions.
 """
 
-import secrets
-import time
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import timedelta
 from typing import TYPE_CHECKING, Final
 
 from starlette.authentication import AuthCredentials, AuthenticationBackend, BaseUser
+from starlette.concurrency import run_in_threadpool
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
     from uuid import UUID
 
     from starlette.requests import HTTPConnection
     from starlette.responses import Response
+
+    from whatshisname.storage.login_sessions import LoginSessions
 
 LOGIN_SESSION_COOKIE: Final = "__Host-whatshisname-session"
 """The login session cookie's name.
@@ -34,9 +34,6 @@ DEFAULT_IDLE: Final = timedelta(days=7)
 
 DEFAULT_ABSOLUTE: Final = timedelta(days=30)
 """How long a login session lasts after its login, used or not, by default."""
-
-_ID_BYTES: Final = 32
-"""256 random bits per login session id; OWASP asks for at least 128 when generating your own."""
 
 
 @dataclass(frozen=True)
@@ -75,111 +72,21 @@ class LoggedInUser(BaseUser):
         return self.name
 
 
-@dataclass(frozen=True)
-class _LoginSession:
-    """One login session: who it belongs to, when it began and when it was last used."""
-
-    user: LoggedInUser
-    created: float
-    last_used: float
-
-
-class LoginSessionStore:
-    """The login sessions the server keeps, each behind a random id.
-
-    A login session past its idle or absolute timeout is gone: finding it
-    fails and making a new login session drops it. The store lives as long as the process.
-    """
-
-    def __init__(
-        self,
-        timeouts: LoginSessionTimeouts,
-        clock: Callable[[], float] = time.monotonic,
-    ) -> None:
-        """Start an empty store.
-
-        Args:
-            timeouts: When a login session ends.
-            clock: Seconds from any fixed point; ``time.monotonic``, replaced in tests.
-        """
-        self.timeouts = timeouts
-        self._clock = clock
-        self._sessions: dict[str, _LoginSession] = {}
-
-    def __len__(self) -> int:
-        """Count the login sessions held, ended ones not yet dropped included.
-
-        Returns:
-            How many login sessions the store holds.
-        """
-        return len(self._sessions)
-
-    def create(self, user: LoggedInUser) -> str:
-        """Begin a login session under a fresh id, dropping every ended one.
-
-        Args:
-            user: Who logged in.
-
-        Returns:
-            The new login session's id, for the cookie.
-        """
-        now = self._clock()
-        self._sessions = {
-            key: session for key, session in self._sessions.items() if self._is_live(session, now)
-        }
-        session_id = secrets.token_urlsafe(_ID_BYTES)
-        self._sessions[session_id] = _LoginSession(user=user, created=now, last_used=now)
-        return session_id
-
-    def find(self, session_id: str) -> LoggedInUser | None:
-        """Look a login session up and count this as a use of it.
-
-        Args:
-            session_id: The id from the cookie.
-
-        Returns:
-            Who the login session belongs to, or ``None`` when the id is
-            unknown or the login session has ended; an ended one is dropped.
-        """
-        session = self._sessions.get(session_id)
-        if session is None:
-            return None
-        now = self._clock()
-        if not self._is_live(session, now):
-            del self._sessions[session_id]
-            return None
-        self._sessions[session_id] = replace(session, last_used=now)
-        return session.user
-
-    def end(self, session_id: str) -> None:
-        """End a login session now, as logging out does; an unknown id is ignored.
-
-        Args:
-            session_id: The id from the cookie.
-        """
-        self._sessions.pop(session_id, None)
-
-    def _is_live(self, session: _LoginSession, now: float) -> bool:
-        """Tell whether a login session is inside both of its timeouts at ``now``."""
-        idle = self.timeouts.idle.total_seconds()
-        absolute = self.timeouts.absolute.total_seconds()
-        return now - session.last_used < idle and now - session.created < absolute
-
-
 class LoginSessionBackend(AuthenticationBackend):
     """Names the user whose live login session the request's cookie points to.
 
-    A request without the cookie, or with an id the store does not hold or
-    holds an ended login session for, stays anonymous; ``RequireLogin`` refuses it.
+    A request without the cookie, or with an id that is unknown or whose login
+    session has ended, stays anonymous; ``RequireLogin`` refuses it.
     """
 
-    def __init__(self, store: LoginSessionStore) -> None:
-        """Keep the store.
+    def __init__(self, login_sessions: LoginSessions | None) -> None:
+        """Keep where the login sessions are.
 
         Args:
-            store: The login sessions the server keeps.
+            login_sessions: The login sessions the server keeps; ``None`` for
+                an application without a database, where nobody is logged in.
         """
-        self.store = store
+        self.login_sessions = login_sessions
 
     async def authenticate(
         self, conn: HTTPConnection
@@ -191,13 +98,20 @@ class LoginSessionBackend(AuthenticationBackend):
 
         Returns:
             The user, or ``None`` when there is no live login session.
+
+        Raises:
+            sqlalchemy.exc.SQLAlchemyError: The database cannot be read, so
+                nobody knows whether there is one: the server failed, and the
+                login has not ended.
         """
         session_id = conn.cookies.get(LOGIN_SESSION_COOKIE)
-        if not session_id:
+        if not session_id or self.login_sessions is None:
             return None
-        user = self.store.find(session_id)
-        if user is None:
+        # Off the event loop, as everything that reaches the database.
+        found = await run_in_threadpool(self.login_sessions.find, session_id)
+        if found is None:
             return None
+        user = LoggedInUser(user_id=found.user_id, name=found.name)
         return AuthCredentials(["authenticated"]), user
 
 
@@ -213,8 +127,8 @@ def set_login_session_cookie(
 
     Args:
         response: The answer that ends the login.
-        session_id: The id ``LoginSessionStore.create`` gave.
-        timeouts: The store's timeouts; the absolute one is the cookie's lifetime.
+        session_id: The id ``LoginSessions.begin`` gave.
+        timeouts: When login sessions end; the absolute one is the cookie's lifetime.
     """
     response.set_cookie(
         LOGIN_SESSION_COOKIE,

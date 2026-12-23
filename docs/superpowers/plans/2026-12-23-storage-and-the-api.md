@@ -149,7 +149,7 @@ Section 20 was one pull request until it was sized: it would have changed seven 
 
 ## 20b. feat(storage): keep login sessions in a table
 
-Branch `feat/279-login-session-table`, base `fix/279-values-out-of-the-log`. Refs [#279](https://github.com/pvliesdonk/whatshisname/issues/279).
+Branch `feat/279-login-session-table`, base `fix/279-values-out-of-the-log`. Refs [#279](https://github.com/pvliesdonk/whatshisname/issues/279). Done: [#479](https://github.com/pvliesdonk/whatshisname/pull/479).
 
 `login_session` with a hash of the id, written through the writer: with it comes the exception to `refuse_unrecorded_writes`, which section 19 did not need, since the generation has an engine of its own. What begins, finds and ends a login session, on a clock that survives a restart; not every request writes the last use. Nothing uses the table yet.
 

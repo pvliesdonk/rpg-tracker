@@ -1,5 +1,9 @@
 # Reference research log
 
+## 2026-12-24
+
+- For #279: [testing a FastAPI application in-process](fastapi-in-process-tests.md), [how a FastAPI server in Python talks to SQLite](python-sqlite-access.md) and [the authentication building blocks](python-web-auth-libraries.md) name the tests and the class that now have the login sessions. No claim about the outside changed.
+
 ## 2026-12-23
 
 - For #279: added to [how a FastAPI server in Python talks to SQLite](python-sqlite-access.md) what the text of a SQLAlchemy error says of the parameters, and what `hide_parameters` leaves out, from SQLAlchemy 2.1.10's source and observed; and how to set `busy_timeout` before a `BEGIN IMMEDIATE`, observed. Its other claims were not re-read, so its `verified` dates stay.

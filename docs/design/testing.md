@@ -123,9 +123,11 @@ carries `{ tag: '@large' }`; nothing checks that it does ([#108](https://github.
   one through a `clock` parameter that defaults to `time.monotonic`. In a
   small test it gets `tests/fakes/clock.py`'s `FakeClock`, which the test
   moves with `advance`, and the test asserts on the outcome instead of on
-  elapsed time. The login sessions' store (`LoginSessionStore`) is the
-  first such unit. Asyncio deadlines and thread timers need virtual loop time
-  and a scheduler, not a clock.
+  elapsed time. The login's guard against a loop (`OidcLogin`) is one.
+  A unit that stores moments takes a function that returns a `datetime`
+  instead, `wall_clock` by default, and gets `FakeWallClock`, as
+  `LoginSessions` does. Asyncio deadlines and thread timers need virtual loop
+  time and a scheduler, not a clock.
 - API tests call the application through httpx2's `ASGITransport`, not
   Starlette's `TestClient`, which starts a thread
   ([testing a FastAPI application in-process](reference/fastapi-in-process-tests.md#which-client-starts-a-thread-and-what-the-size-guard-makes-of-it)).

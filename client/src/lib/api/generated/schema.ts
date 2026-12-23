@@ -81,7 +81,8 @@ export interface paths {
          * @description Log the user out: end their login session in the notebook.
          *
          *     The login service's own session stays. Under a login that has no
-         *     login session to end the answer is 404.
+         *     login session to end the answer is 404. When it could not be ended the
+         *     answer is 503, and the user is still logged in.
          */
         post: operations["log_out"];
         delete?: never;
@@ -324,6 +325,15 @@ export interface operations {
             };
             /** @description This login has no logout */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description The login session could not be ended */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
