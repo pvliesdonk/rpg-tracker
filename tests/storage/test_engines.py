@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 from sqlalchemy import text
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import OperationalError, ProgrammingError
 
 from whatshisname.storage.engines import (
     OLDEST_SQLITE,
@@ -194,6 +194,21 @@ def test_a_write_that_does_not_wait_fails_at_once_and_leaves_the_others_waiting(
     assert isinstance(failure, OperationalError)
     assert "database is locked" in str(failure)
     assert timeouts == [(10_000,), (10_000,)]
+
+
+def test_a_connection_that_breaks_while_it_does_not_wait_is_replaced(database: Database) -> None:
+    def write_while_it_breaks() -> None:
+        with write_without_waiting(database) as connection:
+            broken = connection.connection.driver_connection
+            assert isinstance(broken, sqlite3.Connection)
+            broken.close()
+            connection.exec_driver_sql("INSERT INTO word VALUES ('second')")
+
+    with pytest.raises(ProgrammingError, match="closed database"):
+        write_while_it_breaks()
+
+    with closing(database.writer.raw_connection()) as held:
+        assert held.cursor().execute("PRAGMA busy_timeout").fetchone() == (10_000,)
 
 
 def test_closing_leaves_the_one_file(database: Database, path: Path) -> None:

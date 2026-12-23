@@ -236,10 +236,12 @@ def test_a_login_session_that_cannot_be_removed_says_so(
     database: Database, login_sessions: LoginSessions, alice: UUID
 ) -> None:
     session_id = login_sessions.begin(user_id=alice, name="Alice")
-    unwritable = Database(writer=database.reader, reader=database.reader)
+    unwritable = LoginSessions(
+        Database(writer=database.reader, reader=database.reader), idle=HOUR, absolute=DAY
+    )
 
     with pytest.raises(OperationalError, match="readonly database"):
-        LoginSessions(unwritable, idle=HOUR, absolute=DAY).end(session_id)
+        unwritable.end(session_id)
 
 
 def test_timeouts_longer_than_the_calendar_never_end_a_login_session(

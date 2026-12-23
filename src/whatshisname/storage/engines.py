@@ -197,6 +197,7 @@ def write_without_waiting(database: Database) -> Iterator[Connection]:
     Raises:
         sqlalchemy.exc.OperationalError: Another write is going on, or the
             database cannot be written.
+        sqlite3.Error: The connection was broken already.
     """
     with database.writer.connect() as connection:
         # Through SQLAlchemy the pragma would begin a database transaction
@@ -208,8 +209,11 @@ def write_without_waiting(database: Database) -> Iterator[Connection]:
                 yield connection
         finally:
             # The connection goes back to the pool, for writes that do wait.
-            driver.execute(f"PRAGMA busy_timeout = {int(BUSY_TIMEOUT_SECONDS * 1000)}")
-            driver.close()
+            try:
+                driver.execute(f"PRAGMA busy_timeout = {int(BUSY_TIMEOUT_SECONDS * 1000)}")
+            except sqlite3.Error:
+                # A broken connection: the pool makes a new one in its place.
+                connection.invalidate()
 
 
 def _make_engine(

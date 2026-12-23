@@ -9,6 +9,7 @@ What ends one, and what the clock and a failing database do to it, is in
 import hashlib
 import logging
 import secrets
+import sqlite3
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Final
@@ -171,7 +172,7 @@ class LoginSessions:
         try:
             with write_without_waiting(self._database) as connection:
                 connection.execute(this_use)
-        except SQLAlchemyError as error:
+        except (SQLAlchemyError, sqlite3.Error) as error:
             # The next request tries again. The first line says what failed.
             _LOG.warning(
                 "The use of a login session was not saved: %s", str(error).partition("\n")[0]
