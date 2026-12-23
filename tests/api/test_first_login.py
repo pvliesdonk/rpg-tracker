@@ -17,6 +17,7 @@ import httpx2
 import pytest
 from sqlalchemy import event
 
+from tests.fakes.oidc_provider import ISSUER
 from tests.support.browser import PUBLIC_URL, Browser, oidc_login
 from tests.support.database import rows
 from tests.support.login import USER_ID_PATH, tell_user_ids
@@ -70,7 +71,10 @@ async def test_a_request_says_which_recorded_user_it_is_from(
 
 
 async def test_a_user_who_cannot_be_recorded_is_told_so_and_not_logged_in(
-    browser_at: BrowserAt, database: Database, caplog: pytest.LogCaptureFixture
+    browser_at: BrowserAt,
+    database: Database,
+    provider: FakeOidcProvider,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level(logging.WARNING, logger="whatshisname.api.oidc")
     # The reader's connections refuse to write, as a full disk would.
@@ -85,8 +89,10 @@ async def test_a_user_who_cannot_be_recorded_is_told_so_and_not_logged_in(
     assert "Log in again" in answer.text
     assert LOGIN_SESSION_COOKIE not in browser.http.cookies
     assert again.status_code == 302, "taken for a login loop"
-    [record] = caplog.records
-    assert record.exc_info is not None
+    # The operator reads what failed, not who logged in.
+    assert "attempt to write a readonly database" in caplog.text
+    for of_the_user in (ISSUER, provider.userinfo["sub"], "Alice"):
+        assert of_the_user not in caplog.text
 
 
 async def test_the_server_answers_others_while_a_login_waits_for_a_write(

@@ -41,6 +41,14 @@ sources:
     title: SQLAlchemy 2.1 documentation, Core Exceptions (DBAPIError, OperationalError)
     resource: https://docs.sqlalchemy.org/en/21/core/exceptions.html
     accessed: 2026-12-21
+  - id: sa-create-src
+    title: SQLAlchemy 2.1.10 source, engine/create.py (create_engine's hide_parameters; read in .venv)
+    resource: https://github.com/sqlalchemy/sqlalchemy/blob/rel_2_1_10/lib/sqlalchemy/engine/create.py
+    accessed: 2026-12-23
+  - id: sa-exc-src
+    title: SQLAlchemy 2.1.10 source, exc.py (StatementError; read in .venv)
+    resource: https://github.com/sqlalchemy/sqlalchemy/blob/rel_2_1_10/lib/sqlalchemy/exc.py
+    accessed: 2026-12-23
   - id: sa-errors
     title: SQLAlchemy 2.1 documentation, Error Messages ("QueuePool limit of size <x> overflow <y> reached")
     resource: https://docs.sqlalchemy.org/en/21/errors.html
@@ -401,6 +409,22 @@ repository.
   ways out are `connect_args={"cached_statements": 0}` or `NullPool`. The
   pinned image and uv's managed 3.15.3 are not free-threaded builds. [source: sa-sqlite] [observed:
   `env.py`, `sysconfig` `Py_GIL_DISABLED`; Python 3.15.3 with SQLite 3.46.1 and 3.55.0]
+
+### SQLAlchemy: what an error says of the parameters
+
+- The text of a `StatementError`, which every wrapped driver error is, holds
+  the SQL statement and its parameters. With `hide_parameters=True` on
+  `create_engine`, "SQL statement parameters will not be displayed in INFO
+  logging nor will they be formatted into the string representation of
+  StatementError objects"; the text then says `[SQL parameters hidden due to
+  hide_parameters=True]`. The statement stays in it, so a value written into
+  the SQL is still shown, and the error's `.params` still holds the values.
+  [source: sa-create-src] [source: sa-exc-src]
+  [pins: tests/storage/test_engines.py::test_a_failing_statement_does_not_say_what_it_was_given]
+- A failing insert of a user, logged with its traceback, showed the issuer
+  and the subject without the setting and neither with it. [observed: the pinned
+  test, run before and after; SQLAlchemy 2.1.10, Python 3.15, SQLite 3.55.0]
+  [pins: tests/api/test_first_login.py::test_a_user_who_cannot_be_recorded_is_told_so_and_not_logged_in]
 
 ### SQLAlchemy: how SQLITE_BUSY surfaces
 

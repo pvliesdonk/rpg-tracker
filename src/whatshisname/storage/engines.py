@@ -209,6 +209,9 @@ def _make_engine(
             # expects 3.16 to remove it.
             "autocommit": sqlite3.LEGACY_TRANSACTION_CONTROL,
         },
+        # What a failing statement was given stays out of its error, and so out
+        # of the log: a subject says who the user is, for one.
+        hide_parameters=True,
     )
 
     @event.listens_for(engine, "connect")
