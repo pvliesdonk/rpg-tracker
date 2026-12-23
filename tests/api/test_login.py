@@ -7,6 +7,7 @@ layer would have left on the scope; its place in the server through
 ``create_app``.
 """
 
+import json
 from typing import TYPE_CHECKING
 
 import httpx2
@@ -17,6 +18,7 @@ from tests.support.login import AS_DEVELOPER, NOTEBOOK_URL, WITHOUT_A_LOGIN_SESS
 from whatshisname.api.app import create_app
 from whatshisname.api.forgery import REQUEST_HEADER
 from whatshisname.api.login import OPEN_PATHS, RequireLogin
+from whatshisname.api.problems import ABOUT_BLANK, NOT_LOGGED_IN, PROBLEM_MEDIA_TYPE
 
 if TYPE_CHECKING:
     from starlette.authentication import BaseUser
@@ -79,14 +81,18 @@ async def test_a_request_with_a_login_is_passed_on() -> None:
     assert called == [scope]
 
 
-async def test_an_api_request_without_a_login_is_refused_with_json_kept_by_no_cache() -> None:
+async def test_an_api_request_without_a_login_is_refused_with_a_problem_kept_by_no_cache() -> None:
     called, sent = await _guard(_scope("/api/version"))
     assert called == []
     assert sent[0]["status"] == 401
-    assert _header(sent[0], "content-type") == "application/json"
+    assert _header(sent[0], "content-type") == PROBLEM_MEDIA_TYPE
     assert _header(sent[0], "cache-control") == "no-store"
     assert _header(sent[0], "location") is None
-    assert sent[1]["body"] == b'{"detail":"Not logged in"}'
+    assert json.loads(sent[1]["body"]) == {
+        "type": NOT_LOGGED_IN,
+        "title": "Not logged in",
+        "status": 401,
+    }
 
 
 async def test_a_page_request_without_a_login_is_refused_with_text() -> None:
@@ -115,13 +121,13 @@ async def test_the_home_screen_icon_is_passed_on_without_a_login() -> None:
     assert len(called) == 1
 
 
-async def test_under_a_root_path_an_open_path_is_still_open_and_a_refusal_still_json() -> None:
+async def test_under_a_root_path_an_open_path_is_still_open_and_a_refusal_still_a_problem() -> None:
     # uvicorn puts the root path in front of the request's path
     # (docs/design/reference/asgi-root-path.md).
     open_path, _sent = await _guard(_scope("/api/health", root_path="/tracker"))
     _called, refused = await _guard(_scope("/api/version", root_path="/tracker"))
     assert len(open_path) == 1
-    assert _header(refused[0], "content-type") == "application/json"
+    assert _header(refused[0], "content-type") == PROBLEM_MEDIA_TYPE
 
 
 async def test_a_websocket_without_a_login_is_closed() -> None:
@@ -175,7 +181,13 @@ async def test_logging_out_is_not_possible_with_a_login_that_has_no_logout() -> 
         response = await http.post("/api/logout", headers={REQUEST_HEADER: "whatshisname"})
 
     assert response.status_code == 404
-    assert response.json() == {"detail": "This login has no logout"}
+    assert response.headers["content-type"] == PROBLEM_MEDIA_TYPE
+    assert response.json() == {
+        "type": ABOUT_BLANK,
+        "title": "Not Found",
+        "status": 404,
+        "detail": "This login has no logout",
+    }
 
 
 async def test_the_application_takes_a_login_made_outside_the_package() -> None:

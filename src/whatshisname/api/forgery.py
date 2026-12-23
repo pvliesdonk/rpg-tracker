@@ -16,10 +16,12 @@ from typing import TYPE_CHECKING, Final
 # this check in step with it (docs/design/reference/asgi-root-path.md).
 from starlette._utils import get_route_path
 from starlette.datastructures import Headers
-from starlette.responses import JSONResponse, PlainTextResponse, Response
+from starlette.responses import PlainTextResponse, Response
 from starlette.status import HTTP_403_FORBIDDEN
 
 from whatshisname.api.client_files import is_api_path
+from whatshisname.api.problems import FORGED_REQUEST, problem_response
+from whatshisname.api.schemas import ForgedRequest
 
 if TYPE_CHECKING:
     from starlette.types import ASGIApp, Receive, Scope, Send
@@ -30,7 +32,7 @@ REQUEST_HEADER: Final = "X-Requested-With"
 SAFE_METHODS: Final = frozenset({"GET", "HEAD", "OPTIONS", "TRACE"})
 """RFC 9110 §9.2.1's safe methods: every other method may change something."""
 
-NOT_FROM_PAGE: Final = "Not sent by the notebook's page"
+_REFUSED: Final = "Not sent by the notebook's page"
 
 _NO_STORE: Final = {"cache-control": "no-store"}
 
@@ -75,7 +77,8 @@ def _from_page(scope: Scope) -> bool:
 
 
 def _refusal(path: str) -> Response:
-    """The answer to a forged request: JSON under /api, plain text elsewhere."""
+    """The answer to a forged request: a problem under /api, plain text elsewhere."""
+    status = HTTP_403_FORBIDDEN
     if is_api_path(path):
-        return JSONResponse({"detail": NOT_FROM_PAGE}, HTTP_403_FORBIDDEN, headers=_NO_STORE)
-    return PlainTextResponse(NOT_FROM_PAGE, HTTP_403_FORBIDDEN, headers=_NO_STORE)
+        return problem_response(ForgedRequest(type=FORGED_REQUEST, title=_REFUSED, status=status))
+    return PlainTextResponse(_REFUSED, status_code=status, headers=_NO_STORE)

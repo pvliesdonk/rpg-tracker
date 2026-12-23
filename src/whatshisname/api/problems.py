@@ -26,7 +26,14 @@ from starlette.status import (
 )
 
 from whatshisname.api.client_files import is_api_path
-from whatshisname.api.schemas import InvalidRequest, Mistake, PlainProblem, Problem
+from whatshisname.api.schemas import (
+    ForgedRequest,
+    InvalidRequest,
+    Mistake,
+    NotLoggedIn,
+    PlainProblem,
+    Problem,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -43,6 +50,16 @@ INVALID_REQUEST: Final = (
     "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#invalid-request"
 )
 """The type of a request that does not fit the description. It never changes."""
+
+NOT_LOGGED_IN: Final = (
+    "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-logged-in"
+)
+"""The type of a request without a live login session. It never changes."""
+
+FORGED_REQUEST: Final = (
+    "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#forged-request"
+)
+"""The type of a request another site may have made a browser send. It never changes."""
 
 _SCHEMA_REF: Final = "#/components/schemas/"
 _FASTAPI_ERROR_SCHEMAS: Final = ("HTTPValidationError", "ValidationError")
@@ -137,16 +154,24 @@ def _invalid_request(exc: RequestValidationError) -> InvalidRequest:
     )
 
 
-def describe_problems(description: dict[str, Any]) -> dict[str, Any]:
+def describe_problems(
+    description: dict[str, Any], *, open_paths: frozenset[str], safe_methods: frozenset[str]
+) -> dict[str, Any]:
     """Name the problems in the API's description, in place of FastAPI's error schemas.
 
     Every operation gets ``PlainProblem`` as its ``default`` answer: any error
     it does not name by status says no more than that status. An operation that
     takes input, for which FastAPI describes a 422, gets ``InvalidRequest``
-    there. Describing a description again changes nothing.
+    there, and any other error a route lists without a body is a
+    ``PlainProblem``. The two refusals are given in front of the routes, where
+    FastAPI does not see them: ``NotLoggedIn`` on every path that needs a
+    login, ``ForgedRequest`` on every method that may change something.
+    Describing a description again changes nothing.
 
     Args:
         description: The OpenAPI description FastAPI made, changed in place.
+        open_paths: The paths answered without a login.
+        safe_methods: The methods that change nothing, in capitals.
 
     Returns:
         The same description.
@@ -154,13 +179,25 @@ def describe_problems(description: dict[str, Any]) -> dict[str, Any]:
     schemas = description.setdefault("components", {}).setdefault("schemas", {})
     for name in _FASTAPI_ERROR_SCHEMAS:
         schemas.pop(name, None)
-    for path in description["paths"].values():
-        for operation in path.values():
+    for path, operations in description["paths"].items():
+        for method, operation in operations.items():
             responses = operation["responses"]
-            if "422" in responses:
-                responses["422"] = _described(InvalidRequest, "Invalid request", schemas)
+            _describe_listed_errors(responses, schemas)
+            if path not in open_paths:
+                responses["401"] = _described(NotLoggedIn, "Not logged in", schemas)
+            if method.upper() not in safe_methods:
+                responses["403"] = _described(ForgedRequest, "Forged request", schemas)
             responses["default"] = _described(PlainProblem, "Any other error", schemas)
     return description
+
+
+def _describe_listed_errors(responses: dict[str, Any], schemas: dict[str, Any]) -> None:
+    """Name the problem of each error an operation lists itself."""
+    if "422" in responses:
+        responses["422"] = _described(InvalidRequest, "Invalid request", schemas)
+    for status, answer in responses.items():
+        if status[0] in "45" and "content" not in answer:
+            responses[status] = _described(PlainProblem, answer["description"], schemas)
 
 
 def _described(problem: type[Problem], description: str, schemas: dict[str, Any]) -> dict[str, Any]:

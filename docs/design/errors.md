@@ -1,6 +1,6 @@
 # Errors
 
-What the server answers under `/api` when a request fails. Every such answer is an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html) problem, `application/problem+json` (decision [0017](../decisions/0017-one-format-for-errors.md); [API design](../superpowers/specs/2026-12-23-api-design.md), section 5), except the answers under Not yet a problem, below. It is made in one place, `problem_response` in `whatshisname.api.problems`, whose three exception handlers replace FastAPI's own ([reference](reference/http-api-errors.md), Replacing the answers).
+What the server answers under `/api` when a request fails. Every such answer is an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html) problem, `application/problem+json` (decision [0017](../decisions/0017-one-format-for-errors.md); [API design](../superpowers/specs/2026-12-23-api-design.md), section 5), except the answers under Not a problem, below. It is made in one place, `problem_response` in `whatshisname.api.problems`: its three exception handlers replace FastAPI's own ([reference](reference/http-api-errors.md), Replacing the answers), and the refusals of the login and of a forged request, which are answered in front of the routes, use it too.
 
 This page is also where the address in a problem's `type` leads. **Neither this page nor a heading under Types may move or be renamed once released**: the address is part of the API, and `tests/api/test_problems.py` holds it.
 
@@ -28,13 +28,21 @@ They have `about:blank`:
 
 | Status | When |
 |---|---|
-| 404 | No such address under `/api`, whoever asks: a browser opening it gets the 404 too, never the client's page |
+| 404 | No such address under `/api`, whoever asks: a browser opening it gets the 404 too, never the client's page. Also logging out under a login that has no logout, with the `detail` "This login has no logout" ([Login](login.md), Logging out) |
 | 405 | The address does not take this method; `Allow` names one it does |
 | 500 | The server failed |
 
 Any other error a route or FastAPI raises as an `HTTPException` is answered the same way, with its text as `detail` when that adds something to the status. FastAPI itself does so for one more: 400 for a JSON body that is not UTF-8.
 
 ## Types
+
+### not-logged-in
+
+`https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-logged-in`, status 401. The request has no live login session, because nobody logged in or because the login session ended ([Login](login.md), What is refused). Every address under `/api` can answer it, an unknown one included, except those open without a login.
+
+### forged-request
+
+`https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#forged-request`, status 403. The request may change something and does not show that the notebook's page sent it, so another site may have made the browser send it ([Login](login.md), Forged requests). A client avoids it by sending the header `X-Requested-With`.
 
 ### invalid-request
 
@@ -59,10 +67,13 @@ One more member, `errors`, lists each mistake:
 
 Every operation has a `default` answer, `PlainProblem`, whose `type` is always `about:blank`: an error the operation does not list by its status says no more than that status. An error with a type of its own is listed by its status, with a model that fixes the `type`, so that a client can tell the types apart by checking it. An operation that takes input lists `InvalidRequest` as its 422, in place of FastAPI's `HTTPValidationError`, which the description no longer holds (`describe_problems`).
 
-## Not yet a problem
+The refusals are given in front of the routes, where FastAPI does not see them, so `describe_problems` adds them from the same two lists the refusals are decided by: `NotLoggedIn` as the 401 of every operation whose path is not in `OPEN_PATHS`, and `ForgedRequest` as the 403 of every operation whose method is not in `SAFE_METHODS`. A new route therefore has them without naming them. The [API design](../superpowers/specs/2026-12-23-api-design.md), section 9, has a dependency on each route declare them; in FastAPI a dependency can declare how to log in but not an answer, so that dependency waits for the second way to log in ([#278](https://github.com/pvliesdonk/whatshisname/issues/278)). An error a route lists itself without a body, such as the logout's 404, is described as a `PlainProblem`. The 401 and 403 above replace any a route lists itself: the first route with another error at one of those statuses needs both types described there.
 
-- The refusals not logged in (401) and forged request (403), and logging out under a login without a logout (404), still answer `{"detail": ...}` as JSON ([Login](login.md)). They follow in the next pull request for [#441](https://github.com/pvliesdonk/whatshisname/issues/441).
-- A body that is too large: nothing limits the size of a body today, so no request is refused for it, and no route takes a body yet. Setting FastAPI's `max_body_size` is not enough to get a problem: the 413 decided from `Content-Length` is plain text that no exception handler sees ([reference](reference/http-api-errors.md), Replacing the answers).
+`tests/api/test_route_errors.py` walks every route, asks each one without a login and as another site would, and fails when an answer is not the problem the description names for it, when an operation lists an error that is no problem, or when a route is in neither the description nor that test's list of exceptions.
+
+## Not a problem
+
+A body that is too large is not a problem yet: nothing limits the size of a body today, so no request is refused for it, and no route takes a body yet. Setting FastAPI's `max_body_size` is not enough to get a problem: the 413 decided from `Content-Length` is plain text that no exception handler sees ([reference](reference/http-api-errors.md), Replacing the answers).
 
 The two steps of a browser's login, `/api/login` and `/api/login/callback`, answer their own failures with a small page, since a person's browser opens them and no client calls them ([Login](login.md), The notebook's own login).
 

@@ -4,7 +4,7 @@
 
 No route of the notebook takes input or fails yet, so these tests put the
 handlers around an application with routes of their own. That the notebook's
-application has them is tested in ``test_version.py`` and ``test_app.py``.
+application has them is tested in ``test_version.py`` and ``test_route_errors.py``.
 """
 
 from pathlib import Path
@@ -17,7 +17,9 @@ from pydantic import BaseModel, SecretStr
 
 from whatshisname.api.problems import (
     ABOUT_BLANK,
+    FORGED_REQUEST,
     INVALID_REQUEST,
+    NOT_LOGGED_IN,
     PROBLEM_MEDIA_TYPE,
     answer_errors_as_problems,
     describe_problems,
@@ -239,6 +241,13 @@ async def test_under_a_root_path_an_api_address_is_still_told_apart() -> None:
     assert outside.headers["content-type"] == "application/json"
 
 
+def _described(app: FastAPI) -> dict[str, Any]:
+    """The application's description, with one path open and only GET safe."""
+    return describe_problems(
+        app.openapi(), open_paths=frozenset({"/api/plain"}), safe_methods=frozenset({"GET"})
+    )
+
+
 def _error_schema(description: dict[str, Any], path: str, method: str, status: str) -> str:
     """The name of the schema an operation gives for one status, as a problem."""
     answer = description["paths"][path][method]["responses"][status]
@@ -248,35 +257,59 @@ def _error_schema(description: dict[str, Any], path: str, method: str, status: s
 
 @pytest.mark.small
 def test_the_description_names_the_problems_instead_of_fastapis_schemas() -> None:
-    description = describe_problems(_application().openapi())
+    description = _described(_application())
     assert _error_schema(description, "/api/password", "post", "422") == "InvalidRequest"
     assert _error_schema(description, "/api/password", "post", "default") == "PlainProblem"
     assert set(description["components"]["schemas"]) == {
         "_Password",
+        "ForgedRequest",
         "InvalidRequest",
         "Mistake",
+        "NotLoggedIn",
         "PlainProblem",
     }
 
 
 @pytest.mark.small
 def test_an_operation_without_input_has_no_invalid_request() -> None:
-    description = describe_problems(_application().openapi())
+    description = _described(_application())
     assert set(description["paths"]["/api/plain"]["get"]["responses"]) == {"200", "default"}
+
+
+@pytest.mark.small
+def test_the_refusals_are_named_where_they_can_be_given() -> None:
+    description = _described(_application())
+    assert _error_schema(description, "/api/password", "post", "401") == "NotLoggedIn"
+    assert _error_schema(description, "/api/password", "post", "403") == "ForgedRequest"
+    assert set(description["paths"]["/api/odd"]["get"]["responses"]) == {"200", "401", "default"}
+
+
+@pytest.mark.small
+def test_an_error_a_route_lists_without_a_body_is_a_plain_problem() -> None:
+    app = _application()
+
+    @app.get("/api/thing", responses={404: {"description": "No such thing"}})
+    async def read_thing() -> None: ...
+
+    description = _described(app)
+    assert _error_schema(description, "/api/thing", "get", "404") == "PlainProblem"
+    answer = description["paths"]["/api/thing"]["get"]["responses"]["404"]
+    assert answer["description"] == "No such thing"
 
 
 @pytest.mark.small
 def test_describing_the_problems_again_changes_nothing() -> None:
     # FastAPI keeps the description it made and gives the same object again.
     app = _application()
-    once = str(describe_problems(app.openapi()))
-    assert str(describe_problems(app.openapi())) == once
+    once = str(_described(app))
+    assert str(_described(app)) == once
 
 
 @pytest.mark.medium
-def test_every_problem_type_leads_to_its_section_of_the_documentation() -> None:
+@pytest.mark.parametrize("problem_type", [INVALID_REQUEST, NOT_LOGGED_IN, FORGED_REQUEST])
+def test_every_problem_type_leads_to_its_section_of_the_documentation(problem_type: str) -> None:
     # The address is part of the API: neither the page nor its heading may move.
     page = Path(__file__).parents[2] / "docs" / "design" / "errors.md"
-    address, _, name = INVALID_REQUEST.partition("#")
+    address, _, name = problem_type.partition("#")
     assert address.endswith("/blob/main/docs/design/errors.md")
     assert f"\n### {name}\n" in page.read_text(encoding="utf-8")

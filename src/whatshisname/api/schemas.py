@@ -52,6 +52,22 @@ class PlainProblem(Problem):
     type: Literal["about:blank"]
 
 
+class NotLoggedIn(Problem):
+    """A request without a live login session."""
+
+    type: Literal[
+        "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-logged-in"
+    ]
+
+
+class ForgedRequest(Problem):
+    """A request that may change something and did not come from the notebook's page."""
+
+    type: Literal[
+        "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#forged-request"
+    ]
+
+
 class Mistake(BaseModel):
     """One thing in a request that does not fit the API's description.
 

@@ -17,6 +17,7 @@ from starlette.routing import Route
 from tests.support.login import AS_DEVELOPER, NOTEBOOK_URL, WITHOUT_A_LOGIN_SESSION
 from whatshisname.api.app import create_app
 from whatshisname.api.forgery import REQUEST_HEADER, RefuseForgedRequests
+from whatshisname.api.problems import FORGED_REQUEST, PROBLEM_MEDIA_TYPE
 
 if TYPE_CHECKING:
     from starlette.requests import Request
@@ -58,7 +59,12 @@ async def test_a_safe_request_passes_without_the_header(method: str) -> None:
 async def test_an_unsafe_request_without_the_header_is_refused(method: str) -> None:
     response = await _send(method)
     assert response.status_code == 403
-    assert response.json() == {"detail": "Not sent by the notebook's page"}
+    assert response.headers["content-type"] == PROBLEM_MEDIA_TYPE
+    assert response.json() == {
+        "type": FORGED_REQUEST,
+        "title": "Not sent by the notebook's page",
+        "status": 403,
+    }
     assert response.headers["cache-control"] == "no-store"
 
 
