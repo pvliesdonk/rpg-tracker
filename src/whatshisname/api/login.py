@@ -58,6 +58,9 @@ repository (#50, #296)."""
 
 _REFUSED: Final = "Not logged in"
 
+STILL_LOGGED_IN: Final = "Logging out failed: the user is still logged in"
+"""What the problem of a logout that failed says, for whoever builds a client."""
+
 _NO_STORE: Final = {"cache-control": "no-store"}
 """Keeps a refusal or a redirect to log in out of every cache."""
 
@@ -87,7 +90,8 @@ class Login(Protocol):
         Args:
             app: The application.
             database: The open database; ``None`` for an application without
-                one, whose users get an identifier that is recorded nowhere.
+                one, whose users, if the login names any, get an identifier
+                that is recorded nowhere.
 
         Returns:
             What logging out does under this login, or ``None`` when it has

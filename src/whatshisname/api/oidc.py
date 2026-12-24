@@ -19,7 +19,6 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any, Final
 from urllib.parse import urlsplit
-from uuid import uuid7
 
 import httpx2
 from authlib.integrations.base_client import (
@@ -43,20 +42,27 @@ from starlette.status import (
     HTTP_503_SERVICE_UNAVAILABLE,
 )
 
-from whatshisname.api.login import OPEN_PATHS, LoginSettingsError, RequireLogin
+from whatshisname.api.login import (
+    OPEN_PATHS,
+    STILL_LOGGED_IN,
+    LoginSettingsError,
+    RequireLogin,
+)
 from whatshisname.api.login_sessions import (
     LOGIN_SESSION_COOKIE,
-    LoggedInUser,
     LoginSessionBackend,
-    LoginSessionStore,
     LoginSessionTimeouts,
     clear_login_session_cookie,
     set_login_session_cookie,
 )
+from whatshisname.api.problems import plain_problem, problem_response
+from whatshisname.storage.changes import wall_clock
+from whatshisname.storage.login_sessions import LoginSessions
 from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from datetime import datetime
 
     from authlib.integrations.starlette_client import StarletteOAuth2App
     from fastapi import FastAPI
@@ -114,8 +120,10 @@ class OidcLogin:
         timeouts: When a login session ends.
         transport: How to reach the login service; httpx2's own when
             ``None``, a fake one in tests.
-        clock: Seconds from any fixed point, for the login sessions' timeouts and
-            the loop guard; ``time.monotonic``, replaced in tests.
+        clock: Seconds from any fixed point, for the loop guard;
+            ``time.monotonic``, replaced in tests.
+        login_session_clock: Tells the moment, for the login sessions'
+            timeouts; the server's own clock, replaced in tests.
     """
 
     issuer: str
@@ -125,6 +133,9 @@ class OidcLogin:
     timeouts: LoginSessionTimeouts = field(default_factory=LoginSessionTimeouts)
     transport: httpx2.AsyncBaseTransport | None = field(default=None, compare=False, repr=False)
     clock: Callable[[], float] = field(default=time.monotonic, compare=False, repr=False)
+    login_session_clock: Callable[[], datetime] = field(
+        default=wall_clock, compare=False, repr=False
+    )
 
     @property
     def redirect_uri(self) -> str:
@@ -139,14 +150,14 @@ class OidcLogin:
 
         Args:
             app: The application.
-            database: Where a user is recorded at their first login; ``None``
-                records nobody.
+            database: Where users and login sessions are kept; ``None`` for an
+                application without one, where nobody can log in.
 
         Returns:
             What logging out does under this login.
         """
-        store = LoginSessionStore(self.timeouts, clock=self.clock)
-        routes = OidcRoutes(self, store, database)
+        login_sessions = self._login_sessions(database) if database else None
+        routes = OidcRoutes(self, login_sessions)
         app.add_api_route(LOGIN_PATH, routes.start_login, methods=["GET"], include_in_schema=False)
         app.add_api_route(
             CALLBACK_PATH, routes.finish_login, methods=["GET"], include_in_schema=False
@@ -156,7 +167,7 @@ class OidcLogin:
             open_paths=OPEN_PATHS | {LOGIN_PATH, CALLBACK_PATH},
             login_url=self.public_url + LOGIN_PATH,
         )
-        app.add_middleware(AuthenticationMiddleware, backend=LoginSessionBackend(store))
+        app.add_middleware(AuthenticationMiddleware, backend=LoginSessionBackend(login_sessions))
         # Its key is the process's own: a login in progress need not outlive a restart.
         app.add_middleware(
             SessionMiddleware,
@@ -168,6 +179,15 @@ class OidcLogin:
             https_only=True,
         )
         return routes.end_login_session
+
+    def _login_sessions(self, database: Database) -> LoginSessions:
+        """The login sessions in a database, with this login's timeouts."""
+        return LoginSessions(
+            database,
+            idle=self.timeouts.idle,
+            absolute=self.timeouts.absolute,
+            clock=self.login_session_clock,
+        )
 
 
 def _https_url(environ: Mapping[str, str], variable: str, *, keep_slash: bool = False) -> str:
@@ -264,19 +284,16 @@ class _Identity:
 class OidcRoutes:
     """The two steps of a browser's login: start it, and take the browser back."""
 
-    def __init__(
-        self, login: OidcLogin, store: LoginSessionStore, database: Database | None
-    ) -> None:
+    def __init__(self, login: OidcLogin, login_sessions: LoginSessions | None) -> None:
         """Register the login service as an Authlib client.
 
         Args:
             login: The login's settings.
-            store: Where login sessions are kept.
-            database: Where users are recorded; ``None`` records nobody.
+            login_sessions: The login sessions, in the database that has the
+                users too; ``None`` without a database.
         """
         self.login = login
-        self.store = store
-        self.database = database
+        self.login_sessions = login_sessions
         client_kwargs: dict[str, Any] = {"scope": SCOPE, "code_challenge_method": "S256"}
         if login.transport is not None:
             client_kwargs["transport"] = login.transport
@@ -376,9 +393,17 @@ class OidcRoutes:
             request: The request to log out, from a user with a live login session.
 
         Returns:
-            An empty answer that clears the login session cookie.
+            An empty answer that clears the login session cookie; or, when
+            the login session could not be ended, a problem that leaves the
+            browser logged in, since anyone with the id still is.
         """
-        self.store.end(request.cookies.get(LOGIN_SESSION_COOKIE, ""))
+        session_id = request.cookies.get(LOGIN_SESSION_COOKIE, "")
+        try:
+            if self.login_sessions is not None:
+                await run_in_threadpool(self.login_sessions.end, session_id)
+        except SQLAlchemyError:
+            _LOG.warning("Logging out failed: the login session lives on.", exc_info=True)
+            return problem_response(plain_problem(HTTP_503_SERVICE_UNAVAILABLE, STILL_LOGGED_IN))
         request.session.clear()
         response = Response(status_code=HTTP_204_NO_CONTENT, headers=_NO_STORE)
         clear_login_session_cookie(response)
@@ -386,11 +411,14 @@ class OidcRoutes:
 
     async def _begin_login_session(self, request: Request, identity: _Identity) -> Response:
         """Log in who the login service named: the page that moves on, or one that says why not."""
+        if self.login_sessions is None:
+            return self._start_again(HTTP_503_SERVICE_UNAVAILABLE, UNRECORDED)
         try:
-            user = await self._user(identity)
+            # Off the event loop: a write may wait for another one, and every
+            # request would wait with it.
+            session_id = await run_in_threadpool(_log_in, self.login_sessions, identity)
         except SQLAlchemyError:
             return self._failed(HTTP_503_SERVICE_UNAVAILABLE, UNRECORDED)
-        session_id = self.store.create(user)
         request.session[_COMPLETED] = self.login.clock()
         # A page rather than a redirect: a navigation the notebook's own page
         # starts is same-site, so the Strict cookie comes with it even when
@@ -400,17 +428,6 @@ class OidcRoutes:
         )
         set_login_session_cookie(response, session_id, self.login.timeouts)
         return response
-
-    async def _user(self, identity: _Identity) -> LoggedInUser:
-        """Find who logged in, and add them at their first login."""
-        if self.database is None:
-            return LoggedInUser(user_id=uuid7(), name=identity.name)
-        # Off the event loop: a write may wait for another one, and every
-        # request would wait with it.
-        user_id = await run_in_threadpool(
-            find_or_add_user, self.database, issuer=identity.issuer, subject=identity.subject
-        )
-        return LoggedInUser(user_id=user_id, name=identity.name)
 
     async def _identity(self, request: Request) -> _Identity:
         """Exchange the code, check the ID token and read who logged in."""
@@ -435,6 +452,14 @@ class OidcRoutes:
             message = "The login service sent no name for you."
             raise _RefusedError(message)
         return _Identity(issuer=str(claims["iss"]), subject=str(claims["sub"]), name=name)
+
+
+def _log_in(login_sessions: LoginSessions, identity: _Identity) -> str:
+    """Find who logged in, or add them at their first login, and begin a login session."""
+    user_id = find_or_add_user(
+        login_sessions.database, issuer=identity.issuer, subject=identity.subject
+    )
+    return login_sessions.begin(user_id=user_id, name=identity.name)
 
 
 class _RefusedError(Exception):

@@ -49,8 +49,7 @@ services:
           create_host_path: false
     restart: unless-stopped
     # One container, one server process: live updates will be held in its
-    # memory (docs/decisions/0003-single-server-process.md), and so are the
-    # notebook's own login sessions, which a restart ends. Do not scale it.
+    # memory (docs/decisions/0003-single-server-process.md). Do not scale it.
     read_only: true
     cap_drop:
       - ALL

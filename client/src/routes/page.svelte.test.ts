@@ -164,6 +164,18 @@ describe('the page', { tags: ['medium'] }, () => {
 		expect(login.ended).toBe(false);
 	});
 
+	it('says the user is still logged in when the server could not end the login session', async () => {
+		answerLogOut(() => new Response(null, { status: 503 }));
+		renderWith(answered);
+
+		await fireEvent.click(await screen.findByRole('button', { name: m.log_out(), ...inMenu }));
+
+		expect((await screen.findByRole('alert')).textContent).toBe(
+			'Logging out failed. You are still logged in.'
+		);
+		expect(login.ended).toBe(false);
+	});
+
 	it('says logging out failed on any other failure', async () => {
 		answerLogOut(() => new Response(null, { status: 500 }));
 		renderWith(answered);

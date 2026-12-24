@@ -132,7 +132,8 @@ export function readCurrentUser(api: Api): Promise<Answer<User>> {
 /**
  * Ask the server to end this user's login session; the login service's own
  * session stays. A 404 means this login has no logout (a developer's fixed
- * name). The answer has no body, so success is `null`.
+ * name), a 503 that the user is still logged in. The answer has no body, so
+ * success is `null`.
  */
 export async function logOut(api: Api): Promise<Answer<null>> {
 	try {

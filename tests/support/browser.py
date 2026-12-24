@@ -14,6 +14,9 @@ from tests.fakes.oidc_provider import CLIENT_ID, CLIENT_SECRET, ISSUER, FakeOidc
 from whatshisname.api.oidc import CALLBACK_PATH, LOGIN_PATH, OidcLogin
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+    from datetime import datetime
+
     import httpx2
 
     from tests.fakes.clock import FakeClock
@@ -55,7 +58,9 @@ class Browser:
         return await self.come_back(await self.start())
 
 
-def oidc_login(provider: FakeOidcProvider, clock: FakeClock) -> OidcLogin:
+def oidc_login(
+    provider: FakeOidcProvider, clock: FakeClock, login_session_clock: Callable[[], datetime]
+) -> OidcLogin:
     """The notebook's own login, at ``PUBLIC_URL``, with the fake provider as its login service."""
     return OidcLogin(
         issuer=ISSUER,
@@ -64,4 +69,5 @@ def oidc_login(provider: FakeOidcProvider, clock: FakeClock) -> OidcLogin:
         public_url=PUBLIC_URL,
         transport=provider.transport,
         clock=clock,
+        login_session_clock=login_session_clock,
     )

@@ -67,6 +67,9 @@ class LoginSessions:
 
     Every method reads or writes the database, so none belongs on an event
     loop.
+
+    Attributes:
+        database: The database they are in.
     """
 
     def __init__(
@@ -85,7 +88,7 @@ class LoginSessions:
             absolute: Time after the login after which it ends, used or not.
             clock: Tells the moment, which is in a time zone.
         """
-        self._database = database
+        self.database = database
         self._idle = idle
         self._absolute = absolute
         self._clock = clock
@@ -105,7 +108,7 @@ class LoginSessions:
             sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
         """
         session_id = secrets.token_urlsafe(_ID_BYTES)
-        with self._database.writer.begin() as connection:
+        with self.database.writer.begin() as connection:
             now = self._clock()
             connection.execute(delete(LOGIN_SESSION).where(not_(self._is_live(now))))
             connection.execute(
@@ -137,7 +140,7 @@ class LoginSessions:
         """
         id_hash = _hash(session_id)
         now = self._clock()
-        with self._database.reader.begin() as connection:
+        with self.database.reader.begin() as connection:
             found = connection.execute(
                 select(LOGIN_SESSION).where(LOGIN_SESSION.c.id_hash == id_hash, self._is_live(now))
             ).one_or_none()
@@ -157,7 +160,7 @@ class LoginSessions:
             sqlalchemy.exc.SQLAlchemyError: The database cannot be written,
                 so the login session has not ended.
         """
-        with self._database.writer.begin() as connection:
+        with self.database.writer.begin() as connection:
             connection.execute(
                 delete(LOGIN_SESSION).where(LOGIN_SESSION.c.id_hash == _hash(session_id))
             )
@@ -170,7 +173,7 @@ class LoginSessions:
             .values(last_used=now)
         )
         try:
-            with write_without_waiting(self._database) as connection:
+            with write_without_waiting(self.database) as connection:
                 connection.execute(this_use)
         except (SQLAlchemyError, sqlite3.Error) as error:
             # The next request tries again. The first line says what failed.

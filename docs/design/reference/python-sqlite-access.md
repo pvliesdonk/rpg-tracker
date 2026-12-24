@@ -434,7 +434,7 @@ repository.
 - A failing insert of a user, logged with its traceback, showed the issuer
   and the subject without the setting and neither with it. [observed: the pinned
   test, run before and after; SQLAlchemy 2.1.10, Python 3.15, SQLite 3.55.0]
-  [pins: tests/api/test_first_login.py::test_a_user_who_cannot_be_recorded_is_told_so_and_not_logged_in]
+  [pins: tests/api/test_login_database.py::test_a_user_who_cannot_be_recorded_is_told_so_and_not_logged_in]
 
 ### SQLAlchemy: how SQLITE_BUSY surfaces
 

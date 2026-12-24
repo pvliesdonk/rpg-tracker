@@ -9,12 +9,17 @@ from typing import TYPE_CHECKING, Any, Final
 from fastapi import FastAPI, Request
 from fastapi.responses import Response
 from fastapi.routing import APIRoute
-from starlette.status import HTTP_204_NO_CONTENT, HTTP_404_NOT_FOUND
+from starlette.status import HTTP_204_NO_CONTENT, HTTP_404_NOT_FOUND, HTTP_503_SERVICE_UNAVAILABLE
 
 from whatshisname import __version__
 from whatshisname.api.client_files import CLIENT_DIR_VARIABLE, ClientCacheControl, client_router
 from whatshisname.api.forgery import SAFE_METHODS, RefuseForgedRequests
-from whatshisname.api.login import API_DESCRIPTION_PATH, API_DOCS_PATH, OPEN_PATHS
+from whatshisname.api.login import (
+    API_DESCRIPTION_PATH,
+    API_DOCS_PATH,
+    OPEN_PATHS,
+    STILL_LOGGED_IN,
+)
 from whatshisname.api.problems import (
     answer_errors_as_problems,
     describe_problems,
@@ -96,9 +101,9 @@ def create_app(login: Login, database: Database | None = None) -> FastAPI:
 
     Args:
         login: How the server learns who is asking.
-        database: The open database, where the login records who logs in and
-            which the application closes when it stops; ``None`` for an
-            application that is only described or tested without one.
+        database: The open database, where the login keeps users and login
+            sessions and which the application closes when it stops; ``None``
+            for an application that is only described or tested without one.
 
     Returns:
         A new application with every route registered.
@@ -149,13 +154,17 @@ def create_app(login: Login, database: Database | None = None) -> FastAPI:
     @app.post(
         "/api/logout",
         status_code=HTTP_204_NO_CONTENT,
-        responses={HTTP_404_NOT_FOUND: {"description": NO_LOGOUT}},
+        responses={
+            HTTP_404_NOT_FOUND: {"description": NO_LOGOUT},
+            HTTP_503_SERVICE_UNAVAILABLE: {"description": STILL_LOGGED_IN},
+        },
     )
     async def log_out(request: Request) -> Response:
         """Log the user out: end their login session in the notebook.
 
         The login service's own session stays. Under a login that has no
-        login session to end the answer is 404.
+        login session to end the answer is 404. When it could not be ended the
+        answer is 503, and the user is still logged in.
         """
         return await end_login_session(request)
 

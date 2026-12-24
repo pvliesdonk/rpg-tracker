@@ -2,7 +2,7 @@
 
 How the server keeps its data: one SQLite database (decision [0007](../decisions/0007-sqlite.md)), reached through SQLAlchemy Core, synchronously (decision [0011](../decisions/0011-database-access.md)). The [storage design](../superpowers/specs/2026-12-22-storage-design.md) is the plan for what is not built yet.
 
-Built today: finding the database in the operator's folder, making it at a first start, bringing it up to date, opening it, noticing that the last stop was not clean, backing it up, and the one way to write to it, with the login sessions it keeps beside that. The server does all but the last three at its start ([Architecture](architecture.md), Server); a backup is a command of its own, and the server makes one itself before it brings a database up to date. The tables are those of the history and of users (Writing, below), the generation's, and that of the login sessions (below), which nothing uses yet. What writes to the history today is a login, which adds the user at their first one ([Login](login.md), The user behind a login).
+Built today: finding the database in the operator's folder, making it at a first start, bringing it up to date, opening it, noticing that the last stop was not clean, backing it up, and the one way to write to it, with the login sessions it keeps beside that. The server does all but the last three at its start ([Architecture](architecture.md), Server); a backup is a command of its own, and the server makes one itself before it brings a database up to date. The tables are those of the history and of users (Writing, below), the generation's, and that of the login sessions (below). What writes to the history today is a login, which adds the user at their first one ([Login](login.md), The user behind a login).
 
 ## The data folder
 
@@ -157,7 +157,7 @@ So a write that changes nothing records nothing, and a caller that finds nothing
 
 ## Login sessions
 
-`LoginSessions` in `whatshisname.storage.login_sessions` keeps the login sessions ([#279](https://github.com/pvliesdonk/whatshisname/issues/279); storage design, section 11), so that they outlive a restart. The login does not use it yet: it still keeps its own in memory ([Login](login.md), Login sessions).
+`LoginSessions` in `whatshisname.storage.login_sessions` keeps the login sessions ([#279](https://github.com/pvliesdonk/whatshisname/issues/279); storage design, section 11), so that they outlive a restart. How the login uses it: [Login](login.md), Login sessions.
 
 The table `login_session` has a row for each: `id_hash`, `user_id`, `name` (what the login service called the user at that login), `began` and `last_used`. It is no part of the history: beginning, using and ending one is no change, and it has no versions.
 

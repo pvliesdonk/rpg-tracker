@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 import httpx2
 import pytest
 
-from tests.fakes.clock import FakeClock
+from tests.fakes.clock import FakeClock, FakeWallClock
 from tests.fakes.oidc_provider import FakeOidcProvider
 from tests.support.login import AS_DEVELOPER
 from whatshisname.api.app import CLIENT_DIR_VARIABLE, create_app
@@ -45,5 +45,11 @@ def provider() -> FakeOidcProvider:
 
 @pytest.fixture
 def clock() -> FakeClock:
-    """The clock the notebook's login sessions and loop guard read."""
+    """The clock the login's loop guard reads."""
     return FakeClock()
+
+
+@pytest.fixture
+def login_session_clock() -> FakeWallClock:
+    """The clock the login sessions' timeouts are on."""
+    return FakeWallClock()
