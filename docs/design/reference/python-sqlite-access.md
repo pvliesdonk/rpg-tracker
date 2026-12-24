@@ -385,6 +385,16 @@ repository.
   tests/storage/test_changes.py::test_a_write_past_the_path_is_refused,
   tests/storage/test_changes.py::test_a_string_sent_straight_to_the_driver_is_refused_too]
 
+- A `PRAGMA busy_timeout = 0` sent with `exec_driver_sql` began a database
+  transaction first, so the `begin` hook's `BEGIN IMMEDIATE` waited the old
+  ten seconds for a held write lock before it failed. Sent on a cursor of the
+  driver's connection (`Connection.connection`) before `Connection.begin()`,
+  it made the same `BEGIN IMMEDIATE` fail at once. The setting stays with the
+  connection when it goes back to the pool, so it has to be put back.
+  [observed: a script in #279's work, SQLAlchemy 2.1.10, Python 3.15, SQLite
+  3.55.0]
+  [pins: tests/storage/test_engines.py::test_a_write_that_does_not_wait_fails_at_once_and_leaves_the_others_waiting]
+
 ### SQLAlchemy: pools for a file database
 
 - For a file database the pysqlite dialect uses `QueuePool` and sets

@@ -3,8 +3,8 @@
 """Every table of the notebook's database, declared once, on ``METADATA``.
 
 How to add one, and what is checked of it, is in ``docs/design/storage.md``,
-Adding a table. All but ``GENERATION`` are written through
-``whatshisname.storage.changes``.
+Adding a table. All but ``GENERATION`` and ``LOGIN_SESSION`` are written
+through ``whatshisname.storage.changes``.
 """
 
 from typing import Final
@@ -111,4 +111,27 @@ GENERATION: Final = Table(
 """One row: the database's generation, and whether a server is running on it.
 
 Only ``whatshisname.storage.generation`` writes it. It is no part of the history.
+"""
+
+LOGIN_SESSION: Final = Table(
+    "login_session",
+    METADATA,
+    # SHA-256 of the id, never the id: whoever reads the file cannot log in.
+    Column(
+        "id_hash",
+        LargeBinary,
+        CheckConstraint("length(id_hash) = 32", name="id_hash"),
+        nullable=False,
+    ),
+    identifier_column("user_id"),
+    Column("name", Text, nullable=False),
+    moment_column("began"),
+    moment_column("last_used"),
+    PrimaryKeyConstraint("id_hash"),
+    ForeignKeyConstraint(["user_id"], ["user.id"]),
+    sqlite_strict=True,
+)
+"""Each login session: whose it is, the name the login service gave, and its use.
+
+Only ``whatshisname.storage.login_sessions`` writes it. It is no part of the history.
 """

@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: MIT
 """The one way to write what the notebook records: every write is a change.
 
+A login session is no part of that, and is written without one.
+
 What it promises, and why, is in ``docs/design/storage.md``, Writing; what
 SQLAlchemy tells the check at the end, in
 ``docs/design/reference/python-sqlite-access.md``.
@@ -30,6 +32,9 @@ if TYPE_CHECKING:
 
 _RECORDED: Final = "whatshisname_recorded"
 """The execution option by which a statement of this module is told from others."""
+
+_OUTSIDE_THE_HISTORY: Final = frozenset({"login_session"})
+"""The tables that are written through the writer without recording a change."""
 
 _WRITTEN_TABLE: Final = re.compile(
     r"""\b(?:INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM)\s+["`\[]?(\w+)""", re.IGNORECASE
@@ -185,6 +190,7 @@ def record_change(
 def refuse_unrecorded_writes(writer: Engine) -> None:
     """Have an engine refuse to write a declared table past ``record_change``.
 
+    The tables outside the history are let through.
     It reads the SQL, so it finds a statement of any making, a string too. It
     is there against a mistake, not against someone who means to get past it.
 
@@ -204,6 +210,6 @@ def refuse_unrecorded_writes(writer: Engine) -> None:
         if context is not None and context.execution_options.get(_RECORDED):
             return
         for name in _WRITTEN_TABLE.findall(statement):
-            if name.lower() in METADATA.tables:
+            if name.lower() in METADATA.tables.keys() - _OUTSIDE_THE_HISTORY:
                 message = f"{name} is written only through record_change"
                 raise UnrecordedWriteError(message)
