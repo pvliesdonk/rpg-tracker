@@ -33,8 +33,10 @@ def statements(database: Database) -> Iterator[list[str]]:
         sent.append(statement)
 
     event.listen(database.reader, "before_cursor_execute", note)
-    yield sent
-    event.remove(database.reader, "before_cursor_execute", note)
+    try:
+        yield sent
+    finally:
+        event.remove(database.reader, "before_cursor_execute", note)
 
 
 def read_generation(path: Path) -> bytes:
