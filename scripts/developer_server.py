@@ -7,7 +7,7 @@ stays outside the package and the image, and listens on 127.0.0.1 only, with
 no option to change that: whoever reaches it is that user
 (``docs/design/login.md``, Developer's run).
 
-The user is recorded in the database at the start, and a new one gets a
+The user is recorded in the database at the start, and a new database gets a
 campaign with a name of the script's own. The database is in a folder
 of its own, ``.data`` in the repository, which git ignores and the script
 makes; remove the folder to start with an empty notebook.

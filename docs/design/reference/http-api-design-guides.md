@@ -131,7 +131,7 @@ What the large published guidelines, the RFCs and two well-known public APIs say
 
 - Covers: Google's AIPs, Zalando's and Microsoft's guidelines, the RFCs they rest on, GitHub's and Stripe's documented choices, and what FastAPI and Pydantic do with absent and null fields, custom verbs, UUIDs and moments.
 - Does not cover: [conditional requests](http-conditional-requests.md), [repeated requests](recognising-a-repeated-request.md), [error bodies](http-api-errors.md), authentication.
-- Depended on by: the API design of research issue #391. Nothing is built yet.
+- Depended on by: the API design of research issue #391, of which reading is built ([API](../api.md)).
 - Observations ran on FastAPI 0.168.3, Pydantic 2.14.4, Starlette 1.11.2 and Python 3.15.2 (`uv.lock`), through Starlette's `TestClient`; each marker gives the declaration and the request.
 - "Resource" and "collection" are the sources' words, not terms of the [ontology](../ontology.md).
 
@@ -242,7 +242,9 @@ What the large published guidelines, the RFCs and two well-known public APIs say
 
 ## Where this project departs from the subject
 
-Nothing is built yet.
+What is built follows the API design ([API](../api.md)). An unknown query
+parameter gets 422 and not the 400 of Zalando, since FastAPI answers every
+request that does not fit so.
 
 ## Not covered
 

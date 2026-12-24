@@ -2,7 +2,7 @@
 
 How the server keeps its data: one SQLite database (decision [0007](../decisions/0007-sqlite.md)), reached through SQLAlchemy Core, synchronously (decision [0011](../decisions/0011-database-access.md)). The [storage design](../superpowers/specs/2026-12-22-storage-design.md) is the plan for what is not built yet.
 
-Built today: finding the database in the operator's folder, keeping a second server off it, making it at a first start, bringing it up to date, opening it, noticing that the last stop was not clean, backing it up, putting a backup back, and the one way to write to it, with the login sessions it keeps beside that. The server does all but the last four at its start ([Architecture](architecture.md), Server); a backup and a restore are each a command of their own, and the server makes one itself before it brings a database up to date. The tables are those of the history, of users and of campaigns with their lists (Writing, below), the generation's, and that of the login sessions (below). What writes to the history today is a start that finds no campaign, which makes one (The first campaign, below), and a login, which adds the user at their first one ([Login](login.md), The user behind a login).
+Built today: finding the database in the operator's folder, keeping a second server off it, making it at a first start, bringing it up to date, opening it, noticing that the last stop was not clean, backing it up, putting a backup back, one way to write to it and one to read it, and the login sessions it keeps beside that. The server does all but the last five at its start ([Architecture](architecture.md), Server); a backup and a restore are each a command of their own, and the server makes one itself before it brings a database up to date. The tables are those of the history, of users and of campaigns with their lists (Writing, below), the generation's, and that of the login sessions (below). What writes to the history today is a start that finds no campaign, which makes one (The first campaign, below), and a login, which adds the user at their first one ([Login](login.md), The user behind a login).
 
 ## The data folder
 
@@ -78,7 +78,7 @@ A file SQLite cannot open or make, as in a folder that is missing, is its own `s
 
 ## The generation
 
-A power loss may undo the last commits, and their numbers are then given to other changes. A device that had seen the first ones would hold a number that names something else. So the database carries a **generation**, 16 random bytes, which is to be part of a device's position in the history ([#453](https://github.com/pvliesdonk/whatshisname/issues/453)); nothing reads it yet. A new one makes every earlier position unknown (decisions [0011](../decisions/0011-database-access.md) and [0014](../decisions/0014-backups-and-restores.md)).
+A power loss may undo the last commits, and their numbers are then given to other changes. A device that had seen the first ones would hold a number that names something else. So the database carries a **generation**, 16 random bytes, which is part of every position in the history the API gives ([API](api.md), Positions). A new one makes every earlier position unknown (decisions [0011](../decisions/0011-database-access.md) and [0014](../decisions/0014-backups-and-restores.md)).
 
 The table `generation` has one row: the `value`, and the marker `server_running`, 0 or 1. The revision that makes the table fills it, with 0, so neither a first start nor the first one after that upgrade counts as following a stop that was not clean. `whatshisname.storage.generation` writes it, and a restore:
 
@@ -202,6 +202,12 @@ So a write that changes nothing records nothing, and a caller that finds nothing
 - **Once there is a campaign the setting is not looked at.** The README advises to remove it: a start that wrongly finds an empty folder, as when a disk is not mounted, is then refused instead of answered with a new campaign.
 
 `tests/storage/test_campaigns.py` and `tests/api/test_serve.py` have these.
+
+## Reading
+
+`read_notebook(database)` in `whatshisname.storage.reading` is how a route reads what the notebook records. Its block is one database transaction of the reader, so all that is read in it is of one state: it waits for no write, and a change committed meanwhile is not seen. It gives the connection and the state's position, the generation with the number of the latest change in any history, 0 when there is none. That is the largest `number` in `change`, since no change is ever removed. What the API makes of it: [API](api.md).
+
+What is asked of the tables is in functions beside what writes them, such as `find_lists` in `whatshisname.storage.campaigns`; they take the connection, and so can be used together in one block. `tests/storage/test_reading.py` has a change made in the middle of one.
 
 ## Login sessions
 

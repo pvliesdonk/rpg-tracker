@@ -195,7 +195,7 @@ The setting for the name, without which a start that finds no campaign is refuse
 
 ## 23a. feat(api)!: refuse a query parameter the API does not know
 
-Branch `feat/449-query-parameters`, base `feat/449-first-start`. Refs [#449](https://github.com/pvliesdonk/whatshisname/issues/449).
+Branch `feat/449-query-parameters`, base `feat/449-first-start`. Refs [#449](https://github.com/pvliesdonk/whatshisname/issues/449). Done: [#486](https://github.com/pvliesdonk/whatshisname/pull/486).
 
 One dependency on one router that every route of the API hangs on, the present ones included; apart from the campaign, because it changes what those answer. `tests/api/test_route_errors.py` asks every route.
 
@@ -206,6 +206,13 @@ Later sections: a route on that router (`_api_router`) needs nothing for it. A p
 Branch `feat/449-campaign-api`, base `feat/449-query-parameters`. Closes [#449](https://github.com/pvliesdonk/whatshisname/issues/449).
 
 The envelope and the position; the checks of the API design's section 11 that apply to reads.
+
+Later sections can rely on this ([API](../../design/api.md), A route that reads):
+
+- **A read**: a `def` route that takes `DatabaseDep`, reads in one `read_notebook` block and returns `answer(reading.position, data)`. The walks in `tests/api/test_conventions.py` and `test_route_errors.py` then cover it without a change. Its queries are functions in storage that take the connection.
+- **A route in a campaign** hangs on `campaign_router`, takes `CampaignId`, and calls `existing_campaign` first. The member check of section 27 becomes a dependency of that router.
+- **In a test**, `notebook` is a database with the first campaign and `notebook_client` a client of an application with it (`tests/api/conftest.py`); both make the test medium.
+- **A position is only written so far**, by `position_text`. Section 28 is the first to read one back, for `based_on`, and puts that beside it. A text that is no position is best treated as an unknown one, as a position of another generation or with a number above the latest is: an update of the server may change the form.
 
 ## 24. feat(server): fill the roster from a temporary file
 

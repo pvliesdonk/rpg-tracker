@@ -15,6 +15,11 @@ from whatshisname.storage.changes import record_change
 from whatshisname.storage.tables import CAMPAIGN, LIST
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+    from uuid import UUID
+
+    from sqlalchemy import Connection, RowMapping
+
     from whatshisname.storage.engines import Database
 
 _FIRST_LISTS: Final = (
@@ -73,3 +78,46 @@ def make_first_campaign(database: Database, name: str | None) -> None:
                     "archived": 0,
                 },
             )
+
+
+def find_campaigns(connection: Connection) -> Sequence[RowMapping]:
+    """Find every campaign.
+
+    Args:
+        connection: What to read with.
+
+    Returns:
+        The campaigns in the order they were made, which their identifiers have.
+    """
+    return connection.execute(select(CAMPAIGN).order_by(CAMPAIGN.c.id)).mappings().all()
+
+
+def find_campaign(connection: Connection, campaign_id: UUID) -> RowMapping | None:
+    """Find one campaign.
+
+    Args:
+        connection: What to read with.
+        campaign_id: Its identifier.
+
+    Returns:
+        The campaign, or None when there is none.
+    """
+    return (
+        connection.execute(select(CAMPAIGN).where(CAMPAIGN.c.id == campaign_id))
+        .mappings()
+        .one_or_none()
+    )
+
+
+def find_lists(connection: Connection, campaign_id: UUID) -> Sequence[RowMapping]:
+    """Find a campaign's lists, the archived ones too.
+
+    Args:
+        connection: What to read with.
+        campaign_id: The campaign's identifier.
+
+    Returns:
+        The lists by their place, and by their identifier where two have one place.
+    """
+    lists = select(LIST).where(LIST.c.campaign_id == campaign_id)
+    return connection.execute(lists.order_by(LIST.c.place, LIST.c.id)).mappings().all()

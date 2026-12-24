@@ -1,0 +1,63 @@
+# API
+
+What the routes under `/api` share, and the resources they serve. It is the built part of the [API design](../superpowers/specs/2026-12-23-api-design.md) (decisions [0015](../decisions/0015-api-resources.md) and [0018](../decisions/0018-shape-of-a-change.md)): reading. What fails is in [Errors](errors.md), who may ask in [Login](login.md). The shapes themselves are in the API's description (`/api/openapi.json`, or `/api/docs` for a person), which the client's types are made from ([Architecture](architecture.md), Contract between server and client).
+
+## Resources
+
+| `GET` | Answers |
+|---|---|
+| `/api/campaigns` | Every campaign, in the order they were made |
+| `/api/campaigns/{campaign_id}` | One campaign: `id`, `name`, `archived`, `first_session_number` |
+| `/api/campaigns/{campaign_id}/lists` | The campaign's lists in their order, the archived ones too: `id`, `name`, `place`, `has_checkbox`, `archived` |
+
+The client does not use them yet.
+
+- **Everything in a campaign has its address under that campaign.** A campaign there is not gives a 404 on every one of them, with the `detail` "There is no such campaign". An identifier that is no UUID gives a 422.
+- **An identifier is a UUID as text.** A client reads nothing from it.
+- **Names** are the ontology's words in `snake_case`: collections in the plural, fields as storage names them.
+- **A collection comes whole.** Two lists with the same `place` come in the order of their `id`.
+- **Every user who is logged in reads every campaign** ([threat model](threat-model.md), What users can and cannot expect). A member of a campaign is not built yet.
+
+## The envelope
+
+Every read of what the notebook records answers this:
+
+```json
+{ "position": "AAECAwQFBgcICQoLDA0ODwAAAAAAAAAB", "data": { "id": "…", "name": "The Salt Road", "…": "…" } }
+```
+
+`data` is one resource, or an array of them for a collection. `/api/health`, `/api/me` and `/api/version` give nothing the notebook records, and have no envelope.
+
+### Positions
+
+`position` says up to which change the answer is true. It is read in the same database transaction as the data, so a change made meanwhile is in both or in neither.
+
+- **A client keeps it and hands it back, and reads nothing from it.** It is at most 100 letters, digits, `-` and `_`, so it needs no quoting in an address or as the id of a server-sent event. That one position differs from another says only that there was a change in between, somewhere in the notebook, or a new generation.
+- **What is in it is the server's business**: the database's generation ([Storage](storage.md), The generation) and the number of the latest change, in whichever campaign's history or the notebook's own, 0 before the first. `position_text` in `whatshisname.api.reads` writes the 16 bytes of the one and the 8 of the other as base64url, 32 characters. It hides neither: whoever decodes it learns how many changes there have been, and a random value that opens nothing.
+- **No route takes one back yet.** Corrections ([#452](https://github.com/pvliesdonk/whatshisname/issues/452)) and the history ([#453](https://github.com/pvliesdonk/whatshisname/issues/453)) will.
+
+## A route that reads
+
+```python
+@campaign_router.get("/lists")
+def read_lists(campaign_id: CampaignId, database: DatabaseDep) -> Answer[list[List]]:
+    with read_notebook(database) as reading:
+        existing_campaign(reading.connection, campaign_id)
+        ...
+        return answer(reading.position, lists)
+```
+
+- **`DatabaseDep`** (`whatshisname.api.reads`) gives the open database the application was made with, never a connection: FastAPI may run a dependency and its route on different threads ([reference](reference/python-sqlite-access.md), FastAPI: its tutorial and its threads), and a connection is one thread's at a time. In an application made without a database, as to export the description, the routes are there and fail when asked.
+- **The route is a `def`**, so FastAPI runs it in a thread and the event loop never waits for the disk.
+- **One `read_notebook` block** (`whatshisname.storage.reading`) holds everything the route reads: one database transaction, whose first read is the position.
+- **A route in a campaign hangs on `campaign_router`** (`whatshisname.api.campaigns`), and takes `campaign_id` as `CampaignId`, from the address and nowhere else ([reference](reference/fastapi-shared-checks.md), A check that reads a path parameter). It is where the check for a member will go, with the first write in a campaign ([#451](https://github.com/pvliesdonk/whatshisname/issues/451)).
+
+## What holds the conventions
+
+Tests walk every route, and each has a second test that shows it finds a departure:
+
+- `tests/api/test_conventions.py`: every name is `snake_case`; every read has the envelope, or is listed there with a reason; every read in a campaign gives a 404 for a campaign there is not.
+- `tests/api/test_route_errors.py`: every error is the one described, and a query parameter the description does not name is refused ([Errors](errors.md)).
+- `tests/api/test_app.py`: every route is under `/api`.
+
+`tests/storage/test_reading.py` makes a change in the middle of a read; `tests/api/test_reads.py` holds the form of a position.

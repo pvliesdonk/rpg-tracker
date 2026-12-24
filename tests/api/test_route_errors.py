@@ -10,7 +10,9 @@ description. An error only a route itself can give is compared as far as the
 description goes; the route's own tests hold the rest.
 """
 
+import re
 from typing import TYPE_CHECKING, Any, Final
+from uuid import UUID, uuid7
 
 import httpx2
 import pytest
@@ -30,8 +32,7 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
 
     from whatshisname.api.login import Login
-
-pytestmark = pytest.mark.small
+    from whatshisname.storage.engines import Database
 
 NOT_DESCRIBED: Final = {
     "/api/openapi.json": "it is the description",
@@ -43,11 +44,13 @@ NOT_DESCRIBED: Final = {
 
 AS_ZOE: Final = {"x-test-user": "zoe"}
 
+UNKNOWN: Final = "no-such-parameter"
+
 REFUSALS: Final[dict[str, dict[str, Any]]] = {
     "401": {},
     # As another site makes a logged-in browser ask.
     "403": {"headers": AS_ZOE},
-    "422": {"headers": AS_ZOE | {REQUEST_HEADER: "tests"}, "params": {"no-such-parameter": ""}},
+    "422": {"headers": AS_ZOE | {REQUEST_HEADER: "tests"}, "params": {UNKNOWN: ""}},
 }
 """What to ask every route so that it refuses, by the status of the refusal."""
 
@@ -80,6 +83,13 @@ def _type_given(response: httpx2.Response) -> str | None:
     return given
 
 
+def _names_the_unknown(response: httpx2.Response) -> bool:
+    """Whether a request was refused for its unknown parameter, and not for something else."""
+    if response.status_code != 422:
+        return False
+    return ["query", UNKNOWN] in [mistake["place"] for mistake in response.json()["errors"]]
+
+
 async def _errors_that_differ(app: FastAPI) -> list[str]:
     """Name each described route's errors that are no problem, or not the one described."""
     found = []
@@ -92,10 +102,12 @@ async def _errors_that_differ(app: FastAPI) -> list[str]:
             errors = {key: value for key, value in answers.items() if key[0] not in "123"}
             types = {status: _type_described(app, answer) for status, answer in errors.items()}
             found += [f"{method} {path}: {key} is no problem" for key in types if not types[key]]
+            # An identifier that could be one, so that only what is asked is refused.
+            address = re.sub(r"\{\w+\}", str(uuid7()), path)
             for refusal, asked in REFUSALS.items():
-                response = await http.request(method, path, **asked)
+                response = await http.request(method, address, **asked)
                 status = str(response.status_code)
-                if refusal == "422" and status != refusal:
+                if refusal == "422" and not _names_the_unknown(response):
                     found.append(f"{method} {path}: takes a query parameter it does not know")
                 elif refusal in types and status != refusal:
                     found.append(f"{method} {path}: lists {refusal} but gives {status}")
@@ -107,11 +119,13 @@ async def _errors_that_differ(app: FastAPI) -> list[str]:
     return list(dict.fromkeys(found))
 
 
+@pytest.mark.medium
 @pytest.mark.anyio
-async def test_every_route_answers_the_errors_its_description_names() -> None:
-    assert await _errors_that_differ(create_app(HeaderLogin())) == []
+async def test_every_route_answers_the_errors_its_description_names(notebook: Database) -> None:
+    assert await _errors_that_differ(create_app(HeaderLogin(), notebook)) == []
 
 
+@pytest.mark.small
 @pytest.mark.parametrize(
     "login", [HeaderLogin(), WITHOUT_A_LOGIN_SESSION], ids=["another-login", "the-notebooks-own"]
 )
@@ -121,9 +135,10 @@ def test_every_route_is_described_or_named_with_a_reason(login: Login) -> None:
     assert missing - set(NOT_DESCRIBED) == set()
 
 
+@pytest.mark.medium
 @pytest.mark.anyio
-async def test_the_check_finds_the_routes_whose_errors_differ() -> None:
-    app = create_app(HeaderLogin())
+async def test_the_check_finds_the_routes_whose_errors_differ(notebook: Database) -> None:
+    app = create_app(HeaderLogin(), notebook)
     router = APIRouter(prefix="/api")
 
     @router.get("/described-as-json", responses={409: {"model": Health}})
@@ -136,6 +151,9 @@ async def test_the_check_finds_the_routes_whose_errors_differ() -> None:
     @router.get("/never-refused", responses={403: {"description": "Never given"}})
     async def never_refuse() -> None: ...
 
+    @router.get("/things/{thing_id}")
+    async def read_thing(thing_id: UUID) -> None: ...
+
     app.include_router(router)
 
     assert await _errors_that_differ(app) == [
@@ -145,4 +163,5 @@ async def test_the_check_finds_the_routes_whose_errors_differ() -> None:
         "GET /api/answered-as-json: takes a query parameter it does not know",
         "GET /api/never-refused: lists 403 but gives 200",
         "GET /api/never-refused: takes a query parameter it does not know",
+        "GET /api/things/{thing_id}: takes a query parameter it does not know",
     ]

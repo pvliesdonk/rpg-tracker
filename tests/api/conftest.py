@@ -11,9 +11,12 @@ from tests.fakes.clock import FakeClock, FakeWallClock
 from tests.fakes.oidc_provider import FakeOidcProvider
 from tests.support.login import AS_DEVELOPER
 from whatshisname.api.app import CLIENT_DIR_VARIABLE, create_app
+from whatshisname.storage.campaigns import make_first_campaign
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
+
+    from whatshisname.storage.engines import Database
 
 
 @pytest.fixture
@@ -33,6 +36,24 @@ async def client(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[httpx2.AsyncC
     """
     monkeypatch.delenv(CLIENT_DIR_VARIABLE, raising=False)
     transport = httpx2.ASGITransport(app=create_app(AS_DEVELOPER))
+    async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as http:
+        yield http
+
+
+@pytest.fixture
+def notebook(database: Database) -> Database:
+    """A database with the first campaign, The Salt Road, in it."""
+    make_first_campaign(database, "The Salt Road")
+    return database
+
+
+@pytest.fixture
+async def notebook_client(
+    notebook: Database, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[httpx2.AsyncClient]:
+    """As ``client``, of an application that has ``notebook``, which makes a test medium."""
+    monkeypatch.delenv(CLIENT_DIR_VARIABLE, raising=False)
+    transport = httpx2.ASGITransport(app=create_app(AS_DEVELOPER, notebook))
     async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as http:
         yield http
 
