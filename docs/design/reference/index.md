@@ -224,8 +224,8 @@ frontmatter of every page and of this bundle.
   off), composite keys carrying a campaign id, actions and deferral, UNIQUE
   and NULL, partial unique indexes, CHECK, triggers with `RAISE()`, writes
   through a view with INSTEAD OF triggers, table rebuilds, and what
-  `sqlite3` raises for each violation, observed on SQLite 3.46.1 (the
-  current image) and 3.55.0 (uv's managed Python). Read it before
+  `sqlite3` raises for each violation, observed on SQLite 3.46.1 (Debian's,
+  in `python:3.15-slim`) and 3.55.0 (uv's managed Python). Read it before
   designing a table or writing a migration.
 - [How strictly SQLite types values, and how it stores identifiers and moments](sqlite-values.md):
   type affinity, STRICT tables and CHECK beside them, the INTEGER PRIMARY

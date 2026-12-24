@@ -2,8 +2,8 @@
 type: Reference
 title: Building, checking and publishing the server's container image
 description: How Docker, GitHub, uv, uvicorn and FastAPI document building a Python and Node image, checking it in GitHub Actions without publishing it, pulling its base images from Docker Hub on hosted runners, publishing it to ghcr.io, and updating a compose deployment, as the Dockerfile, compose.yaml and the CI image job rely on them.
-subject_version: "Docker Engine 29.4, Buildx 0.39, Compose 5.1 (ubuntu-26.04 runner image 20261129.15.1); build-push-action v7; login-action v4; uv 0.13.7; uvicorn and FastAPI docs as of 2026-12-16"
-valid_for: "Docker Engine 29.x with Compose 5.x on GitHub-hosted runners; uv 0.13.x"
+subject_version: "Docker Engine 29.4, Buildx 0.39, Compose 5.1 (ubuntu-26.04 runner image 20261129.15.1); build-push-action v7; login-action v4; uv 0.13.7, and 0.14.0 for the claims marked so; uvicorn and FastAPI docs as of 2026-12-16"
+valid_for: "Docker Engine 29.x with Compose 5.x on GitHub-hosted runners; uv 0.13.x and 0.14.x"
 generated:
   by: process:researching-references
   at: 2026-12-16T21:00:00+00:00
@@ -193,6 +193,22 @@ sources:
     title: astral-sh/uv-docker-example, multistage.Dockerfile
     resource: https://github.com/astral-sh/uv-docker-example/blob/main/multistage.Dockerfile
     accessed: 2026-12-16
+  - id: uv-docker-standalone
+    title: astral-sh/uv-docker-example, standalone.Dockerfile
+    resource: https://github.com/astral-sh/uv-docker-example/blob/main/standalone.Dockerfile
+    accessed: 2026-12-23
+  - id: uv-docker-0-14
+    title: uv documentation at tag 0.14.0, "Using uv in Docker"
+    resource: https://github.com/astral-sh/uv/blob/0.14.0/docs/guides/integration/docker.md
+    accessed: 2026-12-23
+  - id: docker-python-slim
+    title: docker-library/python, 3.15/slim-trixie/Dockerfile
+    resource: https://github.com/docker-library/python/blob/master/3.15/slim-trixie/Dockerfile
+    accessed: 2026-12-23
+  - id: httpcore2-ssl
+    title: httpcore2 source, _ssl.py, default_ssl_context (the release uv.lock pins)
+    resource: https://pypi.org/project/httpcore2/
+    accessed: 2026-12-23
   - id: uvicorn-settings
     title: uvicorn Docs, "Settings" and "Deployment" (proxies and forwarded headers)
     resource: https://uvicorn.dev/settings/
@@ -398,13 +414,31 @@ host. Read it before changing `Dockerfile`, `compose.yaml`, the `image` and
   `UV_PYTHON_DOWNLOADS=0`. [source: uv-docker] uv's example repository
   says the final image must match the builder "as the path to the Python
   executable must be the same". [source: uv-docker-example]
+- uv's example for a managed Python installs it under `/python`
+  (`UV_PYTHON_INSTALL_DIR`) before the project, "for caching", and copies
+  `/python` and the application into `debian:trixie-slim`.
+  [source: uv-docker-standalone] uv compiles the standard library of a
+  managed Python to bytecode during `uv python install` when
+  `UV_COMPILE_BYTECODE` is set; the official `python` image has no compiled
+  standard library. [source: uv-docker-0-14]
+- `debian:trixie-slim` has no `/etc/ssl` and so no certificate authorities;
+  `python:3.15-slim` installs `ca-certificates`, `netbase` and `tzdata` on top
+  of it. [observed: `ls /etc/ssl` in `debian:trixie-slim@sha256:faa19aad...`]
+  [source: docker-python-slim]
+- httpx2, which makes the login's requests, takes the authorities on Linux
+  from OpenSSL's compiled-in paths, not from a bundle of its own.
+  [source: httpcore2-ssl] uv's managed Python 3.15.3 looks in
+  `/etc/ssl/cert.pem` and `/etc/ssl/certs`; with Debian's `ca-certificates`
+  installed, an HTTPS request from the image as uid 10001 succeeded.
+  [observed: `ssl.get_default_verify_paths()` and `httpx2.get` of
+  `https://pypi.org/simple/` in the image of #440, 23 December 2026]
 - `uv sync --no-install-project` installs dependencies without the project,
   for layer caching; `--locked` fails when the lockfile is out of date.
   [source: uv-cli]
 - `--no-build` makes any operation that needs a source distribution built
   exit with an error, but first-party packages, the project included, are
   still built, and so are editable requirements, "and their build backends
-  may run arbitrary Python code"; uv 0.13.7 carries the same text.
+  may run arbitrary Python code"; uv 0.13.7 and 0.14.0 carry the same text.
   [source: uv-cli]
 - uv documents `UV_LINK_MODE=copy` only to silence link warnings when a
   cache mount sits on another file system; the Dockerfile has no cache
