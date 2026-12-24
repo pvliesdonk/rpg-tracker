@@ -74,7 +74,8 @@ mounted sub-applications beyond a note, Gunicorn and other servers.
   match a path; FastAPI's docs page and OpenAPI `servers` under a root
   path; how pure ASGI middleware reads the path; the test transport.
 - Depended on by: `src/whatshisname/api/serve.py`, `login.py`,
-  `client_files.py`; `docs/design/architecture.md` § Server and § Image.
+  `client_files.py`, `forgery.py`, `problems.py`;
+  `docs/design/architecture.md` § Server and § Image.
 
 ## Claims
 

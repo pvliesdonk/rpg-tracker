@@ -27,7 +27,7 @@ Branch `refactor/442-developer-script`, base `refactor/442-login-from-outside`. 
 
 ## 4. refactor(server)!: remove the login without a check from the package
 
-Branch `refactor/442-no-login-without-check`, base `refactor/442-developer-script`. Closes [#442](https://github.com/pvliesdonk/whatshisname/issues/442).
+Branch `refactor/442-no-login-without-check`, base `refactor/442-developer-script`. Closes [#442](https://github.com/pvliesdonk/whatshisname/issues/442). Done: [#461](https://github.com/pvliesdonk/whatshisname/pull/461).
 
 - From `src/`: `DevLogin`, `FixedNameBackend`, `load_dev_login` and `WHATSHISNAME_DEV_USER` (`login.py`), `is_loopback` and `check_listening_address` (`serve.py`), the conflict with it (`oidc.py`). The logout route's docstring in `app.py` names the fixed name and is part of the API's description, so `make api-client` runs too.
 - `make image-check`: the page behind the login, asked in process, needs a login of the check's own, since the image holds no `scripts/`; the start with a fixed name that must be refused goes.
@@ -39,13 +39,21 @@ Branch `refactor/442-no-login-without-check`, base `refactor/442-developer-scrip
 
 Branch `feat/441-problems`, base `refactor/442-no-login-without-check`. Refs [#441](https://github.com/pvliesdonk/whatshisname/issues/441).
 
-RFC 9457 for 404, 405, 422 and 500 under `/api`; none repeats what was sent; an unknown address under `/api` is a 404 for a navigation too. The page of error types in `docs/`.
+RFC 9457 for 404, 405, 422 and 500 under `/api`; none repeats what was sent; an unknown address under `/api` is a 404 for a navigation too. The page of error types, `docs/design/errors.md`.
 
 ## 6. feat(api)!: answer every refusal of the login as a problem
 
 Branch `feat/441-refusals`, base `feat/441-problems`. Closes [#441](https://github.com/pvliesdonk/whatshisname/issues/441).
 
 Not logged in, forged request, no logout; described on every route that can give them. The client tells an ended login by its type. The check that walks every route's errors.
+
+What section 5 left ready, and found:
+
+- A refusal is a subclass of `Problem` (`schemas.py`) that fixes its `type`, answered with `problem_response` (`problems.py`), which needs no request and so works from a middleware. Each type gets a heading under Types in `docs/design/errors.md`, and its address joins the test that holds them.
+- `describe_problems` gives every operation a `default` problem whose `type` is only `about:blank`, so that a client can tell the listed types apart. An error with a type of its own must therefore be listed by its status: 401 on every operation behind the login, 403 on every one that may change something, and the logout's 404, which `create_app` declares without a body today.
+- The no-logout answer gets a type of its own or `about:blank`: the design's table of types does not list it.
+- The failure pages of `/api/login` and `/api/login/callback` stay pages; `errors.md` says why.
+- Pages that name today's shape: `login.md` (What is refused, Forged requests, Logging out), `errors.md` (Not yet a problem), `http-api-errors.md` (Where this project departs).
 
 ## 7. feat(storage): open the database in one place
 

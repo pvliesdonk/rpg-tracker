@@ -7,6 +7,7 @@ from starlette.routing import Route
 
 from tests.support.login import AS_DEVELOPER
 from whatshisname.api.app import create_app
+from whatshisname.api.problems import PROBLEM_MEDIA_TYPE
 
 
 @pytest.mark.small
@@ -35,3 +36,11 @@ def test_two_routes_with_one_function_name_are_warned_about() -> None:
 
     with pytest.warns(UserWarning, match="Duplicate Operation ID read_version"):
         app.openapi()
+
+
+@pytest.mark.small
+def test_every_operation_describes_its_other_errors_as_a_problem() -> None:
+    paths = create_app(AS_DEVELOPER).openapi()["paths"]
+    answers = [operation["responses"] for path in paths.values() for operation in path.values()]
+    assert answers
+    assert all(PROBLEM_MEDIA_TYPE in responses["default"]["content"] for responses in answers)

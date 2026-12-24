@@ -1,19 +1,22 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""How long a browser may keep the files of the client's build.
+"""The files of the client's build: serving them, and how long a browser may keep them.
 
-FastAPI's ``app.frontend()`` serves the build but sets no Cache-Control.
+FastAPI's ``frontend()`` serves the build but sets no Cache-Control.
 Which header each file needs, and why, is in
 ``docs/design/reference/sveltekit-spa-served-by-python.md``.
 """
 
 from typing import TYPE_CHECKING, Final
 
+from fastapi import APIRouter, Depends, Request
+
 # Private, and what Starlette's routing and FastAPI's frontend() match on; the
 # same function keeps this check in step with them (docs/design/reference/asgi-root-path.md).
 from starlette._utils import get_route_path
 from starlette.datastructures import MutableHeaders
-from starlette.status import HTTP_200_OK, HTTP_304_NOT_MODIFIED
+from starlette.exceptions import HTTPException
+from starlette.status import HTTP_200_OK, HTTP_304_NOT_MODIFIED, HTTP_404_NOT_FOUND
 
 if TYPE_CHECKING:
     from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -67,6 +70,32 @@ def is_api_path(path: str) -> bool:
         Whether the path is /api or under it.
     """
     return path == _API_PREFIX or path.startswith(_API_PREFIX + "/")
+
+
+async def _refuse_api_path(request: Request) -> None:
+    """Answer 404 for an address under /api, which ``frontend()`` would answer with the page."""
+    if is_api_path(get_route_path(request.scope)):
+        raise HTTPException(HTTP_404_NOT_FOUND)
+
+
+def client_router(directory: str) -> APIRouter:
+    """Make the router that answers from the client's build.
+
+    It answers what no route of the application matched. Under /api that is
+    always a 404, for a browser's navigation too.
+
+    Args:
+        directory: The client's build.
+
+    Returns:
+        The router, to include in the application.
+
+    Raises:
+        RuntimeError: When the build or its fallback page is missing.
+    """
+    router = APIRouter(dependencies=[Depends(_refuse_api_path)])
+    router.frontend("/", directory=directory, fallback=FALLBACK_PAGE, check_dir=True)
+    return router
 
 
 class ClientCacheControl:

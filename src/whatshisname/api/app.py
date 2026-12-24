@@ -3,7 +3,7 @@
 """The application factory."""
 
 import os
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Any, Final
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
@@ -11,9 +11,10 @@ from fastapi.routing import APIRoute
 from starlette.status import HTTP_204_NO_CONTENT, HTTP_404_NOT_FOUND
 
 from whatshisname import __version__
-from whatshisname.api.client_files import CLIENT_DIR_VARIABLE, FALLBACK_PAGE, ClientCacheControl
+from whatshisname.api.client_files import CLIENT_DIR_VARIABLE, ClientCacheControl, client_router
 from whatshisname.api.forgery import RefuseForgedRequests
 from whatshisname.api.login import API_DESCRIPTION_PATH, API_DOCS_PATH
+from whatshisname.api.problems import answer_errors_as_problems, describe_problems
 from whatshisname.api.schemas import Health, User, VersionInfo
 
 if TYPE_CHECKING:
@@ -24,6 +25,14 @@ _NAME = "Whatshisname"
 NO_LOGOUT: Final = "This login has no logout"
 
 __all__ = ["CLIENT_DIR_VARIABLE", "create_app"]
+
+
+class _Application(FastAPI):
+    """FastAPI, with the API's problems in its description."""
+
+    def openapi(self) -> dict[str, Any]:
+        """Describe the API, naming the problems it answers."""
+        return describe_problems(super().openapi())
 
 
 def _operation_id(route: APIRoute) -> str:
@@ -44,8 +53,10 @@ def create_app(login: Login) -> FastAPI:
     The API description and its interactive page are served under /api as
     well, so the client owns every path outside it. When the environment
     variable ``WHATSHISNAME_CLIENT_DIR`` names the client's build, FastAPI's
-    ``app.frontend()`` answers every request no route matched from it, and
+    ``frontend()`` answers every request outside /api from it, and
     ``ClientCacheControl`` says how long a browser may keep each answer.
+    An error the framework gives under /api is a problem
+    (``whatshisname.api.problems``).
     The login puts itself in front of everything: it names who is asking
     and refuses everyone it cannot name, except on the paths it leaves open
     (at least ``OPEN_PATHS``).
@@ -59,7 +70,7 @@ def create_app(login: Login) -> FastAPI:
     Returns:
         A new application with every route registered.
     """
-    app = FastAPI(
+    app = _Application(
         title=_NAME,
         version=__version__,
         openapi_url=API_DESCRIPTION_PATH,
@@ -74,6 +85,7 @@ def create_app(login: Login) -> FastAPI:
         redirect_slashes=False,
         generate_unique_id_function=_operation_id,
     )
+    answer_errors_as_problems(app)
 
     @app.get("/api/health")
     async def read_health() -> Health:
@@ -93,7 +105,7 @@ def create_app(login: Login) -> FastAPI:
     client_dir = os.environ.get(CLIENT_DIR_VARIABLE)
     if client_dir:
         # Checked here, so a missing build or fallback page stops the start.
-        app.frontend("/", directory=client_dir, fallback=FALLBACK_PAGE, check_dir=True)
+        app.include_router(client_router(client_dir))
         app.add_middleware(ClientCacheControl)
 
     # Inside the login, so a request without one is still refused for that.
