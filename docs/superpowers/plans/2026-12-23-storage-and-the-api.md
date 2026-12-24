@@ -232,7 +232,7 @@ The setting whose name says temporary; the developer's script passes a file of i
 
 ## 25. feat(api): serve the campaign's roster
 
-Branch `feat/450-roster-api`, base `feat/450-roster-file`. Closes [#450](https://github.com/pvliesdonk/whatshisname/issues/450).
+Branch `feat/450-roster-api`, base `feat/450-roster-file`. Closes [#450](https://github.com/pvliesdonk/whatshisname/issues/450). Done: [#491](https://github.com/pvliesdonk/whatshisname/pull/491).
 
 The members, as a collection.
 
@@ -249,6 +249,13 @@ What the parts below can rely on:
 Branch `feat/451-entity`, base `feat/450-roster-api`. Refs [#451](https://github.com/pvliesdonk/whatshisname/issues/451).
 
 `entity` and its versions; `request_id` and its fingerprint in the write path. This section also adds the two columns to `change`, as its last, with the partial unique index. The first campaign is a change too, so the revision that adds them joins `Revisions.add_campaigns` (`tests/support/revisions.py`), whose database a test starts the server on.
+
+What the sections above can rely on:
+
+- `record_change(..., request=SentRequest(request_id, fingerprint))` raises before its block runs when the request was saved before: `RequestAlreadySavedError`, or `RequestIdReusedError` for another request with the same value. Both have the `number` of the earlier change. A write that changes what exists passes no request.
+- `add_entity` gives the entity and whether it was there already. `find_entity_added_by` finds the entity from a change's number, for the answer `request-id-reused`; it fails for a change that touched several entities, which the first write that adds more than one has to settle.
+- The fingerprint is any 32 bytes to storage. Section 27 makes it from what the request says, its method, address and checked body in one written form, and not from the bytes received, so that the same request written with other spaces or another order of fields is no other request.
+- Whatever reads the history (section 29) names the columns of `change` it wants, never all of them: `request_id` and `request_fingerprint` are not shown.
 
 ## 27. feat(api): add an entity and read the campaign's entities
 

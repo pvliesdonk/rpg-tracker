@@ -37,6 +37,7 @@ class Revisions:
         """Add the notebook's own revisions that the first campaign is written to."""
         self._add_own("r0002_change_and_user")
         self._add_own("r0005_campaign_and_list")
+        self._add_own("r0007_request")
 
     def _add_own(self, name: str) -> None:
         """Add one of the notebook's own revisions."""

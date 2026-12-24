@@ -11,6 +11,7 @@ SQLAlchemy tells the check at the end, in
 
 import re
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Final
 
@@ -43,6 +44,46 @@ _WRITTEN_TABLE: Final = re.compile(
 
 class UnrecordedWriteError(Exception):
     """Something wrote a declared table without recording a change."""
+
+
+class EarlierRequestError(Exception):
+    """A request of the user's with the same identifier was saved before.
+
+    Attributes:
+        number: The number of the change it made then.
+    """
+
+    def __init__(self, number: int) -> None:
+        """Keep which change it was.
+
+        Args:
+            number: The number of the change.
+        """
+        super().__init__(f"change {number} was made for a request with this identifier")
+        self.number = number
+
+
+class RequestAlreadySavedError(EarlierRequestError):
+    """It was this same request, so there is nothing to write."""
+
+
+class RequestIdReusedError(EarlierRequestError):
+    """It asked something else."""
+
+
+@dataclass(frozen=True)
+class SentRequest:
+    """What tells a request that adds something from every other one of its user's.
+
+    Attributes:
+        request_id: The random value the client gave it, and gives it again
+            when it sends it again.
+        fingerprint: A SHA-256 hash of what it asks, 32 bytes. Another one
+            with the same ``request_id`` says that it is another request.
+    """
+
+    request_id: UUID
+    fingerprint: bytes
 
 
 class Write:
@@ -149,6 +190,20 @@ def _same_key(table: Table, row: Row) -> ColumnElement[bool]:
     return and_(*(column == row[column.name] for column in table.primary_key))
 
 
+def _refuse_a_repeat(connection: Connection, user_id: UUID | None, request: SentRequest) -> None:
+    """Raise when a change of this user's was made for a request with this identifier."""
+    earlier = connection.execute(
+        select(CHANGE.c.number, CHANGE.c.request_fingerprint).where(
+            CHANGE.c.user_id == user_id, CHANGE.c.request_id == request.request_id
+        )
+    ).one_or_none()
+    if earlier is None:
+        return
+    if earlier.request_fingerprint == request.fingerprint:
+        raise RequestAlreadySavedError(earlier.number)
+    raise RequestIdReusedError(earlier.number)
+
+
 def wall_clock() -> datetime:
     """Tell what time it is by the server's clock, in UTC."""
     return datetime.now(UTC)
@@ -160,6 +215,7 @@ def record_change(
     *,
     user_id: UUID | None,
     campaign_id: UUID | None,
+    request: SentRequest | None = None,
     clock: Callable[[], datetime] = wall_clock,
 ) -> Iterator[Write]:
     """Write to the notebook, and record it as one change, or do neither.
@@ -168,22 +224,40 @@ def record_change(
     When the block raises, nothing is written. When it leaves everything as it
     was, no change is recorded.
 
+    With a request, the block does not run when that request, or another with
+    its identifier, was saved before. Only a change that is committed
+    remembers its request.
+
     Args:
         database: The open database.
         user_id: The user who makes the change; None when the notebook does.
         campaign_id: The campaign whose history it belongs to; None for the
             notebook's own history.
+        request: The request that adds something; None for any other write.
         clock: Tells the moment, which is in a time zone.
 
     Yields:
         What to write with. After the block it has the change's number.
+
+    Raises:
+        RequestAlreadySavedError: The user's same request was saved before.
+        RequestIdReusedError: Another request of the user's with the same
+            identifier was.
     """
     with database.writer.begin() as connection:
+        if request is not None:
+            _refuse_a_repeat(connection, user_id, request)
         write = Write(connection)
         yield write
         # The clock is read here, where no other write can come between, so
         # moments follow the numbers unless the clock is set back.
-        change = {"campaign_id": campaign_id, "user_id": user_id, "moment": clock()}
+        change = {
+            "campaign_id": campaign_id,
+            "user_id": user_id,
+            "moment": clock(),
+            "request_id": request and request.request_id,
+            "request_fingerprint": request and request.fingerprint,
+        }
         write._record(change)  # noqa: SLF001 -- only here, since it ends the write
 
 

@@ -211,6 +211,12 @@ in the working notes on issue #390, not in this repository.
   raised and left the database transaction open, so inserting the missing
   parent and committing again succeeded; a deferred RESTRICT failed at the
   DELETE itself. [observed: `fk_basics.py`, SQLite 3.46.1, 3.53.1 and 3.55.0]
+- A deferred composite key of a table to itself, from
+  `(campaign_id, list_id, parent_id)` to `(campaign_id, list_id, id)`: moving
+  a parent to another list and then its child, in one database transaction,
+  committed; moving the parent alone failed at the COMMIT, and SQLAlchemy
+  rolled it back. [observed: for #451, SQLite 3.55.0, SQLAlchemy 2.1.10]
+  [pins: tests/storage/test_entities.py::test_a_parent_is_in_the_same_list_once_the_change_is_whole]
 - Rows deleted by a CASCADE fired the child table's AFTER DELETE trigger.
   [observed: `triggers.py`, SQLite 3.46.1, 3.53.1 and 3.55.0]
 - `INSERT OR REPLACE` of a parent row that already existed deleted every

@@ -16,7 +16,15 @@ from sqlalchemy.exc import IntegrityError
 
 from tests.fakes.clock import FakeWallClock
 from tests.support.database import rows
-from whatshisname.storage.changes import UnrecordedWriteError, record_change, wall_clock
+from whatshisname.storage.changes import (
+    EarlierRequestError,
+    RequestAlreadySavedError,
+    RequestIdReusedError,
+    SentRequest,
+    UnrecordedWriteError,
+    record_change,
+    wall_clock,
+)
 from whatshisname.storage.engines import open_for_revisions
 from whatshisname.storage.tables import CHANGE, GENERATION, LOGIN_SESSION, USER, USER_VERSION
 
@@ -60,6 +68,8 @@ def test_a_write_records_who_where_and_when_with_a_version(database: Database) -
         "campaign_id": campaign,
         "user_id": anna["id"],
         "moment": told,
+        "request_id": None,
+        "request_fingerprint": None,
     }
     assert rows(database, USER) == [anna, bram]
     assert rows(database, USER_VERSION) == [
@@ -203,6 +213,68 @@ def test_a_change_by_nobody_known_is_refused_whole(database: Database) -> None:
         write.add(USER, anna)
 
     assert rows(database, USER) == []
+
+
+def add_on_request(database: Database, by: dict[str, Any], request: SentRequest) -> None:
+    """Add a user, on a request of a user who is there."""
+    with record_change(database, user_id=by["id"], campaign_id=None, request=request) as write:
+        write.add(USER, user(f"{len(rows(database, CHANGE))}"))
+
+
+def test_a_change_keeps_what_recognises_its_request(database: Database) -> None:
+    anna, request = user("anna"), SentRequest(uuid7(), b"a" * 32)
+    add(database, anna)
+
+    add_on_request(database, anna, request)
+
+    change = rows(database, CHANGE)[-1]
+    assert change["request_id"] == request.request_id
+    assert change["request_fingerprint"] == request.fingerprint
+
+
+@pytest.mark.parametrize(
+    ("fingerprint", "refusal"),
+    [(b"a" * 32, RequestAlreadySavedError), (b"b" * 32, RequestIdReusedError)],
+    ids=["the same request", "another with its identifier"],
+)
+def test_a_request_whose_identifier_was_saved_writes_nothing(
+    database: Database,
+    fingerprint: bytes,
+    refusal: type[EarlierRequestError],
+) -> None:
+    anna, request_id = user("anna"), uuid7()
+    add(database, anna)
+    add_on_request(database, anna, SentRequest(request_id, b"a" * 32))
+
+    with pytest.raises(refusal) as refused:
+        add_on_request(database, anna, SentRequest(request_id, fingerprint))
+
+    assert refused.value.number == 2
+    assert len(rows(database, CHANGE)) == 2
+
+
+def test_two_users_may_use_one_request_identifier(database: Database) -> None:
+    anna, bram, request = user("anna"), user("bram"), SentRequest(uuid7(), b"a" * 32)
+    add(database, anna, bram)
+
+    add_on_request(database, anna, request)
+    add_on_request(database, bram, request)
+
+    assert len(rows(database, CHANGE)) == 3
+
+
+def test_a_request_whose_write_failed_is_not_remembered(database: Database) -> None:
+    anna, request = user("anna"), SentRequest(uuid7(), b"a" * 32)
+    add(database, anna)
+    with (
+        pytest.raises(IntegrityError, match="UNIQUE"),
+        record_change(database, user_id=anna["id"], campaign_id=None, request=request) as write,
+    ):
+        write.add(USER, {**anna, "id": uuid7()})
+
+    add_on_request(database, anna, request)
+
+    assert len(rows(database, CHANGE)) == 2
 
 
 def test_changing_what_is_not_there_is_an_error(database: Database) -> None:
