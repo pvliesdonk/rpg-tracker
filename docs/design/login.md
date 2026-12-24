@@ -12,6 +12,8 @@ It cannot be switched on in a deployment by accident: the server does not start 
 
 ## Who is asking
 
+`create_app` takes any login and knows none by name. A login is an object with one method, `put_in_front_of(app)` (the protocol `whatshisname.api.login.Login`), which `create_app` calls once, after it added every other middleware, so that the login is the outermost layer. The login adds its authentication backend and, inside it, `RequireLogin` (What is refused, below), adds the routes it needs, and returns what logging out does, or `None` when it has no logout (Logging out, below). `OidcLogin` and `DevLogin` are the two the package has ([#442](https://github.com/pvliesdonk/whatshisname/issues/442)).
+
 Starlette's `AuthenticationMiddleware` runs first, with one backend ([reference](reference/starlette-authentication.md)): `LoginSessionBackend` under the notebook's own login, which names the user whose live login session the request's cookie holds (Login sessions, below), or `FixedNameBackend` in a developer's run. A request it names nobody for stays anonymous.
 
 The server starts only through the `whatshisname` command, which runs uvicorn with proxy headers off, so no request can set the client address the application sees ([reference](reference/uvicorn-proxy-headers.md)). Nothing reads the client address; the notebook's own address comes from `WHATSHISNAME_PUBLIC_URL`, never from the request.

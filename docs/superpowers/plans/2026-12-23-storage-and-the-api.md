@@ -9,7 +9,7 @@ Status: agent-authored, 23 December 2026. Milestone [Storage and the API](https:
 
 ## 1. build(image): take SQLite 3.55 from uv's managed Python
 
-Branch `build/440-sqlite-from-uv`, base `main`. Closes [#440](https://github.com/pvliesdonk/whatshisname/issues/440).
+Branch `build/440-sqlite-from-uv`, base `main`. Closes [#440](https://github.com/pvliesdonk/whatshisname/issues/440). Done: [#457](https://github.com/pvliesdonk/whatshisname/pull/457).
 
 `pyproject.toml` (uv's range, in step with `uv_build`), `Dockerfile` (`debian:trixie-slim`, managed Python), `renovate.json5`, `Makefile` (`image-check`), CI where it installs Python. A check of the SQLite version in the tests (developer, CI) and in the image check. Observed on 23 December 2026: uv 0.14.0's Python 3.15.3 carries 3.55.0.
 
