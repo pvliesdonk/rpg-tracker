@@ -15,25 +15,39 @@ from starlette.status import (
 )
 
 from whatshisname.api.campaigns import CampaignId, existing_campaign
-from whatshisname.api.problems import REQUEST_ID_REUSED, ProblemError
-from whatshisname.api.reads import DatabaseDep, answer, position_text
-from whatshisname.api.schemas import Answer, Entity, EntityToAdd, RequestIdReused
+from whatshisname.api.problems import CHANGED_SINCE, REQUEST_ID_REUSED, ProblemError
+from whatshisname.api.reads import DatabaseDep, answer, position_from_text, position_text
+from whatshisname.api.schemas import (
+    Answer,
+    ChangedSince,
+    Entity,
+    EntityToAdd,
+    EntityToCorrect,
+    RefusedEntityFields,
+    RequestIdReused,
+)
 from whatshisname.api.writes import CANNOT_SAVE, saving, sent_request
 from whatshisname.storage.changes import RequestIdReusedError
 from whatshisname.storage.entities import (
+    CORRECTABLE,
+    ChangedSinceError,
+    EntityCorrection,
     NewEntity,
+    NoSuchEntityError,
     NoSuchListError,
     find_entities,
     find_entity,
     find_entity_added_by,
 )
 from whatshisname.storage.entities import add_entity as save_entity
+from whatshisname.storage.entities import correct_entity as save_correction
 from whatshisname.storage.reading import read_notebook
 
 if TYPE_CHECKING:
     from sqlalchemy import Connection, RowMapping
 
     from whatshisname.storage.engines import Database
+    from whatshisname.storage.entities import Correctable
 
 NO_SUCH_ENTITY: Final = "There is no such entity in this campaign"
 
@@ -114,6 +128,47 @@ def add_entity(
         return answer(reading.position, Entity.model_validate(entity))
 
 
+@entities_router.patch(
+    "/{entity_id}",
+    responses={
+        HTTP_404_NOT_FOUND: {"description": "There is no such campaign, or no such entity"},
+        HTTP_409_CONFLICT: {
+            "model": ChangedSince[RefusedEntityFields],
+            "description": "A field to correct was changed after based_on; nothing is saved",
+        },
+        HTTP_503_SERVICE_UNAVAILABLE: {"description": CANNOT_SAVE},
+    },
+)
+def correct_entity(
+    campaign_id: CampaignId,
+    entity_id: EntityId,
+    correction: EntityToCorrect,
+    request: Request,
+    database: DatabaseDep,
+) -> Answer[Entity]:
+    """Correct an entity's title or summary, unless someone else did since the user read it."""
+    fields: dict[Correctable, str] = {
+        name: getattr(correction, name)
+        for name in CORRECTABLE
+        if name in correction.model_fields_set
+    }
+    based_on = position_from_text(correction.based_on)
+    try:
+        with saving():
+            save_correction(
+                database,
+                EntityCorrection(campaign_id, entity_id, fields, based_on),
+                user_id=request.user.user_id,
+            )
+    except NoSuchEntityError as error:
+        raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_ENTITY) from error
+    except ChangedSinceError as changed:
+        raise _refusal_to_overwrite(changed) from changed
+    with read_notebook(database) as reading:
+        entity = _existing_entity(reading.connection, campaign_id, entity_id)
+        return answer(reading.position, Entity.model_validate(entity))
+
+
 def _existing_entity(connection: Connection, campaign_id: UUID, entity_id: UUID) -> RowMapping:
     """Find an entity of the campaign, or answer the request with a 404."""
     entity = find_entity(connection, campaign_id, entity_id)
@@ -135,3 +190,16 @@ def _refusal_of_another(database: Database, earlier: RequestIdReusedError) -> Pr
                 data=Entity.model_validate(entity),
             )
         )
+
+
+def _refusal_to_overwrite(changed: ChangedSinceError) -> ProblemError:
+    """Refuse a correction, and show what it would have overwritten."""
+    return ProblemError(
+        ChangedSince[RefusedEntityFields](
+            type=CHANGED_SINCE,
+            title="What the correction would overwrite was changed after based_on",
+            status=HTTP_409_CONFLICT,
+            position=position_text(changed.position),
+            data=RefusedEntityFields.model_validate(changed.present),
+        )
+    )

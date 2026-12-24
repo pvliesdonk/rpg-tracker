@@ -8,7 +8,7 @@ correction that meets another.
 """
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Final, Literal
 from uuid import UUID, uuid7
 
 from sqlalchemy import select
@@ -28,7 +28,10 @@ if TYPE_CHECKING:
     from whatshisname.storage.reading import Position
 
 type Correctable = Literal["title", "summary"]
-"""The fields of an entity that a correction may change."""
+"""The name of a field of an entity that a correction may change."""
+
+CORRECTABLE: Final[tuple[Correctable, ...]] = ("title", "summary")
+"""Each of those fields."""
 
 
 class NoSuchEntityError(Exception):

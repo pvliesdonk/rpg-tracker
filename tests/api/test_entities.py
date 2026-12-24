@@ -1,11 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""Tests of the routes that serve a campaign's entities and add one.
+"""Tests of the routes that serve a campaign's entities, add one and correct one.
 
 That an unknown campaign is a 404 on every route is in
 ``test_conventions.py``; that only a member writes, in ``test_membership.py``;
-and what of a request is recognised when it arrives again, in ``test_writes.py``
-and ``tests/storage/test_entities.py``.
+what of a request is recognised when it arrives again, in ``test_writes.py``
+and ``tests/storage/test_entities.py``; and which correction is refused, in the
+last of those.
 """
 
 import sqlite3
@@ -20,7 +21,12 @@ from tests.support.campaigns import add_another_campaign, add_member
 from tests.support.database import rows
 from whatshisname.api.entities import NO_SUCH_ENTITY, NO_SUCH_LIST
 from whatshisname.api.forgery import REQUEST_HEADER
-from whatshisname.api.problems import INVALID_REQUEST, PROBLEM_MEDIA_TYPE, REQUEST_ID_REUSED
+from whatshisname.api.problems import (
+    CHANGED_SINCE,
+    INVALID_REQUEST,
+    PROBLEM_MEDIA_TYPE,
+    REQUEST_ID_REUSED,
+)
 from whatshisname.api.reads import position_text
 from whatshisname.api.writes import CANNOT_SAVE
 from whatshisname.storage.changes import SentRequest, record_change
@@ -234,7 +240,7 @@ async def test_a_database_that_cannot_be_written_is_no_refusal(
 ) -> None:
     address = f"/api/campaigns/{campaign_id}/entities"
     with notebook.writer.connect() as connection:
-        # The pool gives this connection again; it then does not wait five seconds.
+        # The pool gives this connection again; it then does not wait ten seconds.
         connection.exec_driver_sql("PRAGMA busy_timeout = 0")
     with closing(sqlite3.connect(tmp_path / "notebook.db", isolation_level=None)) as another:
         another.execute("BEGIN IMMEDIATE")
@@ -264,3 +270,104 @@ async def test_a_failed_write_tells_the_log_nothing_of_what_was_sent(
     assert "INSERT INTO entity" in caplog.text
     assert "hooded" not in caplog.text
     assert UUID(stranger["request_id"]).hex not in caplog.text.replace("-", "")
+
+
+@pytest.fixture
+async def added(
+    writer: httpx2.AsyncClient, campaign_id: UUID, stranger: dict[str, Any]
+) -> dict[str, Any]:
+    """The hooded stranger as alice's phone has it: the answer to adding it, and its address."""
+    address = f"/api/campaigns/{campaign_id}/entities"
+    answer: dict[str, Any] = (await writer.post(address, json=stranger)).json()
+    return {**answer, "address": f"{address}/{answer['data']['id']}"}
+
+
+async def test_a_correction_is_answered_with_the_entity_as_it_now_is(
+    notebook: Database, writer: httpx2.AsyncClient, added: dict[str, Any]
+) -> None:
+    corrected = await writer.patch(
+        added["address"], json={"based_on": added["position"], "title": " Aldric\n"}
+    )
+
+    assert corrected.status_code == 200
+    assert corrected.json()["data"] == {**added["data"], "title": " Aldric\n"}
+    assert corrected.json() == (await writer.get(added["address"])).json()
+    alice = find_or_add_user(notebook, issuer=DEVELOPER_ISSUER, subject="alice")
+    assert rows(notebook, CHANGE)[-1]["user_id"] == alice
+
+
+async def test_a_correction_of_what_was_changed_since_is_refused_with_only_that(
+    writer: httpx2.AsyncClient, added: dict[str, Any]
+) -> None:
+    said = {"based_on": added["position"], "title": "Aldric"}
+    now = (await writer.patch(added["address"], json=said)).json()
+
+    refused = await writer.patch(
+        added["address"], json={**said, "title": "Aldrik", "summary": "A smith"}
+    )
+
+    assert refused.status_code == 409
+    assert refused.headers["content-type"] == PROBLEM_MEDIA_TYPE
+    assert refused.json() == {
+        "type": CHANGED_SINCE,
+        "title": "What the correction would overwrite was changed after based_on",
+        "status": 409,
+        "position": now["position"],
+        "data": {"title": "Aldric"},
+    }
+    assert (await writer.get(added["address"])).json() == now
+
+
+async def test_a_text_that_is_no_position_is_an_unknown_one(
+    writer: httpx2.AsyncClient, added: dict[str, Any]
+) -> None:
+    refused = await writer.patch(added["address"], json={"based_on": "x", "summary": "A smith"})
+    assert refused.json()["type"] == CHANGED_SINCE
+    assert refused.json()["data"] == {"summary": added["data"]["summary"]}
+
+
+async def test_a_correction_that_names_no_field_changes_nothing(
+    writer: httpx2.AsyncClient, added: dict[str, Any]
+) -> None:
+    response = await writer.patch(added["address"], json={"based_on": added["position"]})
+    assert response.status_code == 200
+    assert response.json() == {"position": added["position"], "data": added["data"]}
+
+
+async def test_an_entity_there_is_not_cannot_be_corrected(
+    writer: httpx2.AsyncClient, campaign_id: UUID, added: dict[str, Any]
+) -> None:
+    response = await writer.patch(
+        f"/api/campaigns/{campaign_id}/entities/{uuid7()}",
+        json={"based_on": added["position"], "title": "Aldric"},
+    )
+    assert (response.status_code, response.json()["detail"]) == (404, NO_SUCH_ENTITY)
+
+
+@pytest.mark.parametrize(
+    ("said", "place"),
+    [
+        ({"title": None}, "title"),
+        ({"title": " "}, "title"),
+        ({"summary": None}, "summary"),
+        ({"summary": "Two\nlines"}, "summary"),
+        ({"based_on": "no position"}, "based_on"),
+        ({"based_on": "A" * 101}, "based_on"),
+        ({"list_id": str(uuid7())}, "list_id"),
+    ],
+    ids=[
+        "no title",
+        "a blank title",
+        "a summary that is null",
+        "two lines",
+        "a position with a space",
+        "a position that is too long",
+        "another list",
+    ],
+)
+async def test_a_correction_that_does_not_fit_is_refused(
+    writer: httpx2.AsyncClient, added: dict[str, Any], said: dict[str, Any], place: str
+) -> None:
+    response = await writer.patch(added["address"], json={"based_on": added["position"], **said})
+    assert response.json()["type"] == INVALID_REQUEST
+    assert [mistake["place"] for mistake in response.json()["errors"]] == [["body", place]]

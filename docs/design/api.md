@@ -1,6 +1,6 @@
 # API
 
-What the routes under `/api` share, and the resources they serve. It is the built part of the [API design](../superpowers/specs/2026-12-23-api-design.md) (decisions [0015](../decisions/0015-api-resources.md), [0016](../decisions/0016-writes-that-meet-and-repeat.md) and [0018](../decisions/0018-shape-of-a-change.md)): reading, and adding an entity. What fails is in [Errors](errors.md), who may ask in [Login](login.md). The shapes themselves are in the API's description (`/api/openapi.json`, or `/api/docs` for a person), which the client's types are made from ([Architecture](architecture.md), Contract between server and client).
+What the routes under `/api` share, and the resources they serve. It is the built part of the [API design](../superpowers/specs/2026-12-23-api-design.md) (decisions [0015](../decisions/0015-api-resources.md), [0016](../decisions/0016-writes-that-meet-and-repeat.md) and [0018](../decisions/0018-shape-of-a-change.md)): reading, adding an entity and correcting one. What fails is in [Errors](errors.md), who may ask in [Login](login.md). The shapes themselves are in the API's description (`/api/openapi.json`, or `/api/docs` for a person), which the client's types are made from ([Architecture](architecture.md), Contract between server and client).
 
 ## Resources
 
@@ -16,6 +16,10 @@ What the routes under `/api` share, and the resources they serve. It is the buil
 | `POST` | Does |
 |---|---|
 | `/api/campaigns/{campaign_id}/entities` | Adds an entity to one of the campaign's lists: `request_id`, `list_id`, `title`, `summary` |
+
+| `PATCH` | Does |
+|---|---|
+| `/api/campaigns/{campaign_id}/entities/{entity_id}` | Corrects an entity's `title`, its `summary` or both: `based_on` and the fields it changes |
 
 The client does not use them yet.
 
@@ -45,7 +49,9 @@ Every read of what the notebook records answers this:
 
 - **A client keeps it and hands it back, and reads nothing from it.** It is at most 100 letters, digits, `-` and `_`, so it needs no quoting in an address or as the id of a server-sent event. That one position differs from another says only that there was a change in between, somewhere in the notebook, or a new generation.
 - **What is in it is the server's business**: the database's generation ([Storage](storage.md), The generation) and the number of the latest change, in whichever campaign's history or the notebook's own, 0 before the first. `position_text` in `whatshisname.api.reads` writes the 16 bytes of the one and the 8 of the other as base64url, 32 characters. It hides neither: whoever decodes it learns how many changes there have been, and a random value that opens nothing.
-- **No route takes one back yet.** Corrections ([#452](https://github.com/pvliesdonk/whatshisname/issues/452)) and the history ([#453](https://github.com/pvliesdonk/whatshisname/issues/453)) will.
+- **A correction takes one back**, as `based_on` (Changing: `based_on`, below). The history will too ([#453](https://github.com/pvliesdonk/whatshisname/issues/453)).
+- **A position can be unknown**: it is of another generation, after a restore or a stop that was not clean, or its number was never handed out ([Storage](storage.md), A correction that meets another). The client then has to read afresh.
+- **Any text of the described form, 1 to 100 of those characters, is taken for a position**, `Position` in `whatshisname.api.schemas`. `position_from_text` in `whatshisname.api.reads` is the one place that reads one back. A text that `position_text` never writes stands for nothing the server knows, so it is unknown too, and not a mistake in the request: a client cannot tell the two apart, and one that kept a position across a change of what is in it has to do the same as after a restore. Only a text of another form gives a 422.
 
 ## A route that reads
 
@@ -85,11 +91,11 @@ def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...)
     ...
 ```
 
-- **It says what makes it safe** to meet another write and to arrive twice, in its body (decision [0016](../decisions/0016-writes-that-meet-and-repeat.md)): `request_id` when it adds something, `based_on` when it changes something ([#452](https://github.com/pvliesdonk/whatshisname/issues/452)), `follows` when it starts a session. Only the first is built.
-- **Its body is a `RequestBody`** (`whatshisname.api.schemas`), which refuses a field it does not know; one that adds something is an `Addition`, which has the `request_id`.
+- **It says what makes it safe** to meet another write and to arrive twice, in its body (decision [0016](../decisions/0016-writes-that-meet-and-repeat.md)): `request_id` when it adds something, `based_on` when it changes something, `follows` when it starts a session. The first two are built.
+- **Its body is a `RequestBody`** (`whatshisname.api.schemas`), which refuses a field it does not know; one that adds something is an `Addition`, which has the `request_id`, and one that changes something a `Correction`, which has the `based_on`.
 - **The write is a function of `whatshisname.storage`**, with the user of the login session as the one who made the change. What the request names in the notebook, such as a list, is looked at there, in the database transaction of the write.
 - **It answers with the envelope and the resource as it now is**, read after the write in a database transaction of its own. The `position` can so be later than the write's own change, and is true of what is given.
-- **`saving()`** (`whatshisname.api.writes`) answers 503 when SQLite says it cannot do the write now, or no connection comes free: mostly because another write held the database for longer than five seconds, or its disk is full. The log gets the error, with the statement that failed and nothing of what was sent. Anything else that goes wrong is a 500. After either, and after no answer at all, the client can send the same request again.
+- **`saving()`** (`whatshisname.api.writes`) answers 503 when SQLite says it cannot do the write now, or no connection comes free: mostly because another write held the database for longer than ten seconds, or its disk is full. The log gets the error, with the statement that failed and nothing of what was sent. Anything else that goes wrong is a 500. After either, and after no answer at all, the client can send the same request again.
 
 ### Adding: `request_id`
 
@@ -100,6 +106,15 @@ def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...)
 - **Only what was saved is remembered**, for good ([Storage](storage.md), A request that arrives twice). After a refusal or a 503 the same `request_id` is still free.
 - **The error `saved-and-removed` of the API design is not built**: it is for a repeat whose resource has been removed since, and nothing removes an entity.
 - **An archived list takes a new entity.** Nothing can archive a list yet; whether one still takes entities is for [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9).
+
+### Changing: `based_on`
+
+- **It is the `position` of the read the user started from**, or of the answer to their last save. Without it the request is refused.
+- **Only the fields to change are sent.** One that is left out stays as it is. Neither field of an entity can be emptied with null: a title is never empty, and a summary is emptied with an empty text. A correction that names no field asks for nothing, and gets 200 like any other that leaves nothing to change.
+- **It is refused per field**, as [`changed-since`](errors.md#changed-since), when a field it would make different was changed after `based_on`, one that was changed and changed back included. Two people who correct the title and the summary of one entity do not meet. Nothing of a refused correction is saved. What counts, and in what order, is in [Storage](storage.md), A correction that meets another.
+- **A field that already has the value sent is no conflict** and changes nothing. So a correction whose answer was lost can be sent again: it gets 200 with the entity as it now is, and no second change is recorded.
+- **With an unknown position every field that differs is refused**, with a 409 like any other: the server cannot tell what the user had seen.
+- **An entity's list, its parent, done and deleting are not corrected here yet**; a request that names one is a 422.
 
 ## What holds the conventions
 

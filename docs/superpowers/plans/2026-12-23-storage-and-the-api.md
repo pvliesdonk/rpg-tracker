@@ -291,7 +291,7 @@ What sections 28 and 29 can rely on:
 
 ## 28a. feat(storage): correct an entity, unless someone else did since
 
-Branch `feat/452-correction`, base `feat/451-entity-api`. Refs [#452](https://github.com/pvliesdonk/whatshisname/issues/452).
+Branch `feat/452-correction`, base `feat/451-entity-api`. Refs [#452](https://github.com/pvliesdonk/whatshisname/issues/452). Done: [#496](https://github.com/pvliesdonk/whatshisname/pull/496).
 
 Sections 28 and 29 were one pull request each until 24 December 2026, and are two each for size: what storage does, and the routes.
 
@@ -307,6 +307,11 @@ What the sections above can rely on:
 Branch `feat/452-correct-entity`, base `feat/452-correction`. Closes [#452](https://github.com/pvliesdonk/whatshisname/issues/452).
 
 `PATCH .../entities/{entity_id}` with `based_on`, the text of a position read back, and the 409 `changed-since`.
+
+What the sections above can rely on:
+
+- `Position` in `whatshisname.api.schemas` is what a client may hand back, for a parameter too; `position_from_text` reads it, and gives None for text no position is written as, which is as good as unknown.
+- `problem_response` leaves out a member nobody set, so a problem's `data` can have some fields of a model.
 
 ## 29a. feat(storage): read a campaign's history
 

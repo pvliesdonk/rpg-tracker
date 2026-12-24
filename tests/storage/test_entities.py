@@ -243,13 +243,16 @@ def aldric(database: Database, quests: dict[str, Any], anna: UUID) -> EntityCorr
     )
 
 
-def also(correction: EntityCorrection, **fields: str) -> EntityCorrection:
-    """Another correction from the same read."""
-    named: dict[Correctable, str] = {}
-    for name in ("title", "summary"):
-        if name in fields:
-            named[name] = fields[name]
-    return replace(correction, fields=named)
+def also(
+    correction: EntityCorrection, *, title: str | None = None, summary: str | None = None
+) -> EntityCorrection:
+    """Another correction from the same read, of the fields that are given."""
+    fields: dict[Correctable, str] = {}
+    if title is not None:
+        fields["title"] = title
+    if summary is not None:
+        fields["summary"] = summary
+    return replace(correction, fields=fields)
 
 
 def test_a_correction_changes_only_the_fields_it_names(

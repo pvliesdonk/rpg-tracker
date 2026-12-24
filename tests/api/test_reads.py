@@ -9,7 +9,7 @@ import pytest
 
 from tests.support.login import AS_DEVELOPER
 from whatshisname.api.app import create_app
-from whatshisname.api.reads import position_text
+from whatshisname.api.reads import position_from_text, position_text
 from whatshisname.storage.reading import Position
 
 GENERATION = bytes(range(16))
@@ -36,6 +36,22 @@ def test_another_generation_with_the_same_number_is_another_position() -> None:
         for generation in (GENERATION, GENERATION[::-1])
     }
     assert len(texts) == 2
+
+
+@pytest.mark.small
+def test_a_position_is_read_back_from_its_text() -> None:
+    for position in (Position(GENERATION, 258), Position(b"\xfb\xff" * 8, 2**64 - 1)):
+        assert position_from_text(position_text(position)) == position
+
+
+@pytest.mark.small
+@pytest.mark.parametrize(
+    "text",
+    ["", "A", "A" * 31, "A" * 36, "AAECAwQFBgcICQoLDA0ODwAAAAAAAAEC!", "\u00e9" * 32],
+    ids=["none", "no bytes", "too short", "too long", "a mark more", "other letters"],
+)
+def test_text_that_no_position_is_written_as_is_none(text: str) -> None:
+    assert position_from_text(text) is None
 
 
 @pytest.mark.small

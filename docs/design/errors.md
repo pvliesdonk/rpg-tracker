@@ -18,7 +18,7 @@ This page is also where the address in a problem's `type` leads. **Neither this 
 | `detail` | Left out unless there is more to say about this one occurrence, in English |
 
 - `title` and `detail` are for whoever builds a client. Each client writes the text its user reads.
-- **No error repeats what was sent**: `request-id-reused` shows only what an earlier request of the same user saved. And a failure of the server says nothing about itself: its traceback goes to the server's log only.
+- **No error repeats what was sent**: `request-id-reused` shows only what an earlier request of the same user saved, and `changed-since` what the notebook has now. And a failure of the server says nothing about itself: its traceback goes to the server's log only.
 - A client ignores a member it does not know, and treats a `type` it does not know by its status.
 - Every problem carries `Cache-Control: no-store`, and keeps the header fields its error came with, such as the `Allow` of a 405. The answer to a `HEAD` request has the same status and header fields.
 
@@ -28,10 +28,10 @@ They have `about:blank`:
 
 | Status | When |
 |---|---|
-| 404 | No such address under `/api`, whoever asks: a browser opening it gets the 404 too, never the client's page. Or no such campaign, with the `detail` "There is no such campaign", on every route in one ([API](api.md), Resources), or no such entity in the campaign, with the `detail` "There is no such entity in this campaign", or no such list there to add one to, with "There is no such list in this campaign". Also logging out under a login that has no logout, with the `detail` "This login has no logout" ([Login](login.md), Logging out) |
+| 404 | No such address under `/api`, whoever asks: a browser opening it gets the 404 too, never the client's page. Or no such campaign, with the `detail` "There is no such campaign", on every route in one ([API](api.md), Resources), or no such entity in the campaign, to read or to correct, with the `detail` "There is no such entity in this campaign", or no such list there to add one to, with "There is no such list in this campaign". Also logging out under a login that has no logout, with the `detail` "This login has no logout" ([Login](login.md), Logging out) |
 | 405 | The address does not take this method; `Allow` names one it does |
 | 500 | The server failed. A login session that cannot be looked up, since the database cannot be read, is one: nobody knows then whether the login has ended |
-| 503 | The notebook cannot save right now, mostly because another write holds the database for longer than five seconds, or its disk is full: nothing was wrong with the request, and the same one can be sent again. For a write in a campaign the `detail` is "The notebook cannot save this right now; send the same request again" ([API](api.md), A route that writes). When logging out failed, the user is still logged in, and the `detail` says so ([Login](login.md), Logging out) |
+| 503 | The notebook cannot save right now, mostly because another write holds the database for longer than ten seconds, or its disk is full: nothing was wrong with the request, and the same one can be sent again. For a write in a campaign the `detail` is "The notebook cannot save this right now; send the same request again" ([API](api.md), A route that writes). When logging out failed, the user is still logged in, and the `detail` says so ([Login](login.md), Logging out) |
 
 Any other error a route or FastAPI raises as an `HTTPException` is answered the same way, with its text as `detail` when that adds something to the status. FastAPI itself does so for one more: 400 for a JSON body that is not UTF-8.
 
@@ -76,11 +76,29 @@ Two more members show what was added then: `data`, that resource as it is now, a
 
 The client can offer the edited text as a correction of what is there, or as a new addition elsewhere, with a new `request_id`. It should not send it with a new one unasked, nor make a new one whenever the text is edited: the notebook would then have both texts.
 
+### changed-since
+
+`https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#changed-since`, status 409. The request corrects something, and a field it would make different was changed after its `based_on`, or its `based_on` is an unknown position and nobody can tell ([API](api.md), Changing: `based_on`). Nothing of the request is saved, also not a field that nobody else changed.
+
+Two more members show what is there: `data` has each refused field with its value now, and no other field, and `position` says up to which change that is true.
+
+```json
+{
+  "type": "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#changed-since",
+  "title": "What the correction would overwrite was changed after based_on",
+  "status": 409,
+  "position": "AAECAwQFBgcICQoLDA0ODwAAAAAAAAAH",
+  "data": { "title": "Aldric" }
+}
+```
+
+The client shows its user both texts. It sends what they choose, with every field that is still to change, based on the `position` of the refusal: if someone changed a refused field once more in between, that is refused again. A field that was not refused can go with it: nobody had changed it up to that position, or it already had the value sent.
+
 ## In the API's description
 
 Every operation has a `default` answer, `PlainProblem`, whose `type` is always `about:blank`: an error the operation does not list by its status says no more than that status. An error with a type of its own is listed by its status, with a model that fixes the `type`, so that a client can tell the types apart by checking it. Every operation lists `InvalidRequest` as its 422, which the router they all hang on declares, in place of FastAPI's `HTTPValidationError`, which the description no longer holds (`describe_problems`).
 
-The refusals are given in front of the routes or by a dependency, where FastAPI does not see them, so `describe_problems` adds them from what the refusals are decided by: `NotLoggedIn` as the 401 of every operation whose path is not in `OPEN_PATHS`, and `ForgedRequest` as the 403 of every operation whose method is not in `SAFE_METHODS`. When such an operation is in a campaign, its 403 is either `ForgedRequest` or `NotAMember`, written as a `oneOf`; the fixed `type` of each says which one an answer is. A new route therefore has them without naming them. The [API design](../superpowers/specs/2026-12-23-api-design.md), section 9, has a dependency on each route declare them; in FastAPI a dependency can declare how to log in but not an answer, so that dependency waits for the second way to log in ([#278](https://github.com/pvliesdonk/whatshisname/issues/278)). An error a route lists itself without a body, such as the logout's 404, is described as a `PlainProblem`. One with a type of its own is given as the route's `model`, such as `RequestIdReused[Entity]`, and is moved from `application/json`, where FastAPI puts a model, to `application/problem+json`. The 401 and 403 above replace any a route lists itself: the first route with yet another error at one of those statuses needs it added there.
+The refusals are given in front of the routes or by a dependency, where FastAPI does not see them, so `describe_problems` adds them from what the refusals are decided by: `NotLoggedIn` as the 401 of every operation whose path is not in `OPEN_PATHS`, and `ForgedRequest` as the 403 of every operation whose method is not in `SAFE_METHODS`. When such an operation is in a campaign, its 403 is either `ForgedRequest` or `NotAMember`, written as a `oneOf`; the fixed `type` of each says which one an answer is. A new route therefore has them without naming them. The [API design](../superpowers/specs/2026-12-23-api-design.md), section 9, has a dependency on each route declare them; in FastAPI a dependency can declare how to log in but not an answer, so that dependency waits for the second way to log in ([#278](https://github.com/pvliesdonk/whatshisname/issues/278)). An error a route lists itself without a body, such as the logout's 404, is described as a `PlainProblem`. One with a type of its own is given as the route's `model`, such as `RequestIdReused[Entity]` or `ChangedSince[RefusedEntityFields]`, and is moved from `application/json`, where FastAPI puts a model, to `application/problem+json`. The 401 and 403 above replace any a route lists itself: the first route with yet another error at one of those statuses needs it added there.
 
 `tests/api/test_route_errors.py` walks every route, asks each one without a login, as another site would, as a user without a member, and with a query parameter it cannot know, and fails when it takes that parameter, when an answer is not a problem the description names for it, when it lists `not-a-member` and does not give it, when an operation lists an error that is no problem, or when a route is in neither the description nor that test's list of exceptions.
 

@@ -9,6 +9,11 @@ from pydantic import BaseModel, Field
 from pydantic.json_schema import SkipJsonSchema
 
 
+def _without_default(schema: dict[str, Any]) -> None:
+    """Describe a member that is left out when it has no value, not sent as null."""
+    del schema["default"]
+
+
 class Health(BaseModel):
     """That the server is up, and nothing else."""
 
@@ -81,6 +86,11 @@ class Entity(BaseModel):
     summary: str
 
 
+Position = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,100}$")]
+"""A position as a client hands it back. What is in it is the server's business, so
+nothing more is asked of it here: a text of this form that is no position of this
+server's is an unknown position, and no mistake in the request."""
+
 Title = Annotated[str, Field(pattern=r"\S")]
 """An entity's title as a user gives it: not blank, and otherwise anything."""
 
@@ -101,6 +111,15 @@ class Addition(RequestBody):
     )
 
 
+class Correction(RequestBody):
+    """A request that changes something that exists, with only the fields it changes."""
+
+    based_on: Position = Field(
+        description="The position of the read the user started from, as it was given; "
+        "a field that was changed after it is not overwritten"
+    )
+
+
 class EntityToAdd(Addition):
     """An entity to add to a list of the campaign's.
 
@@ -112,9 +131,12 @@ class EntityToAdd(Addition):
     summary: Summary
 
 
-def _without_default(schema: dict[str, Any]) -> None:
-    """Describe a member that is left out when it has no value, not sent as null."""
-    del schema["default"]
+class EntityToCorrect(Correction):
+    """What to correct about an entity. A field left out stays as it is, and none can be null."""
+
+    # The defaults are never read: only what was sent is corrected.
+    title: Title = Field(default="", json_schema_extra=_without_default)
+    summary: Summary = Field(default="", json_schema_extra=_without_default)
 
 
 class Problem(BaseModel):
@@ -173,6 +195,31 @@ class RequestIdReused[Data](Problem):
     ]
     position: str
     data: Data
+
+
+class RefusedEntityFields(BaseModel):
+    """The fields of an entity that a correction was refused for, each as it is now.
+
+    A field that is left out was not refused.
+    """
+
+    title: str = Field(default="", json_schema_extra=_without_default)
+    summary: str = Field(default="", json_schema_extra=_without_default)
+
+
+class ChangedSince[Fields](Problem):
+    """A correction of a field that someone changed after the user read it.
+
+    Nothing of the correction is saved. ``data`` has each refused field as it
+    is now, and ``position`` up to which change that is true: what the user
+    then chooses is based on it.
+    """
+
+    type: Literal[
+        "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#changed-since"
+    ]
+    position: str
+    data: Fields
 
 
 class Mistake(BaseModel):
