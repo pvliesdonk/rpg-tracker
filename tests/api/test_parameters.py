@@ -13,7 +13,6 @@ import httpx2
 import pytest
 from fastapi import APIRouter, Depends, FastAPI, Query
 
-from whatshisname.api.app import _operation_id
 from whatshisname.api.parameters import RefuseUnknownParameters
 from whatshisname.api.problems import INVALID_REQUEST, answer_errors_as_problems
 
@@ -31,7 +30,8 @@ async def _limit(limit: int = 10) -> int:
 @pytest.fixture
 async def http() -> AsyncIterator[httpx2.AsyncClient]:
     """A client of an application whose one route takes ``after``, and ``limit`` from a router."""
-    app = FastAPI(generate_unique_id_function=_operation_id)
+    # The function's name, as the notebook's application has it.
+    app = FastAPI(generate_unique_id_function=lambda route: route.name)
     answer_errors_as_problems(app)
     inner = APIRouter()
 

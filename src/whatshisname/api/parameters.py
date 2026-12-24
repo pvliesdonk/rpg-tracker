@@ -43,6 +43,7 @@ class RefuseUnknownParameters:
         if not request.query_params:
             return
         if self._known is None:
+            # Once per process, for a few milliseconds.
             self._known = _query_parameters(request.app.openapi())
         # The route function's name is the operation id (_operation_id in app.py).
         known = self._known.get(request.scope["route"].name, frozenset())

@@ -103,7 +103,8 @@ async def _errors_that_differ(app: FastAPI) -> list[str]:
                     status, types["default"]
                 ):
                     found.append(f"{method} {path}: gives another {status} than described")
-    return found
+    # One request after another can show the same difference.
+    return list(dict.fromkeys(found))
 
 
 @pytest.mark.anyio
@@ -142,7 +143,6 @@ async def test_the_check_finds_the_routes_whose_errors_differ() -> None:
         "GET /api/described-as-json: takes a query parameter it does not know",
         "GET /api/answered-as-json: gives another 409 than described",
         "GET /api/answered-as-json: takes a query parameter it does not know",
-        "GET /api/answered-as-json: gives another 409 than described",
         "GET /api/never-refused: lists 403 but gives 200",
         "GET /api/never-refused: takes a query parameter it does not know",
     ]
