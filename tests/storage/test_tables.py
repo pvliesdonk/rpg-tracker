@@ -229,6 +229,100 @@ def test_a_table_without_versions_is_found() -> None:
     assert broken_rules(metadata) == ["shelf has no versions table"]
 
 
+def campaign_and_shelf(
+    shelf: list[SchemaItem], version_key: SchemaItem, *, may_leave_out: bool = False
+) -> MetaData:
+    """Declare a table in a campaign, with the parts of it that the test says."""
+    metadata = MetaData(naming_convention=METADATA.naming_convention)
+    for name in ("user", "user_version", "change", "campaign", "campaign_version"):
+        METADATA.tables[name].to_metadata(metadata)
+    Table(
+        "shelf",
+        metadata,
+        Column("id", LargeBinary, primary_key=True),
+        Column("campaign_id", LargeBinary, nullable=may_leave_out),
+        *shelf,
+        sqlite_strict=True,
+    )
+    Table(
+        "shelf_version",
+        metadata,
+        Column("id", LargeBinary, primary_key=True),
+        Column("campaign_id", LargeBinary, nullable=may_leave_out),
+        Column("change_number", Integer, primary_key=True, index=True),
+        Column("removed", Integer, nullable=False),
+        version_key,
+        sqlite_strict=True,
+    )
+    return metadata
+
+
+def in_a_campaign() -> list[SchemaItem]:
+    """What every table in a campaign declares."""
+    return [
+        ForeignKeyConstraint(["campaign_id"], ["campaign.id"]),
+        UniqueConstraint("campaign_id", "id"),
+    ]
+
+
+def to_its_change() -> SchemaItem:
+    """The key every versions table in a campaign declares."""
+    return ForeignKeyConstraint(
+        ["change_number", "campaign_id"], ["change.number", "change.campaign_id"]
+    )
+
+
+@pytest.mark.small
+def test_a_table_that_stays_in_its_campaign_keeps_the_rules() -> None:
+    assert broken_rules(campaign_and_shelf(in_a_campaign(), to_its_change())) == []
+
+
+@pytest.mark.small
+def test_a_table_that_may_leave_out_its_campaign_is_found() -> None:
+    metadata = campaign_and_shelf(in_a_campaign(), to_its_change(), may_leave_out=True)
+
+    assert broken_rules(metadata) == [
+        "shelf may leave out its campaign_id",
+        "shelf_version may leave out its campaign_id",
+    ]
+
+
+@pytest.mark.small
+@pytest.mark.parametrize(
+    ("shelf", "version_key", "found"),
+    [
+        pytest.param(
+            in_a_campaign()[1:],
+            to_its_change(),
+            "shelf has no key to its campaign",
+            id="no campaign",
+        ),
+        pytest.param(
+            in_a_campaign()[:1],
+            to_its_change(),
+            "shelf has no UNIQUE (campaign_id, id) for a key to point at",
+            id="nothing to point at",
+        ),
+        pytest.param(
+            [*in_a_campaign(), ForeignKeyConstraint(["id"], ["shelf.id"])],
+            to_its_change(),
+            "shelf has a key to shelf that leaves the campaign out",
+            id="a key into any campaign",
+        ),
+        pytest.param(
+            in_a_campaign(),
+            ForeignKeyConstraint(["change_number"], ["change.number"]),
+            "shelf_version has a key to change that leaves the campaign out",
+            id="a version of any campaign's change",
+        ),
+    ],
+)
+def test_a_table_that_leaves_its_campaign_is_found(
+    shelf: list[SchemaItem], version_key: SchemaItem, found: str
+) -> None:
+    assert broken_rules(campaign_and_shelf(shelf, version_key)) == [found]
+
+
 @pytest.mark.small
 def test_a_database_with_the_declared_tables_is_no_different() -> None:
     assert compare(SHELF, BOOK, INDEX) == []

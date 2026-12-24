@@ -169,7 +169,7 @@ Section 21 was one pull request until it was sized: the lock is a behaviour of i
 
 ## 21b. feat(server): put a backup back with one command
 
-Branch `feat/448-restore`, base `feat/448-folder-lock`. Closes [#448](https://github.com/pvliesdonk/whatshisname/issues/448).
+Branch `feat/448-restore`, base `feat/448-folder-lock`. Closes [#448](https://github.com/pvliesdonk/whatshisname/issues/448). Done: [#483](https://github.com/pvliesdonk/whatshisname/pull/483).
 
 Refuses while the server runs, has SQLite empty and remove `-wal` and `-shm`, keeps the replaced database, writes a new generation, ends every login session.
 
@@ -179,15 +179,23 @@ What it can rely on from section 20b: the writer lets a plain `DELETE FROM login
 
 What it can rely on from section 21a: `FolderLock.take` fails at once while a server runs on the folder. `whatshisname backup` does not take that lock, so the restore has to keep a backup off by the lock on `backups`.
 
-## 22. feat(storage): make the campaign and its lists at the first start
+## 22a. feat(storage): keep a campaign and its lists
 
 Branch `feat/449-campaign`, base `feat/448-restore`. Refs [#449](https://github.com/pvliesdonk/whatshisname/issues/449).
 
-`campaign`, `list` and their versions; the setting for the name.
+`campaign`, `list` and their versions; what makes the first campaign with its five lists, as one change of the notebook's own; the check that a campaign's table names the campaign in every key. Nothing makes a campaign yet.
+
+Section 22 was one pull request until it was sized: with the setting and all that starts a server it would have changed seven source files.
+
+## 22b. feat(server): make the campaign and its lists at the first start
+
+Branch `feat/449-first-start`, base `feat/449-campaign`. Refs [#449](https://github.com/pvliesdonk/whatshisname/issues/449).
+
+The setting for the name, without which a start that finds no campaign is refused; the developer's script, `compose.yaml` and the image check bring one. Whoever runs the `edge` image has to set it before updating.
 
 ## 23. feat(api): serve the campaign and its lists
 
-Branch `feat/449-campaign-api`, base `feat/449-campaign`. Closes [#449](https://github.com/pvliesdonk/whatshisname/issues/449).
+Branch `feat/449-campaign-api`, base `feat/449-first-start`. Closes [#449](https://github.com/pvliesdonk/whatshisname/issues/449).
 
 The envelope and the position; the checks of the API design's section 11 that apply to reads.
 

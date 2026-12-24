@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any, Final
 
 from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
-from sqlalchemy import create_engine, inspect
+from sqlalchemy import UniqueConstraint, create_engine, inspect
 from sqlalchemy.pool import StaticPool
 
 if TYPE_CHECKING:
@@ -75,11 +75,46 @@ def matches_its_versions(table: Table) -> Iterator[str]:
         yield "has a versions table without an index on change_number"
 
 
+def stays_in_its_campaign(table: Table) -> Iterator[str]:
+    """Hold what is in a campaign to it: every key to a thing in a campaign names the campaign.
+
+    The versions of the campaign itself name it by their own ``id``. ``change``
+    is left out: its campaign is null in the notebook's own history.
+    """
+    named_by = "id" if table.name == "campaign_version" else "campaign_id"
+    if table.name == "change" or named_by not in table.columns or table.name == "campaign":
+        return
+    if table.columns[named_by].nullable:
+        yield f"may leave out its {named_by}"
+    for key in table.foreign_key_constraints:
+        pairs = [(element.parent.name, element.column.name) for element in key.elements]
+        to = key.referred_table
+        if "campaign_id" in to.columns and (named_by, "campaign_id") not in pairs:
+            yield f"has a key to {to.name} that leaves the campaign out"
+    if table.name.endswith("_version"):
+        return
+    if ("campaign_id", "campaign", "id") not in [
+        (each.parent.name, each.column.table.name, each.column.name) for each in table.foreign_keys
+    ]:
+        yield "has no key to its campaign"
+    if "id" in table.columns and ["campaign_id", "id"] not in [
+        unique.columns.keys()
+        for unique in table.constraints
+        if isinstance(unique, UniqueConstraint)
+    ]:
+        yield "has no UNIQUE (campaign_id, id) for a key to point at"
+
+
 def _described(column: Column[Any]) -> tuple[str, str, bool]:
     return column.name, repr(column.type), bool(column.nullable)
 
 
-RULES: Final[tuple[Rule, ...]] = (is_strict, names_its_constraints, matches_its_versions)
+RULES: Final[tuple[Rule, ...]] = (
+    is_strict,
+    names_its_constraints,
+    matches_its_versions,
+    stays_in_its_campaign,
+)
 """Every rule a declared table is held to; a new one joins here."""
 
 
