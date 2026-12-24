@@ -332,7 +332,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
-            /** @description The login session could not be ended */
+            /** @description Logging out failed: the user is still logged in */
             503: {
                 headers: {
                     [name: string]: unknown;

@@ -213,7 +213,7 @@ async def test_logging_out_that_fails_says_so_and_leaves_the_user_logged_in(
         named = await browser.http.get("/api/me")
 
     assert answer.status_code == 503
-    assert answer.json()["detail"] == "The login session could not be ended"
+    assert answer.json()["detail"] == "Logging out failed: the user is still logged in"
     assert "set-cookie" not in answer.headers
     assert named.json() == {"name": "Alice"}
     assert "the disk is full" in caplog.text

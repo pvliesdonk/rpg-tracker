@@ -26,6 +26,9 @@ SPDX-License-Identifier: MIT
 		if (answer.ok) endLoginByLoggingOut();
 		else if (answer.reason === 'status' && answer.status === 404)
 			logOutProblem = m.log_out_not_possible();
+		else if (answer.reason === 'status' && answer.status === 503)
+			logOutProblem = m.log_out_still_logged_in();
+		// Any other failure leaves open whether the login session has ended.
 		else if (answer.reason !== 'login-ended') logOutProblem = m.log_out_failed();
 	}
 

@@ -58,7 +58,7 @@ repository (#50, #296)."""
 
 _REFUSED: Final = "Not logged in"
 
-STILL_LOGGED_IN: Final = "The login session could not be ended"
+STILL_LOGGED_IN: Final = "Logging out failed: the user is still logged in"
 """What the problem of a logout that failed says, for whoever builds a client."""
 
 _NO_STORE: Final = {"cache-control": "no-store"}
