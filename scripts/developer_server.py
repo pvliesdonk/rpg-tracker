@@ -31,7 +31,7 @@ from whatshisname.api.login import OPEN_PATHS, RequireLogin
 from whatshisname.api.login_sessions import LoggedInUser
 from whatshisname.api.serve import DEFAULT_PORT, NotebookSettings, serve
 from whatshisname.storage.data_folder import DataFolderError
-from whatshisname.storage.temporary_roster import read_temporary_roster
+from whatshisname.storage.temporary_roster import TemporaryRosterError, read_temporary_roster
 from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
@@ -118,7 +118,8 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
 
     Raises:
         SystemExit: An argument is unknown or unusable, such as a blank name
-            or a data folder without its database.
+            or a data folder without its database, or the roster file has a
+            mistake or the database several campaigns.
     """
     parser = argparse.ArgumentParser(
         prog="python -m scripts.developer_server",
@@ -153,6 +154,8 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
         )
     except DataFolderError as error:
         parser.error(f"--data-folder: {error}")
+    except TemporaryRosterError as error:
+        parser.error(f"the roster of a developer's run: {error}")
 
 
 if __name__ == "__main__":

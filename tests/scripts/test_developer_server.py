@@ -99,6 +99,25 @@ def test_the_developer_is_in_the_campaign_from_the_first_start_and_another_name_
     assert all(member["user_id"] == user["id"] for member in members)
 
 
+def test_a_mistake_in_the_roster_file_is_refused_with_a_message(
+    data_folder: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # The file is the script's own and no argument names it, so there is no seam.
+    broken = tmp_path / "broken_roster.toml"
+    broken.write_text("[[member]]", "utf-8")
+    monkeypatch.setattr("scripts.developer_server.ROSTER_FILE", broken)
+    calls: list[object] = []
+    with pytest.raises(SystemExit):
+        main([], run=lambda app, **_kwargs: calls.append(app))
+    assert "the roster of a developer's run: " in (said := capsys.readouterr().err)
+    assert "member 1 has no name" in said
+    assert calls == []
+    assert not (data_folder / "notebook.db").exists()
+
+
 def test_the_script_keeps_its_database_in_the_folder_it_is_given(
     data_folder: Path, tmp_path: Path
 ) -> None:
