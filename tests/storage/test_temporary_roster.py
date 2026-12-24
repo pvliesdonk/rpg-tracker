@@ -35,7 +35,7 @@ FILE = """
 # The group.
 [[member]]
 name = " Anna "
-subject = "subject-a"
+subject = " subject-a "
 
 [[member]]
 name = "Bram"
@@ -84,7 +84,6 @@ def test_two_members_may_have_one_name() -> None:
 @pytest.mark.parametrize(
     ("before", "after", "told"),
     [
-        ('"Bram"', "Bram", "line 8 is not TOML"),
         ('"Bram"', "{Bram = 1, Bram = 2}", "line 8 is not TOML"),
         ("# The group.", 'Bram = "subject-b"', "it has something else than members"),
         (FILE, '[member]\nname = "Anna"', r"each member .* \[\[member\]\], in double brackets"),

@@ -103,8 +103,8 @@ def parse_members(text: str) -> tuple[ListedMember, ...]:
             their ``name`` and ``subject``.
 
     Returns:
-        The members, in the order of the text; a name without the spaces
-        around it.
+        The members, in the order of the text; names and subjects without the
+        spaces around them.
 
     Raises:
         TemporaryRosterError: The text has a mistake.
@@ -134,7 +134,7 @@ def _listed_member(place: int, entry: dict[str, object]) -> ListedMember:
         message = f"member {place} has something else than a name and a subject"
         raise TemporaryRosterError(message)
     name, subject = (_text(place, entry, key) for key in _KEYS)
-    return ListedMember(name=name.strip(), subject=subject)
+    return ListedMember(name=name.strip(), subject=subject.strip())
 
 
 def _text(place: int, entry: dict[str, object], key: str) -> str:
@@ -212,7 +212,12 @@ def fill_roster(database: Database, roster: TemporaryRoster) -> None:
 
 
 def _the_campaign(database: Database) -> UUID:
-    """Find the one campaign, which the file is for without naming it."""
+    """Find the one campaign, which the file is for without naming it.
+
+    It is read before the write begins, since a change is begun with its
+    campaign. Nothing comes between: no campaign is ever removed, and this
+    runs before the server answers anyone.
+    """
     with database.reader.connect() as connection:
         campaigns = find_campaigns(connection)
     if len(campaigns) != 1:
