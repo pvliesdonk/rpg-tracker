@@ -119,6 +119,10 @@ sources:
     title: Authelia v4.39.28 docs, CLI storage user identifiers export and import
     resource: https://github.com/authelia/authelia/blob/v4.39.28/docs/content/reference/cli/authelia/authelia_storage_user_identifiers_export.md
     accessed: 2026-12-18
+  - id: au-export-src
+    title: Authelia v4.39.28 source, commands/storage_run.go (runStorageUserIdentifiersExport, L1970) and model/user_opaque_identifier.go
+    resource: https://github.com/authelia/authelia/blob/v4.39.28/internal/commands/storage_run.go#L1970
+    accessed: 2026-12-24
   - id: au-oidc-authz-src
     title: Authelia v4.39.28 source, handler_oauth2_authorization.go L106-130 and _consent_core.go L25-60, L88-117
     resource: https://github.com/authelia/authelia/blob/v4.39.28/internal/handlers/handler_oauth2_authorization.go#L106-L130
@@ -163,7 +167,7 @@ re-run here.
 
 - Covers: the release line; the forward-auth (`/api/authz/forward-auth`) answers to an unauthenticated request; its authentication strategies (cookie, `Authorization` header); the session cookie's scope, lifetime and inactivity accounting; the OpenID Connect provider's flows, client types, tokens, claims, endpoints and CORS; how forward-auth and the provider share a session.
 - Does not cover: the `ExtAuthz`, `AuthRequest` and `Legacy` implementations beyond their names; second-factor methods; Redis or database configuration; Authelia's own REST API; browser behaviour (`fetch`, `EventSource`, cookies on home-screen apps).
-- Depended on by: research issue #267 (how the notebook authenticates behind Authelia); `docs/design/login.md`. The labels and access rules of the README's example are in [Authelia as the login behind Traefik's ForwardAuth](authelia-forward-auth.md).
+- Depended on by: research issue #267 (how the notebook authenticates behind Authelia); `docs/design/login.md`; the README, Temporary: the campaign's members (#450). The labels and access rules of the README's example are in [Authelia as the login behind Traefik's ForwardAuth](authelia-forward-auth.md).
 
 ## Claims
 
@@ -260,6 +264,7 @@ re-run here.
 - `sub` is a random UUIDv4 per user, created on the user's first authorization and stored in the `user_opaque_identifier` table keyed by service `openid`, sector identifier and username. [source: au-opaque-src] [source: au-oidc-claims] (openid)
 - By default every client sees the same `sub` for a user (public subject type); a client with `sector_identifier_uri` gets a pairwise `sub`, and changing that setting changes the `sub` for all its users. [source: au-oidc-clients-doc] (sector_identifier_uri)
 - A lost or reset database therefore gives every user a new `sub` on next login, because a missing row is replaced by a fresh random UUID. Inferred from the code path. [source: au-opaque-src] `authelia storage user identifiers export` and `import` back the identifiers up and restore them. [source: au-cli-identifiers]
+- The export is a YAML file, `authelia.export.opaque-identifiers.yml` unless `--file` names another, with a list `identifiers` whose entries have `service`, `sector_id`, `username` and `identifier`, the `sub`. It refuses to write over a file that is there, and makes one only its user can read (mode 0600). [source: au-cli-identifiers] [source: au-export-src]
 - Authelia names `iss` plus `sub` as the only supported account link; `email` and `preferred_username` have no stability guarantee and should only prefill a new account. [source: au-oidc-faq] (How should I link user accounts ...) [source: au-oidc-claims] (openid)
 - The ID token carries `iss`, `sub`, `aud`, `exp`, `iat`, `auth_time`, `nonce`, `amr`, `azp`, `jti` by default; identity claims go to the userinfo endpoint, not the ID token, unless the client requests them with the claims parameter or its `claims_policy` lists them under `id_token`. [source: au-oidc-claims] (Claims, openid) [source: au-oidc-provider-doc] (claims_policies)
 - `profile` gives `name` (display name), `preferred_username` (login username) and the other OIDC profile claims; `email` gives `email`, `email_verified` (always true for now) and `alt_emails`; `groups` gives `groups`. [source: au-oidc-claims] (profile, email, groups)

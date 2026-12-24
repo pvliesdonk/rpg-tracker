@@ -7,6 +7,7 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 from typing import TYPE_CHECKING
+from uuid import uuid7
 
 import httpx2
 import pytest
@@ -17,11 +18,14 @@ from whatshisname.api.serve import (
     DATA_DIR_VARIABLE,
     FIRST_CAMPAIGN_VARIABLE,
     ROOT_PATH_VARIABLE,
+    TEMPORARY_ROSTER_VARIABLE,
     main,
 )
+from whatshisname.storage.changes import record_change
 from whatshisname.storage.engines import open_database
 from whatshisname.storage.revisions import make_database
-from whatshisname.storage.tables import CAMPAIGN
+from whatshisname.storage.tables import CAMPAIGN, MEMBER
+from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -35,6 +39,7 @@ def _required_settings_only(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> 
     """Set a login, an empty data folder and a name, and keep the shell's settings out."""
     monkeypatch.delenv(CLIENT_DIR_VARIABLE, raising=False)
     monkeypatch.delenv(ROOT_PATH_VARIABLE, raising=False)
+    monkeypatch.delenv(TEMPORARY_ROSTER_VARIABLE, raising=False)
     monkeypatch.setenv("WHATSHISNAME_OIDC_ISSUER", "https://login.example.org")
     monkeypatch.setenv("WHATSHISNAME_OIDC_CLIENT_ID", "whatshisname")
     monkeypatch.setenv("WHATSHISNAME_OIDC_CLIENT_SECRET", "s3cret")
@@ -180,6 +185,114 @@ def test_the_command_does_not_start_when_the_campaign_cannot_be_written(tmp_path
     ):
         main([], run=lambda app, **_kwargs: calls.append(app))
     assert calls == []
+
+
+# Temporary, up to the next line like this one: these go with the roster file (#488).
+
+
+@pytest.fixture
+def roster_file(monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """A roster file that lists Anna, outside the data folder, which the setting names."""
+    file = tmp_path_factory.mktemp("roster") / "roster.toml"
+    file.write_text('[[member]]\nname = "Anna"\nsubject = "subject-a"\n', "utf-8")
+    monkeypatch.setenv(TEMPORARY_ROSTER_VARIABLE, str(file))
+    return file
+
+
+def let_anna_log_in(folder: Path) -> None:
+    """Record Anna as her first login at the settings' login service does."""
+    with closing(open_database(folder / "notebook.db")) as database:
+        find_or_add_user(database, issuer="https://login.example.org", subject="subject-a")
+
+
+def member_names(folder: Path) -> list[str]:
+    """What the members in a folder's database are called."""
+    with closing(open_database(folder / "notebook.db")) as database:
+        return [member["name"] for member in rows(database, MEMBER)]
+
+
+@pytest.mark.usefixtures("roster_file")
+def test_a_start_after_their_first_login_makes_someone_a_member_before_it_serves(
+    tmp_path: Path,
+) -> None:
+    main([], run=lambda _app, **_kwargs: None)
+    assert member_names(tmp_path) == []
+    let_anna_log_in(tmp_path)
+
+    while_serving: list[str] = []
+    main([], run=lambda _app, **_kwargs: while_serving.extend(member_names(tmp_path)))
+
+    assert while_serving == ["Anna"]
+
+
+@pytest.mark.usefixtures("roster_file")
+@pytest.mark.parametrize("value", [None, "", " "], ids=["unset", "empty", "blank"])
+def test_without_a_roster_file_the_roster_stays_as_it_is(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, value: str | None
+) -> None:
+    # compose passes a variable that is not set as an empty one.
+    main([], run=lambda _app, **_kwargs: None)
+    let_anna_log_in(tmp_path)
+    main([], run=lambda _app, **_kwargs: None)
+    monkeypatch.delenv(TEMPORARY_ROSTER_VARIABLE)
+    if value is not None:
+        monkeypatch.setenv(TEMPORARY_ROSTER_VARIABLE, value)
+
+    main([], run=lambda _app, **_kwargs: None)
+
+    assert member_names(tmp_path) == ["Anna"]
+
+
+def test_a_mistake_in_the_roster_file_ends_the_start_before_it_does_anything(
+    tmp_path: Path, roster_file: Path
+) -> None:
+    roster_file.write_text("[[member]]", "utf-8")
+    calls: list[object] = []
+    with pytest.raises(SystemExit) as refused:
+        main([], run=lambda app, **_kwargs: calls.append(app))
+    assert refused.value.code == (
+        f"whatshisname: {TEMPORARY_ROSTER_VARIABLE}: {roster_file}: member 1 has no name"
+    )
+    assert calls == []
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.usefixtures("roster_file")
+def test_the_command_does_not_start_when_the_roster_file_may_be_for_another_campaign(
+    tmp_path: Path,
+) -> None:
+    main([], run=lambda _app, **_kwargs: None)
+    campaign_id = uuid7()
+    with (
+        closing(open_database(tmp_path / "notebook.db")) as database,
+        record_change(database, user_id=None, campaign_id=campaign_id) as write,
+    ):
+        second = {"id": campaign_id, "name": "Another", "first_session_number": 1}
+        write.add(CAMPAIGN, {**second, "archived": 0})
+    calls: list[object] = []
+    with pytest.raises(SystemExit, match=rf"^whatshisname: {TEMPORARY_ROSTER_VARIABLE}: .* are 2$"):
+        main([], run=lambda app, **_kwargs: calls.append(app))
+    assert calls == []
+
+
+@pytest.mark.usefixtures("roster_file")
+def test_the_command_does_not_start_when_the_members_cannot_be_written(tmp_path: Path) -> None:
+    main([], run=lambda _app, **_kwargs: None)
+    let_anna_log_in(tmp_path)
+    with closing(sqlite3.connect(tmp_path / "notebook.db")) as connection, connection:
+        connection.execute(
+            "CREATE TRIGGER refuse BEFORE INSERT ON member"
+            " BEGIN SELECT RAISE(ABORT, 'the disk is full'); END"
+        )
+    calls: list[object] = []
+    with pytest.raises(
+        SystemExit, match=rf"^whatshisname: {DATA_DIR_VARIABLE}: .*members: the disk is full$"
+    ):
+        main([], run=lambda app, **_kwargs: calls.append(app))
+    assert calls == []
+
+
+# The end of what is temporary (#488).
 
 
 def test_the_command_has_its_database_open_while_it_serves(tmp_path: Path) -> None:

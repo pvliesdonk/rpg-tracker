@@ -8,7 +8,8 @@ no option to change that: whoever reaches it is that user
 (``docs/design/login.md``, Developer's run).
 
 The user is recorded in the database at the start, and a new database gets a
-campaign with a name of the script's own. The database is in a folder
+campaign with a name of the script's own. Its members are those of
+``developer_roster.toml`` beside the script. The database is in a folder
 of its own, ``.data`` in the repository, which git ignores and the script
 makes; remove the folder to start with an empty notebook.
 
@@ -30,6 +31,7 @@ from whatshisname.api.login import OPEN_PATHS, RequireLogin
 from whatshisname.api.login_sessions import LoggedInUser
 from whatshisname.api.serve import DEFAULT_PORT, NotebookSettings, serve
 from whatshisname.storage.data_folder import DataFolderError
+from whatshisname.storage.temporary_roster import read_temporary_roster
 from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
@@ -55,6 +57,13 @@ not start, so no user it names is ever taken for this one.
 
 CAMPAIGN_NAME: Final = "Developer's campaign"
 """What the campaign in a new developer's database is called."""
+
+ROSTER_FILE: Final = Path(__file__).with_name("developer_roster.toml")
+"""Who is in that campaign.
+
+Temporary: it is read as the operator's roster file is, and goes with it
+(https://github.com/pvliesdonk/whatshisname/issues/488).
+"""
 
 
 class FixedNameLogin:
@@ -133,7 +142,11 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
     try:
         serve(
             FixedNameLogin(name),
-            NotebookSettings(data_folder=arguments.data_folder, first_campaign_name=CAMPAIGN_NAME),
+            NotebookSettings(
+                data_folder=arguments.data_folder,
+                first_campaign_name=CAMPAIGN_NAME,
+                temporary_roster=read_temporary_roster(ROSTER_FILE, issuer=DEVELOPER_ISSUER),
+            ),
             host=HOST,
             port=arguments.port,
             run=run,

@@ -52,7 +52,7 @@ The server will keep its database in a folder on a volume the operator binds. Th
 
 - Covers: the folder as a program sees it, Docker's and compose's handling of a missing source, what four applications check, and a lock on the folder between containers.
 - Does not cover: Podman, Kubernetes, rootless Docker, or who owns a new named volume.
-- Depended on by: [#443](https://github.com/pvliesdonk/whatshisname/issues/443), the server's database: `whatshisname.storage.data_folder`, `whatshisname.storage.folder_lock` ([#448](https://github.com/pvliesdonk/whatshisname/issues/448)), `compose.yaml`, `image-check` in the `Makefile`, and the README, The data folder.
+- Depended on by: [#443](https://github.com/pvliesdonk/whatshisname/issues/443), the server's database: `whatshisname.storage.data_folder`, `whatshisname.storage.folder_lock` ([#448](https://github.com/pvliesdonk/whatshisname/issues/448)), `compose.yaml`, `image-check` in the `Makefile`, and the README, The data folder. The claim on a single bound file: the README, Temporary: the campaign's members ([#450](https://github.com/pvliesdonk/whatshisname/issues/450)).
 
 ## Claims
 
@@ -69,6 +69,7 @@ The server will keep its database in a folder on a volume the operator binds. Th
 - `docker run --volume` creates it on the host. [source: docker-bind]
 - `docker run --mount type=bind` refuses, unless `bind-create-src` is given. [source: docker-bind] [observed: "bind source path does not exist"]
 - Compose creates it by default, in the short form always. In the long form `bind: create_host_path: false` prevents that. [source: compose-services] [observed: with `false` the container was not started and the folder not made; with `true` it was made, owned by root]
+- A container that is bound to a single file goes on seeing the old one when the file is replaced on the host by another under its name, as many editors do when they save; after `docker restart` it sees the new one. [observed: `docker run --mount type=bind,readonly` of one file in `debian:trixie-slim`, a new file moved over it, then `docker restart`, 24 December 2026]
 - An empty volume is filled with what the image has at that place, unless `volume-nocopy` is set; a bind mount hides it instead. [source: docker-volumes] [source: docker-bind] So a marker file in the image does not show reliably that a volume is missing: a new volume gets a copy of it.
 
 ### A lock on the folder
