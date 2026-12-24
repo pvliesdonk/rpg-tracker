@@ -2,7 +2,7 @@
 
 How the server keeps its data: one SQLite database (decision [0007](../decisions/0007-sqlite.md)), reached through SQLAlchemy Core, synchronously (decision [0011](../decisions/0011-database-access.md)). The [storage design](../superpowers/specs/2026-12-22-storage-design.md) is the plan for what is not built yet.
 
-Built today: finding the database in the operator's folder, making it at a first start, bringing it up to date, opening it, noticing that the last stop was not clean, backing it up, and the one way to write to it, with the login sessions it keeps beside that. The server does all but the last three at its start ([Architecture](architecture.md), Server); a backup is a command of its own, and the server makes one itself before it brings a database up to date. The tables are those of the history and of users (Writing, below), the generation's, and that of the login sessions (below). What writes to the history today is a login, which adds the user at their first one ([Login](login.md), The user behind a login).
+Built today: finding the database in the operator's folder, keeping a second server off it, making it at a first start, bringing it up to date, opening it, noticing that the last stop was not clean, backing it up, and the one way to write to it, with the login sessions it keeps beside that. The server does all but the last three at its start ([Architecture](architecture.md), Server); a backup is a command of its own, and the server makes one itself before it brings a database up to date. The tables are those of the history and of users (Writing, below), the generation's, and that of the login sessions (below). What writes to the history today is a login, which adds the user at their first one ([Login](login.md), The user behind a login).
 
 ## The data folder
 
@@ -33,7 +33,15 @@ It refuses, too, a folder or a database the server's user may not read and write
 
 How an operator makes the folder, and who should own and read it, is in the README, The data folder. `compose.yaml` binds it with `create_host_path: false`, so that Docker refuses a folder that is missing on the host instead of making it ([reference](reference/container-data-folder.md)). `make image-check` shows a first start, a second one on the same file, a backup from the running container, and the refusals of a missing folder.
 
-Nothing notices a second server on the same folder, which decision [0003](../decisions/0003-single-server-process.md) rules out.
+### One server on a folder
+
+Decision [0003](../decisions/0003-single-server-process.md) allows one server process. A second one on the same folder is refused with a `DataFolderError`, before it makes, changes or backs up anything: `open_data_folder` first takes a lock on the folder (`FolderLock` in `whatshisname.storage.folder_lock`) and keeps it until the database is closed, as the last step of that. Without it the second server would also take the first one's marker for a crash and write a new generation under it (The generation, below).
+
+- **It is a `flock` on the folder itself**, so no file for it appears there. It holds between two containers bound to the same folder and between a container and its host, and the system drops it when the process ends, however it ends, so a killed server leaves nothing to clear ([reference](reference/container-data-folder.md), A lock on the folder).
+- **It stops only whoever asks for it.** `whatshisname backup` does not, so it works while the server runs. Nor does any other program: the operator's own tools can still open the database.
+- **A folder that cannot be locked is refused**, since a second server would go unseen there.
+
+`tests/storage/test_folder_lock.py`, `tests/storage/test_data_folder.py` and, with two real servers, `tests/api/test_serve_process.py` hold this.
 
 ## Opening the database
 

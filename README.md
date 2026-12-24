@@ -98,6 +98,7 @@ At the start, the server goes by what is in the folder:
 | holds `notebook.db` | the server opens it, unless a newer build has changed it or the notebook did not make it; then it does not start, and leaves it as it is |
 | holds anything else, but no `notebook.db` | it does not start: the database has gone, and has to be put back |
 | is not there | Docker does not start the container (`bind source path does not exist`) |
+| has a server running on it already | it does not start, and changes nothing (`a server is already running on the folder`); stop the other one first |
 
 A refusal of the server's own is in `docker compose logs notebook`, begins with `whatshisname:` and says what to do. While the server runs, SQLite keeps two more files beside the database, `notebook.db-wal` and `notebook.db-shm`; they are part of it, so leave them there.
 
@@ -230,7 +231,7 @@ Addresses inside the notebook then look like `https://example.org/tracker/#/...`
 
 Who may log in to the notebook is the client's `authorization_policy`: Authelia's `access_control` rules do not apply to OpenID Connect, so the notebook needs no rule there, and its route no ForwardAuth middleware. Then check from outside: `https://notebook.example.org/` sends you to Authelia's login and back, logged in by name, and `https://notebook.example.org/api/me` without a login answers 401.
 
-The container runs one server process as an unprivileged user. Never start more than one, and never two on one data folder: the notebook will record every change in its database, but wake the open live-update streams from that process's memory ([decision 0003](docs/decisions/0003-single-server-process.md), [decision 0006](docs/decisions/0006-one-change-log.md)).
+The container runs one server process as an unprivileged user. Never start more than one: the notebook will record every change in its database, but wake the open live-update streams from that process's memory ([decision 0003](docs/decisions/0003-single-server-process.md), [decision 0006](docs/decisions/0006-one-change-log.md)).
 
 ## Feedback and contributing
 

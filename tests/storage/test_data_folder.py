@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+import errno
+import fcntl
 import os
 import re
 import signal
@@ -17,6 +19,7 @@ from typing import TYPE_CHECKING
 import pytest
 from sqlalchemy.exc import OperationalError
 
+from tests.support.database import read_generation
 from tests.support.revisions import Revisions
 from whatshisname.storage.data_folder import (
     DATABASE_NAME,
@@ -24,6 +27,7 @@ from whatshisname.storage.data_folder import (
     back_up_data_folder,
     open_data_folder,
 )
+from whatshisname.storage.folder_lock import FolderLock
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -70,6 +74,50 @@ def test_a_database_opens_whatever_is_beside_it(folder: Path) -> None:
     start_and_stop(folder)
 
     assert names(folder) == ["backups", DATABASE_NAME]
+
+
+def test_a_second_server_on_the_folder_is_refused_until_the_first_has_stopped(folder: Path) -> None:
+    with closing(open_data_folder(folder)):
+        before = read_generation(folder / DATABASE_NAME)
+        with pytest.raises(DataFolderError, match="a server is already running on the folder"):
+            open_data_folder(folder)
+
+    start_and_stop(folder)
+
+    # It would be another if the second one had taken the first for a crash.
+    assert read_generation(folder / DATABASE_NAME) == before
+
+
+def test_a_folder_something_else_has_gets_no_database(folder: Path) -> None:
+    lock = FolderLock.take(folder)
+
+    with pytest.raises(DataFolderError, match="or a command that needs it stopped"):
+        open_data_folder(folder)
+
+    lock.release()
+    assert names(folder) == []
+
+
+def test_the_database_of_a_running_server_can_be_backed_up(folder: Path) -> None:
+    with closing(open_data_folder(folder)):
+        backup = back_up_data_folder(folder)
+
+    assert backup.exists()
+
+
+def test_a_folder_that_cannot_be_locked_is_refused(
+    folder: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(_descriptor: int, _operation: int) -> None:
+        raise OSError(errno.ENOLCK, "No locks available")
+
+    # No file system here is without them, so the system's own call stands in.
+    monkeypatch.setattr(fcntl, "flock", refuse)
+
+    with pytest.raises(DataFolderError, match=r"cannot be locked.*No locks available"):
+        open_data_folder(folder)
+
+    assert names(folder) == []
 
 
 def test_a_missing_folder_is_refused_and_not_made(tmp_path: Path) -> None:

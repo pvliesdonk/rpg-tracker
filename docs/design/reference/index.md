@@ -110,8 +110,9 @@ frontmatter of every page and of this bundle.
   before changing how the server starts or which address the login trusts.
 - [A container's data folder](container-data-folder.md):
   what a program sees there with and without a volume, when Docker and
-  compose create or refuse a missing source folder, and how four
-  self-hosted applications recognise a forgotten volume.
+  compose create or refuse a missing source folder, how four self-hosted
+  applications recognise a forgotten volume, and what a lock on the folder
+  does between containers.
 - [Building, checking and publishing the server's container image](container-image-ci.md):
   Docker Hub pulls and the shared credential on GitHub-hosted runners,
   Docker's documented build-and-test pattern in GitHub Actions, other

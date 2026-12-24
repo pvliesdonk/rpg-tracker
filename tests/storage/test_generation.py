@@ -13,7 +13,8 @@ from sqlalchemy.exc import NoResultFound
 
 from tests.support.database import read_generation
 from whatshisname.storage.engines import Database, open_database
-from whatshisname.storage.generation import note_start
+from whatshisname.storage.folder_lock import FolderLock
+from whatshisname.storage.generation import ServedDatabase, note_start
 from whatshisname.storage.revisions import apply_revisions, make_database
 
 if TYPE_CHECKING:
@@ -30,13 +31,15 @@ def path(tmp_path: Path) -> Path:
     return made
 
 
-def start(path: Path) -> Database:
-    return note_start(open_database(path), path)
+def start(path: Path) -> ServedDatabase:
+    return note_start(open_database(path), path, FolderLock.take(path.parent))
 
 
-def stop_uncleanly(served: Database) -> None:
+def stop_uncleanly(served: ServedDatabase) -> None:
     """Let go of the file as a process that ends does, without what a clean stop adds."""
     Database(writer=served.writer, reader=served.reader).close()
+    # The system does that one: a server that is killed keeps no lock.
+    served.lock.release()
 
 
 def change_by_hand(path: Path, statement: str) -> None:

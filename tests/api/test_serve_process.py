@@ -41,6 +41,7 @@ pytestmark = pytest.mark.medium
 
 STARTED = "Application startup complete"
 START_TIMEOUT = 30.0
+COMMAND = str(Path(sys.executable).parent / "whatshisname")
 
 
 def _free_port() -> int:
@@ -102,20 +103,9 @@ def _running(data_folder: Path) -> Iterator[tuple[subprocess.Popen[str], str]]:
     Starting does not reach the login service.
     """
     port = _free_port()
-    command = Path(sys.executable).parent / "whatshisname"
-    # Only what the command needs: an inherited WHATSHISNAME_OIDC_ISSUER,
-    # FORWARDED_ALLOW_IPS or UVICORN_* would change what the test checks.
-    environment = {
-        "PATH": os.environ["PATH"],
-        "WHATSHISNAME_OIDC_ISSUER": "https://login.example.invalid",
-        "WHATSHISNAME_OIDC_CLIENT_ID": "process-test",
-        "WHATSHISNAME_OIDC_CLIENT_SECRET": "not-a-secret",
-        "WHATSHISNAME_PUBLIC_URL": "https://notebook.example.invalid",
-        "WHATSHISNAME_DATA_DIR": str(data_folder),
-    }
     with subprocess.Popen(  # noqa: S603 -- the project's own command, with fixed arguments
-        [str(command), "--port", str(port)],
-        env=environment,
+        [COMMAND, "--port", str(port)],
+        env=_environment(data_folder),
         stderr=subprocess.PIPE,
         text=True,
     ) as process:
@@ -125,6 +115,22 @@ def _running(data_folder: Path) -> Iterator[tuple[subprocess.Popen[str], str]]:
         finally:
             process.terminate()
             process.wait(timeout=START_TIMEOUT)
+
+
+def _environment(data_folder: Path) -> dict[str, str]:
+    """Only what the command needs.
+
+    An inherited WHATSHISNAME_OIDC_ISSUER, FORWARDED_ALLOW_IPS or UVICORN_*
+    would change what the test checks.
+    """
+    return {
+        "PATH": os.environ["PATH"],
+        "WHATSHISNAME_OIDC_ISSUER": "https://login.example.invalid",
+        "WHATSHISNAME_OIDC_CLIENT_ID": "process-test",
+        "WHATSHISNAME_OIDC_CLIENT_SECRET": "not-a-secret",
+        "WHATSHISNAME_PUBLIC_URL": "https://notebook.example.invalid",
+        "WHATSHISNAME_DATA_DIR": str(data_folder),
+    }
 
 
 def test_the_health_answer_does_not_name_the_server_software(
@@ -193,6 +199,24 @@ def test_the_next_start_renews_the_generation_only_after_a_stop_that_was_not_cle
         after = read_generation(database)
 
     assert (after == before) is keeps
+
+
+def test_a_second_server_on_the_same_folder_does_not_start(data_folder: Path) -> None:
+    with (
+        _running(data_folder) as (_, url),
+        subprocess.Popen(  # noqa: S603 -- the project's own command, with fixed arguments
+            [COMMAND, "--port", str(_free_port())],
+            env=_environment(data_folder),
+            stderr=subprocess.PIPE,
+            text=True,
+        ) as second,
+    ):
+        _, told = second.communicate(timeout=START_TIMEOUT)
+        with httpx2.Client(base_url=url) as http:
+            assert http.get("/api/health").status_code == 200
+
+    assert second.returncode == 1
+    assert told.startswith("whatshisname: WHATSHISNAME_DATA_DIR: a server is already running")
 
 
 def test_an_upgrade_is_told_on_standard_error(data_folder: Path, tmp_path: Path) -> None:
