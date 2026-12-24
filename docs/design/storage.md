@@ -2,7 +2,7 @@
 
 How the server keeps its data: one SQLite database (decision [0007](../decisions/0007-sqlite.md)), reached through SQLAlchemy Core, synchronously (decision [0011](../decisions/0011-database-access.md)). The [storage design](../superpowers/specs/2026-12-22-storage-design.md) is the plan for what is not built yet.
 
-Built today: finding the database in the operator's folder, keeping a second server off it, making it at a first start, bringing it up to date, opening it, noticing that the last stop was not clean, backing it up, putting a backup back, one way to write to it and one to read it, and the login sessions it keeps beside that. The server does all but the last five at its start ([Architecture](architecture.md), Server); a backup and a restore are each a command of their own, and the server makes one itself before it brings a database up to date. The tables are those of the history, of users and of campaigns with their lists (Writing, below), the generation's, and that of the login sessions (below). What writes to the history today is a start that finds no campaign, which makes one (The first campaign, below), and a login, which adds the user at their first one ([Login](login.md), The user behind a login).
+Built today: finding the database in the operator's folder, keeping a second server off it, making it at a first start, bringing it up to date, opening it, noticing that the last stop was not clean, backing it up, putting a backup back, one way to write to it and one to read it, and the login sessions it keeps beside that. The server does all but the last five at its start ([Architecture](architecture.md), Server); a backup and a restore are each a command of their own, and the server makes one itself before it brings a database up to date. The tables are those of the history, of users and of campaigns with their lists and members (Writing, below), the generation's, and that of the login sessions (below). What writes to the history today is a start that finds no campaign, which makes one (The first campaign, below), and a login, which adds the user at their first one ([Login](login.md), The user behind a login).
 
 ## The data folder
 
@@ -171,12 +171,14 @@ So a write that changes nothing records nothing, and a caller that finds nothing
 | `user_version` | each user as each change left them: the same columns, `change_number` and `removed` |
 | `campaign` | each campaign: `id`, `name`, `archived`, `first_session_number` |
 | `list` | each list: `id`, `campaign_id`, `name`, `place` (its place among the campaign's lists, from 1), `has_checkbox`, `archived` |
-| `campaign_version`, `list_version` | the same for these two |
+| `member` | each member: `id`, `campaign_id`, `name`, `user_id` (the user they are linked to, null for none), `archived` |
+| `campaign_version`, `list_version`, `member_version` | the same for these three |
 
 - **A change's user has to exist** (a foreign key). The row of the change goes in after the rows it touched, where decision 0009 and the storage design put it first: only then is it known whether anything changed. Nobody can see the order inside one database transaction, and a user may so make the change that adds them.
 - **A change's campaign has no foreign key.** The versions hold the pair from the other side: one in a campaign points at its change by number and campaign together, for which `change` declares the two unique, so no change can touch a campaign other than its own. A key to the campaign would add little to that, and adding one would mean rebuilding `change`. Left to the caller of `record_change` is what no version shows: that a campaign it names exists, and that a change to a user, which carries no campaign, is recorded in the notebook's own history, as `find_or_add_user`, the one place that writes users, does. A campaign's history would otherwise show that user's login identity to whoever reads it (decision [0018](../decisions/0018-shape-of-a-change.md)).
 - **Nothing points across campaigns.** What is in a campaign carries its `campaign_id`, and every key to something else in a campaign includes it. `campaign_version` names its campaign by its own `id`, so the change that makes a campaign is in that campaign's history.
 - **A list has no colour** of its own: the look has one accent ([look design](../superpowers/specs/2026-12-20-notebook-look-design.md)), so the provisional column of the storage design is left out. That two lists of a campaign have the same `place` is not refused; whoever reads them orders those by `id`. Nor is a blank name, or any whole number as a first session's: whatever takes such a value from a person refuses it, and can say why.
+- **A user has at most one member in a campaign**, which a `UNIQUE (campaign_id, user_id)` holds, an archived member included. Any number of members have no user. Two members may have the same name: the model keeps names apart nowhere. The roster has no table: it is the campaign's members. `tests/storage/test_members.py` has these.
 - **`request_id` and `request_fingerprint`** of the storage design are added with the first write that carries them ([#451](https://github.com/pvliesdonk/whatshisname/issues/451)). They need no rebuild of the table.
 
 ### Values
@@ -202,6 +204,29 @@ So a write that changes nothing records nothing, and a caller that finds nothing
 - **Once there is a campaign the setting is not looked at.** The README advises to remove it: a start that wrongly finds an empty folder, as when a disk is not mounted, is then refused instead of answered with a new campaign.
 
 `tests/storage/test_campaigns.py` and `tests/api/test_serve.py` have these.
+
+### Temporary: the roster from a file
+
+**This is not design, and goes.** The roster's home is the database. Until members can be added and renamed in the app, they get there from a small file that the operator writes (the owner, 20 December 2026; [flow page](../superpowers/specs/2026-12-20-capture-flow.md), section 6). The roster's screen, which comes with [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9), replaces it, and [#488](https://github.com/pvliesdonk/whatshisname/issues/488) removes the file and all that reads it. Nothing is to be built on it: `whatshisname.storage.temporary_roster` is a module that can be deleted whole, with this section and its tests.
+
+No start of the server reads a file yet; the setting that names one comes with the next part of [#450](https://github.com/pvliesdonk/whatshisname/issues/450).
+
+The file is TOML, which Python reads itself:
+
+```toml
+[[member]]
+name = "Anna"
+subject = "4f1c3f0e-…"  # her identifier at the login service, never a username or an email address
+```
+
+- **`read_temporary_roster(path, issuer=...)` takes all of the file or none of it.** It refuses, with a `TemporaryRosterError`, a file it cannot read, text that is not TOML, anything but members, a member with anything but a name and a subject or without one of the two, one that is blank or no text, and a subject that is there twice. The message says where, by the line when the text is no TOML and by the member's place in the file otherwise, and repeats no name or subject, since it goes to the log. Two members may have the same name.
+- **The issuer is not in the file**: it is the one the login has.
+- **`fill_roster(database, roster)` writes what differs, as one change** that the notebook itself makes, in the campaign's history; when nothing differs there is no change. It never removes or archives a member: one who is no longer in the file stays, and keeps what being a member allows. An archived member who is in the file is renamed and stays archived.
+- **A member is recognised by the user they are linked to**, so another name for the same subject is a rename. Another subject is another user, and gives a second member beside the first.
+- **A member whose user has never logged in is left out**, and the log says so at each start, by the member's place in the file. A user is made by a login only ([Login](login.md), The user behind a login), so there is nobody to link the member to, and a member without a user could not be recognised at the next start. The first start after that login adds them.
+- **It is for the one campaign a notebook has**, which it does not name. With none or with several it refuses rather than guess.
+
+`tests/storage/test_temporary_roster.py` has each of these.
 
 ## Reading
 
@@ -229,7 +254,7 @@ The table `login_session` has a row for each: `id_hash`, `user_id`, `name` (what
 
 `make_database(path)` in `whatshisname.storage.revisions` makes a new database by applying every revision in order, with Alembic. It refuses a file that is already there, makes the new one under another name (The data folder, above), and leaves no file when a revision fails or when SQLite could not write its write-ahead log back, which the rename would leave behind. `apply_revisions(path)` underneath it applies the revisions a database lacks, all in one database transaction. It makes no backup: `open_data_folder` does, before it calls this for a database that is there.
 
-The revisions and Alembic's environment are in `src/whatshisname/storage/migrations/` and ship in the package; there is no `alembic.ini`. Only `whatshisname.storage.revisions` runs them. The first revision makes no table; each table comes with the part that needs it, from `0002`, which makes those of Writing, above; `0003` makes that of The generation, `0004` that of Login sessions, and `0005` those of campaigns and their lists.
+The revisions and Alembic's environment are in `src/whatshisname/storage/migrations/` and ship in the package; there is no `alembic.ini`. Only `whatshisname.storage.revisions` runs them. The first revision makes no table; each table comes with the part that needs it, from `0002`, which makes those of Writing, above; `0003` makes that of The generation, `0004` that of Login sessions, `0005` those of campaigns and their lists, and `0006` those of members.
 
 **What holds for a revision**
 
