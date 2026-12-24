@@ -11,18 +11,27 @@ Usage: ``python -m scripts.export_openapi > openapi.json``; `make api-client` ru
 
 import json
 import sys
+from typing import TYPE_CHECKING
 
 from whatshisname.api.app import create_app
-from whatshisname.api.login import DevLogin
 
-# The description does not depend on the login's settings; the application
-# needs some to be built.
-_ANY_LOGIN = DevLogin(name="export")
+if TYPE_CHECKING:
+    from fastapi import FastAPI
+
+
+class _NoLogin:
+    """Stands where the application takes a login; the description depends on none.
+
+    Nothing is ever asked of this application, so nobody needs to be named.
+    """
+
+    def put_in_front_of(self, app: FastAPI) -> None:
+        """Leave the application as it is."""
 
 
 def render() -> str:
     """Return the API description as indented JSON, with a final newline."""
-    return json.dumps(create_app(_ANY_LOGIN).openapi(), indent=2, ensure_ascii=False) + "\n"
+    return json.dumps(create_app(_NoLogin()).openapi(), indent=2, ensure_ascii=False) + "\n"
 
 
 def main() -> None:

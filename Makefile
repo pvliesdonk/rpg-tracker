@@ -46,7 +46,7 @@ endif
 .PHONY: serve-api serve-client
 DEV_USER ?= dev
 serve-api: ## Run the server on port 8000, where the client's dev server sends /api, with every request from DEV_USER (default dev)
-	env -u WHATSHISNAME_CLIENT_DIR -u WHATSHISNAME_OIDC_ISSUER WHATSHISNAME_DEV_USER="$(DEV_USER)" uv run whatshisname --port 8000
+	env -u WHATSHISNAME_CLIENT_DIR uv run python -m scripts.developer_server --port 8000 --name "$(DEV_USER)"
 serve-client: ## Run the client's dev server, which sends /api to API_PROXY_TARGET (default http://127.0.0.1:8000)
 	cd client && npm run dev
 

@@ -1,11 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""The ``whatshisname`` command: the one supported way to start the server.
+"""How the server is started: ``serve``, and the ``whatshisname`` command.
 
-It runs uvicorn with proxy headers off, so the client address the
-application sees is the connection's own peer and nothing a request's
-``X-Forwarded-For`` can claim. uvicorn's own command line would leave them
-on by default, trusting any request from loopback:
+The command is the one supported way to run the notebook; ``serve`` starts the
+server behind any login it is given. It runs uvicorn with proxy headers off,
+so the client address the application sees is the connection's own peer and
+nothing a request's ``X-Forwarded-For`` can claim. uvicorn's own command line
+would leave them on by default, trusting any request from loopback:
 ``docs/design/reference/uvicorn-proxy-headers.md``.
 
 Behind a proxy that strips a path prefix, the prefix is passed to uvicorn as
@@ -146,14 +147,45 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.run) -> None:
-    """Start the server: one uvicorn process, with proxy headers and the Server header off.
+def serve(login: Login, *, host: str, port: int, run: Callable[..., None] = uvicorn.run) -> None:
+    """Serve the notebook behind a login: one uvicorn process, until it is stopped.
 
-    The login's settings and the root path are read from the environment
-    first: the notebook's own login when its issuer is set, else a
-    developer's fixed name. With neither, with an incomplete or conflicting
-    login, with a developer's fixed name and an address beyond loopback, or
-    with a root path uvicorn would mangle, the server does not start.
+    Proxy headers and the Server header are off, and the root path is read
+    from the environment.
+
+    Args:
+        login: How the server learns who is asking.
+        host: The address to listen on.
+        port: The port to listen on.
+        run: What serves the application; ``uvicorn.run``, replaced in tests.
+
+    Raises:
+        SystemExit: uvicorn would mangle the root path; the message names the
+            setting.
+    """
+    try:
+        root_path = load_root_path(os.environ)
+    except RootPathError as error:
+        message = f"whatshisname: {error}"
+        raise SystemExit(message) from error
+    run(
+        create_app(login),
+        host=host,
+        port=port,
+        proxy_headers=False,
+        server_header=False,
+        root_path=root_path,
+    )
+
+
+def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.run) -> None:
+    """Start the server with the login its settings choose.
+
+    The login's settings are read from the environment first: the notebook's
+    own login when its issuer is set, else a developer's fixed name.
+    With neither, with an incomplete or conflicting login, with a developer's
+    fixed name and an address beyond loopback, or with a root path uvicorn
+    would mangle, the server does not start.
 
     Args:
         argv: The command's arguments; the process's own when ``None``.
@@ -167,15 +199,7 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
     try:
         login = load_login(os.environ)
         check_listening_address(login, arguments.host)
-        root_path = load_root_path(os.environ)
-    except (LoginSettingsError, RootPathError) as error:
+    except LoginSettingsError as error:
         message = f"whatshisname: {error}"
         raise SystemExit(message) from error
-    run(
-        create_app(login),
-        host=arguments.host,
-        port=arguments.port,
-        proxy_headers=False,
-        server_header=False,
-        root_path=root_path,
-    )
+    serve(login, host=arguments.host, port=arguments.port, run=run)

@@ -15,137 +15,147 @@ Branch `build/440-sqlite-from-uv`, base `main`. Closes [#440](https://github.com
 
 ## 2. refactor(server): let the caller hand the application its login
 
-Branch `refactor/442-login-from-outside`, base `build/440-sqlite-from-uv`. Refs [#442](https://github.com/pvliesdonk/whatshisname/issues/442).
+Branch `refactor/442-login-from-outside`, base `build/440-sqlite-from-uv`. Refs [#442](https://github.com/pvliesdonk/whatshisname/issues/442). Done: [#458](https://github.com/pvliesdonk/whatshisname/pull/458).
 
 `create_app` takes any login that can put itself in front of the application, instead of knowing the two there are. No behaviour changes.
 
-## 3. refactor(server)!: move the developer's login out of the package
+## 3. refactor(dev): start a developer's server from a script
 
-Branch `refactor/442-developer-script`, base `refactor/442-login-from-outside`. Closes [#442](https://github.com/pvliesdonk/whatshisname/issues/442).
+Branch `refactor/442-developer-script`, base `refactor/442-login-from-outside`. Refs [#442](https://github.com/pvliesdonk/whatshisname/issues/442).
 
-A script outside the package starts the server under a fixed name, on loopback only. `make serve-api`, the browser tests, the image check and `scripts/export_openapi.py` follow. `WHATSHISNAME_DEV_USER` goes. `login.md`, threat T13.
+`scripts/developer_server.py`, outside the package and the image, starts the server under a fixed name on 127.0.0.1 only, through `whatshisname.api.serve.serve`, which the `whatshisname` command shares. `make serve-api` and the browser tests run it; `scripts/export_openapi.py` needs no name. The package keeps its developer's login until the next section.
 
-## 4. feat(api)!: answer the framework's errors as problems
+## 4. refactor(server)!: remove the login without a check from the package
 
-Branch `feat/441-problems`, base `refactor/442-developer-script`. Refs [#441](https://github.com/pvliesdonk/whatshisname/issues/441).
+Branch `refactor/442-no-login-without-check`, base `refactor/442-developer-script`. Closes [#442](https://github.com/pvliesdonk/whatshisname/issues/442).
+
+- From `src/`: `DevLogin`, `FixedNameBackend`, `load_dev_login` and `WHATSHISNAME_DEV_USER` (`login.py`), `is_loopback` and `check_listening_address` (`serve.py`), the conflict with it (`oidc.py`). The logout route's docstring in `app.py` names the fixed name and is part of the API's description, so `make api-client` runs too.
+- `make image-check`: the page behind the login, asked in process, needs a login of the check's own, since the image holds no `scripts/`; the start with a fixed name that must be refused goes.
+- Tests: `AS_DEVELOPER` and `test_forgery.py` build a `DevLogin`; `test_serve.py` and `test_serve_process.py` start the command with the setting; `test_login_settings.py` and one test in `test_oidc_settings.py` go with what they test.
+- `login.md`, threats T3 and T13, `architecture.md`, `README.md` (what the image refuses), and the `writing-tests` skill's row for `AS_DEVELOPER`.
+- Size: five source files (`login.py`, `serve.py`, `oidc.py`, `app.py`, `Makefile`), at the limit.
+
+## 5. feat(api)!: answer the framework's errors as problems
+
+Branch `feat/441-problems`, base `refactor/442-no-login-without-check`. Refs [#441](https://github.com/pvliesdonk/whatshisname/issues/441).
 
 RFC 9457 for 404, 405, 422 and 500 under `/api`; none repeats what was sent; an unknown address under `/api` is a 404 for a navigation too. The page of error types in `docs/`.
 
-## 5. feat(api)!: answer every refusal of the login as a problem
+## 6. feat(api)!: answer every refusal of the login as a problem
 
 Branch `feat/441-refusals`, base `feat/441-problems`. Closes [#441](https://github.com/pvliesdonk/whatshisname/issues/441).
 
 Not logged in, forged request, no logout; described on every route that can give them. The client tells an ended login by its type. The check that walks every route's errors.
 
-## 6. feat(storage): open the database in one place
+## 7. feat(storage): open the database in one place
 
 Branch `feat/443-engines`, base `feat/441-refusals`. Refs [#443](https://github.com/pvliesdonk/whatshisname/issues/443).
 
 SQLAlchemy Core: the engine factory, a read and a write engine, every pragma pinned by a test, the refusals of an old SQLite and of foreign keys that are off.
 
-## 7. feat(storage): make the database from its first revision
+## 8. feat(storage): make the database from its first revision
 
 Branch `feat/443-first-revision`, base `feat/443-engines`. Refs [#443](https://github.com/pvliesdonk/whatshisname/issues/443).
 
 Alembic as the storage design's section 7 sets it up; the first revision; a revision that fails leaves nothing behind; `alembic check`.
 
-## 8. feat(server)!: keep the database in a folder the operator names
+## 9. feat(server)!: keep the database in a folder the operator names
 
 Branch `feat/443-data-folder`, base `feat/443-first-revision`. Closes [#443](https://github.com/pvliesdonk/whatshisname/issues/443).
 
 The required setting and the four start-up cases; `compose.yaml`, README, the image check, the browser tests, the threat model.
 
-## 9. feat(server): back up the database with one command
+## 10. feat(server): back up the database with one command
 
 Branch `feat/444-backup`, base `feat/443-data-folder`. Closes [#444](https://github.com/pvliesdonk/whatshisname/issues/444).
 
 One step of the online backup API into `backups`, dated; never deletes one.
 
-## 10. feat(server): bring the database up to date at a start
+## 11. feat(server): bring the database up to date at a start
 
 Branch `feat/445-upgrade`, base `feat/444-backup`. Closes [#445](https://github.com/pvliesdonk/whatshisname/issues/445).
 
 A backup first; a failure leaves the database as it was and stops the start; a database from a newer server is refused. Tested with a revision made for the test.
 
-## 11. feat(storage): record every write as a change
+## 12. feat(storage): record every write as a change
 
 Branch `feat/446-write-path`, base `feat/445-upgrade`. Refs [#446](https://github.com/pvliesdonk/whatshisname/issues/446).
 
 `change`, `user` and `user_version`; the one write path; the check that a table and its versions have the same columns.
 
-## 12. feat(login): record a user's first login
+## 13. feat(login): record a user's first login
 
 Branch `feat/446-first-login`, base `feat/446-write-path`. Closes [#446](https://github.com/pvliesdonk/whatshisname/issues/446).
 
 The login makes the user, as a change in the notebook's own history; the developer's script brings an issuer and a subject of its own. Threat model.
 
-## 13. feat(storage): write a new generation after a stop that was not clean
+## 14. feat(storage): write a new generation after a stop that was not clean
 
 Branch `feat/447-generation`, base `feat/446-first-login`. Closes [#447](https://github.com/pvliesdonk/whatshisname/issues/447).
 
 `generation` and the running marker, written with `synchronous = FULL`; the observation that this makes earlier commits durable, in a reference page.
 
-## 14. feat(login): keep login sessions in the database
+## 15. feat(login): keep login sessions in the database
 
 Branch `feat/279-login-sessions`, base `feat/447-generation`. Closes [#279](https://github.com/pvliesdonk/whatshisname/issues/279).
 
 `login_session` with a hash of the id; not every request writes the last use. `login.md`, threat model.
 
-## 15. feat(server): put a backup back with one command
+## 16. feat(server): put a backup back with one command
 
 Branch `feat/448-restore`, base `feat/279-login-sessions`. Closes [#448](https://github.com/pvliesdonk/whatshisname/issues/448).
 
 Refuses while the server runs, removes `-wal` and `-shm`, keeps the replaced database, writes a new generation, ends every login session.
 
-## 16. feat(storage): make the campaign and its lists at the first start
+## 17. feat(storage): make the campaign and its lists at the first start
 
 Branch `feat/449-campaign`, base `feat/448-restore`. Refs [#449](https://github.com/pvliesdonk/whatshisname/issues/449).
 
 `campaign`, `list` and their versions; the setting for the name.
 
-## 17. feat(api): serve the campaign and its lists
+## 18. feat(api): serve the campaign and its lists
 
 Branch `feat/449-campaign-api`, base `feat/449-campaign`. Closes [#449](https://github.com/pvliesdonk/whatshisname/issues/449).
 
 The envelope and the position; the checks of the API design's section 11 that apply to reads.
 
-## 18. feat(server): fill the roster from a temporary file
+## 19. feat(server): fill the roster from a temporary file
 
 Branch `feat/450-roster-file`, base `feat/449-campaign-api`. Refs [#450](https://github.com/pvliesdonk/whatshisname/issues/450).
 
 `member` and its versions; the setting whose name says temporary; the removal issue, blocked by #9; the developer's script passes a file of its own. Threat model.
 
-## 19. feat(api): serve the campaign's roster
+## 20. feat(api): serve the campaign's roster
 
 Branch `feat/450-roster-api`, base `feat/450-roster-file`. Closes [#450](https://github.com/pvliesdonk/whatshisname/issues/450).
 
 The members, as a collection.
 
-## 20. feat(storage): add an entity once, however often the save arrives
+## 21. feat(storage): add an entity once, however often the save arrives
 
 Branch `feat/451-entity`, base `feat/450-roster-api`. Refs [#451](https://github.com/pvliesdonk/whatshisname/issues/451).
 
 `entity` and its versions; `request_id` and its fingerprint in the write path.
 
-## 21. feat(api): add an entity and read the campaign's entities
+## 22. feat(api): add an entity and read the campaign's entities
 
 Branch `feat/451-entity-api`, base `feat/451-entity`. Closes [#451](https://github.com/pvliesdonk/whatshisname/issues/451).
 
 The member check in one place; the checks of section 11 that apply to writes.
 
-## 22. feat(api): correct an entity's title or summary
+## 23. feat(api): correct an entity's title or summary
 
 Branch `feat/452-correct-entity`, base `feat/451-entity-api`. Closes [#452](https://github.com/pvliesdonk/whatshisname/issues/452).
 
 `based_on`, refused per field; a repeat succeeds quietly.
 
-## 23. feat(api): read the campaign's history
+## 24. feat(api): read the campaign's history
 
 Branch `feat/453-history`, base `feat/452-correct-entity`. Closes [#453](https://github.com/pvliesdonk/whatshisname/issues/453).
 
 The changes of a campaign and of an entity in pages, and what came after a position; an unknown position is 410.
 
-## 24. test(api): generate requests from the API's description
+## 25. test(api): generate requests from the API's description
 
 Branch `test/22-generated-requests`, base `feat/453-history`. Closes [#22](https://github.com/pvliesdonk/whatshisname/issues/22).
 
