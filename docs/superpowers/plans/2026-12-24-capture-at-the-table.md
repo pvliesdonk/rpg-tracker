@@ -22,7 +22,7 @@ What holds for every section:
 
 ### 1. feat(api): give the entities most recently changed first
 
-Branch `feat/502-entity-order`. Refs #502.
+Branch `feat/502-entity-order`. Refs #502. Done: [#520](https://github.com/pvliesdonk/whatshisname/pull/520).
 
 The order the owner chose, as a rule of the server's domain. What counts as a change of an entity is worked out from the history, so that a later section adds its entries.
 
@@ -34,6 +34,10 @@ The order the owner chose, as a rule of the server's domain. What counts as a ch
 Branch `refactor/502-api-shapes`. Refs #502.
 
 The main screen, the list and the panel's title and summary take the generated types; the sample is brought into those shapes. No behaviour changes.
+
+- **For later sections:** `List` and `Entity` come from `client/src/lib/api/client.ts`. `MainScreen` takes the lists and all entities, and filters each list's rows itself, by `list_id`.
+- **The page that reads the campaign leaves archived lists out**, once, before it hands the lists to the main screen and the sheet (section 3). An entity in a list that is not shown has no row.
+- **An entity's latest session is an optional input beside it** (`latestSessions`, by the entity's id), until section 15 serves it. The panel takes the journal's entries beside the entity too.
 
 ### 3. feat(client): open the notebook on the campaign
 

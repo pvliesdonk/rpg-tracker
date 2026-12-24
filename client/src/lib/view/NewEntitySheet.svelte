@@ -4,10 +4,11 @@ SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
 	import { Button, Select, TextField, TextFieldMultiline } from 'm3-svelte';
+	import type { List } from '#lib/api/client.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import SessionQuestion from './SessionQuestion.svelte';
 	import Sheet from './Sheet.svelte';
-	import type { ListView, SessionView } from './types.ts';
+	import type { SessionView } from './types.ts';
 
 	/**
 	 * The sheet that ＋ opens to add an entity (capture flow, section 2): the
@@ -26,8 +27,8 @@ SPDX-License-Identifier: MIT
 		onanswer,
 		onclose
 	}: {
-		/** The campaign's lists, to choose from. */
-		lists: readonly ListView[];
+		/** The lists to choose from, in the campaign's order: those the main screen is given. */
+		lists: readonly List[];
 		/** The id of the list the entity goes into until another is chosen: the list in view. */
 		list: string;
 		/** The number of the session a first entry goes into, if the campaign has one. */

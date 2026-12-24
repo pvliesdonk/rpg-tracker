@@ -5,32 +5,39 @@
 
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
+import type { Entity } from '#lib/api/client.ts';
 import { m } from '#lib/paraglide/messages.js';
 import EntityPanel from './EntityPanel.svelte';
-import type { EntityPanel as Entity } from './types.ts';
+import type { EntryView } from './types.ts';
 
 const stranger: Entity = {
 	id: 'hooded-stranger',
-	listId: 'people',
+	list_id: 'people',
 	title: 'The hooded stranger',
-	summary: 'Tall, grey cloak, pays in old coins.',
-	entries: [
-		{
-			session: 2,
-			writtenBy: ['Mira'],
-			parts: [
-				{ text: 'Met him at ' },
-				{ mention: { id: 'bitter-cup', title: 'The Bitter Cup' } },
-				{ text: '.\n\nHe paid in old coins.' }
-			]
-		},
-		{ session: 3, writtenBy: ['Joost', 'Sanne'], parts: [{ text: 'Gone by morning.' }] }
-	]
+	summary: 'Tall, grey cloak, pays in old coins.'
 };
 
-function panel(entity: Entity = stranger, onback: () => void = vi.fn()): HTMLElement {
+const journal: EntryView[] = [
+	{
+		session: 2,
+		writtenBy: ['Mira'],
+		parts: [
+			{ text: 'Met him at ' },
+			{ mention: { id: 'bitter-cup', title: 'The Bitter Cup' } },
+			{ text: '.\n\nHe paid in old coins.' }
+		]
+	},
+	{ session: 3, writtenBy: ['Joost', 'Sanne'], parts: [{ text: 'Gone by morning.' }] }
+];
+
+function panel({
+	entity = stranger,
+	entries = journal,
+	onback = vi.fn()
+}: { entity?: Entity; entries?: EntryView[]; onback?: () => void } = {}): HTMLElement {
 	render(EntityPanel, {
 		entity,
+		entries,
 		listName: 'People & things',
 		session: 13,
 		asks: undefined,
@@ -51,7 +58,7 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 	});
 
 	it('shows no summary when the group wrote none', () => {
-		panel({ ...stranger, summary: '' });
+		panel({ entity: { ...stranger, summary: '' } });
 
 		expect(document.querySelector('.summary')).toBeNull();
 	});
@@ -88,7 +95,7 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 	});
 
 	it('says so when the journal has no entry', () => {
-		panel({ ...stranger, entries: [] });
+		panel({ entries: [] });
 
 		expect(screen.getByText(m.panel_no_entries())).toBeTruthy();
 		expect(screen.queryAllByRole('heading', { level: 3 })).toEqual([]);
@@ -105,6 +112,7 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 	it('has no bar when the campaign has no session for a new entry', () => {
 		render(EntityPanel, {
 			entity: stranger,
+			entries: journal,
 			listName: 'People & things',
 			session: undefined,
 			asks: undefined,
@@ -119,6 +127,7 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 	it('has the bar, asking, when a new entry asks which session it goes into', () => {
 		render(EntityPanel, {
 			entity: stranger,
+			entries: journal,
 			listName: 'People & things',
 			session: undefined,
 			asks: { latest: { number: 3, date: '2026-12-05' }, next: 4 },
@@ -140,6 +149,7 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 	it('has no Back beside the list, which is in view, and keeps Edit and More', () => {
 		render(EntityPanel, {
 			entity: stranger,
+			entries: journal,
 			listName: 'People & things',
 			session: 13,
 			asks: undefined,
@@ -157,7 +167,7 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 
 	it('goes back to its list when Back is chosen', async () => {
 		const onback = vi.fn();
-		panel(stranger, onback);
+		panel({ onback });
 
 		await fireEvent.click(
 			screen.getByRole('button', { name: m.panel_back({ list: 'People & things' }) })
@@ -168,7 +178,7 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 
 	it('does nothing yet on Edit, More and Correct', async () => {
 		const onback = vi.fn();
-		panel(stranger, onback);
+		panel({ onback });
 
 		for (const name of [m.panel_edit(), m.panel_more(), m.entry_correct_session({ number: 2 })]) {
 			await fireEvent.click(screen.getByRole('button', { name }));

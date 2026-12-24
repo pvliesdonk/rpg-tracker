@@ -6,16 +6,17 @@ SPDX-License-Identifier: MIT
 	import iconAdd from '@ktibow/iconset-material-symbols/add';
 	import { FAB, VariableTabs } from 'm3-svelte';
 	import { untrack } from 'svelte';
+	import type { Entity, List } from '#lib/api/client.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import EntityList from './EntityList.svelte';
 	import { stillUnderReducedMotion } from './still.ts';
 	import { PanelScroll, nearestPanel } from './swipe.ts';
-	import type { ListView } from './types.ts';
 
 	/**
 	 * The main screen: the campaign's lists as tabs, and under them the lists
-	 * side by side, one in view, so a swipe sideways brings the next. Choosing a
-	 * tab scrolls to its list; a swipe chooses the tab of the list it brings. It
+	 * side by side, one in view, so a swipe sideways brings the next. A list's
+	 * rows are the entities in it, in the order they are given. Choosing a tab
+	 * scrolls to its list; a swipe chooses the tab of the list it brings. It
 	 * opens on the first list, and fills the height it is given. ＋ in its
 	 * bottom trailing corner asks to add an entity. Each row links to its
 	 * entity's panel; the row of the entity in view is marked, and its list
@@ -23,12 +24,21 @@ SPDX-License-Identifier: MIT
 	 */
 	let {
 		lists,
+		entities,
+		latestSessions = {},
 		href,
 		current,
 		onadd
 	}: {
-		/** The campaign's lists, in the campaign's order. */
-		lists: readonly ListView[];
+		/**
+		 * The lists to show, in the campaign's order. Every list given gets a tab,
+		 * so the caller leaves out the archived ones, which the API gives too.
+		 */
+		lists: readonly List[];
+		/** The campaign's entities, of all lists together, in the order the API gives them. */
+		entities: readonly Entity[];
+		/** By an entity's id, the number of its latest session; none where there is none to show. */
+		latestSessions?: Readonly<Record<string, number>>;
 		/** The address of an entity's panel, given the entity's id. */
 		href: (entity: string) => string;
 		/** The id of the entity whose panel is in view, if any. */
@@ -37,13 +47,17 @@ SPDX-License-Identifier: MIT
 		onadd: (list: string) => void;
 	} = $props();
 
-	// The list of the entity in view, which comes into view when that entity
-	// changes, so its marked row shows and can take focus.
-	const currentList = $derived(
-		current === undefined
-			? undefined
-			: lists.find((list) => list.rows.some((each) => each.id === current))?.id
-	);
+	/** A list's rows: the entities in it. A filter keeps the order; nothing here sorts. */
+	function entitiesIn(list: List): Entity[] {
+		return entities.filter((entity) => entity.list_id === list.id);
+	}
+
+	// The list of the entity in view, if it is one of those shown. It comes into
+	// view when that entity changes, so its marked row shows and can take focus.
+	const currentList = $derived.by(() => {
+		const entity = entities.find((each) => each.id === current);
+		return lists.find((list) => list.id === entity?.list_id)?.id;
+	});
 
 	// The entity in view's list, or else the first, until a tab or a swipe
 	// chooses another, and the first again if the chosen list is gone. Chosen
@@ -128,7 +142,7 @@ SPDX-License-Identifier: MIT
 				     scrollable-region-focusable). -->
 				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 				<section class="panel" inert={list.id !== selected.id} tabindex="0">
-					<EntityList {list} {href} {current} />
+					<EntityList {list} entities={entitiesIn(list)} {latestSessions} {href} {current} />
 				</section>
 			{/each}
 		</div>

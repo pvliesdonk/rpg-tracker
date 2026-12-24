@@ -21,511 +21,445 @@
 		{
 			"id": "quests",
 			"name": "Quests",
-			"hasCheckbox": true,
-			"rows": [
-				{
-					"id": "find-the-ferryman",
-					"title": "Find the missing ferryman",
-					"summary": "Nobody has crossed the river since he vanished, and the salt carts are piling up on the far bank.",
-					"latestSession": 3
-				},
-				{
-					"id": "deep-well",
-					"title": "Learn what the miners heard in the deep well",
-					"summary": "Three miners refuse to go below the fourth level. They all describe the same sound.",
-					"latestSession": 2
-				},
-				{
-					"id": "salt-tithe",
-					"title": "Carry the salt tithe to Château Vellemont before the first frost sets in",
-					"summary": "Twelve barrels, sealed by the mine. The steward will not wait past the frost.",
-					"latestSession": 1
-				}
-			]
+			"place": 1,
+			"has_checkbox": true,
+			"archived": false
 		},
 		{
 			"id": "places",
 			"name": "Places",
-			"hasCheckbox": false,
-			"rows": [
-				{
-					"id": "bitter-cup",
-					"title": "The Bitter Cup",
-					"summary": "The only inn in Brackwater. Cheap rooms, salty stew.",
-					"latestSession": 3
-				},
-				{
-					"id": "floodgate-chambers",
-					"title": "The Underbrackwaterfloodgatechambers",
-					"summary": "What the miners call the flooded tunnels under the old sluice.",
-					"latestSession": 3
-				},
-				{
-					"id": "brackwater",
-					"title": "Brackwater",
-					"summary": "A salt-mining village where the road meets the river.",
-					"latestSession": 1
-				},
-				{
-					"id": "ferry-landing",
-					"title": "The ferry landing",
-					"summary": "A jetty and a toll hut on the Brackwater side."
-				}
-			]
+			"place": 2,
+			"has_checkbox": false,
+			"archived": false
 		},
 		{
 			"id": "people",
 			"name": "People & things",
-			"hasCheckbox": false,
-			"rows": [
-				{
-					"id": "old-hesk",
-					"title": "Old Hesk",
-					"summary": "The ferryman’s sister. Mends nets on the jetty, sees everything that moves on the river, and tells you about half of it, slowly, for the price of a drink.",
-					"latestSession": 3
-				},
-				{
-					"id": "hooded-stranger",
-					"title": "The hooded stranger",
-					"summary": "",
-					"latestSession": 3
-				},
-				{
-					"id": "brass-compass",
-					"title": "A brass compass that points upriver",
-					"summary": "Found in the ferryman’s coat. The needle ignores north.",
-					"latestSession": 3
-				},
-				{
-					"id": "hesk-boat",
-					"title": "Old Hesk",
-					"summary": "The ferryman’s boat, named after his sister. Tied up at Brackwater, oars gone.",
-					"latestSession": 2
-				},
-				{
-					"id": "dorrit-vane",
-					"title": "Dorrit Vane",
-					"summary": "Innkeeper of the Bitter Cup. Friendly, nosy.",
-					"latestSession": 1
-				}
-			]
+			"place": 3,
+			"has_checkbox": false,
+			"archived": false
 		},
 		{
 			"id": "lore",
 			"name": "Lore & rumours",
-			"hasCheckbox": false,
-			"rows": [
-				{
-					"id": "drowned-bell",
-					"title": "The drowned bell",
-					"summary": "A chapel bell said to have sunk with the old village.",
-					"latestSession": 2
-				},
-				{
-					"id": "tithe-law",
-					"title": "Why the salt tithe is paid in winter",
-					"summary": "An old agreement between the mine and the lords of Vellemont.",
-					"latestSession": 1
-				}
-			]
+			"place": 4,
+			"has_checkbox": false,
+			"archived": false
 		},
 		{
 			"id": "loot",
 			"name": "Loot",
-			"hasCheckbox": true,
-			"rows": []
+			"place": 5,
+			"has_checkbox": true,
+			"archived": false
 		}
 	],
 	"entities": [
 		{
 			"id": "find-the-ferryman",
-			"listId": "quests",
+			"list_id": "quests",
 			"title": "Find the missing ferryman",
-			"summary": "Nobody has crossed the river since he vanished, and the salt carts are piling up on the far bank.",
-			"entries": [
-				{
-					"session": 2,
-					"writtenBy": ["Mira"],
-					"parts": [
-						{
-							"text": "His boat is tied up at "
-						},
-						{
-							"mention": {
-								"id": "brackwater",
-								"title": "Brackwater"
-							}
-						},
-						{
-							"text": ", oars gone. "
-						},
-						{
-							"mention": {
-								"id": "old-hesk",
-								"title": "Old Hesk"
-							}
-						},
-						{
-							"text": " says he went out at night, alone."
-						}
-					]
-				},
-				{
-					"session": 3,
-					"writtenBy": ["Joost", "Sanne"],
-					"parts": [
-						{
-							"text": "Found his coat in "
-						},
-						{
-							"mention": {
-								"id": "floodgate-chambers",
-								"title": "The Underbrackwaterfloodgatechambers"
-							}
-						},
-						{
-							"text": ". Still wet. He was alive two days ago, according to "
-						},
-						{
-							"mention": {
-								"id": "dorrit-vane",
-								"title": "Dorrit Vane"
-							}
-						},
-						{
-							"text": "."
-						}
-					]
-				}
-			]
-		},
-		{
-			"id": "salt-tithe",
-			"listId": "quests",
-			"title": "Carry the salt tithe to Château Vellemont before the first frost sets in",
-			"summary": "Twelve barrels, sealed by the mine. The steward will not wait past the frost.",
-			"entries": [
-				{
-					"session": 1,
-					"writtenBy": ["Teun"],
-					"parts": [
-						{
-							"text": "The tithe is ours to carry now. See "
-						},
-						{
-							"mention": {
-								"id": "tithe-law",
-								"title": "Why the salt tithe is paid in winter"
-							}
-						},
-						{
-							"text": " for why it has to be winter."
-						}
-					]
-				}
-			]
-		},
-		{
-			"id": "deep-well",
-			"listId": "quests",
-			"title": "Learn what the miners heard in the deep well",
-			"summary": "Three miners refuse to go below the fourth level. They all describe the same sound.",
-			"entries": [
-				{
-					"session": 1,
-					"writtenBy": ["Sanne"],
-					"parts": [
-						{
-							"text": "Ringing, they say. Like a bell under water."
-						}
-					]
-				},
-				{
-					"session": 2,
-					"writtenBy": ["Mira"],
-					"parts": [
-						{
-							"text": "Connected to "
-						},
-						{
-							"mention": {
-								"id": "drowned-bell",
-								"title": "The drowned bell"
-							}
-						},
-						{
-							"text": "? Ask "
-						},
-						{
-							"mention": {
-								"id": "old-hesk",
-								"title": "Old Hesk"
-							}
-						},
-						{
-							"text": "."
-						}
-					]
-				}
-			]
-		},
-		{
-			"id": "brackwater",
-			"listId": "places",
-			"title": "Brackwater",
-			"summary": "A salt-mining village where the road meets the river.",
-			"entries": [
-				{
-					"session": 1,
-					"writtenBy": ["Joost"],
-					"parts": [
-						{
-							"text": "We arrived at dusk. The inn is "
-						},
-						{
-							"mention": {
-								"id": "bitter-cup",
-								"title": "The Bitter Cup"
-							}
-						},
-						{
-							"text": ". The mine owns half the houses."
-						}
-					]
-				}
-			]
+			"summary": "Nobody has crossed the river since he vanished, and the salt carts are piling up on the far bank."
 		},
 		{
 			"id": "bitter-cup",
-			"listId": "places",
+			"list_id": "places",
 			"title": "The Bitter Cup",
-			"summary": "The only inn in Brackwater. Cheap rooms, salty stew.",
-			"entries": [
-				{
-					"session": 1,
-					"writtenBy": ["Mira"],
-					"parts": [
-						{
-							"text": "Run by "
-						},
-						{
-							"mention": {
-								"id": "dorrit-vane",
-								"title": "Dorrit Vane"
-							}
-						},
-						{
-							"text": ". Two rooms upstairs, one with a lock that works."
-						}
-					]
-				},
-				{
-					"session": 3,
-					"writtenBy": ["Teun"],
-					"parts": [
-						{
-							"text": "Someone searched our rooms while we were out. Nothing taken except the map."
-						}
-					]
-				}
-			]
-		},
-		{
-			"id": "ferry-landing",
-			"listId": "places",
-			"title": "The ferry landing",
-			"summary": "A jetty and a toll hut on the Brackwater side.",
-			"entries": []
+			"summary": "The only inn in Brackwater. Cheap rooms, salty stew."
 		},
 		{
 			"id": "floodgate-chambers",
-			"listId": "places",
+			"list_id": "places",
 			"title": "The Underbrackwaterfloodgatechambers",
-			"summary": "What the miners call the flooded tunnels under the old sluice.",
-			"entries": [
-				{
-					"session": 3,
-					"writtenBy": ["Sanne"],
-					"parts": [
-						{
-							"text": "Knee-deep water, old dwarven locks on every door. The ferryman’s coat was hung on a hook, neatly."
-						}
-					]
-				}
-			]
+			"summary": "What the miners call the flooded tunnels under the old sluice."
 		},
 		{
 			"id": "old-hesk",
-			"listId": "people",
+			"list_id": "people",
 			"title": "Old Hesk",
-			"summary": "The ferryman’s sister. Mends nets on the jetty, sees everything that moves on the river, and tells you about half of it, slowly, for the price of a drink.",
-			"entries": [
-				{
-					"session": 2,
-					"writtenBy": ["Sanne"],
-					"parts": [
-						{
-							"text": "Claims her brother was paid in silver to take someone across at night."
-						}
-					]
-				},
-				{
-					"session": 3,
-					"writtenBy": ["Teun"],
-					"parts": [
-						{
-							"text": "Recognised the compass. \"That was his,\" she said, and would not say more."
-						}
-					]
-				}
-			]
-		},
-		{
-			"id": "dorrit-vane",
-			"listId": "people",
-			"title": "Dorrit Vane",
-			"summary": "Innkeeper of the Bitter Cup. Friendly, nosy.",
-			"entries": [
-				{
-					"session": 1,
-					"writtenBy": ["Joost"],
-					"parts": [
-						{
-							"text": "Gave us a discount for carrying the tithe. Asked a lot about where we came from."
-						}
-					]
-				}
-			]
-		},
-		{
-			"id": "hesk-boat",
-			"listId": "people",
-			"title": "Old Hesk",
-			"summary": "The ferryman’s boat, named after his sister. Tied up at Brackwater, oars gone.",
-			"entries": [
-				{
-					"session": 2,
-					"writtenBy": ["Joost"],
-					"parts": [
-						{
-							"text": "Hull scraped along one side, fresh. Hesk, the sister, would not look at it. Tied at "
-						},
-						{
-							"mention": {
-								"id": "brackwater",
-								"title": "Brackwater"
-							}
-						},
-						{
-							"text": "."
-						}
-					]
-				}
-			]
+			"summary": "The ferryman’s sister. Mends nets on the jetty, sees everything that moves on the river, and tells you about half of it, slowly, for the price of a drink."
 		},
 		{
 			"id": "hooded-stranger",
-			"listId": "people",
+			"list_id": "people",
 			"title": "The hooded stranger",
-			"summary": "",
-			"entries": [
-				{
-					"session": 2,
-					"writtenBy": ["Mira"],
-					"parts": [
-						{
-							"text": "Sat in the corner of "
-						},
-						{
-							"mention": {
-								"id": "bitter-cup",
-								"title": "The Bitter Cup"
-							}
-						},
-						{
-							"text": " all evening. Paid in old silver. Left before we could talk to him."
-						}
-					]
-				},
-				{
-					"session": 3,
-					"writtenBy": ["Joost"],
-					"parts": [
-						{
-							"text": "Seen again at "
-						},
-						{
-							"mention": {
-								"id": "ferry-landing",
-								"title": "The ferry landing"
-							}
-						},
-						{
-							"text": ", looking at the water."
-						}
-					]
-				}
-			]
+			"summary": ""
 		},
 		{
 			"id": "brass-compass",
-			"listId": "people",
+			"list_id": "people",
 			"title": "A brass compass that points upriver",
-			"summary": "Found in the ferryman’s coat. The needle ignores north.",
-			"entries": [
-				{
-					"session": 3,
-					"writtenBy": ["Mira", "Teun"],
-					"parts": [
-						{
-							"text": "Always points upriver, towards "
-						},
-						{
-							"mention": {
-								"id": "salt-tithe",
-								"title": "Carry the salt tithe to Château Vellemont before the first frost sets in"
-							}
-						},
-						{
-							"text": "’s route. Teun thinks it points at something, not somewhere."
-						}
-					]
-				}
-			]
+			"summary": "Found in the ferryman’s coat. The needle ignores north."
+		},
+		{
+			"id": "deep-well",
+			"list_id": "quests",
+			"title": "Learn what the miners heard in the deep well",
+			"summary": "Three miners refuse to go below the fourth level. They all describe the same sound."
+		},
+		{
+			"id": "hesk-boat",
+			"list_id": "people",
+			"title": "Old Hesk",
+			"summary": "The ferryman’s boat, named after his sister. Tied up at Brackwater, oars gone."
 		},
 		{
 			"id": "drowned-bell",
-			"listId": "lore",
+			"list_id": "lore",
 			"title": "The drowned bell",
-			"summary": "A chapel bell said to have sunk with the old village.",
-			"entries": [
-				{
-					"session": 2,
-					"writtenBy": ["Sanne"],
-					"parts": [
-						{
-							"text": "Dorrit’s version: the old village stood where the river is now. When the dam broke, the chapel went under with its bell & its silver.\n\nThe miners’ version: the bell still rings when someone is about to drown, and you can hear it from the fourth level.\n\nHesk laughed at both and said the bell was sold for scrap fifty years ago. She did not look like she believed it."
-						}
-					]
-				}
-			]
+			"summary": "A chapel bell said to have sunk with the old village."
+		},
+		{
+			"id": "salt-tithe",
+			"list_id": "quests",
+			"title": "Carry the salt tithe to Château Vellemont before the first frost sets in",
+			"summary": "Twelve barrels, sealed by the mine. The steward will not wait past the frost."
+		},
+		{
+			"id": "brackwater",
+			"list_id": "places",
+			"title": "Brackwater",
+			"summary": "A salt-mining village where the road meets the river."
+		},
+		{
+			"id": "dorrit-vane",
+			"list_id": "people",
+			"title": "Dorrit Vane",
+			"summary": "Innkeeper of the Bitter Cup. Friendly, nosy."
 		},
 		{
 			"id": "tithe-law",
-			"listId": "lore",
+			"list_id": "lore",
 			"title": "Why the salt tithe is paid in winter",
-			"summary": "An old agreement between the mine and the lords of Vellemont.",
-			"entries": [
-				{
-					"session": 1,
-					"writtenBy": ["Teun"],
-					"parts": [
-						{
-							"text": "Salt carried in summer “spoils the bargain”. Nobody remembers what that means, but nobody breaks it."
-						}
-					]
-				}
-			]
+			"summary": "An old agreement between the mine and the lords of Vellemont."
+		},
+		{
+			"id": "ferry-landing",
+			"list_id": "places",
+			"title": "The ferry landing",
+			"summary": "A jetty and a toll hut on the Brackwater side."
 		}
-	]
+	],
+	"latestSessions": {
+		"find-the-ferryman": 3,
+		"bitter-cup": 3,
+		"floodgate-chambers": 3,
+		"old-hesk": 3,
+		"hooded-stranger": 3,
+		"brass-compass": 3,
+		"deep-well": 2,
+		"hesk-boat": 2,
+		"drowned-bell": 2,
+		"salt-tithe": 1,
+		"brackwater": 1,
+		"dorrit-vane": 1,
+		"tithe-law": 1
+	},
+	"journals": {
+		"find-the-ferryman": [
+			{
+				"session": 2,
+				"writtenBy": ["Mira"],
+				"parts": [
+					{
+						"text": "His boat is tied up at "
+					},
+					{
+						"mention": {
+							"id": "brackwater",
+							"title": "Brackwater"
+						}
+					},
+					{
+						"text": ", oars gone. "
+					},
+					{
+						"mention": {
+							"id": "old-hesk",
+							"title": "Old Hesk"
+						}
+					},
+					{
+						"text": " says he went out at night, alone."
+					}
+				]
+			},
+			{
+				"session": 3,
+				"writtenBy": ["Joost", "Sanne"],
+				"parts": [
+					{
+						"text": "Found his coat in "
+					},
+					{
+						"mention": {
+							"id": "floodgate-chambers",
+							"title": "The Underbrackwaterfloodgatechambers"
+						}
+					},
+					{
+						"text": ". Still wet. He was alive two days ago, according to "
+					},
+					{
+						"mention": {
+							"id": "dorrit-vane",
+							"title": "Dorrit Vane"
+						}
+					},
+					{
+						"text": "."
+					}
+				]
+			}
+		],
+		"bitter-cup": [
+			{
+				"session": 1,
+				"writtenBy": ["Mira"],
+				"parts": [
+					{
+						"text": "Run by "
+					},
+					{
+						"mention": {
+							"id": "dorrit-vane",
+							"title": "Dorrit Vane"
+						}
+					},
+					{
+						"text": ". Two rooms upstairs, one with a lock that works."
+					}
+				]
+			},
+			{
+				"session": 3,
+				"writtenBy": ["Teun"],
+				"parts": [
+					{
+						"text": "Someone searched our rooms while we were out. Nothing taken except the map."
+					}
+				]
+			}
+		],
+		"floodgate-chambers": [
+			{
+				"session": 3,
+				"writtenBy": ["Sanne"],
+				"parts": [
+					{
+						"text": "Knee-deep water, old dwarven locks on every door. The ferryman’s coat was hung on a hook, neatly."
+					}
+				]
+			}
+		],
+		"old-hesk": [
+			{
+				"session": 2,
+				"writtenBy": ["Sanne"],
+				"parts": [
+					{
+						"text": "Claims her brother was paid in silver to take someone across at night."
+					}
+				]
+			},
+			{
+				"session": 3,
+				"writtenBy": ["Teun"],
+				"parts": [
+					{
+						"text": "Recognised the compass. \"That was his,\" she said, and would not say more."
+					}
+				]
+			}
+		],
+		"hooded-stranger": [
+			{
+				"session": 2,
+				"writtenBy": ["Mira"],
+				"parts": [
+					{
+						"text": "Sat in the corner of "
+					},
+					{
+						"mention": {
+							"id": "bitter-cup",
+							"title": "The Bitter Cup"
+						}
+					},
+					{
+						"text": " all evening. Paid in old silver. Left before we could talk to him."
+					}
+				]
+			},
+			{
+				"session": 3,
+				"writtenBy": ["Joost"],
+				"parts": [
+					{
+						"text": "Seen again at "
+					},
+					{
+						"mention": {
+							"id": "ferry-landing",
+							"title": "The ferry landing"
+						}
+					},
+					{
+						"text": ", looking at the water."
+					}
+				]
+			}
+		],
+		"brass-compass": [
+			{
+				"session": 3,
+				"writtenBy": ["Mira", "Teun"],
+				"parts": [
+					{
+						"text": "Always points upriver, towards "
+					},
+					{
+						"mention": {
+							"id": "salt-tithe",
+							"title": "Carry the salt tithe to Château Vellemont before the first frost sets in"
+						}
+					},
+					{
+						"text": "’s route. Teun thinks it points at something, not somewhere."
+					}
+				]
+			}
+		],
+		"deep-well": [
+			{
+				"session": 1,
+				"writtenBy": ["Sanne"],
+				"parts": [
+					{
+						"text": "Ringing, they say. Like a bell under water."
+					}
+				]
+			},
+			{
+				"session": 2,
+				"writtenBy": ["Mira"],
+				"parts": [
+					{
+						"text": "Connected to "
+					},
+					{
+						"mention": {
+							"id": "drowned-bell",
+							"title": "The drowned bell"
+						}
+					},
+					{
+						"text": "? Ask "
+					},
+					{
+						"mention": {
+							"id": "old-hesk",
+							"title": "Old Hesk"
+						}
+					},
+					{
+						"text": "."
+					}
+				]
+			}
+		],
+		"hesk-boat": [
+			{
+				"session": 2,
+				"writtenBy": ["Joost"],
+				"parts": [
+					{
+						"text": "Hull scraped along one side, fresh. Hesk, the sister, would not look at it. Tied at "
+					},
+					{
+						"mention": {
+							"id": "brackwater",
+							"title": "Brackwater"
+						}
+					},
+					{
+						"text": "."
+					}
+				]
+			}
+		],
+		"drowned-bell": [
+			{
+				"session": 2,
+				"writtenBy": ["Sanne"],
+				"parts": [
+					{
+						"text": "Dorrit’s version: the old village stood where the river is now. When the dam broke, the chapel went under with its bell & its silver.\n\nThe miners’ version: the bell still rings when someone is about to drown, and you can hear it from the fourth level.\n\nHesk laughed at both and said the bell was sold for scrap fifty years ago. She did not look like she believed it."
+					}
+				]
+			}
+		],
+		"salt-tithe": [
+			{
+				"session": 1,
+				"writtenBy": ["Teun"],
+				"parts": [
+					{
+						"text": "The tithe is ours to carry now. See "
+					},
+					{
+						"mention": {
+							"id": "tithe-law",
+							"title": "Why the salt tithe is paid in winter"
+						}
+					},
+					{
+						"text": " for why it has to be winter."
+					}
+				]
+			}
+		],
+		"brackwater": [
+			{
+				"session": 1,
+				"writtenBy": ["Joost"],
+				"parts": [
+					{
+						"text": "We arrived at dusk. The inn is "
+					},
+					{
+						"mention": {
+							"id": "bitter-cup",
+							"title": "The Bitter Cup"
+						}
+					},
+					{
+						"text": ". The mine owns half the houses."
+					}
+				]
+			}
+		],
+		"dorrit-vane": [
+			{
+				"session": 1,
+				"writtenBy": ["Joost"],
+				"parts": [
+					{
+						"text": "Gave us a discount for carrying the tithe. Asked a lot about where we came from."
+					}
+				]
+			}
+		],
+		"tithe-law": [
+			{
+				"session": 1,
+				"writtenBy": ["Teun"],
+				"parts": [
+					{
+						"text": "Salt carried in summer “spoils the bargain”. Nobody remembers what that means, but nobody breaks it."
+					}
+				]
+			}
+		]
+	}
 }

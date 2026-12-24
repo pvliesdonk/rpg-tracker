@@ -5,23 +5,29 @@ SPDX-License-Identifier: MIT
 <script lang="ts">
 	// m3-svelte's state layer, the m3-layer class its own list items take.
 	import 'm3-svelte/etc/layer';
+	import type { Entity, List } from '#lib/api/client.ts';
 	import { m } from '#lib/paraglide/messages.js';
-	import type { ListView } from './types.ts';
 
 	/**
 	 * A list's rows, as the main screen shows them: each entity's title, its
-	 * summary on one line and its latest session. The rows come in the order the
-	 * list gives them; nothing here sorts them. Each row is a link to its
+	 * summary on one line and its latest session. The rows are in the order the
+	 * entities are given; nothing here sorts them. Each row is a link to its
 	 * entity's panel, at the address `href` gives it. The row of the entity in
 	 * view, if it is in this list, is marked.
 	 */
 	let {
 		list,
+		entities,
+		latestSessions,
 		href,
 		current
 	}: {
-		/** The list to show, with its name and its rows. */
-		list: ListView;
+		/** The list to show, for its name. */
+		list: List;
+		/** The entities in this list and no others, in the order to show them. */
+		entities: readonly Entity[];
+		/** By an entity's id, the number of its latest session; none where there is none to show. */
+		latestSessions: Readonly<Record<string, number>>;
 		/** The address of an entity's panel, given the entity's id. */
 		href: (entity: string) => string;
 		/** The id of the entity whose panel is in view, if any. */
@@ -29,28 +35,29 @@ SPDX-License-Identifier: MIT
 	} = $props();
 </script>
 
-{#if list.rows.length === 0}
+{#if entities.length === 0}
 	<p class="empty type-body-medium">{m.list_empty({ list: list.name })}</p>
 {:else}
 	<ul aria-label={list.name}>
-		{#each list.rows as row (row.id)}
+		{#each entities as entity (entity.id)}
+			{const latestSession = $derived(latestSessions[entity.id])}
 			<li>
 				<!-- eslint-disable svelte/no-navigation-without-resolve -- href is the caller's, which passes an address from resolve() -->
 				<a
 					class="m3-layer"
-					href={href(row.id)}
-					data-entity={row.id}
-					aria-current={row.id === current ? 'page' : undefined}
+					href={href(entity.id)}
+					data-entity={entity.id}
+					aria-current={entity.id === current ? 'page' : undefined}
 				>
 					<!-- eslint-enable svelte/no-navigation-without-resolve -->
-					<span class="title">{row.title}</span>
-					{#if row.latestSession !== undefined}
+					<span class="title">{entity.title}</span>
+					{#if latestSession !== undefined}
 						<span class="session type-label-medium">
-							{m.row_latest_session({ number: row.latestSession })}
+							{m.row_latest_session({ number: latestSession })}
 						</span>
 					{/if}
-					{#if row.summary}
-						<span class="summary type-body-medium">{row.summary}</span>
+					{#if entity.summary}
+						<span class="summary type-body-medium">{entity.summary}</span>
 					{/if}
 				</a>
 			</li>
