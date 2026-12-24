@@ -9,15 +9,16 @@ runs it in a thread, and reads inside one ``read_notebook`` block
 
 import base64
 import struct
-from typing import TYPE_CHECKING, Annotated
+from typing import Annotated, Final
 
 from fastapi import Depends, Request
 
 from whatshisname.api.schemas import Answer
 from whatshisname.storage.engines import Database
+from whatshisname.storage.reading import Position
 
-if TYPE_CHECKING:
-    from whatshisname.storage.reading import Position
+_POSITION: Final = struct.Struct(">16sQ")
+"""The generation, and the number of the change."""
 
 
 async def _open_database(request: Request) -> Database:
@@ -61,6 +62,27 @@ def position_text(position: Position) -> str:
         32 letters, digits, ``-`` and ``_``, which need no quoting in an
         address or as an event's id.
     """
-    return base64.urlsafe_b64encode(
-        struct.pack(">16sQ", position.generation, position.number)
-    ).decode("ascii")
+    return base64.urlsafe_b64encode(_POSITION.pack(position.generation, position.number)).decode(
+        "ascii"
+    )
+
+
+def position_from_text(text: str) -> Position | None:
+    """Read a position back from the text a client hands back.
+
+    Whether it is known is for ``Position.knows``, inside the database
+    transaction that uses it.
+
+    Args:
+        text: What the client sent.
+
+    Returns:
+        The position; None for text that ``position_text`` never writes.
+        Nobody can tell what it stood for, so it is as good as unknown.
+    """
+    try:
+        position = Position(*_POSITION.unpack(base64.urlsafe_b64decode(text)))
+    except ValueError, struct.error:
+        return None
+    # The decoder passes over characters it does not know.
+    return position if position_text(position) == text else None

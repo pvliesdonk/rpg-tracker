@@ -212,7 +212,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Correct Entity
+         * @description Correct an entity's title or summary, unless someone else did since the user read it.
+         */
+        patch: operations["correct_entity"];
         trace?: never;
     };
 }
@@ -294,6 +298,23 @@ export interface components {
             /** First Session Number */
             first_session_number: number;
         };
+        /** ChangedSince[RefusedEntityFields] */
+        ChangedSince_RefusedEntityFields_: {
+            /**
+             * Type
+             * @constant
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#changed-since";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+            /** Position */
+            position: string;
+            data: components["schemas"]["RefusedEntityFields"];
+        };
         /**
          * Entity
          * @description An entity of a campaign's.
@@ -338,6 +359,21 @@ export interface components {
             title: string;
             /** Summary */
             summary: string;
+        };
+        /**
+         * EntityToCorrect
+         * @description What to correct about an entity. A field left out stays as it is, and none can be null.
+         */
+        EntityToCorrect: {
+            /**
+             * Based On
+             * @description The position of the read the user started from, as it was given; a field that was changed after it is not overwritten
+             */
+            based_on: string;
+            /** Title */
+            title?: string;
+            /** Summary */
+            summary?: string;
         };
         /**
          * Health
@@ -387,6 +423,18 @@ export interface components {
             user_id: string | null;
             /** Archived */
             archived: boolean;
+        };
+        /**
+         * RefusedEntityFields
+         * @description The fields of an entity that a correction was refused for, each as it is now.
+         *
+         *     A field that is left out was not refused.
+         */
+        RefusedEntityFields: {
+            /** Title */
+            title?: string;
+            /** Summary */
+            summary?: string;
         };
         /** RequestIdReused[Entity] */
         RequestIdReused_Entity_: {
@@ -1160,6 +1208,96 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+        };
+    };
+    correct_entity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntityToCorrect"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_Entity_"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotLoggedIn"];
+                };
+            };
+            /** @description Forged request, or no member */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ForgedRequest"] | components["schemas"]["NotAMember"];
+                };
+            };
+            /** @description There is no such campaign, or no such entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description A field to correct was changed after based_on; nothing is saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ChangedSince_RefusedEntityFields_"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
+            /** @description The notebook cannot save this right now; send the same request again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
             /** @description Any other error */

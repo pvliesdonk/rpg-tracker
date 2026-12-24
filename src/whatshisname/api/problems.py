@@ -74,6 +74,11 @@ REQUEST_ID_REUSED: Final = (
 )
 """The type of an addition with the ``request_id`` of another one. It never changes."""
 
+CHANGED_SINCE: Final = (
+    "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#changed-since"
+)
+"""The type of a correction of what was changed since it was read. It never changes."""
+
 _SCHEMA_REF: Final = "#/components/schemas/"
 _FASTAPI_ERROR_SCHEMAS: Final = ("HTTPValidationError", "ValidationError")
 
@@ -109,8 +114,13 @@ def problem_response(problem: Problem, headers: Mapping[str, str] | None = None)
         The answer, which no cache may keep.
     """
     response = JSONResponse(
-        # Only the detail is left out: a null in a problem's data says something.
-        problem.model_dump(mode="json", exclude={"detail"} if problem.detail is None else None),
+        # What nobody set is left out, and a detail of None. Any other null
+        # says something.
+        problem.model_dump(
+            mode="json",
+            exclude={"detail"} if problem.detail is None else None,
+            exclude_unset=True,
+        ),
         status_code=problem.status,
         headers=headers,
         media_type=PROBLEM_MEDIA_TYPE,
