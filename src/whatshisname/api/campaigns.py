@@ -5,19 +5,24 @@
 from typing import TYPE_CHECKING, Annotated, Final
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Path
-from starlette.status import HTTP_404_NOT_FOUND
+from fastapi import APIRouter, Depends, HTTPException, Path, Request
+from starlette.status import HTTP_403_FORBIDDEN, HTTP_404_NOT_FOUND
 
+from whatshisname.api.forgery import SAFE_METHODS
+from whatshisname.api.problems import NOT_A_MEMBER, ProblemError
 from whatshisname.api.reads import DatabaseDep, answer
-from whatshisname.api.schemas import Answer, Campaign, List, Member
+from whatshisname.api.schemas import Answer, Campaign, List, Member, NotAMember
 from whatshisname.storage.campaigns import find_campaign, find_campaigns, find_lists
-from whatshisname.storage.members import find_members
+from whatshisname.storage.members import find_member, find_members
 from whatshisname.storage.reading import read_notebook
 
 if TYPE_CHECKING:
     from sqlalchemy import Connection, RowMapping
 
 NO_SUCH_CAMPAIGN: Final = "There is no such campaign"
+
+CAMPAIGN_PATH: Final = "/campaigns/{campaign_id}"
+"""The address of a campaign, with everything in it below."""
 
 CampaignId = Annotated[UUID, Path()]
 """A campaign's identifier, from the address only.
@@ -28,14 +33,46 @@ lacks it, and the caller would choose which campaign is checked
 parameter).
 """
 
+
+def require_member(request: Request, campaign_id: CampaignId, database: DatabaseDep) -> None:
+    """Let a request that may change something through only from a member of the campaign.
+
+    An archived member is no longer in use, so it lets nobody write. Reading
+    needs no member.
+
+    Args:
+        request: The request, from a user who is logged in.
+        campaign_id: The campaign in the address.
+        database: The open database.
+
+    Raises:
+        HTTPException: There is no such campaign.
+        ProblemError: The user has no member there, or an archived one.
+    """
+    if request.method in SAFE_METHODS:
+        return
+    with read_notebook(database) as reading:
+        existing_campaign(reading.connection, campaign_id)
+        member = find_member(reading.connection, campaign_id, request.user.user_id)
+    if member is None or member["archived"]:
+        raise ProblemError(
+            NotAMember(
+                type=NOT_A_MEMBER,
+                title="Only a member of the campaign can change something in it",
+                status=HTTP_403_FORBIDDEN,
+            )
+        )
+
+
 campaigns_router = APIRouter(prefix="/campaigns")
 """The campaigns themselves."""
 
 campaign_router = APIRouter(
-    prefix="/campaigns/{campaign_id}",
+    prefix=CAMPAIGN_PATH,
+    dependencies=[Depends(require_member)],
     responses={HTTP_404_NOT_FOUND: {"description": NO_SUCH_CAMPAIGN}},
 )
-"""Every route in a campaign, one campaign itself included."""
+"""Every route in a campaign, one campaign itself included: only a member writes there."""
 
 
 @campaigns_router.get("")

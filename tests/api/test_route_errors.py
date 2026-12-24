@@ -4,8 +4,8 @@
 
 It walks the routes with FastAPI's ``iter_route_contexts``, which also sees
 those of an included router (``docs/design/reference/fastapi-shared-checks.md``),
-asks each one without a login, as another site would, and with a query
-parameter it cannot know, and compares what comes back with the API's
+asks each one without a login, as another site would, as a user without a
+member, and with a query parameter it cannot know, and compares what comes back with the API's
 description. An error only a route itself can give is compared as far as the
 description goes; the route's own tests hold the rest.
 """
@@ -20,11 +20,14 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from fastapi.routing import iter_route_contexts
 
+from tests.support.database import rows
 from tests.support.login import WITHOUT_A_LOGIN_SESSION, HeaderLogin
 from whatshisname.api.app import create_app
+from whatshisname.api.campaigns import campaign_router
 from whatshisname.api.forgery import REQUEST_HEADER
-from whatshisname.api.problems import PROBLEM_MEDIA_TYPE
+from whatshisname.api.problems import NOT_A_MEMBER, PROBLEM_MEDIA_TYPE
 from whatshisname.api.schemas import Health
+from whatshisname.storage.tables import CAMPAIGN
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -44,13 +47,15 @@ NOT_DESCRIBED: Final = {
 
 AS_ZOE: Final = {"x-test-user": "zoe"}
 
+FROM_THE_PAGE: Final = AS_ZOE | {REQUEST_HEADER: "tests"}
+
 UNKNOWN: Final = "no-such-parameter"
 
 REFUSALS: Final[dict[str, dict[str, Any]]] = {
     "401": {},
     # As another site makes a logged-in browser ask.
     "403": {"headers": AS_ZOE},
-    "422": {"headers": AS_ZOE | {REQUEST_HEADER: "tests"}, "params": {UNKNOWN: ""}},
+    "422": {"headers": FROM_THE_PAGE, "params": {UNKNOWN: ""}},
 }
 """What to ask every route so that it refuses, by the status of the refusal."""
 
@@ -64,15 +69,18 @@ def _operations(app: FastAPI) -> Iterator[tuple[str, str, dict[str, Any] | None]
             yield method, route.path, paths.get(route.path, {}).get(method.lower())
 
 
-def _type_described(app: FastAPI, answer: dict[str, Any]) -> str | None:
-    """The one type of problem an answer in the description has, or ``None`` for anything else."""
+def _types_described(app: FastAPI, answer: dict[str, Any]) -> set[str]:
+    """The types of problem an answer in the description has; none when it can be anything else."""
     content = answer.get("content", {})
     if set(content) != {PROBLEM_MEDIA_TYPE}:
-        return None
-    name = content[PROBLEM_MEDIA_TYPE]["schema"].get("$ref", "").rpartition("/")[2]
-    schema = app.openapi()["components"]["schemas"].get(name, {})
-    described: str | None = schema.get("properties", {}).get("type", {}).get("const")
-    return described
+        return set()
+    schema = content[PROBLEM_MEDIA_TYPE]["schema"]
+    schemas = app.openapi()["components"]["schemas"]
+    names = [each.get("$ref", "").rpartition("/")[2] for each in schema.get("oneOf", [schema])]
+    types = [
+        schemas.get(name, {}).get("properties", {}).get("type", {}).get("const") for name in names
+    ]
+    return set(types) if all(types) else set()
 
 
 def _type_given(response: httpx2.Response) -> str | None:
@@ -90,8 +98,14 @@ def _names_the_unknown(response: httpx2.Response) -> bool:
     return ["query", UNKNOWN] in [mistake["place"] for mistake in response.json()["errors"]]
 
 
-async def _errors_that_differ(app: FastAPI) -> list[str]:
+async def _errors_that_differ(app: FastAPI, campaign_id: UUID) -> list[str]:
     """Name each described route's errors that are no problem, or not the one described."""
+
+    def note_another(response: httpx2.Response) -> None:
+        described = types.get(str(response.status_code), types["default"])
+        if response.is_error and _type_given(response) not in described:
+            found.append(f"{method} {path}: gives another {response.status_code} than described")
+
     found = []
     transport = httpx2.ASGITransport(app=app)
     async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as http:
@@ -100,7 +114,7 @@ async def _errors_that_differ(app: FastAPI) -> list[str]:
                 continue
             answers = operation["responses"]
             errors = {key: value for key, value in answers.items() if key[0] not in "123"}
-            types = {status: _type_described(app, answer) for status, answer in errors.items()}
+            types = {status: _types_described(app, answer) for status, answer in errors.items()}
             found += [f"{method} {path}: {key} is no problem" for key in types if not types[key]]
             # An identifier that could be one, so that only what is asked is refused.
             address = re.sub(r"\{\w+\}", str(uuid7()), path)
@@ -111,10 +125,14 @@ async def _errors_that_differ(app: FastAPI) -> list[str]:
                     found.append(f"{method} {path}: takes a query parameter it does not know")
                 elif refusal in types and status != refusal:
                     found.append(f"{method} {path}: lists {refusal} but gives {status}")
-                if response.is_error and _type_given(response) != types.get(
-                    status, types["default"]
-                ):
-                    found.append(f"{method} {path}: gives another {status} than described")
+                note_another(response)
+            # Zoe has no member in any campaign, this one that exists included.
+            address = path.replace("{campaign_id}", str(campaign_id))
+            address = re.sub(r"\{\w+\}", str(uuid7()), address)
+            response = await http.request(method, address, headers=FROM_THE_PAGE)
+            note_another(response)
+            if NOT_A_MEMBER in types.get("403", ()) and _type_given(response) != NOT_A_MEMBER:
+                found.append(f"{method} {path}: lists not-a-member but does not give it")
     # One request after another can show the same difference.
     return list(dict.fromkeys(found))
 
@@ -122,7 +140,9 @@ async def _errors_that_differ(app: FastAPI) -> list[str]:
 @pytest.mark.medium
 @pytest.mark.anyio
 async def test_every_route_answers_the_errors_its_description_names(notebook: Database) -> None:
-    assert await _errors_that_differ(create_app(HeaderLogin(), notebook)) == []
+    [campaign] = rows(notebook, CAMPAIGN)
+    app = create_app(HeaderLogin(), notebook)
+    assert await _errors_that_differ(app, campaign["id"]) == []
 
 
 @pytest.mark.small
@@ -154,9 +174,17 @@ async def test_the_check_finds_the_routes_whose_errors_differ(notebook: Database
     @router.get("/things/{thing_id}")
     async def read_thing(thing_id: UUID) -> None: ...
 
-    app.include_router(router)
+    # In a campaign, one without the check for a member and one with it.
+    @router.post("/campaigns/{campaign_id}/things")
+    async def add_thing(campaign_id: UUID) -> None: ...
 
-    assert await _errors_that_differ(app) == [
+    @router.put("/campaigns/{campaign_id}/things", dependencies=campaign_router.dependencies)
+    async def replace_things(campaign_id: UUID) -> None: ...
+
+    app.include_router(router)
+    [campaign] = rows(notebook, CAMPAIGN)
+
+    assert await _errors_that_differ(app, campaign["id"]) == [
         "GET /api/described-as-json: 409 is no problem",
         "GET /api/described-as-json: takes a query parameter it does not know",
         "GET /api/answered-as-json: gives another 409 than described",
@@ -164,4 +192,7 @@ async def test_the_check_finds_the_routes_whose_errors_differ(notebook: Database
         "GET /api/never-refused: lists 403 but gives 200",
         "GET /api/never-refused: takes a query parameter it does not know",
         "GET /api/things/{thing_id}: takes a query parameter it does not know",
+        "POST /api/campaigns/{campaign_id}/things: takes a query parameter it does not know",
+        "POST /api/campaigns/{campaign_id}/things: lists not-a-member but does not give it",
+        "PUT /api/campaigns/{campaign_id}/things: takes a query parameter it does not know",
     ]

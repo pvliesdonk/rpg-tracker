@@ -110,6 +110,14 @@ class ForgedRequest(Problem):
     ]
 
 
+class NotAMember(Problem):
+    """A write in a campaign by a user who has no member there, or an archived one."""
+
+    type: Literal[
+        "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-a-member"
+    ]
+
+
 class Mistake(BaseModel):
     """One thing in a request that does not fit the API's description.
 

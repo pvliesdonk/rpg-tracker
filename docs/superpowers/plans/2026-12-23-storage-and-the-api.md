@@ -246,7 +246,7 @@ What the parts below can rely on:
 
 ## 26. feat(storage): add an entity once, however often the save arrives
 
-Branch `feat/451-entity`, base `feat/450-roster-api`. Refs [#451](https://github.com/pvliesdonk/whatshisname/issues/451).
+Branch `feat/451-entity`, base `feat/450-roster-api`. Refs [#451](https://github.com/pvliesdonk/whatshisname/issues/451). Done: [#492](https://github.com/pvliesdonk/whatshisname/pull/492).
 
 `entity` and its versions; `request_id` and its fingerprint in the write path. This section also adds the two columns to `change`, as its last, with the partial unique index. The first campaign is a change too, so the revision that adds them joins `Revisions.add_campaigns` (`tests/support/revisions.py`), whose database a test starts the server on.
 
@@ -254,16 +254,33 @@ What the sections above can rely on:
 
 - `record_change(..., request=SentRequest(request_id, fingerprint))` raises before its block runs when the request was saved before: `RequestAlreadySavedError`, or `RequestIdReusedError` for another request with the same value. Both have the `number` of the earlier change. A write that changes what exists passes no request.
 - `add_entity` gives the entity and whether it was there already. `find_entity_added_by` finds the entity from a change's number, for the answer `request-id-reused`; it fails for a change that touched several entities, which the first write that adds more than one has to settle.
-- The fingerprint is any 32 bytes to storage. Section 27 makes it from what the request says, its method, address and checked body in one written form, and not from the bytes received, so that the same request written with other spaces or another order of fields is no other request.
+- The fingerprint is any 32 bytes to storage. Section 27c makes it from what the request says, its method, address and checked body in one written form, and not from the bytes received, so that the same request written with other spaces or another order of fields is no other request.
 - Whatever reads the history (section 29) names the columns of `change` it wants, never all of them: `request_id` and `request_fingerprint` are not shown.
 
-## 27. feat(api): add an entity and read the campaign's entities
+## 27a. feat(api): let only a member change something in a campaign
 
-Branch `feat/451-entity-api`, base `feat/451-entity`. Closes [#451](https://github.com/pvliesdonk/whatshisname/issues/451).
+Branch `feat/451-member-check`, base `feat/451-entity`. Refs [#451](https://github.com/pvliesdonk/whatshisname/issues/451).
 
-The member check in one place; the checks of the API design's section 11 that apply to writes.
+Section 27 was one pull request until 24 December 2026, and is three for size: this check, the reads, and the first route that writes.
 
-`describe_problems` gives every operation that may change something one 403, `ForgedRequest`, over any the route lists. With `not-a-member` the 403 has two types: describe both, as a union told apart by `type` ([reference](../../design/reference/http-api-errors.md), Describing the shape in OpenAPI), and let `tests/api/test_route_errors.py` read a union.
+`require_member`, a dependency of `campaign_router`; the walk that fails for a route that may change something without it; the 403 described as either of two problems. No route of the notebook uses it yet, so the tests ask routes of their own.
+
+What the sections above can rely on:
+
+- A write in a campaign hangs on `campaign_router`, and so refuses a user without a member, and gives the 404 for an unknown campaign, before the route runs.
+- An error with a type of its own is raised as `ProblemError` (`whatshisname.api.problems`).
+
+## 27b. feat(api): read the campaign's entities
+
+Branch `feat/451-entity-reads`, base `feat/451-member-check`. Refs [#451](https://github.com/pvliesdonk/whatshisname/issues/451).
+
+`GET .../entities`, whole, and `GET .../entities/{entity_id}`.
+
+## 27c. feat(api): add an entity
+
+Branch `feat/451-entity-api`, base `feat/451-entity-reads`. Closes [#451](https://github.com/pvliesdonk/whatshisname/issues/451).
+
+`POST .../entities` with `request_id`, and what every write shares: the fingerprint, the answer to a repeat, a database that cannot save, and the check that a write says what makes it safe (API design, section 11).
 
 ## 28. feat(api): correct an entity's title or summary
 
