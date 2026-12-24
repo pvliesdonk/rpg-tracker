@@ -246,8 +246,25 @@ The owner was not asked these. Each is the agent's reading, for the feature that
 
 ## 11. Reference pages owed
 
-None of these exists. Each is written, by the `researching-references` method, before the feature that depends on it.
+None of these existed when this page was written; the [index](../../design/reference/index.md) lists those that do now. Each is written, by the `researching-references` method, before the feature that depends on it.
 
 - How a browser keeps text across a reload, a closed tab and a trip to the login service: which storage, and what private browsing or a full phone does to it.
 - What the on-screen keyboard does to a popup that must stay in view on a phone.
 - The three SQLite behaviours decision [0007](../../decisions/0007-sqlite.md) already lists.
+
+## 12. Settled at refinement, 24 December 2026
+
+The agent asked these while refining Capture at the table, and the owner agreed to each as proposed ("All agreed", twice; the round comments on [#3](https://github.com/pvliesdonk/whatshisname/issues/3)). Where they answer something above, they win.
+
+- **Scope.** The milestone builds the whole flow, with mentions as its last feature. The campaign's own journal, which this page does not mention, waits for Finding it again, with the session view.
+- **What others wrote** appears when the notebook opens, when the user returns to it, when they open an entity, and after each save, until Live between devices. It never replaces text being typed.
+- **Closing the sheet.** Only Cancel throws the text away. After a tap beside the sheet or Esc, ＋ brings it back.
+- **Unsaved text in several places** (section 5): the notebook reopens where the user typed last, and the rest waits in its own fields.
+- **Unsaved text and logging out** (section 5): it stays on the phone and comes back only for the same user. The owner: "shared phones are rare where I live, and definitely not between to users of the app". So nothing is built beyond that rule.
+- **What "kept" does not cover** (section 5): a crash of the whole browser or phone can lose the last seconds, in Chrome possibly up to a minute; Safari can delete the text after seven days of use without a visit, unless the notebook is installed; private browsing loses it on closing. The page warns only when the browser refuses to keep text. These limits come from documentation and browser source, not from a trial on a phone; the reference page (section 11) comes with [#508](https://github.com/pvliesdonk/whatshisname/issues/508).
+- **Text changed after "Not saved"**, when the first attempt had arrived after all: the notebook says so and shows both, and the user chooses.
+- **A starting phone whose date is before the latest session's** (section 10): the new session takes the latest session's date.
+- **Clearing an entry** while correcting it is allowed, after one question.
+- **A user with no member** (section 6) learns their own identifier from the API, which gives it to that user only.
+- **A mention in the field** (section 4) is plain text while typing, and changing its letters makes it ordinary text again. Where one with a space ends is open, on [#517](https://github.com/pvliesdonk/whatshisname/issues/517). A saved mention is a link; links inside running text are the one exception to the 44 px touch target.
+- **The screens** the look did not describe are drawn on the [canvas](https://claude.ai/artifact/6DyRJLtqfHg4S7BriUrD82), in its rows "Capture at the table".
