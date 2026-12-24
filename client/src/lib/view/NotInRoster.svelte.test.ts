@@ -4,7 +4,7 @@
 // @vitest-environment jsdom
 
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { m } from '#lib/paraglide/messages.js';
 import { standInForClipboard, type FakeClipboard } from '../../../tests/support/clipboard.ts';
 import NotInRoster from './NotInRoster.svelte';
@@ -40,7 +40,7 @@ describe('NotInRoster', { tags: ['medium'] }, () => {
 		await copy();
 
 		const said = await screen.findByText(m.not_in_roster_copied());
-		expect(said.getAttribute('aria-live')).toBe('polite');
+		expect(said.closest('[aria-live]')?.getAttribute('aria-live')).toBe('polite');
 		expect(clipboard.text).toBe('3f0c9a52');
 	});
 
@@ -64,5 +64,23 @@ describe('NotInRoster', { tags: ['medium'] }, () => {
 		await copy();
 
 		expect(await screen.findByText(m.not_in_roster_not_copied())).toBeTruthy();
+	});
+
+	// Without a clipboard the call throws at once, so nothing comes between the two messages.
+	it.each([
+		['copied', true, m.not_in_roster_copied()],
+		['not copied, without a clipboard', false, m.not_in_roster_not_copied()]
+	])('says it anew when a second tap ends the same way: %s', async (_, there, message) => {
+		if (!there) remove();
+		render(NotInRoster, { props: { subject: '3f0c9a52' } });
+		await copy();
+		const first = await screen.findByText(message);
+
+		await copy();
+
+		// A new element, not the old one: that is what a screen reader announces.
+		await vi.waitFor(() => {
+			expect(screen.getByText(message)).not.toBe(first);
+		});
 	});
 });

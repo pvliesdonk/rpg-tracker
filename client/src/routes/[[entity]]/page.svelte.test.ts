@@ -166,6 +166,19 @@ describe('the page', { tags: ['medium'] }, () => {
 		expect(screen.queryByText(m.not_in_roster())).toBeNull();
 	});
 
+	it('goes on saying it when the campaign cannot be read again, with what was last read', async () => {
+		const server = failingAtWill({ ...saltRoad(), members: [] });
+		renderWith(answered);
+		await screen.findByText('subject-z');
+		server.down = true;
+
+		returnToThePage();
+
+		await screen.findByText(`${m.campaign_behind()} ${m.server_error({ status: 503 })}`);
+		expect(screen.getByText('Find the ferryman')).toBeTruthy();
+		expect(screen.getByText('subject-z')).toBeTruthy();
+	});
+
 	it('stops saying it once a read finds the user added, and gives the focus of Copy to the lists', async () => {
 		const notebook = saltRoad();
 		const { members } = notebook;
@@ -652,11 +665,11 @@ function countingReads(notebook: Notebook): () => number {
 }
 
 /** Serve a campaign, except while the server is down. */
-function failingAtWill(): { down: boolean } {
+function failingAtWill(notebook = saltRoad()): { down: boolean } {
 	const server = { down: false };
 	vi.stubGlobal(
 		'fetch',
-		serving(saltRoad(), () => (server.down ? new Response(null, { status: 503 }) : undefined))
+		serving(notebook, () => (server.down ? new Response(null, { status: 503 }) : undefined))
 	);
 	return server;
 }

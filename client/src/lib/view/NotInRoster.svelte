@@ -21,18 +21,18 @@ SPDX-License-Identifier: MIT
 
 	const headingId = $props.id();
 
-	/** What became of the last Copy. */
-	let said = $state('');
+	/** What became of the last Copy: a new object each time, so that it shows as a new element. */
+	let said: { text: string } | undefined = $state.raw();
 
 	// In the click itself, as Safari asks; without https there is no clipboard,
 	// and a browser may refuse (docs/design/reference/copying-text.md).
 	async function copy(): Promise<void> {
-		said = '';
+		said = undefined;
 		try {
 			await navigator.clipboard.writeText(subject);
-			said = m.not_in_roster_copied();
+			said = { text: m.not_in_roster_copied() };
 		} catch {
-			said = m.not_in_roster_not_copied();
+			said = { text: m.not_in_roster_not_copied() };
 		}
 	}
 </script>
@@ -46,8 +46,11 @@ SPDX-License-Identifier: MIT
 			{m.not_in_roster_copy()}
 		</Button>
 	</div>
-	<!-- Kept while it is empty, so that what it says is announced. -->
-	<p class="type-body-medium" aria-live="polite">{said}</p>
+	<!-- Kept while it is empty, so that what it says is announced; a new element
+	     for each Copy, so that the same words are announced again. -->
+	<p class="type-body-medium" aria-live="polite">
+		{#key said}<span>{said?.text}</span>{/key}
+	</p>
 </aside>
 
 <style>

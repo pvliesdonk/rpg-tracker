@@ -1,6 +1,6 @@
 # Architecture
 
-This page describes the system as it is built on `main`: the server's storage and API for the first parts of a campaign, and a client that does not show them yet. It says what exists, not what is planned; a planned piece appears only as a gap, with the issue that fills it. When the code and this page disagree, one of them is fixed in the same pull request. Each part of the product gets a page of its own in `docs/design/`, linked from the overview below, with the pull request that builds its first feature; the product spec (`../superpowers/specs/2026-12-12-party-notebook-design.md`) stays the plan for the rest.
+This page describes the system as it is built on `main`: the server's storage and API for the first parts of a campaign, and a client that shows its lists and entities, to read only. It says what exists, not what is planned; a planned piece appears only as a gap, with the issue that fills it. When the code and this page disagree, one of them is fixed in the same pull request. Each part of the product gets a page of its own in `docs/design/`, linked from the overview below, with the pull request that builds its first feature; the product spec (`../superpowers/specs/2026-12-12-party-notebook-design.md`) stays the plan for the rest.
 
 The reasons behind the shape are in the decision records: [the stack](../decisions/0001-stack.md), [the repository layout](../decisions/0002-repository-layout.md) and [one server process](../decisions/0003-single-server-process.md). What can go wrong, and what a user can expect, is in the [threat model](threat-model.md). The words of the domain are defined in the [ontology](ontology.md), which runs ahead of this page: of its concepts only the user, the change, the version, the campaign, the list and the member are built, and the entity as far as adding it, reading it and correcting its title and summary.
 
@@ -147,4 +147,4 @@ CI's `image` job always runs and first decides whether there is anything to buil
 
 ## Not built yet
 
-The rest of the product (sessions, journals, screens on the API's data, live updates, pictures) belongs to the milestones after "Storage and the API" in [the roadmap](roadmap.md). They add their tables and routes by the conventions of [Storage](storage.md) and [API](api.md), which tests hold every table and route to.
+The rest of the product (sessions, journals, screens that write, live updates, pictures) belongs to the milestones after "Storage and the API" in [the roadmap](roadmap.md). They add their tables and routes by the conventions of [Storage](storage.md) and [API](api.md), which tests hold every table and route to.

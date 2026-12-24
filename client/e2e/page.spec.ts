@@ -174,6 +174,8 @@ test(
 	{ tag: '@large' },
 	async ({ page }) => {
 		const list = await giveOldMill(page);
+		// Only the page's load asks for the version. Who is logged in (/api/me) is asked with each
+		// read of the campaign too, and opening an entity is one.
 		let asked = 0;
 		page.on('request', (request) => {
 			if (request.url().endsWith('/api/version')) asked += 1;
