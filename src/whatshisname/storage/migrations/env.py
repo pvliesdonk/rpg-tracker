@@ -10,10 +10,13 @@ combination: each revision is one database transaction.
 from alembic import context
 
 from whatshisname.storage.revisions import refuse_orphans
+from whatshisname.storage.tables import METADATA
 
 context.configure(
     connection=context.config.attributes["connection"],
     on_version_apply=refuse_orphans,
+    # Names what a revision makes as the declared tables are named.
+    target_metadata=METADATA,
 )
 with context.begin_transaction():
     context.run_migrations()

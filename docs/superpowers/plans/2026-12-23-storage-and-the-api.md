@@ -65,19 +65,19 @@ Branch `feat/443-engines`, base `feat/441-ended-login`. Refs [#443](https://gith
 
 SQLAlchemy Core: the engine factory, a read and a write engine, every pragma pinned by a test, the refusals of an old SQLite and of foreign keys that are off.
 
-## 9a. feat(storage): make the database from its first revision
+## 9. feat(storage): make the database from its first revision
 
-Branch `feat/443-first-revision`, base `feat/443-engines`. Refs [#443](https://github.com/pvliesdonk/whatshisname/issues/443).
+Branch `feat/443-first-revision`, base `feat/443-engines`. Refs [#443](https://github.com/pvliesdonk/whatshisname/issues/443). Done: [#466](https://github.com/pvliesdonk/whatshisname/pull/466).
 
 Alembic as the storage design's section 7 sets it up; the first revision; a revision that fails leaves nothing behind; the whole of it from the installed package. Five source files, at the limit, so what holds the declared tables follows in the next section.
 
-## 9b. feat(storage): hold the declared tables to the rules and the database
+## 10. feat(storage): hold the declared tables to the rules and the database
 
 Branch `feat/443-declared-tables`, base `feat/443-first-revision`. Refs [#443](https://github.com/pvliesdonk/whatshisname/issues/443).
 
-The metadata every table is declared on, with the naming convention, handed to `migrations/env.py` as `target_metadata`, so that the convention also names what a revision makes; `alembic check` between the declared tables and a database made from the revisions, defaults and named CHECKs included (`compare_server_default`, and the plugin `alembic.ext.checkconstraint_byname`, off by default); a check that every declared table, and every table in that database but Alembic's own, is STRICT, and that every constraint has a name. There is no table yet, so each check is also shown to pass and to fail on tables made for the test, with the design's shapes: a 16-byte identifier, yes or no, a composite foreign key.
+`METADATA` in `whatshisname.storage.tables`, on which every table is declared, with the naming convention; the revisions get it too, so that what they make is named alike. Two checks: every declared table is held to the rules (STRICT, and every constraint named), and the database the revisions make is compared with the declared tables, by the comparison behind `alembic check` and by what that does not see. There is no table yet, so each check is also shown to pass and to fail on tables made for the test.
 
-## 10. feat(server)!: keep the database in a folder the operator names
+## 11. feat(server)!: keep the database in a folder the operator names
 
 Branch `feat/443-data-folder`, base `feat/443-declared-tables`. Closes [#443](https://github.com/pvliesdonk/whatshisname/issues/443).
 
@@ -85,13 +85,13 @@ The required setting and the four start-up cases; `compose.yaml`, README, the im
 
 `open_database` makes the file when there is none, as SQLite does, so the start-up cases are checked before it is called. `UnusableSqliteError` says why the database was not opened; a missing folder reaches the caller as `sqlite3.OperationalError`. `make_database` makes the first one and refuses a file that is there. A server killed while making it leaves a file short of its last revision, which looks like a database. The start-up also closes the database (`Database.close`), and `architecture.md` and `storage.md` stop saying that the server does not use it.
 
-## 11. feat(server): back up the database with one command
+## 12. feat(server): back up the database with one command
 
 Branch `feat/444-backup`, base `feat/443-data-folder`. Closes [#444](https://github.com/pvliesdonk/whatshisname/issues/444).
 
 One step of the online backup API into `backups`, dated; never deletes one.
 
-## 12. feat(server): bring the database up to date at a start
+## 13. feat(server): bring the database up to date at a start
 
 Branch `feat/445-upgrade`, base `feat/444-backup`. Closes [#445](https://github.com/pvliesdonk/whatshisname/issues/445).
 
@@ -99,87 +99,89 @@ A backup first; a failure leaves the database as it was and stops the start; a d
 
 `apply_revisions` in `whatshisname.storage.revisions` applies what a database lacks and takes another folder of revisions for a test. It makes no backup and does not look for a newer database's revision.
 
-## 13. feat(storage): record every write as a change
+## 14. feat(storage): record every write as a change
 
 Branch `feat/446-write-path`, base `feat/445-upgrade`. Refs [#446](https://github.com/pvliesdonk/whatshisname/issues/446).
 
 `change`, `user` and `user_version`; the one write path; the check that a table and its versions have the same columns.
 
-## 14. feat(login): record a user's first login
+That check is one more rule in `RULES` (`tests/storage/table_checks.py`): a function that takes a declared table and says what is wrong with it. A table's `metadata` leads to its versions table.
+
+## 15. feat(login): record a user's first login
 
 Branch `feat/446-first-login`, base `feat/446-write-path`. Closes [#446](https://github.com/pvliesdonk/whatshisname/issues/446).
 
 The login makes the user, as a change in the notebook's own history; the developer's script brings an issuer and a subject of its own. Threat model.
 
-## 15. feat(storage): write a new generation after a stop that was not clean
+## 16. feat(storage): write a new generation after a stop that was not clean
 
 Branch `feat/447-generation`, base `feat/446-first-login`. Closes [#447](https://github.com/pvliesdonk/whatshisname/issues/447).
 
 `generation` and the running marker, written with `synchronous = FULL`; the observation that this makes earlier commits durable, in a reference page.
 
-## 16. feat(login): keep login sessions in the database
+## 17. feat(login): keep login sessions in the database
 
 Branch `feat/279-login-sessions`, base `feat/447-generation`. Closes [#279](https://github.com/pvliesdonk/whatshisname/issues/279).
 
 `login_session` with a hash of the id; not every request writes the last use. `login.md`, threat model.
 
-## 17. feat(server): put a backup back with one command
+## 18. feat(server): put a backup back with one command
 
 Branch `feat/448-restore`, base `feat/279-login-sessions`. Closes [#448](https://github.com/pvliesdonk/whatshisname/issues/448).
 
 Refuses while the server runs, removes `-wal` and `-shm`, keeps the replaced database, writes a new generation, ends every login session.
 
-## 18. feat(storage): make the campaign and its lists at the first start
+## 19. feat(storage): make the campaign and its lists at the first start
 
 Branch `feat/449-campaign`, base `feat/448-restore`. Refs [#449](https://github.com/pvliesdonk/whatshisname/issues/449).
 
 `campaign`, `list` and their versions; the setting for the name.
 
-## 19. feat(api): serve the campaign and its lists
+## 20. feat(api): serve the campaign and its lists
 
 Branch `feat/449-campaign-api`, base `feat/449-campaign`. Closes [#449](https://github.com/pvliesdonk/whatshisname/issues/449).
 
 The envelope and the position; the checks of the API design's section 11 that apply to reads.
 
-## 20. feat(server): fill the roster from a temporary file
+## 21. feat(server): fill the roster from a temporary file
 
 Branch `feat/450-roster-file`, base `feat/449-campaign-api`. Refs [#450](https://github.com/pvliesdonk/whatshisname/issues/450).
 
 `member` and its versions; the setting whose name says temporary; the removal issue, blocked by #9; the developer's script passes a file of its own. Threat model.
 
-## 21. feat(api): serve the campaign's roster
+## 22. feat(api): serve the campaign's roster
 
 Branch `feat/450-roster-api`, base `feat/450-roster-file`. Closes [#450](https://github.com/pvliesdonk/whatshisname/issues/450).
 
 The members, as a collection.
 
-## 22. feat(storage): add an entity once, however often the save arrives
+## 23. feat(storage): add an entity once, however often the save arrives
 
 Branch `feat/451-entity`, base `feat/450-roster-api`. Refs [#451](https://github.com/pvliesdonk/whatshisname/issues/451).
 
 `entity` and its versions; `request_id` and its fingerprint in the write path.
 
-## 23. feat(api): add an entity and read the campaign's entities
+## 24. feat(api): add an entity and read the campaign's entities
 
 Branch `feat/451-entity-api`, base `feat/451-entity`. Closes [#451](https://github.com/pvliesdonk/whatshisname/issues/451).
 
-The member check in one place; the checks of section 11 that apply to writes.
+The member check in one place; the checks of the API design's section 11 that apply to writes.
 
 `describe_problems` gives every operation that may change something one 403, `ForgedRequest`, over any the route lists. With `not-a-member` the 403 has two types: describe both, as a union told apart by `type` ([reference](../../design/reference/http-api-errors.md), Describing the shape in OpenAPI), and let `tests/api/test_route_errors.py` read a union.
 
-## 24. feat(api): correct an entity's title or summary
+## 25. feat(api): correct an entity's title or summary
 
 Branch `feat/452-correct-entity`, base `feat/451-entity-api`. Closes [#452](https://github.com/pvliesdonk/whatshisname/issues/452).
 
 `based_on`, refused per field; a repeat succeeds quietly.
 
-## 25. feat(api): read the campaign's history
+## 26. feat(api): read the campaign's history
 
 Branch `feat/453-history`, base `feat/452-correct-entity`. Closes [#453](https://github.com/pvliesdonk/whatshisname/issues/453).
 
 The changes of a campaign and of an entity in pages, and what came after a position; an unknown position is 410.
 
-## 26. test(api): generate requests from the API's description
+## 27. test(api): generate requests from the API's description
 
 Branch `test/22-generated-requests`, base `feat/453-history`. Closes [#22](https://github.com/pvliesdonk/whatshisname/issues/22).
 

@@ -7,6 +7,7 @@ They run in the notebook's own Alembic environment, on a real file.
 
 from __future__ import annotations
 
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -179,6 +180,30 @@ def test_a_revision_rebuilds_a_table_that_others_point_at(path: Path, revisions:
 
     assert query(path, "SELECT id, name, place FROM shelf") == [(1, "top", 1)]
     assert query(path, "SELECT id, shelf_id FROM book") == [(1, 1)]
+
+
+def test_what_a_revision_makes_is_named_as_the_declared_tables_are(
+    path: Path, revisions: Revisions
+) -> None:
+    revisions.add("""
+        op.create_table(
+            "label",
+            sa.Column("shelf_id", sa.Integer, sa.ForeignKey("shelf.id"), primary_key=True),
+            sa.Column("text", sa.Text, sa.CheckConstraint("text <> ''", name="text_not_empty")),
+            sa.UniqueConstraint("shelf_id", "text"),
+            sqlite_strict=True,
+        )
+    """)
+
+    make_database(path, revisions.folder)
+
+    ((statement,),) = query(path, "SELECT sql FROM sqlite_schema WHERE name = 'label'")
+    assert set(re.findall(r"CONSTRAINT (\w+)", str(statement))) == {
+        "ck_label_text_not_empty",
+        "pk_label",
+        "fk_label_shelf_id",
+        "uq_label_shelf_id_text",
+    }
 
 
 def test_revisions_apply_up_to_the_one_named(path: Path, revisions: Revisions) -> None:
