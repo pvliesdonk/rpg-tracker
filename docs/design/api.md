@@ -10,13 +10,17 @@ What the routes under `/api` share, and the resources they serve. It is the buil
 | `/api/campaigns/{campaign_id}` | One campaign: `id`, `name`, `archived`, `first_session_number` |
 | `/api/campaigns/{campaign_id}/lists` | The campaign's lists in their order, the archived ones too: `id`, `name`, `place`, `has_checkbox`, `archived` |
 | `/api/campaigns/{campaign_id}/members` | The campaign's members in the order they were added, the archived ones too: `id`, `name`, `user_id`, `archived` |
+| `/api/campaigns/{campaign_id}/entities` | The campaign's entities, whatever their list, in the order they were added: `id`, `list_id`, `title`, `summary` |
+| `/api/campaigns/{campaign_id}/entities/{entity_id}` | One entity |
 
 The client does not use them yet.
 
-- **Everything in a campaign has its address under that campaign.** A campaign there is not gives a 404 on every one of them, with the `detail` "There is no such campaign". An identifier that is no UUID gives a 422.
+- **Everything in a campaign has its address under that campaign.** A campaign there is not gives a 404 on every one of them, with the `detail` "There is no such campaign". An entity that is not in the campaign of the address is a 404 too, also when another campaign has it, with the `detail` "There is no such entity in this campaign". An identifier that is no UUID gives a 422.
 - **An identifier is a UUID as text.** A client reads nothing from it.
 - **Names** are the ontology's words in `snake_case`: collections in the plural, fields as storage names them.
 - **A collection comes whole.** Two lists with the same `place` come in the order of their `id`.
+- **An entity's `summary` is empty when nobody wrote one.** Its title and summary come as they are stored, with whatever a user typed: a client shows them as text and never as markup.
+- **An entity's parent, and whether it is deleted, are on no answer yet.** Storage has a place for both ([Storage](storage.md), The tables of the history) and nothing sets them. They come with what does.
 - **Every user who is logged in reads every campaign** ([threat model](threat-model.md), What users can and cannot expect). Nobody has to be a member to read, only to change something (Who may change something in a campaign, below).
 - **A member names their user by `user_id`**, the user's identifier in the database, or null for a member who never logs in. The login service's issuer and subject for that user are on no answer. A user has at most one member in a campaign, so a `user_id` is there at most once. No answer tells a client its own user's identifier yet: `/api/me` has the name only.
 
@@ -52,7 +56,7 @@ def read_lists(campaign_id: CampaignId, database: DatabaseDep) -> Answer[list[Li
 - **`DatabaseDep`** (`whatshisname.api.reads`) gives the open database the application was made with, never a connection: FastAPI may run a dependency and its route on different threads ([reference](reference/python-sqlite-access.md), FastAPI: its tutorial and its threads), and a connection is one thread's at a time. In an application made without a database, as to export the description, the routes are there and fail when asked.
 - **The route is a `def`**, so FastAPI runs it in a thread and the event loop never waits for the disk.
 - **One `read_notebook` block** (`whatshisname.storage.reading`) holds everything the route reads: one database transaction, whose first read is the position.
-- **A route in a campaign hangs on `campaign_router`** (`whatshisname.api.campaigns`), and takes `campaign_id` as `CampaignId`, from the address and nowhere else ([reference](reference/fastapi-shared-checks.md), A check that reads a path parameter). It has the check for a member, which lets every read pass.
+- **A route in a campaign hangs on `campaign_router`** (`whatshisname.api.campaigns`), itself or in a router that one includes, as `entities_router` (`whatshisname.api.entities`) is, and takes `campaign_id` as `CampaignId`, from the address and nowhere else ([reference](reference/fastapi-shared-checks.md), A check that reads a path parameter). It has the check for a member, which lets every read pass.
 
 ## Who may change something in a campaign
 

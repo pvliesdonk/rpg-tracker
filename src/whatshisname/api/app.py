@@ -19,6 +19,7 @@ from starlette.status import (
 from whatshisname import __version__
 from whatshisname.api.campaigns import CAMPAIGN_PATH, campaign_router, campaigns_router
 from whatshisname.api.client_files import CLIENT_DIR_VARIABLE, ClientCacheControl, client_router
+from whatshisname.api.entities import entities_router
 from whatshisname.api.forgery import SAFE_METHODS, RefuseForgedRequests
 from whatshisname.api.login import (
     API_DESCRIPTION_PATH,
@@ -49,6 +50,9 @@ _API_PATH: Final = "/api"
 NO_LOGOUT: Final = "This login has no logout"
 
 __all__ = ["CLIENT_DIR_VARIABLE", "create_app"]
+
+# Once, and not for each application: an included router stays included.
+campaign_router.include_router(entities_router)
 
 
 class _Application(FastAPI):

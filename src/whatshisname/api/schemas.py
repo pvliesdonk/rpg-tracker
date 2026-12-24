@@ -69,6 +69,18 @@ class Member(BaseModel):
     archived: bool
 
 
+class Entity(BaseModel):
+    """An entity of a campaign's.
+
+    ``summary`` is one line that says what it is now, empty when nobody wrote one.
+    """
+
+    id: UUID
+    list_id: UUID
+    title: str
+    summary: str
+
+
 def _without_default(schema: dict[str, Any]) -> None:
     """Describe a member that is left out when it has no value, not sent as null."""
     del schema["default"]
