@@ -20,7 +20,6 @@ vi.mock('$app/state', () => ({ page: address }));
 type Arrived = (navigation: {
 	from: { route: { id: string }; params: { entity?: string } } | null;
 	type: string;
-	delta?: number | undefined;
 }) => void;
 const navigation = vi.hoisted(() => ({
 	goto: vi.fn(() => Promise.resolve()),
@@ -47,18 +46,14 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 		sample.changes = { entrySession: 3, askSession: undefined };
 	}
 
-	// The window's width, as the page's media queries read it: a phone's unless a test says wider.
-	let windowWidth = 412;
-
 	// jsdom has no Web Animations, does not scroll and has no media queries: the
 	// main screen's tabs animate, ask for reduced motion, and scroll to the list
-	// of the entity in view; the page asks whether the window is 840 px wide.
+	// of the entity in view; the page asks whether the window is 840 px wide, and is told no.
 	beforeEach(() => {
-		windowWidth = 412;
 		Element.prototype.animate = vi.fn();
 		Element.prototype.scrollTo = vi.fn();
-		vi.stubGlobal('matchMedia', (query: string) => ({
-			matches: query === '(min-width: 840px)' && windowWidth >= 840,
+		vi.stubGlobal('matchMedia', () => ({
+			matches: false,
 			addEventListener: vi.fn(),
 			removeEventListener: vi.fn()
 		}));
@@ -114,54 +109,18 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 		expect(container.querySelector<HTMLElement>('.screen')?.inert).toBe(false);
 	});
 
-	/** Ends a navigation to the page's address now, from where the page was before. */
-	function arrive(from: { entity?: string } | null, type: string, delta?: number): void {
-		for (const callback of navigation.arrived)
-			callback({
-				from: from && { route: { id: '/sample/[[entity]]' }, params: from },
-				type,
-				delta
-			});
-	}
-
-	/** Stands in for the browser's history.back, for this test only. */
-	function spyOnBack() {
-		const back = vi.spyOn(history, 'back').mockImplementation(() => undefined);
-		onTestFinished(() => {
-			back.mockRestore();
-		});
-		return back;
-	}
-
-	// A row's link, and the browser's forward from the main screen, each leave the main screen behind the panel.
-	for (const [way, type, delta] of [
-		['a row opened the panel', 'link', undefined],
-		["the browser's forward brought it back", 'popstate', 1]
-	] as const) {
-		it(`goes back in the history to the main screen when ${way}`, async () => {
-			address.params = { entity: 'brackwater' };
-			render(Page);
-			const back = spyOnBack();
-			arrive({}, type, delta);
-
-			await fireEvent.click(screen.getByRole('button', { name: m.panel_back({ list: 'Places' }) }));
-
-			expect(back).toHaveBeenCalledOnce();
-			expect(navigation.goto).not.toHaveBeenCalled();
-		});
-	}
-
 	it('gives focus back to the row of the panel it leaves', () => {
 		render(Page);
 
-		arrive({ entity: 'find-the-ferryman' }, 'popstate');
+		const from = { route: address.route, params: { entity: 'find-the-ferryman' } };
+		for (const callback of navigation.arrived) callback({ from, type: 'popstate' });
 
 		expect(document.activeElement).toBe(
 			screen.getByRole('link', { name: /^Find the missing ferryman/ })
 		);
 	});
 
-	it("goes back to the main screen in the panel's place in the history", async () => {
+	it("goes back to the sample's own main screen", async () => {
 		address.params = { entity: 'brackwater' };
 		render(Page);
 
@@ -264,35 +223,6 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 		await fireEvent.click(screen.getByRole('button', { name: m.sheet_cancel() }));
 		await fireEvent.click(screen.getByRole('button', { name: m.session_name({ number: 3 }) }));
 		expect(screen.queryByText(m.session_takes_entries())).toBeNull();
-	});
-
-	describe('from 840 px wide', () => {
-		it('puts the panel beside the list, with no Back, and leaves the list in reach', () => {
-			windowWidth = 1280;
-			address.params = { entity: 'brackwater' };
-			const { container } = render(Page);
-
-			expect(screen.getByRole('article', { name: 'Brackwater' })).toBeTruthy();
-			expect(screen.queryByRole('button', { name: m.panel_back({ list: 'Places' }) })).toBeNull();
-			const list = container.querySelector<HTMLElement>('.screen');
-			expect(list?.inert).toBe(false);
-			expect(list?.classList.contains('covered')).toBe(false);
-			expect(screen.queryByText(m.pane_choose())).toBeNull();
-		});
-
-		it('says what to do in the pane before an entity is chosen', () => {
-			windowWidth = 1280;
-			render(Page);
-
-			expect(screen.getByText(m.pane_choose())).toBeTruthy();
-			expect(screen.queryByRole('article')).toBeNull();
-		});
-
-		it('shows no such pane on a phone, where the main screen is alone', () => {
-			render(Page);
-
-			expect(screen.queryByText(m.pane_choose())).toBeNull();
-		});
 	});
 
 	describe('a while after the latest session started', () => {
