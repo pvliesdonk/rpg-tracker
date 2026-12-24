@@ -40,6 +40,12 @@ METADATA: Final = MetaData(
 A CHECK needs a word of its own for its name.
 """
 
+
+def _yes_or_no(name: str) -> Column[int]:
+    """Declare a column that holds 1 for yes or 0 for no, with the CHECK that says so."""
+    return Column(name, Integer, CheckConstraint(f"{name} IN (0, 1)", name=name), nullable=False)
+
+
 USER: Final = Table(
     "user",
     METADATA,
@@ -83,14 +89,76 @@ USER_VERSION: Final = Table(
     Column("issuer", Text, nullable=False),
     Column("subject", Text, nullable=False),
     Column("change_number", Integer, nullable=False, index=True),
-    Column(
-        "removed", Integer, CheckConstraint("removed IN (0, 1)", name="removed"), nullable=False
-    ),
+    _yes_or_no("removed"),
     PrimaryKeyConstraint("id", "change_number"),
     ForeignKeyConstraint(["change_number"], ["change.number"]),
     sqlite_strict=True,
 )
 """Each user as each change that touched them left them."""
+
+CAMPAIGN: Final = Table(
+    "campaign",
+    METADATA,
+    identifier_column("id"),
+    Column("name", Text, nullable=False),
+    _yes_or_no("archived"),
+    Column("first_session_number", Integer, nullable=False),
+    PrimaryKeyConstraint("id"),
+    sqlite_strict=True,
+)
+"""Each campaign. Everything in one names it with ``campaign_id``."""
+
+CAMPAIGN_VERSION: Final = Table(
+    "campaign_version",
+    METADATA,
+    identifier_column("id"),
+    Column("name", Text, nullable=False),
+    _yes_or_no("archived"),
+    Column("first_session_number", Integer, nullable=False),
+    Column("change_number", Integer, nullable=False, index=True),
+    _yes_or_no("removed"),
+    PrimaryKeyConstraint("id", "change_number"),
+    # Its own id is its campaign, so that the change which makes a campaign is
+    # in that campaign's history too.
+    ForeignKeyConstraint(["change_number", "id"], ["change.number", "change.campaign_id"]),
+    sqlite_strict=True,
+)
+"""Each campaign as each change that touched it left it."""
+
+LIST: Final = Table(
+    "list",
+    METADATA,
+    identifier_column("id"),
+    identifier_column("campaign_id"),
+    Column("name", Text, nullable=False),
+    # Its place among the campaign's lists, from 1.
+    Column("place", Integer, nullable=False),
+    _yes_or_no("has_checkbox"),
+    _yes_or_no("archived"),
+    PrimaryKeyConstraint("id"),
+    # What anything in a list points at, so that it is in the list's campaign.
+    UniqueConstraint("campaign_id", "id"),
+    ForeignKeyConstraint(["campaign_id"], ["campaign.id"]),
+    sqlite_strict=True,
+)
+"""Each campaign's lists."""
+
+LIST_VERSION: Final = Table(
+    "list_version",
+    METADATA,
+    identifier_column("id"),
+    identifier_column("campaign_id"),
+    Column("name", Text, nullable=False),
+    Column("place", Integer, nullable=False),
+    _yes_or_no("has_checkbox"),
+    _yes_or_no("archived"),
+    Column("change_number", Integer, nullable=False, index=True),
+    _yes_or_no("removed"),
+    PrimaryKeyConstraint("id", "change_number"),
+    ForeignKeyConstraint(["change_number", "campaign_id"], ["change.number", "change.campaign_id"]),
+    sqlite_strict=True,
+)
+"""Each list as each change that touched it left it."""
 
 GENERATION: Final = Table(
     "generation",
@@ -99,12 +167,7 @@ GENERATION: Final = Table(
     Column(
         "value", LargeBinary, CheckConstraint("length(value) = 16", name="value"), nullable=False
     ),
-    Column(
-        "server_running",
-        Integer,
-        CheckConstraint("server_running IN (0, 1)", name="server_running"),
-        nullable=False,
-    ),
+    _yes_or_no("server_running"),
     PrimaryKeyConstraint("id"),
     sqlite_strict=True,
 )
