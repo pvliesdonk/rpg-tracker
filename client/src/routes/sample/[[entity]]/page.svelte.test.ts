@@ -6,29 +6,21 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { standInForDialogs } from '../../../../tests/support/dialog.ts';
+import {
+	arrive,
+	navigation,
+	resetNavigation,
+	state
+} from '../../../../tests/support/navigation.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { sampleCampaign } from '#lib/sample/campaign.ts';
 import Page from './+page.svelte';
 
-// The address the page is at: #/sample, or an entity's #/sample/<id>.
-const address = vi.hoisted((): { params: { entity?: string }; route: { id: string } } => ({
-	params: {},
-	route: { id: '/sample/[[entity]]' }
-}));
-vi.mock('$app/state', () => ({ page: address }));
-// The page's afterNavigate callbacks, called as SvelteKit calls them once a navigation ends.
-type Arrived = (navigation: {
-	from: { route: { id: string }; params: { entity?: string } } | null;
-	type: string;
-}) => void;
-const navigation = vi.hoisted(() => ({
-	goto: vi.fn(() => Promise.resolve()),
-	arrived: [] as Arrived[],
-	afterNavigate(callback: Arrived) {
-		navigation.arrived.push(callback);
-	}
-}));
-vi.mock('$app/navigation', () => navigation);
+vi.mock(
+	'$app/navigation',
+	async () => (await import('../../../../tests/support/navigation.ts')).navigation
+);
+vi.mock('$app/state', async () => (await import('../../../../tests/support/navigation.ts')).state);
 // What a test changes in the sample's campaign, as the server would give another state.
 const sample = vi.hoisted(() => ({ changes: {} }));
 vi.mock('#lib/sample/campaign.ts', async (importOriginal) => {
@@ -50,6 +42,7 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 	// main screen's tabs animate, ask for reduced motion, and scroll to the list
 	// of the entity in view; the page asks whether the window is 840 px wide, and is told no.
 	beforeEach(() => {
+		resetNavigation('/sample/[[entity]]');
 		Element.prototype.animate = vi.fn();
 		Element.prototype.scrollTo = vi.fn();
 		vi.stubGlobal('matchMedia', () => ({
@@ -66,13 +59,10 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 		delete Element.prototype.scrollTo;
 		vi.unstubAllGlobals();
 		sample.changes = {};
-		address.params = {};
-		navigation.goto.mockClear();
-		navigation.arrived.length = 0;
 	});
 
 	it('shows the panel of the entity its address names, over the main screen it keeps', () => {
-		address.params = { entity: 'brackwater' };
+		state.page.params = { entity: 'brackwater' };
 		const { container } = render(Page);
 
 		expect(screen.getByRole('article', { name: 'Brackwater' })).toBeTruthy();
@@ -84,7 +74,7 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 
 	it("adds to the entry of the campaign's session from the panel's bar", () => {
 		inSession();
-		address.params = { entity: 'brackwater' };
+		state.page.params = { entity: 'brackwater' };
 		render(Page);
 
 		expect(screen.getByRole('textbox', { name: m.bar_label() }).getAttribute('placeholder')).toBe(
@@ -93,7 +83,7 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 	});
 
 	it('marks the row of the entity whose panel is in view, in its list', () => {
-		address.params = { entity: 'brackwater' };
+		state.page.params = { entity: 'brackwater' };
 		const { container } = render(Page);
 
 		const marked = container.querySelectorAll('a[aria-current="page"]');
@@ -102,7 +92,7 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 	});
 
 	it('shows the main screen alone for an address that names no entity of the sample', () => {
-		address.params = { entity: 'nobody' };
+		state.page.params = { entity: 'nobody' };
 		const { container } = render(Page);
 
 		expect(screen.queryByRole('article')).toBeNull();
@@ -112,8 +102,10 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 	it('gives focus back to the row of the panel it leaves', () => {
 		render(Page);
 
-		const from = { route: address.route, params: { entity: 'find-the-ferryman' } };
-		for (const callback of navigation.arrived) callback({ from, type: 'popstate' });
+		arrive({
+			from: { ...state.page, params: { entity: 'find-the-ferryman' } },
+			type: 'popstate'
+		});
 
 		expect(document.activeElement).toBe(
 			screen.getByRole('link', { name: /^Find the missing ferryman/ })
@@ -121,7 +113,7 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 	});
 
 	it("goes back to the sample's own main screen", async () => {
-		address.params = { entity: 'brackwater' };
+		state.page.params = { entity: 'brackwater' };
 		render(Page);
 
 		await fireEvent.click(screen.getByRole('button', { name: m.panel_back({ list: 'Places' }) }));
@@ -204,7 +196,7 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 	});
 
 	it('a start from the session sheet settles where this phone adds, as the question does', async () => {
-		address.params = { entity: 'brackwater' };
+		state.page.params = { entity: 'brackwater' };
 		const takeAway = standInForDialogs();
 		onTestFinished(takeAway);
 		render(Page);
@@ -238,7 +230,7 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 			'asks on the sheet, and the answer %s settles where this phone adds',
 			async (answer, session, intoLatest) => {
 				asking();
-				address.params = { entity: 'brackwater' };
+				state.page.params = { entity: 'brackwater' };
 				const takeAway = standInForDialogs();
 				onTestFinished(takeAway);
 				render(Page);
@@ -262,7 +254,7 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 
 		it("asks in the panel's bar, and the answer there settles the sheet too", async () => {
 			asking();
-			address.params = { entity: 'brackwater' };
+			state.page.params = { entity: 'brackwater' };
 			const takeAway = standInForDialogs();
 			onTestFinished(takeAway);
 			render(Page);

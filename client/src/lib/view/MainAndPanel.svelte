@@ -14,7 +14,8 @@ SPDX-License-Identifier: MIT
 	 * The main screen and an entity's panel, and moving between them: the panel
 	 * over the main screen on a phone, and beside it from 840 px, Material's
 	 * expanded width (the look's design page, section 9), where a pane says what
-	 * to do before an entity is chosen. It fills the window.
+	 * to do before an entity is chosen. It fills what the layout leaves of the
+	 * window, and names the entity in the document's title.
 	 *
 	 * The page that shows it has one route for both, with an optional parameter
 	 * named `entity`, so the main screen stays as it was left while the panel
@@ -91,6 +92,12 @@ SPDX-License-Identifier: MIT
 	}
 </script>
 
+<svelte:head>
+	<title>
+		{shown ? m.entity_page_title({ title: shown.entity.title, app: m.app_title() }) : m.app_title()}
+	</title>
+</svelte:head>
+
 <div class={{ page: true, wide: wide.current }}>
 	<div class={{ screen: true, covered }} inert={covered}>
 		<div class="top">{@render top()}</div>
@@ -112,6 +119,16 @@ SPDX-License-Identifier: MIT
 </div>
 
 <style>
+	/* The rest of the window under what the layout says above it, so the panel,
+	   which lies over all of this on a phone, never covers that. */
+	.page {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-height: 0;
+	}
+
 	/* From 840 px: the top bar across the window, the list at 412 px, and the
 	   panel's pane beside it, or the pane before an entity is chosen. The list's
 	   rows go inset and rounded, as the canvas's Tablet frame draws them. */
@@ -122,7 +139,6 @@ SPDX-License-Identifier: MIT
 		grid-template-columns: 25.75rem 1fr;
 		grid-template-rows: auto 1fr;
 		column-gap: 1.5rem;
-		height: 100dvh;
 	}
 
 	.wide .screen {
@@ -150,11 +166,12 @@ SPDX-License-Identifier: MIT
 		color: var(--m3c-on-surface-variant);
 	}
 
-	/* The screen fills the window, and its lists scroll inside it. */
+	/* The screen fills the page, and its lists scroll inside it. */
 	.screen {
 		display: flex;
 		flex-direction: column;
-		height: 100dvh;
+		flex: 1;
+		min-height: 0;
 	}
 
 	/* Under the panel the main screen keeps its place, out of sight and out of reach. */

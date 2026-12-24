@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PageLoad } from './$types';
 import { login } from '#lib/login.svelte.ts';
-import { notLoggedIn } from '../../tests/support/problems.ts';
+import { notLoggedIn } from '../../../tests/support/problems.ts';
 import { load } from './+page.ts';
 
 type LoadEvent = Parameters<PageLoad>[0];

@@ -22,8 +22,8 @@ SPDX-License-Identifier: MIT
 	 * foot, a bar adds to tonight's entry, when the campaign has a session for it
 	 * or asks which session it is.
 	 *
-	 * Edit, More and Correct do nothing yet: what they open comes with Capture at
-	 * the table (#3).
+	 * What its caller cannot do yet it does not offer: without the entries there
+	 * is no journal, and without a control's callback no such control.
 	 */
 	let {
 		entity,
@@ -32,21 +32,30 @@ SPDX-License-Identifier: MIT
 		session,
 		asks,
 		onanswer,
+		onedit,
+		onmore,
+		oncorrect,
 		beside,
 		onback
 	}: {
 		/** The entity, for its title and its summary. */
 		entity: Entity;
-		/** Its journal's entries, in session order. */
-		entries: readonly EntryView[];
+		/** Its journal's entries, in session order; without them the panel says nothing of a journal. */
+		entries?: readonly EntryView[];
 		/** The name of the list the entity is in. */
 		listName: string;
 		/** The number of the session a new entry goes into, if the campaign has one. */
-		session: number | undefined;
+		session?: number | undefined;
 		/** The latest session and the next one's number, when a new entry asks which it goes into. */
-		asks: { latest: SessionView; next: number } | undefined;
-		/** Called with the session new entries go into once the question is answered. */
-		onanswer: (session: number) => void;
+		asks?: { latest: SessionView; next: number } | undefined;
+		/** Called with the session new entries go into once the question is answered; without it there is no bar. */
+		onanswer?: (session: number) => void;
+		/** Called when Edit is chosen. */
+		onedit?: () => void;
+		/** Called when More is chosen. */
+		onmore?: () => void;
+		/** Called when an entry's Correct is chosen. */
+		oncorrect?: () => void;
 		/** Whether the panel stands beside the list, which is then in view, so the panel has no Back. */
 		beside: boolean;
 		/** Called when Back is chosen. */
@@ -55,10 +64,7 @@ SPDX-License-Identifier: MIT
 
 	const titleId = $props.id();
 
-	// What the actions that come with Capture at the table (#3) do until then.
-	function notYet(): void {
-		// Nothing: the sample saves nothing and opens nothing.
-	}
+	const adds = $derived(onanswer !== undefined && (session !== undefined || asks !== undefined));
 
 	// Focus on the panel itself as it opens, without scrolling it.
 	function takeFocus(panel: HTMLElement): void {
@@ -69,30 +75,36 @@ SPDX-License-Identifier: MIT
 <!-- The panel takes focus when it opens, so a screen reader starts at its
      title and Tab at Back; it is no control, so it takes no ring. -->
 <article
-	class={{ panel: true, 'with-bar': session !== undefined || asks !== undefined, beside }}
+	class={{ panel: true, 'with-bar': adds, beside }}
 	aria-labelledby={titleId}
 	tabindex="-1"
 	{@attach takeFocus}
 >
-	<header>
-		{#if !beside}
-			<Button
-				variant="text"
-				iconType="full"
-				aria-label={m.panel_back({ list: listName })}
-				onclick={onback}
-			>
-				<Icon icon={iconBack} />
-			</Button>
-		{/if}
-		<span class="spacer"></span>
-		<Button variant="text" iconType="full" aria-label={m.panel_edit()} onclick={notYet}>
-			<Icon icon={iconEdit} />
-		</Button>
-		<Button variant="text" iconType="full" aria-label={m.panel_more()} onclick={notYet}>
-			<Icon icon={iconMore} />
-		</Button>
-	</header>
+	{#if !beside || onedit !== undefined || onmore !== undefined}
+		<header>
+			{#if !beside}
+				<Button
+					variant="text"
+					iconType="full"
+					aria-label={m.panel_back({ list: listName })}
+					onclick={onback}
+				>
+					<Icon icon={iconBack} />
+				</Button>
+			{/if}
+			<span class="spacer"></span>
+			{#if onedit}
+				<Button variant="text" iconType="full" aria-label={m.panel_edit()} onclick={onedit}>
+					<Icon icon={iconEdit} />
+				</Button>
+			{/if}
+			{#if onmore}
+				<Button variant="text" iconType="full" aria-label={m.panel_more()} onclick={onmore}>
+					<Icon icon={iconMore} />
+				</Button>
+			{/if}
+		</header>
+	{/if}
 
 	<div class="about">
 		<p class="list type-label-large">{listName}</p>
@@ -102,52 +114,55 @@ SPDX-License-Identifier: MIT
 		{/if}
 	</div>
 
-	<section class="journal" aria-label={m.panel_journal()}>
-		<h2 class="type-title-small">{m.panel_journal()}</h2>
-		{#each entries as entry (entry.session)}
-			<div class="entry">
-				<h3 class="type-title-small">
-					{m.entry_session({ number: entry.session })}
-					<span class="writers">· {entry.writtenBy.join(', ')}</span>
-				</h3>
-				{#each paragraphs(entry.parts) as paragraph, index (index)}
-					<p class="type-body-large">
-						{#each paragraph as part, at (at)}
-							{#if 'mention' in part}
-								<span class="mention">{part.mention.title}</span>
-							{:else}
-								{part.text}
-							{/if}
-						{/each}
-					</p>
-				{/each}
-				<div class="correct">
-					<Button
-						variant="text"
-						aria-label={m.entry_correct_session({ number: entry.session })}
-						onclick={notYet}
-					>
-						{m.entry_correct()}
-					</Button>
+	{#if entries}
+		<section class="journal" aria-label={m.panel_journal()}>
+			<h2 class="type-title-small">{m.panel_journal()}</h2>
+			{#each entries as entry (entry.session)}
+				<div class="entry">
+					<h3 class="type-title-small">
+						{m.entry_session({ number: entry.session })}
+						<span class="writers">· {entry.writtenBy.join(', ')}</span>
+					</h3>
+					{#each paragraphs(entry.parts) as paragraph, index (index)}
+						<p class="type-body-large">
+							{#each paragraph as part, at (at)}
+								{#if 'mention' in part}
+									<span class="mention">{part.mention.title}</span>
+								{:else}
+									{part.text}
+								{/if}
+							{/each}
+						</p>
+					{/each}
+					{#if oncorrect}
+						<div class="correct">
+							<Button
+								variant="text"
+								aria-label={m.entry_correct_session({ number: entry.session })}
+								onclick={oncorrect}
+							>
+								{m.entry_correct()}
+							</Button>
+						</div>
+					{/if}
 				</div>
-			</div>
-		{:else}
-			<p class="empty type-body-large">{m.panel_no_entries()}</p>
-		{/each}
-	</section>
-	{#if session !== undefined || asks !== undefined}
+			{:else}
+				<p class="empty type-body-large">{m.panel_no_entries()}</p>
+			{/each}
+		</section>
+	{/if}
+	{#if adds && onanswer}
 		<EntryBar {session} {asks} {onanswer} />
 	{/if}
 </article>
 
 <style>
-	/* Over the window, scrolling on its own, once the page reaches the status bar
-	   and a notch (#296) below and inside them, where the top bar's padding and
-	   the ground show, so what scrolls never passes under them; clear of the
-	   home bar. */
+	/* Over the page, scrolling on its own, below the status bar (#296), where the
+	   top bar's padding shows, so what scrolls never passes under it; the body's
+	   padding keeps it clear of a notch. Clear of the home bar. */
 	.panel {
-		position: fixed;
-		inset: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+		position: absolute;
+		inset: env(safe-area-inset-top) 0 0;
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		padding-block-end: calc(1rem + env(safe-area-inset-bottom));
@@ -198,6 +213,11 @@ SPDX-License-Identifier: MIT
 
 	.about {
 		padding-inline: var(--panel-inset, 1rem);
+	}
+
+	/* Beside the list with no action to offer there is no bar above it. */
+	.about:first-child {
+		padding-block-start: 1rem;
 	}
 
 	.list,

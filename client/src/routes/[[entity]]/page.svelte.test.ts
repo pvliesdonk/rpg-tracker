@@ -3,21 +3,31 @@
 
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen, within } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Answer, User, VersionInfo } from '#lib/api/client.ts';
 import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
-import { saltRoad, serving } from '../../tests/support/campaign.ts';
-import { notLoggedIn } from '../../tests/support/problems.ts';
+import { saltRoad, serving } from '../../../tests/support/campaign.ts';
+import { arrive, navigation, resetNavigation, state } from '../../../tests/support/navigation.ts';
+import { notLoggedIn } from '../../../tests/support/problems.ts';
 import Page from './+page.svelte';
 
 const zoe = Promise.resolve<Answer<User>>({ ok: true, value: { name: 'Zoë' } });
 
-function renderWith(version: Promise<Answer<VersionInfo>>, me: Promise<Answer<User>> = zoe) {
+function renderWith(
+	version: Promise<Answer<VersionInfo>>,
+	me: Promise<Answer<User>> = zoe,
+	params: { entity?: string } = {}
+) {
 	// The page reads only its own data; the rest of PageProps is SvelteKit's.
-	return render(Page, { props: { data: { version, me }, params: {} } });
+	return render(Page, { props: { data: { version, me }, params } });
+}
+
+/** The page at an entity's address, #/<its id>. */
+function renderAt(entity: string) {
+	return renderWith(answered, zoe, { entity });
 }
 
 // The name, the version and Log out are in the top bar's menu, which is
@@ -30,16 +40,34 @@ const answered = Promise.resolve<Answer<VersionInfo>>({
 	value: { name: 'Whatshisname', version: '1.2.3' }
 });
 
+vi.mock(
+	'$app/navigation',
+	async () => (await import('../../../tests/support/navigation.ts')).navigation
+);
+vi.mock('$app/state', async () => (await import('../../../tests/support/navigation.ts')).state);
+
 describe('the page', { tags: ['medium'] }, () => {
 	beforeEach(() => {
+		resetNavigation('/[[entity]]');
 		// m3-svelte's tabs move their indicator with element.animate, which jsdom has not got.
 		Element.prototype.animate = vi.fn();
+		// Nor does it scroll, or have media queries: the window is a phone's.
+		Element.prototype.scrollTo = vi.fn();
+		vi.stubGlobal('matchMedia', () => ({
+			matches: false,
+			addEventListener: vi.fn(),
+			removeEventListener: vi.fn()
+		}));
 		vi.stubEnv('VITE_API_BASE_URL', 'http://api.test');
 		vi.stubGlobal('fetch', serving(saltRoad()));
 	});
 	afterEach(() => {
+		// First, so that no page left on the screen follows what is taken away below.
+		cleanup();
 		// @ts-expect-error -- jsdom's Element has no animate of its own; the stub goes with the test.
 		delete Element.prototype.animate;
+		// @ts-expect-error -- nor a scrollTo that scrolls; the stub goes with the test.
+		delete Element.prototype.scrollTo;
 		login.ended = false;
 		login.loggedOut = false;
 		vi.unstubAllGlobals();
@@ -68,29 +96,82 @@ describe('the page', { tags: ['medium'] }, () => {
 		]);
 	});
 
-	it('shows no control for what it cannot do yet: no row is a link, and there is no ＋', async () => {
+	it("links each row to its entity's address, and offers no ＋", async () => {
 		renderWith(answered);
-		await screen.findByText('Find the ferryman');
 
-		expect(screen.queryAllByRole('link')).toEqual([]);
+		const row = await screen.findByRole('link', { name: 'Find the ferryman' });
+		expect(row.getAttribute('href')).toBe('#/ferryman');
 		expect(screen.queryByRole('button', { name: m.add_entity() })).toBeNull();
 	});
 
-	it('says it is reading the campaign until the server answers', () => {
-		vi.stubGlobal('fetch', () => new Promise(() => undefined));
+	it("shows the entity its address names in a panel: its list's name, title and summary", async () => {
+		renderAt('inn');
+
+		const panel = within(await screen.findByRole('article', { name: 'The Bitter Cup' }));
+		expect(panel.getByText('Places')).toBeTruthy();
+		expect(panel.getByText('The only inn.')).toBeTruthy();
+		// Its row is marked, in the list that came into view with it.
+		expect(document.querySelector('a[aria-current="page"]')?.getAttribute('href')).toBe('#/inn');
+	});
+
+	it('offers nothing in the panel that it cannot do yet, and says nothing of a journal', async () => {
+		renderAt('inn');
+
+		const panel = within(await screen.findByRole('article'));
+		expect(panel.getAllByRole('button').map((each) => each.getAttribute('aria-label'))).toEqual([
+			m.panel_back({ list: 'Places' })
+		]);
+		expect(panel.queryByRole('textbox')).toBeNull();
+		expect(panel.queryByText(m.panel_no_entries())).toBeNull();
+	});
+
+	it("goes from the panel's Back to the campaign's lists", async () => {
+		renderAt('inn');
+
+		await fireEvent.click(
+			await screen.findByRole('button', { name: m.panel_back({ list: 'Places' }) })
+		);
+
+		expect(navigation.goto).toHaveBeenCalledExactlyOnceWith('#/', { replace: true });
+	});
+
+	it('gives focus back to the row of the panel it leaves', async () => {
 		renderWith(answered);
+		const row = await screen.findByRole('link', { name: 'Find the ferryman' });
+
+		arrive({ from: { ...state.page, params: { entity: 'ferryman' } }, type: 'popstate' });
+
+		expect(document.activeElement).toBe(row);
+	});
+
+	it.each([
+		['no entity', 'nobody'],
+		['an entity in an archived list', 'well']
+	])('says so over the lists when its address names %s', async (_, entity) => {
+		renderAt(entity);
+
+		expect(await screen.findByText(m.entity_not_there())).toBeTruthy();
+		expect(screen.getByRole('link', { name: 'Find the ferryman' })).toBeTruthy();
+		expect(screen.queryByRole('article')).toBeNull();
+	});
+
+	it('says it is reading the campaign until the server answers, and not that an entity is not there', () => {
+		vi.stubGlobal('fetch', () => new Promise(() => undefined));
+		renderAt('inn');
 
 		expect(screen.getByText(m.campaign_reading())).toBeTruthy();
+		expect(screen.queryByText(m.entity_not_there())).toBeNull();
 		expect(screen.queryByRole('alert')).toBeNull();
 	});
 
 	// Each reason has its words where the menu says why there is no version.
-	it('says the campaign could not be read, and why', async () => {
+	it('says the campaign could not be read, and why, and not that an entity is not there', async () => {
 		vi.stubGlobal('fetch', () => Promise.reject(new TypeError('refused')));
-		renderWith(answered);
+		renderAt('inn');
 
 		const alert = await screen.findByRole('alert');
 		expect(alert.textContent).toContain(`${m.campaign_not_read()} ${m.server_unreachable()}`);
+		expect(screen.queryByText(m.entity_not_there())).toBeNull();
 		expect(screen.queryByText(m.campaign_reading())).toBeNull();
 	});
 
@@ -249,6 +330,18 @@ describe('the page', { tags: ['medium'] }, () => {
 
 		expect(screen.queryByText('Find the ferryman')).toBeNull();
 		expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(m.app_title());
+	});
+
+	it('takes the panel off the screen once someone has logged out, and does not call it missing', async () => {
+		renderAt('inn');
+		await screen.findByRole('article');
+
+		login.ended = true;
+		login.loggedOut = true;
+		flushSync();
+
+		expect(screen.queryByText('The Bitter Cup')).toBeNull();
+		expect(screen.queryByText(m.entity_not_there())).toBeNull();
 	});
 
 	it('keeps the campaign on the screen when the login ends on its own', async () => {

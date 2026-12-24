@@ -44,6 +44,12 @@ SPDX-License-Identifier: MIT
 			: undefined
 	);
 
+	// What Edit, More and Correct do on the sample, which shows them so that the
+	// quality floor measures them.
+	function notYet(): void {
+		// Nothing: the sample saves nothing and opens nothing.
+	}
+
 	// The main screen, for giving a row focus again.
 	let mainScreen: { focusRow: (entity: string) => void } | undefined = $state();
 </script>
@@ -98,6 +104,9 @@ SPDX-License-Identifier: MIT
 			onanswer={(session: number) => {
 				answer = session;
 			}}
+			onedit={notYet}
+			onmore={notYet}
+			oncorrect={notYet}
 			{beside}
 			{onback}
 		/>

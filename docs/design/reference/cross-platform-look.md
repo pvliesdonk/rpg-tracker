@@ -216,7 +216,7 @@ the design page for #309 does.
   install criteria (#296 owes that page), and the HIG's diagrams.
 - Depended on by: the design page that answers #309 under
   `docs/superpowers/specs/`, and the tablet layout from 840 px in
-  `client/src/routes/sample/[[entity]]/+page.svelte` with the panel
+  `client/src/lib/view/MainAndPanel.svelte` with the panel
   without Back beside the list (#341; [The look](../look.md), On a
   tablet).
 

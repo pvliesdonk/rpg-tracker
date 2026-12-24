@@ -1,0 +1,222 @@
+<!--
+SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+SPDX-License-Identifier: MIT
+-->
+<script lang="ts">
+	import { Button } from 'm3-svelte';
+	import { onMount, tick } from 'svelte';
+	import { resolve } from '$app/paths';
+	import EntityPanel from '#lib/view/EntityPanel.svelte';
+	import MainAndPanel from '#lib/view/MainAndPanel.svelte';
+	import MainScreen from '#lib/view/MainScreen.svelte';
+	import TopBar from '#lib/view/TopBar.svelte';
+	import { createApi, logOut, type Entity, type Failure } from '#lib/api/client.ts';
+	import { CampaignReader } from '#lib/campaign.svelte.ts';
+	import { apiBaseUrl } from '#lib/config.ts';
+	import { endLogin, endLoginByLoggingOut, login } from '#lib/login.svelte.ts';
+	import { m } from '#lib/paraglide/messages.js';
+	import type { PageProps } from './$types';
+
+	// The campaign's lists at #/, and at #/<an entity's id> that entity's panel
+	// too: one page at both addresses, which MainAndPanel lays out.
+	let { data, params }: PageProps = $props();
+
+	// Read here and not in the load function, so that the page can read it again
+	// while it goes on showing what it has.
+	const reader = new CampaignReader(createApi({ baseUrl: apiBaseUrl(), onLoginEnded: endLogin }));
+	onMount(() => {
+		void reader.read();
+	});
+
+	// Someone who logs out leaves nothing of the campaign on the screen. A login
+	// that ends on its own does: what was being read stays, under the layout's notice.
+	const content = $derived(login.loggedOut ? undefined : reader.content);
+
+	let mainElement: HTMLElement | undefined = $state();
+	/** The main screen, for giving a row focus again. */
+	let mainScreen: { focusRow: (entity: string) => void } | undefined = $state();
+	/** Whether someone asked to try again: from then on the button stays until the campaign shows. */
+	let triedAgain = $state(false);
+
+	// The button is not disabled while it reads: that would take its focus, and
+	// choosing it again starts over when the answer does not come.
+	async function tryAgain() {
+		triedAgain = true;
+		await reader.read();
+		await tick();
+		// The button is gone once the campaign shows; unless focus has moved on, it went too.
+		if (content && document.activeElement === document.body)
+			mainElement?.focus({ preventScroll: true });
+	}
+
+	/** What to say of a call that failed; nothing of an ended login, which the layout says. */
+	function whyFailed(failure: Failure): string | undefined {
+		switch (failure.reason) {
+			case 'login-ended':
+				return undefined;
+			case 'status':
+				return m.server_error({ status: failure.status });
+			case 'unreadable':
+				return m.server_unreadable();
+			case 'unreachable':
+				return m.server_unreachable();
+		}
+	}
+
+	/** What went wrong with logging out, said on the page once the menu has closed. */
+	let logOutProblem: string | undefined = $state();
+
+	// Under a developer's fixed name the server has no
+	// logout, and answers 404; an ended login is said by the layout, as everywhere.
+	async function onLogOut() {
+		// A new try says nothing about the last one's failure.
+		logOutProblem = undefined;
+		const answer = await logOut(createApi({ baseUrl: apiBaseUrl(), onLoginEnded: endLogin }));
+		if (answer.ok) endLoginByLoggingOut();
+		else if (answer.reason === 'status' && answer.status === 404)
+			logOutProblem = m.log_out_not_possible();
+		else if (answer.reason === 'status' && answer.status === 503)
+			logOutProblem = m.log_out_still_logged_in();
+		// Any other failure leaves open whether the login session has ended.
+		else if (answer.reason !== 'login-ended') logOutProblem = m.log_out_failed();
+	}
+</script>
+
+<MainAndPanel
+	lists={content?.lists.data ?? []}
+	entities={content?.entities.data ?? []}
+	opened={params.entity}
+	home={resolve('/[[entity]]', {})}
+	onleft={(entity: string) => mainScreen?.focusRow(entity)}
+>
+	{#snippet top()}
+		<TopBar title={content?.campaign.name ?? m.app_title()} menuLabel={m.menu()}>
+			{#snippet menu(menuId)}
+				<!-- Announced when it fills in while the menu is open, without a second
+				     status beside the version's; a closed menu is out of the
+				     accessibility tree (docs/design/reference/popover-menu.md). -->
+				<p class="line type-body-medium" aria-live="polite">
+					{#await data.me then answer}
+						<!-- The name is the load's answer: once a later call finds the login
+						     ended, the page no longer claims anyone is logged in. -->
+						{#if login.ended}
+							<!-- The layout says the login has ended. -->
+						{:else if answer.ok}
+							{m.me_logged_in(answer.value)}
+						{:else if answer.reason !== 'login-ended'}
+							{m.me_unknown()}
+						{/if}
+					{/await}
+				</p>
+				<p class="line type-body-medium" role="status">
+					{#await data.version}
+						{m.server_asking()}
+					{:then answer}
+						{#if answer.ok}
+							{m.server_version(answer.value)}
+						{:else}
+							{whyFailed(answer)}
+						{/if}
+					{/await}
+				</p>
+				{#await data.me then answer}
+					{#if answer.ok && !login.ended}
+						<!-- Closes the menu as it logs out, so what follows shows on the page;
+						     the div keeps the button at the start, as a menu's items are. -->
+						<div class="action">
+							<Button
+								variant="text"
+								onclick={onLogOut}
+								popovertarget={menuId}
+								popovertargetaction="hide"
+							>
+								{m.log_out()}
+							</Button>
+						</div>
+					{/if}
+				{/await}
+			{/snippet}
+		</TopBar>
+	{/snippet}
+
+	{#snippet main(shown: Entity | undefined)}
+		<!-- Takes focus when the campaign shows after Try again, so a keyboard and a
+		     screen reader go on from there; it is no control, so it takes no ring. -->
+		<main bind:this={mainElement} tabindex="-1">
+			{#if logOutProblem}
+				<p class="notice" role="alert">{logOutProblem}</p>
+			{/if}
+			<!-- Kept while it is empty, so that a read is announced when Try again starts one. -->
+			<div aria-live="polite">
+				{#if !content && !reader.failure && !login.ended}
+					<p class="notice">{m.campaign_reading()}</p>
+				{:else if content && params.entity !== undefined && !shown}
+					<!-- Also of an entity in an archived list, which no screen shows. -->
+					<p class="notice">{m.entity_not_there()}</p>
+				{/if}
+			</div>
+			{#if content}
+				<!-- No ＋ yet: adding an entity comes later in Capture at the table (#503). -->
+				<MainScreen
+					bind:this={mainScreen}
+					lists={content.lists.data}
+					entities={content.entities.data}
+					href={(entity: string) => resolve('/[[entity]]', { entity })}
+					current={shown?.id}
+				/>
+			{:else if !login.ended && (triedAgain || reader.failure)}
+				<!-- A new alert for each failure, so that each is announced. -->
+				{#if reader.failure}
+					<p class="notice" role="alert">{m.campaign_not_read()} {whyFailed(reader.failure)}</p>
+				{/if}
+				<div class="again">
+					<Button onclick={tryAgain}>{m.campaign_try_again()}</Button>
+				</div>
+			{/if}
+		</main>
+	{/snippet}
+
+	{#snippet panel(
+		{ entity, listName }: { entity: Entity; listName: string },
+		beside: boolean,
+		onback: () => void
+	)}
+		<!-- No journal, no Edit and no More: each comes with what it does (#507, #509, #513). -->
+		<EntityPanel {entity} {listName} {beside} {onback} />
+	{/snippet}
+</MainAndPanel>
+
+<style>
+	main {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-height: 0;
+	}
+
+	main:focus {
+		outline: none;
+		animation: none;
+	}
+
+	/* What the page says in place of the lists, or above them. */
+	.notice {
+		margin: 0;
+		padding: 1rem;
+	}
+
+	.again {
+		padding: 0 1rem 1rem;
+	}
+
+	.action {
+		padding-inline: 0.25rem;
+	}
+
+	/* The menu's text lines, set in from its edge as its buttons' labels are. */
+	.line {
+		margin: 0;
+		padding: 0.5rem 1rem;
+		color: var(--m3c-on-surface-variant);
+	}
+</style>

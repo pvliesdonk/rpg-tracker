@@ -8,28 +8,28 @@ import { createRawSnippet } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Entity, List } from '#lib/api/client.ts';
 import { m } from '#lib/paraglide/messages.js';
+import {
+	arrive,
+	navigation,
+	resetNavigation,
+	state,
+	type Place
+} from '../../../tests/support/navigation.ts';
 import MainAndPanel from './MainAndPanel.svelte';
 
-// The address the page is at: the main screen's, or with an entity a panel's.
-const address = vi.hoisted((): { params: { entity?: string }; route: { id: string } } => ({
-	params: {},
-	route: { id: '/[[entity]]' }
-}));
-vi.mock('$app/state', () => ({ page: address }));
-// The component's afterNavigate callbacks, called as SvelteKit calls them once a navigation ends.
-type Arrived = (navigation: {
-	from: { route: { id: string }; params: { entity?: string } } | null;
-	type: string;
-	delta?: number | undefined;
-}) => void;
-const navigation = vi.hoisted(() => ({
-	goto: vi.fn(() => Promise.resolve()),
-	arrived: [] as Arrived[],
-	afterNavigate(callback: Arrived) {
-		navigation.arrived.push(callback);
-	}
-}));
-vi.mock('$app/navigation', () => navigation);
+vi.mock(
+	'$app/navigation',
+	async () => (await import('../../../tests/support/navigation.ts')).navigation
+);
+vi.mock('$app/state', async () => (await import('../../../tests/support/navigation.ts')).state);
+
+/** The route of a page that shows both, one parameter naming the entity. */
+const ROUTE = '/[[entity]]';
+
+/** The main screen's address, or with an entity its panel's. */
+function at(entity?: string): Place {
+	return { route: { id: ROUTE }, params: entity === undefined ? {} : { entity } };
+}
 
 const inn: Entity = {
 	id: 'inn',
@@ -51,6 +51,7 @@ describe("the main screen and an entity's panel", { tags: ['medium'] }, () => {
 	let windowWidth = 412;
 
 	beforeEach(() => {
+		resetNavigation(ROUTE);
 		windowWidth = 412;
 		vi.stubGlobal('matchMedia', (query: string) => ({
 			matches: query === '(min-width: 840px)' && windowWidth >= 840,
@@ -62,9 +63,6 @@ describe("the main screen and an entity's panel", { tags: ['medium'] }, () => {
 	afterEach(() => {
 		vi.unstubAllGlobals();
 		vi.restoreAllMocks();
-		address.params = {};
-		navigation.goto.mockClear();
-		navigation.arrived.length = 0;
 	});
 
 	const onleft = vi.fn();
@@ -72,7 +70,7 @@ describe("the main screen and an entity's panel", { tags: ['medium'] }, () => {
 	// A main screen of one line, and a panel that is a button for its Back,
 	// named by what the panel is given.
 	function show(opened?: string, lists: readonly List[] = [places]) {
-		address.params = opened === undefined ? {} : { entity: opened };
+		state.page.params = opened === undefined ? {} : { entity: opened };
 		return render(MainAndPanel, {
 			lists,
 			entities: [inn, mill],
@@ -112,12 +110,6 @@ describe("the main screen and an entity's panel", { tags: ['medium'] }, () => {
 		let element: HTMLElement | null = screen.getByText(/^the lists/);
 		while (element && !element.inert) element = element.parentElement;
 		return element === null;
-	}
-
-	/** Ends a navigation to the address now, from where the page was before. */
-	function arrive(from: { entity?: string } | null, type: string, delta?: number): void {
-		for (const callback of navigation.arrived)
-			callback({ from: from && { route: address.route, params: from }, type, delta });
 	}
 
 	it('covers the main screen with the panel on a phone, and keeps it out of reach', () => {
@@ -183,12 +175,12 @@ describe("the main screen and an entity's panel", { tags: ['medium'] }, () => {
 
 	// A row's link, and the browser's forward from the main screen, each leave the main screen behind the panel.
 	it.each([
-		['a row opened the panel', 'link', undefined],
-		["the browser's forward brought it back", 'popstate', 1]
-	])('goes back in the history to the main screen when %s', async (_, type, delta) => {
+		['a row opened the panel', { type: 'link' }],
+		["the browser's forward brought it back", { type: 'popstate', delta: 1 }]
+	])('goes back in the history to the main screen when %s', async (_, how) => {
 		const back = vi.spyOn(history, 'back').mockImplementation(() => undefined);
 		show('inn');
-		arrive({}, type, delta);
+		arrive({ from: at(), ...how });
 
 		await fireEvent.click(screen.getByRole('button'));
 
@@ -197,25 +189,31 @@ describe("the main screen and an entity's panel", { tags: ['medium'] }, () => {
 	});
 
 	it.each([
-		['the app opened on the panel', null, 'enter', undefined],
-		['another panel was open before', { entity: 'mill' }, 'link', undefined],
-		["the browser's back brought it", {}, 'popstate', -1]
-	])(
-		"goes to the main screen in the panel's place in the history when %s",
-		async (_, from, type, delta) => {
-			show('inn');
-			arrive(from, type, delta);
+		['the app opened on the panel', { from: null, type: 'enter' }],
+		['another panel was open before', { from: at('mill'), type: 'link' }],
+		["the browser's back brought it", { from: at(), type: 'popstate', delta: -1 }]
+	])("goes to the main screen in the panel's place in the history when %s", async (_, how) => {
+		show('inn');
+		arrive(how);
 
-			await fireEvent.click(screen.getByRole('button'));
+		await fireEvent.click(screen.getByRole('button'));
 
-			expect(navigation.goto).toHaveBeenCalledExactlyOnceWith('#/', { replace: true });
-		}
-	);
+		expect(navigation.goto).toHaveBeenCalledExactlyOnceWith('#/', { replace: true });
+	});
+
+	it.each([
+		["the entity's title while its panel shows", 'inn', 'The Bitter Cup · Whatshisname'],
+		["the notebook's name on the main screen", undefined, 'Whatshisname']
+	])('titles the document with %s', (_, opened, title) => {
+		show(opened);
+
+		expect(document.title).toBe(title);
+	});
 
 	it('says which panel was left once the main screen shows again', () => {
 		show();
 
-		arrive({ entity: 'inn' }, 'popstate', -1);
+		arrive({ from: at('inn'), type: 'popstate', delta: -1 });
 
 		expect(onleft).toHaveBeenCalledExactlyOnceWith('inn');
 	});
