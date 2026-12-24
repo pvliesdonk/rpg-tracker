@@ -9,7 +9,7 @@ from sqlalchemy import func, select
 
 from tests.support.database import read_generation, rows
 from whatshisname.storage.campaigns import make_first_campaign
-from whatshisname.storage.reading import read_notebook
+from whatshisname.storage.reading import Position, read_notebook
 from whatshisname.storage.tables import CAMPAIGN, CHANGE
 from whatshisname.storage.users import find_or_add_user
 
@@ -18,9 +18,8 @@ if TYPE_CHECKING:
 
     from whatshisname.storage.engines import Database
 
-pytestmark = pytest.mark.medium
 
-
+@pytest.mark.medium
 def test_a_position_has_the_generation_and_0_before_any_change(
     database: Database, tmp_path: Path
 ) -> None:
@@ -29,6 +28,7 @@ def test_a_position_has_the_generation_and_0_before_any_change(
         assert reading.position.generation == read_generation(tmp_path / "notebook.db")
 
 
+@pytest.mark.medium
 def test_a_position_has_the_number_of_the_latest_change_in_any_history(
     database: Database,
 ) -> None:
@@ -39,6 +39,7 @@ def test_a_position_has_the_number_of_the_latest_change_in_any_history(
         assert reading.position.number == max(change["number"] for change in rows(database, CHANGE))
 
 
+@pytest.mark.medium
 def test_a_change_made_while_reading_is_in_neither_the_data_nor_the_position(
     database: Database,
 ) -> None:
@@ -48,3 +49,13 @@ def test_a_change_made_while_reading_is_in_neither_the_data_nor_the_position(
         assert (reading.position.number, campaigns) == (0, 0)
     with read_notebook(database) as reading:
         assert reading.position.number == 1
+
+
+@pytest.mark.small
+@pytest.mark.parametrize(
+    ("generation", "number", "known"),
+    [(b"a", 0, True), (b"a", 7, True), (b"a", 8, False), (b"b", 7, False)],
+    ids=["before any change", "the latest", "never handed out", "another generation"],
+)
+def test_a_position_knows_what_came_before_it(generation: bytes, number: int, known: bool) -> None:  # noqa: FBT001 -- pytest passes it by name
+    assert Position(b"a", 7).knows(Position(generation, number)) is known

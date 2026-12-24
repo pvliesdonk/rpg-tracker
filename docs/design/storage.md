@@ -174,6 +174,18 @@ A save whose answer was lost is sent again, and has to be saved once ([API desig
 
 `add_entity(database, new, user_id=..., request=...)` in `whatshisname.storage.entities` is the first to use it. For a repeat it gives the entity the first arrival added, found by the change that made its version (`find_entity_added_by`). It stores a title and a summary as they are. A list the campaign does not have is `NoSuchListError`, and that is only looked at once the request turns out to be new. `tests/storage/test_changes.py` and `tests/storage/test_entities.py` have each of these.
 
+### A correction that meets another
+
+Two people may correct one thing at the same moment, and neither may lose text without knowing ([API design](../superpowers/specs/2026-12-23-api-design.md), section 4; decision [0016](../decisions/0016-writes-that-meet-and-repeat.md)). So a correction says the position of what its user had read, and is refused per field. `correct_entity(database, correction, user_id=...)` in `whatshisname.storage.entities` is the first, for an entity's title and summary. In one database transaction, that of the write, it goes in this order:
+
+1. An entity the campaign does not have is `NoSuchEntityError`.
+2. **A field that already has the value given is left out**, whoever gave it that value. When none is left, nothing is recorded. So a correction that arrives twice succeeds, although its own first arrival changed the field.
+3. **A field that is left is refused when it was changed after the position**, by a change of whichever user. `fields_changed_since` in `whatshisname.storage.history` compares each version since with the one before it, from the last version up to the position on, so a field that was changed and changed back counts. An entity that was added after the position has all its fields changed.
+4. **With an unknown position every field that is left is refused**, since nobody can tell what the user had seen. `Position.knows` decides: one of another generation (The generation, above) is unknown, and so is one with a number that was never handed out. Text that is no position at all comes in as none, and is unknown too.
+5. When a field is refused, nothing of the correction is saved: `ChangedSinceError` has the value now of each refused field and the position of those values. Otherwise the fields that differ are one change.
+
+The writer's database transaction holds every other write off from its start, so nothing comes between the comparison and the write, and the second of two corrections at the same moment sees the first. `tests/storage/test_entities.py` has each of these.
+
 ### The tables of the history
 
 | Table | Holds |
