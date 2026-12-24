@@ -89,6 +89,10 @@ sources:
     title: SQLite, "Pragma statements" (foreign_keys, journal_mode, busy_timeout; query_only on 2026-12-23)
     resource: https://www.sqlite.org/pragma.html
     accessed: 2026-12-21
+  - id: sqlite-wal
+    title: SQLite, "Write-Ahead Logging" (§1 Overview, §2.2 Concurrency, §3 Activating And Configuring WAL Mode)
+    resource: https://www.sqlite.org/wal.html
+    accessed: 2026-12-23
   - id: sqlite-fk
     title: SQLite, "SQLite Foreign Key Support" (§2 Enabling Foreign Key Support)
     resource: https://www.sqlite.org/foreignkeys.html
@@ -258,6 +262,18 @@ repository.
 - SQLite's WAL journaling mode "is persistent; after being set it stays in effect
   across multiple database connections and after closing and reopening the
   database". [source: sqlite-pragma] (`journal_mode`)
+- When the change to WAL "could not be completed (for example, if the VFS does
+  not support the necessary shared-memory primitives) then the journaling mode
+  will be unchanged and the string returned from the primitive will be the prior
+  journaling mode". [source: sqlite-wal] (§3) Nothing was raised: SQLite's
+  `unix-dotfile` and `unix-none` file systems answered `delete`, and a database
+  in memory `memory`. [observed: the script in the body of #443's fourth pull
+  request; Python 3.15.3, SQLite 3.55.0]
+  [pins: tests/storage/test_engines.py::test_a_database_without_a_write_ahead_log_is_refused]
+- "All processes using a database must be on the same host computer; WAL does
+  not work over a network filesystem", because they share memory.
+  [source: sqlite-wal] (§1) Whether a given network share answers `wal` all the
+  same was not tried. [unverified] A run on an NFS and an SMB mount would tell.
 - With `autocommit=False`, `PRAGMA foreign_keys=ON` reads back 0 (the
   connection is already inside a database transaction); with the legacy
   default or `autocommit=True` it reads back 1. A fresh connection that set

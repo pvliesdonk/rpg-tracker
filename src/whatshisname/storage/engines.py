@@ -85,8 +85,9 @@ def open_database(path: Path) -> Database:
         The open database; the caller closes it.
 
     Raises:
-        UnusableSqliteError: This Python carries a SQLite that is too old, or
-            foreign keys stay off on a connection.
+        UnusableSqliteError: This Python carries a SQLite that is too old,
+            foreign keys stay off on a connection, or the file system does
+            not support a write-ahead log.
         sqlite3.OperationalError: SQLite cannot open or make the file, as when
             its folder is missing.
     """
@@ -171,7 +172,8 @@ def _configure(connection: sqlite3.Connection, *, read_only: bool, foreign_keys:
         foreign_keys: Whether SQLite enforces foreign keys on it.
 
     Raises:
-        UnusableSqliteError: Foreign keys are not what they were set to.
+        UnusableSqliteError: Foreign keys are not what they were set to, or
+            the file system does not support a write-ahead log.
     """
     # sqlite3 then sends no BEGIN of its own.
     connection.isolation_level = None
@@ -182,7 +184,14 @@ def _configure(connection: sqlite3.Connection, *, read_only: bool, foreign_keys:
         if cursor.execute("PRAGMA foreign_keys").fetchone() != (int(foreign_keys),):
             message = f"SQLite does not turn foreign keys {'on' if foreign_keys else 'off'}"
             raise UnusableSqliteError(message)
-        cursor.execute("PRAGMA journal_mode = WAL")
+        # SQLite does not fail when it cannot: it answers with the mode it kept.
+        (mode,) = cursor.execute("PRAGMA journal_mode = WAL").fetchone()
+        if mode != "wal":
+            message = (
+                f"SQLite cannot keep a write-ahead log there (its journal mode stays {mode}). "
+                "The database must be on a disk of this machine, not on a network share"
+            )
+            raise UnusableSqliteError(message)
         cursor.execute("PRAGMA synchronous = NORMAL")
         if read_only:
             # Last, since it would refuse the change to WAL on a new file.
