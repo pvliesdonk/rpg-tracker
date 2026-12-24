@@ -171,7 +171,7 @@ A client sends a write and gets no answer. It cannot tell whether the write happ
 
 - Covers: idempotent methods and automatic retries by browsers and proxies; the IETF `Idempotency-Key` draft; what Stripe, Google, Azure, AWS and PayPal document; identifiers made by the client; natural keys and preconditions as far as they meet a retry; the key and the write in one database transaction; a page reload between attempts; Python packages.
 - Does not cover: refusing a write because the resource changed ([http-conditional-requests.md](http-conditional-requests.md)); the format of an error body ([http-api-errors.md](http-api-errors.md)); how SQLite and SQLAlchemy begin a database transaction ([python-sqlite-access.md](python-sqlite-access.md)) or report a broken constraint ([sqlite-constraints.md](sqlite-constraints.md)); how long a client waits between attempts.
-- Depended on by: the API design of issue #391; nothing is built yet.
+- Depended on by: the API design of issue #391, and `whatshisname.storage.changes`, which recognises a request.
 - The scripts the observations name are scratch scripts, not kept in the repository; each claim says what its script did. They ran on Linux on 22 December 2026.
 
 ## Claims
@@ -258,7 +258,7 @@ A client sends a write and gets no answer. It cannot tell whether the write happ
 - OASIS: whether a request was seen "should be transactionally consistent with the mutating effects of the request"; a request that was rolled back need not be remembered. [source: oasis] (5)
 - Stripe's blog: if the failed attempt "was successfully rolled back by way of an ACID database, it'll be safe to retry it wholesale". [source: stripe-blog]
 - Brandur Leach's design in several steps with locks is for requests that change another system too. For an endpoint that changes only its own database he calls one database transaction per request "far easier and less complicated". [source: brandur-keys] This is one engineer's article, not Stripe's documentation.
-- Observed in SQLite, with the key's row and the write in one database transaction begun with `BEGIN IMMEDIATE`: a failure before COMMIT left neither; the retry wrote once; the next retry found the key. A second request with the same key, started while the first was running, waited 0.43 seconds at `BEGIN IMMEDIATE` and then found the key, so it needed no "in progress" state. That holds only within the busy timeout, 5 seconds in the run; past it the second request fails with `SQLITE_BUSY` ([python-sqlite-access.md](python-sqlite-access.md)). [observed: `sqlite_key.py`, Python 3.15.2, SQLite 3.53.1, WAL]
+- Observed in SQLite, with the key's row and the write in one database transaction begun with `BEGIN IMMEDIATE`: a failure before COMMIT left neither; the retry wrote once; the next retry found the key. A second request with the same key, started while the first was running, waited 0.43 seconds at `BEGIN IMMEDIATE` and then found the key, so it needed no "in progress" state. That holds only within the busy timeout, 5 seconds in the run; past it the second request fails with `SQLITE_BUSY` ([python-sqlite-access.md](python-sqlite-access.md)). [observed: `sqlite_key.py`, Python 3.15.2, SQLite 3.53.1, WAL] [pins: tests/storage/test_entities.py::test_one_request_that_arrives_twice_at_once_adds_one_entity]
 - Without the lookup, the primary key on (user, key) raised `IntegrityError` and the rollback undid the append. Another user's equal key was accepted. [observed: the same run]
 - With two database transactions and a stop between them, committing the write first made the retry append twice; committing the key first made the retry report success for an append that never happened. [observed: the same run]
 - In FastAPI, both a `def` and an `async def` route ran to their end after the client had closed the connection. [observed: `disconnect.py`, FastAPI 0.168.3, uvicorn 0.58.0]
@@ -301,7 +301,7 @@ Read from the published wheels and PyPI on 22 December 2026; none was run. Two p
 
 ## Where this project departs from the subject
 
-Nothing is built yet. The [capture flow](../../superpowers/specs/2026-12-20-capture-flow.md), section 5, already decides that a retry never doubles. Decision [0010](../../decisions/0010-identifiers-and-moments.md) has the server make every thing's identifier, where Azure and AIP-133 prefer that the client can choose it.
+The value a request carries is on the row of the change it makes, in one database transaction with the write, and not in a table of its own ([Storage](../storage.md), A request that arrives twice). The [capture flow](../../superpowers/specs/2026-12-20-capture-flow.md), section 5, already decides that a retry never doubles. Decision [0010](../../decisions/0010-identifiers-and-moments.md) has the server make every thing's identifier, where Azure and AIP-133 prefer that the client can choose it.
 
 ## Not covered
 

@@ -1,0 +1,221 @@
+# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+# SPDX-License-Identifier: MIT
+"""Tests of adding an entity, and of what the database holds of one, whoever writes it.
+
+What a change keeps of a request, and when it is remembered, is in
+``test_changes.py``.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from threading import Barrier
+from typing import TYPE_CHECKING, Any
+from uuid import UUID, uuid7
+
+import pytest
+from sqlalchemy.exc import IntegrityError
+
+from tests.support.database import rows
+from whatshisname.storage.campaigns import make_first_campaign
+from whatshisname.storage.changes import RequestIdReusedError, SentRequest, record_change
+from whatshisname.storage.engines import open_database
+from whatshisname.storage.entities import (
+    NewEntity,
+    NoSuchListError,
+    add_entity,
+    find_entity_added_by,
+)
+from whatshisname.storage.revisions import apply_revisions
+from whatshisname.storage.tables import CAMPAIGN, CHANGE, ENTITY, ENTITY_VERSION, LIST
+from whatshisname.storage.users import find_or_add_user
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from whatshisname.storage.engines import Database
+
+pytestmark = pytest.mark.medium
+
+
+@pytest.fixture
+def quests(database: Database) -> dict[str, Any]:
+    """The list Quests of the first campaign, The Salt Road."""
+    make_first_campaign(database, "The Salt Road")
+    return next(each for each in rows(database, LIST) if each["name"] == "Quests")
+
+
+@pytest.fixture
+def anna(database: Database) -> UUID:
+    """A user."""
+    return find_or_add_user(database, issuer="https://login.example.org", subject="a")
+
+
+def stranger(quests: dict[str, Any]) -> NewEntity:
+    """The hooded stranger, for that list."""
+    return NewEntity(
+        campaign_id=quests["campaign_id"],
+        list_id=quests["id"],
+        title=" The hooded stranger ",
+        summary="Waits at the Old Mill",
+    )
+
+
+def a_request() -> SentRequest:
+    """A request nobody has sent yet."""
+    return SentRequest(uuid7(), b"a" * 32)
+
+
+def test_an_entity_is_stored_as_it_was_given_with_its_version(
+    database: Database, quests: dict[str, Any], anna: UUID
+) -> None:
+    added = add_entity(database, stranger(quests), user_id=anna, request=a_request())
+
+    entity = {
+        "id": added.entity_id,
+        "campaign_id": quests["campaign_id"],
+        "list_id": quests["id"],
+        "title": " The hooded stranger ",
+        "summary": "Waits at the Old Mill",
+        "parent_id": None,
+        "deleted": 0,
+    }
+    change = rows(database, CHANGE)[-1]
+    assert not added.already_saved
+    assert rows(database, ENTITY) == [entity]
+    assert rows(database, ENTITY_VERSION) == [
+        {**entity, "change_number": change["number"], "removed": 0}
+    ]
+    assert (change["campaign_id"], change["user_id"]) == (quests["campaign_id"], anna)
+
+
+def test_a_repeat_gives_the_entity_whatever_became_of_it_and_its_list(
+    database: Database, quests: dict[str, Any], anna: UUID
+) -> None:
+    new, request = stranger(quests), a_request()
+    first = add_entity(database, new, user_id=anna, request=request)
+    with record_change(database, user_id=anna, campaign_id=new.campaign_id) as write:
+        write.change(ENTITY, {"id": first.entity_id, "title": "Aldric"})
+
+    # As if the list were no longer there: it is not looked at.
+    gone = NewEntity(new.campaign_id, uuid7(), new.title, new.summary)
+    again = add_entity(database, gone, user_id=anna, request=request)
+
+    assert again.already_saved
+    assert again.entity_id == first.entity_id
+    assert [each["title"] for each in rows(database, ENTITY)] == ["Aldric"]
+
+
+def test_what_another_request_added_can_be_found_from_the_refusal(
+    database: Database, quests: dict[str, Any], anna: UUID
+) -> None:
+    request = a_request()
+    first = add_entity(database, stranger(quests), user_id=anna, request=request)
+
+    with pytest.raises(RequestIdReusedError) as refused:
+        add_entity(
+            database,
+            stranger(quests),
+            user_id=anna,
+            request=SentRequest(request.request_id, b"b" * 32),
+        )
+
+    with database.reader.connect() as connection:
+        assert find_entity_added_by(connection, refused.value.number) == first.entity_id
+    assert len(rows(database, ENTITY)) == 1
+
+
+def test_one_request_that_arrives_twice_at_once_adds_one_entity(
+    database: Database, quests: dict[str, Any], anna: UUID
+) -> None:
+    new, request, together = stranger(quests), a_request(), Barrier(2)
+
+    def arrive(_which: int) -> tuple[UUID, bool]:
+        together.wait(timeout=30)
+        added = add_entity(database, new, user_id=anna, request=request)
+        return added.entity_id, added.already_saved
+
+    with ThreadPoolExecutor(2) as threads:
+        answers = sorted(threads.map(arrive, range(2)), key=lambda answer: answer[1])
+
+    [entity] = rows(database, ENTITY)
+    assert answers == [(entity["id"], False), (entity["id"], True)]
+
+
+def test_a_list_of_no_or_another_campaign_is_refused_and_the_request_forgotten(
+    database: Database, quests: dict[str, Any], anna: UUID
+) -> None:
+    another = uuid7()
+    elsewhere = {**quests, "id": uuid7(), "campaign_id": another}
+    with record_change(database, user_id=None, campaign_id=another) as write:
+        write.add(
+            CAMPAIGN, {"id": another, "name": "Another", "archived": 0, "first_session_number": 1}
+        )
+        write.add(LIST, elsewhere)
+    new, request = stranger(quests), a_request()
+
+    for list_id in (uuid7(), elsewhere["id"]):
+        with pytest.raises(NoSuchListError):
+            add_entity(
+                database,
+                NewEntity(new.campaign_id, list_id, new.title, new.summary),
+                user_id=anna,
+                request=request,
+            )
+
+    assert rows(database, ENTITY) == []
+    assert not add_entity(database, new, user_id=anna, request=request).already_saved
+
+
+def test_a_parent_is_in_the_same_list_once_the_change_is_whole(
+    database: Database, quests: dict[str, Any], anna: UUID
+) -> None:
+    parent, child = (
+        add_entity(database, stranger(quests), user_id=anna, request=a_request()).entity_id
+        for _ in range(2)
+    )
+    places = next(each for each in rows(database, LIST) if each["name"] == "Places")
+    campaign_id = quests["campaign_id"]
+    with record_change(database, user_id=anna, campaign_id=campaign_id) as write:
+        write.change(ENTITY, {"id": child, "parent_id": parent})
+
+    # The parent alone leaves its child behind; the two together are a move.
+    with (
+        pytest.raises(IntegrityError, match="FOREIGN KEY"),
+        record_change(database, user_id=anna, campaign_id=campaign_id) as write,
+    ):
+        write.change(ENTITY, {"id": parent, "list_id": places["id"]})
+    with record_change(database, user_id=anna, campaign_id=campaign_id) as write:
+        write.change(ENTITY, {"id": parent, "list_id": places["id"]})
+        write.change(ENTITY, {"id": child, "list_id": places["id"]})
+
+    assert {each["list_id"] for each in rows(database, ENTITY)} == {places["id"]}
+
+
+def test_a_database_from_before_requests_were_kept_goes_on(tmp_path: Path) -> None:
+    path = tmp_path / "older.db"
+    apply_revisions(path, up_to="0006")
+    anna, campaign, quests = uuid7(), uuid7(), uuid7()
+    with closing(sqlite3.connect(path)) as older, older:
+        for table, row in (
+            ("user", (anna.bytes, "https://login.example.org", "a")),
+            ("change", (1, None, anna.bytes, "2026-12-23T20:14:07.312Z")),
+            ("change", (2, campaign.bytes, anna.bytes, "2026-12-23T20:14:08.312Z")),
+            ("campaign", (campaign.bytes, "The Salt Road", 0, 1)),
+            ("list", (quests.bytes, campaign.bytes, "Quests", 1, 1, 0)),
+        ):
+            places = ", ".join("?" * len(row))
+            older.execute(f"INSERT INTO {table} VALUES ({places})", row)  # noqa: S608 -- the names above
+
+    apply_revisions(path)
+
+    with closing(open_database(path)) as database:
+        kept = [
+            (each["request_id"], each["request_fingerprint"]) for each in rows(database, CHANGE)
+        ]
+        new = NewEntity(campaign, quests, "The hooded stranger", "")
+        added = add_entity(database, new, user_id=anna, request=a_request())
+        assert kept == [(None, None)] * 2
+        assert [each["id"] for each in rows(database, ENTITY)] == [added.entity_id]

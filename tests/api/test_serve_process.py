@@ -247,5 +247,5 @@ def test_an_upgrade_is_told_on_standard_error(data_folder: Path, tmp_path: Path)
     ).stderr.splitlines()
 
     assert len(told) == 4
-    assert told[0].startswith("whatshisname: the database is at revision 3")
-    assert told[2:] == ["whatshisname: the database is at revision 4 now", "bare"]
+    assert told[0].startswith("whatshisname: the database is at revision 4")
+    assert told[2:] == ["whatshisname: the database is at revision 5 now", "bare"]

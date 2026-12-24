@@ -13,6 +13,7 @@ from sqlalchemy import (
     CheckConstraint,
     Column,
     ForeignKeyConstraint,
+    Index,
     Integer,
     LargeBinary,
     MetaData,
@@ -20,6 +21,7 @@ from sqlalchemy import (
     Table,
     Text,
     UniqueConstraint,
+    text,
 )
 
 from whatshisname.storage.values import identifier_column, moment_column
@@ -69,17 +71,27 @@ CHANGE: Final = Table(
     identifier_column("campaign_id", nullable=True),
     identifier_column("user_id", nullable=True),
     moment_column("moment"),
+    # What recognises the request when it is sent again (storage.md, A request
+    # that arrives twice). They are no fact of the change, and nothing that
+    # shows the history reads them.
+    identifier_column("request_id", nullable=True),
+    Column(
+        "request_fingerprint",
+        LargeBinary,
+        CheckConstraint("length(request_fingerprint) = 32", name="request_fingerprint"),
+    ),
     PrimaryKeyConstraint("number"),
     # What a version in a campaign points at, so that it cannot belong to a
     # change of another campaign's history.
     UniqueConstraint("number", "campaign_id"),
     ForeignKeyConstraint(["user_id"], ["user.id"]),
+    Index(None, "user_id", "request_id", unique=True, sqlite_where=text("request_id IS NOT NULL")),
     sqlite_strict=True,
 )
 """Every change, numbered in the order of the commits.
 
 Its campaign is null in the notebook's own history, its user when the notebook
-itself made it.
+itself made it, and what is kept of the request when it added nothing.
 """
 
 USER_VERSION: Final = Table(
@@ -196,6 +208,53 @@ MEMBER_VERSION: Final = Table(
     sqlite_strict=True,
 )
 """Each member as each change that touched them left them."""
+
+ENTITY: Final = Table(
+    "entity",
+    METADATA,
+    identifier_column("id"),
+    identifier_column("campaign_id"),
+    identifier_column("list_id"),
+    Column("title", Text, nullable=False),
+    Column("summary", Text, nullable=False),
+    # Null for an entity without a parent.
+    identifier_column("parent_id", nullable=True),
+    _yes_or_no("deleted"),
+    PrimaryKeyConstraint("id"),
+    # What anything about an entity points at, so that it is in the entity's campaign.
+    UniqueConstraint("campaign_id", "id"),
+    # What a parent is pointed at by, so that it is in the same list.
+    UniqueConstraint("campaign_id", "list_id", "id"),
+    ForeignKeyConstraint(["campaign_id"], ["campaign.id"]),
+    ForeignKeyConstraint(["campaign_id", "list_id"], ["list.campaign_id", "list.id"]),
+    # Checked at the commit: a move takes the entities below along one by one.
+    ForeignKeyConstraint(
+        ["campaign_id", "list_id", "parent_id"],
+        ["entity.campaign_id", "entity.list_id", "entity.id"],
+        deferrable=True,
+        initially="DEFERRED",
+    ),
+    sqlite_strict=True,
+)
+"""Each campaign's entities, each in one list."""
+
+ENTITY_VERSION: Final = Table(
+    "entity_version",
+    METADATA,
+    identifier_column("id"),
+    identifier_column("campaign_id"),
+    identifier_column("list_id"),
+    Column("title", Text, nullable=False),
+    Column("summary", Text, nullable=False),
+    identifier_column("parent_id", nullable=True),
+    _yes_or_no("deleted"),
+    Column("change_number", Integer, nullable=False, index=True),
+    _yes_or_no("removed"),
+    PrimaryKeyConstraint("id", "change_number"),
+    ForeignKeyConstraint(["change_number", "campaign_id"], ["change.number", "change.campaign_id"]),
+    sqlite_strict=True,
+)
+"""Each entity as each change that touched it left it."""
 
 GENERATION: Final = Table(
     "generation",
