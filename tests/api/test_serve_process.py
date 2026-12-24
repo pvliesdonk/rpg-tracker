@@ -11,17 +11,20 @@ uvicorn: nothing reads the client address a forwarding header could set
 
 import os
 import queue
+import signal
 import socket
 import subprocess
 import sys
 import threading
 import time
+from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import httpx2
 import pytest
 
+from tests.support.database import read_generation
 from tests.support.revisions import Revisions
 from whatshisname.storage.revisions import make_database
 
@@ -82,7 +85,14 @@ def data_folder(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def server(data_folder: Path) -> Iterator[tuple[subprocess.Popen[str], str]]:
-    """A running ``whatshisname`` on loopback, and its address.
+    """A running ``whatshisname`` on loopback, and its address."""
+    with _running(data_folder) as running:
+        yield running
+
+
+@contextmanager
+def _running(data_folder: Path) -> Iterator[tuple[subprocess.Popen[str], str]]:
+    """Run ``whatshisname`` on loopback, and give its address once it has started.
 
     Starting does not reach the login service.
     """
@@ -136,11 +146,34 @@ def test_a_stopped_server_has_closed_its_database(
     assert [path.name for path in data_folder.iterdir()] == ["notebook.db"]
 
 
+@pytest.mark.parametrize(
+    ("stop", "keeps"),
+    [
+        pytest.param(signal.SIGTERM, True, id="docker stop"),
+        pytest.param(signal.SIGINT, True, id="Ctrl+C"),
+        pytest.param(signal.SIGKILL, False, id="killed"),
+    ],
+)
+def test_the_next_start_renews_the_generation_only_after_a_stop_that_was_not_clean(
+    data_folder: Path, stop: signal.Signals, *, keeps: bool
+) -> None:
+    database = data_folder / "notebook.db"
+    with _running(data_folder) as (process, _):
+        before = read_generation(database)
+        process.send_signal(stop)
+        process.wait(timeout=START_TIMEOUT)
+
+    with _running(data_folder):
+        after = read_generation(database)
+
+    assert (after == before) is keeps
+
+
 def test_an_upgrade_is_told_on_standard_error(data_folder: Path, tmp_path: Path) -> None:
     # In a process, since pytest sets up logging of its own. The database has no
     # table of users, so the login is one that records nobody at the start.
     revisions = Revisions(tmp_path)
-    revisions.add("pass")
+    revisions.add_generation()
     make_database(data_folder / "notebook.db", tmp_path)
     revisions.add("pass")
     program = (

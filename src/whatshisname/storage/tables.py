@@ -3,7 +3,8 @@
 """Every table of the notebook's database, declared once, on ``METADATA``.
 
 How to add one, and what is checked of it, is in ``docs/design/storage.md``,
-Adding a table. All of them are written through ``whatshisname.storage.changes``.
+Adding a table. All but ``GENERATION`` are written through
+``whatshisname.storage.changes``.
 """
 
 from typing import Final
@@ -13,6 +14,7 @@ from sqlalchemy import (
     Column,
     ForeignKeyConstraint,
     Integer,
+    LargeBinary,
     MetaData,
     PrimaryKeyConstraint,
     Table,
@@ -89,3 +91,24 @@ USER_VERSION: Final = Table(
     sqlite_strict=True,
 )
 """Each user as each change that touched them left them."""
+
+GENERATION: Final = Table(
+    "generation",
+    METADATA,
+    Column("id", Integer, CheckConstraint("id = 1", name="id"), nullable=False),
+    Column(
+        "value", LargeBinary, CheckConstraint("length(value) = 16", name="value"), nullable=False
+    ),
+    Column(
+        "server_running",
+        Integer,
+        CheckConstraint("server_running IN (0, 1)", name="server_running"),
+        nullable=False,
+    ),
+    PrimaryKeyConstraint("id"),
+    sqlite_strict=True,
+)
+"""One row: the database's generation, and whether a server is running on it.
+
+Only ``whatshisname.storage.generation`` writes it. It is no part of the history.
+"""

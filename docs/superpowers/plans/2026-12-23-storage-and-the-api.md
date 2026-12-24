@@ -129,7 +129,7 @@ That check is one more rule in `RULES` (`tests/storage/table_checks.py`): a func
 
 ## 18. feat(login): record a user's first login
 
-Branch `feat/446-first-login`, base `feat/446-write-path`. Closes [#446](https://github.com/pvliesdonk/whatshisname/issues/446).
+Branch `feat/446-first-login`, base `feat/446-write-path`. Closes [#446](https://github.com/pvliesdonk/whatshisname/issues/446). Done: [#475](https://github.com/pvliesdonk/whatshisname/pull/475).
 
 The login makes the user, as a change in the notebook's own history; the developer's script brings an issuer and a subject of its own. Threat model.
 
@@ -143,13 +143,15 @@ Branch `feat/447-generation`, base `feat/446-first-login`. Closes [#447](https:/
 
 Branch `feat/279-login-sessions`, base `feat/447-generation`. Closes [#279](https://github.com/pvliesdonk/whatshisname/issues/279).
 
-`login_session` with a hash of the id; not every request writes the last use. `login.md`, threat model.
+`login_session` with a hash of the id, written through the writer: with it comes the exception to `refuse_unrecorded_writes`, which section 19 did not need, since the generation has an engine of its own; not every request writes the last use. `login.md`, threat model.
 
 ## 21. feat(server): put a backup back with one command
 
 Branch `feat/448-restore`, base `feat/279-login-sessions`. Closes [#448](https://github.com/pvliesdonk/whatshisname/issues/448).
 
 Refuses while the server runs, removes `-wal` and `-shm`, keeps the replaced database, writes a new generation, ends every login session.
+
+What it can rely on from section 19: a backup of a running server's database carries the marker, so the start after it writes a new generation by itself; a backup of a stopped server's, or one made before an upgrade, may not. So the restore writes one itself, whatever the marker says, through `open_for_the_disk`. A backup from before revision 0003 has no `generation` table: the start's upgrade makes it, with a new value. The marker cannot tell a running server from one that was killed.
 
 An idea for noticing a running server, neither built nor tried: the server holds a lock on a file in the data folder (`fcntl.flock`) for as long as it runs, and the restore refuses when it cannot take it. The system drops the lock when the process ends, however it ends, so a killed server leaves nothing to clear. The same lock would refuse a second server on the folder, which decision 0003 rules out and nothing notices today. To find out first: whether it holds between two containers bound to the same folder, and that the file does not make an empty folder look otherwise to `open_data_folder`.
 

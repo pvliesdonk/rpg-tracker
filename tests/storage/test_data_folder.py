@@ -169,6 +169,15 @@ def test_a_database_the_notebook_did_not_make_is_refused(folder: Path, statement
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root may write anywhere")
+def test_a_database_that_lost_its_generation_is_refused(folder: Path) -> None:
+    start_and_stop(folder)
+    with closing(sqlite3.connect(folder / DATABASE_NAME)) as connection, connection:
+        connection.execute("DELETE FROM generation")
+
+    with pytest.raises(DataFolderError, match="cannot be used: No row was found"):
+        open_data_folder(folder)
+
+
 def test_a_folder_the_server_may_not_write_to_is_refused(folder: Path) -> None:
     folder.chmod(0o500)
 
@@ -289,8 +298,9 @@ def test_a_backup_that_fails_says_why(folder: Path) -> None:
 
 @pytest.fixture
 def revisions(tmp_path: Path) -> Revisions:
-    """Revisions of which the first makes a shelf."""
+    """Revisions of which the last makes a shelf."""
     made = Revisions(tmp_path)
+    made.add_generation()
     made.add("op.execute('CREATE TABLE shelf (name TEXT NOT NULL) STRICT')")
     return made
 
@@ -321,7 +331,7 @@ def start_and_fail(folder: Path, revisions: Revisions) -> str:
 
 @pytest.fixture
 def older(folder: Path, revisions: Revisions) -> list[str]:
-    """What the folder's database holds, at the first revision and with a shelf."""
+    """What the folder's database holds, at the second revision and with a shelf."""
     open_data_folder(folder, revisions.folder).close()
     write_a_shelf(folder)
     return contents(folder / DATABASE_NAME)
@@ -342,9 +352,9 @@ def test_an_older_database_is_backed_up_and_brought_up_to_date(
     assert backup.name.endswith("Z-before-upgrade.db")
     assert contents(backup) == older
     told = [record.getMessage() for record in caplog.records if record.name.startswith("whats")]
-    assert "at revision 1 and this server needs 3" in told[0]
+    assert "at revision 2 and this server needs 4" in told[0]
     assert str(backup) in told[1]
-    assert told[2:] == ["the database is at revision 3 now"]
+    assert told[2:] == ["the database is at revision 4 now"]
 
 
 @pytest.mark.usefixtures("older")
@@ -363,7 +373,7 @@ def test_an_upgrade_that_fails_leaves_the_database_as_it_was_and_names_the_backu
     message = start_and_fail(folder, revisions)
 
     (backup,) = backups_in(folder)
-    assert "from revision 1 to 3, and is as it was: RuntimeError: stop" in message
+    assert "from revision 2 to 4, and is as it was: RuntimeError: stop" in message
     assert str(backup) in message
     assert contents(folder / DATABASE_NAME) == older
 
@@ -438,7 +448,7 @@ def test_an_upgrade_killed_halfway_is_undone_and_done_again(
     revisions.add("import os, signal\nos.kill(os.getpid(), signal.SIGKILL)")
     assert start_in_a_process(folder, revisions) == -signal.SIGKILL
     assert contents(folder / DATABASE_NAME) == older
-    (revisions.folder / "r3.py").unlink()
+    (revisions.folder / "r4.py").unlink()
 
     open_data_folder(folder, revisions.folder).close()
 

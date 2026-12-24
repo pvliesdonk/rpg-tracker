@@ -28,3 +28,10 @@ class Revisions:
             f"revision = '{self._count}'\ndown_revision = {before!r}\n"
             f"def upgrade():\n{indent(dedent(upgrade), '    ')}\n"
         )
+
+    def add_generation(self) -> None:
+        """Add the notebook's own revision that a start of the server cannot do without."""
+        self.add(
+            "from whatshisname.storage.migrations.versions import r0003_generation\n"
+            "r0003_generation.upgrade()"
+        )

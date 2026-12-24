@@ -66,7 +66,9 @@ database is SQLite: decision 0007 chose it, from research issue #310.
   AUTOINCREMENT numbers rows, what a rollback and a restore do to the
   numbers, how a process learns of another connection's commit, and when
   Python's `sqlite3` begins a transaction; PostgreSQL sequences and NOTIFY.
-- Does not cover: performance, the choice of database, schema migrations.
+- Does not cover: performance, the choice of database, schema migrations;
+  which commits survive a power loss, which is in
+  [sqlite-commit-durability.md](sqlite-commit-durability.md).
 - Depended on by: `src/whatshisname/storage/changes.py` and
   [`docs/design/storage.md`](../storage.md), Writing. Informed research issues
   #13 and #310.
