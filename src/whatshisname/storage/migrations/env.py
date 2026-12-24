@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+# SPDX-License-Identifier: MIT
+"""What Alembic runs around the revisions, on the connection it is handed.
+
+Alembic runs this file by its path; nothing imports it. The setup is the one
+observed whole in ``docs/design/reference/sqlite-schema-migrations.md``, In
+combination: each revision is one database transaction.
+"""
+
+from alembic import context
+
+from whatshisname.storage.revisions import refuse_orphans
+
+context.configure(
+    connection=context.config.attributes["connection"],
+    on_version_apply=refuse_orphans,
+)
+with context.begin_transaction():
+    context.run_migrations()

@@ -12,7 +12,12 @@ from typing import TYPE_CHECKING
 import pytest
 from sqlalchemy.exc import OperationalError
 
-from whatshisname.storage.engines import OLDEST_SQLITE, UnusableSqliteError, open_database
+from whatshisname.storage.engines import (
+    OLDEST_SQLITE,
+    UnusableSqliteError,
+    open_database,
+    open_for_revisions,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -63,6 +68,41 @@ def test_every_connection_carries_the_setting(
         read = [held.cursor().execute(f"PRAGMA {pragma}").fetchone() for held in (one, other)]
 
     assert read == [(value,), (value,)]
+
+
+def test_the_engine_for_revisions_is_the_writer_with_foreign_keys_off(path: Path) -> None:
+    pragmas = ("foreign_keys", "journal_mode", "synchronous", "busy_timeout")
+    engine = open_for_revisions(path)
+    try:
+        with closing(engine.raw_connection()) as held:
+            read = {
+                pragma: held.cursor().execute(f"PRAGMA {pragma}").fetchone()[0]
+                for pragma in pragmas
+            }
+    finally:
+        engine.dispose()
+
+    assert read == {
+        "foreign_keys": 0,
+        "journal_mode": "wal",
+        "synchronous": 1,
+        "busy_timeout": 10_000,
+    }
+
+
+def test_a_revision_holds_off_writes_from_its_first_read(path: Path) -> None:
+    engine = open_for_revisions(path)
+    try:
+        with (
+            closing(sqlite3.connect(path, timeout=0)) as other,
+            engine.begin() as connection,
+        ):
+            connection.exec_driver_sql("SELECT 1")
+
+            with pytest.raises(sqlite3.OperationalError, match="database is locked"):
+                other.execute("BEGIN IMMEDIATE")
+    finally:
+        engine.dispose()
 
 
 def test_the_way_to_begin_rests_on_sqlite3s_legacy_mode(engine: Engine) -> None:
@@ -145,7 +185,7 @@ def test_a_connection_whose_foreign_keys_stay_off_is_refused(
 
     monkeypatch.setattr(sqlite3.dbapi2, "connect", connect_with_one_in_a_transaction)
 
-    with pytest.raises(UnusableSqliteError, match="does not enforce foreign keys"):
+    with pytest.raises(UnusableSqliteError, match="does not turn foreign keys on"):
         open_database(path)
 
     # None is left open: a closed connection refuses to work.

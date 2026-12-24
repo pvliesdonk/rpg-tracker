@@ -2,7 +2,7 @@
 
 How the server keeps its data: one SQLite database (decision [0007](../decisions/0007-sqlite.md)), reached through SQLAlchemy Core, synchronously (decision [0011](../decisions/0011-database-access.md)). The [storage design](../superpowers/specs/2026-12-22-storage-design.md) is the plan for what is not built yet.
 
-Built today: opening a database file. The server does not do it yet, and there are no tables; [#443](https://github.com/pvliesdonk/whatshisname/issues/443) goes on to add the first schema and the operator's folder.
+Built today: making a database file and opening it. The server does neither yet, and there are no tables; [#443](https://github.com/pvliesdonk/whatshisname/issues/443) goes on to add the operator's folder.
 
 ## Opening the database
 
@@ -33,6 +33,24 @@ Every connection of both engines gets these settings when it is made, before any
 - `foreign_keys` does not read back as on. It is read on every new connection, and opening makes one for each engine, so this shows at the start.
 
 A file SQLite cannot open or make, as in a folder that is missing, is its own `sqlite3.OperationalError`.
+
+## Making the database
+
+`make_database(path)` in `whatshisname.storage.revisions` makes a new database by applying every revision in order, with Alembic. It refuses a file that is already there, and leaves no file when a revision fails. `apply_revisions(path)` underneath it applies the revisions a database lacks. It makes no backup first, so nothing else calls it yet: bringing an existing database up to date is [#445](https://github.com/pvliesdonk/whatshisname/issues/445).
+
+The revisions and Alembic's environment are in `src/whatshisname/storage/migrations/` and ship in the package; there is no `alembic.ini`. Only `whatshisname.storage.revisions` runs them. The first revision makes no table: each table comes with the part that writes it.
+
+**What holds for a revision**
+
+- **It is never edited or removed once merged.** `main` publishes an image at every merge, so a database may already be at it. Each part that changes a table adds a revision of its own, before the first release too.
+- It is written by hand, in `versions/`, numbered in order (`r0002_<what it does>.py`, `revision = "0002"`).
+- It is one database transaction, begun with `BEGIN IMMEDIATE`. When it fails, tables, rows and the revision Alembic notes are exactly as before, and the revisions before it stay.
+- Foreign keys are off while it runs, since rebuilding a table drops it. `PRAGMA foreign_key_check` runs before it commits, and a row that points at nothing fails it (`OrphanedRowsError`).
+- It has no `downgrade`: the way back is a backup.
+
+`open_for_revisions` in `whatshisname.storage.engines` opens the database for this. It is the writer with foreign keys off, and has no other use.
+
+**Tests** run revisions made for the test in the notebook's own environment (`tests/storage/test_revisions.py`). A test migrates to just before a revision with `apply_revisions(path, up_to=...)`, writes rows, and applies the next. The storage design names pytest-alembic for that. It is not used, since that one argument does the same. Of its four ready-made tests, one head and an upgrade from nothing are held by making the database from the notebook's own revisions, which fails when there are two last ones; downgrades do not exist here; and whether declared tables and database agree is for Alembic's own `alembic check`, once there are declared tables.
 
 ## What it rests on
 

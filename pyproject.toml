@@ -11,6 +11,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "Peter van Liesdonk" }]
 requires-python = ">=3.14"
 dependencies = [
+    "alembic>=1.20.1",
     "authlib>=1.10.0",
     "fastapi>=0.168.0",
     "httpx2>=2.18.1",
@@ -132,6 +133,8 @@ branch = true
 # Named as packages, not directories: the report then gives every file its
 # path from the repository root, so two files called __init__.py stay apart.
 source_pkgs = ["whatshisname", "scripts"]
+# Alembic runs these files by their path, under names outside the package.
+source_dirs = ["src/whatshisname/storage/migrations"]
 # Relative paths keep coverage.xml usable by tools that run elsewhere.
 relative_files = true
 

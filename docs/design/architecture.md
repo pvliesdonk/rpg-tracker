@@ -20,7 +20,7 @@ browser ── page and scripts ──> client build (vite dev server, or the se
 browser ── JSON under /api ───> server (uvicorn, FastAPI)
 ```
 
-The slice holds no data: the server can open its database ([Storage](storage.md)), but does not do so yet. Every request but a bare health answer, the API's description and its page needs a login ([Login](login.md), What is refused): a login session of the notebook's own OpenID Connect login, kept in memory, or, in a developer's run on loopback, a fixed name, which only a script outside the package supplies ([Login](login.md), Developer's run). Nothing a user writes is stored anywhere.
+The slice holds no data: the server can make and open its database ([Storage](storage.md)), but does not do so yet. Every request but a bare health answer, the API's description and its page needs a login ([Login](login.md), What is refused): a login session of the notebook's own OpenID Connect login, kept in memory, or, in a developer's run on loopback, a fixed name, which only a script outside the package supplies ([Login](login.md), Developer's run). Nothing a user writes is stored anywhere.
 
 ## Server
 
@@ -29,7 +29,7 @@ The slice holds no data: the server can open its database ([Storage](storage.md)
 | Package | Holds | May import |
 |---|---|---|
 | `whatshisname.api` | The HTTP layer: the application factory (`app.py`), the shapes of what the API sends and receives (`schemas.py`, Pydantic models), its errors (`problems.py`), the client's build and its cache headers (`client_files.py`), the login (`login.py`, and the notebook's own OpenID Connect login in `oidc.py` with its login sessions in `login_sessions.py`, and the defence against forged requests in `forgery.py`), and the command that starts the server (`serve.py`) | FastAPI, Pydantic, the storage and domain packages |
-| `whatshisname.storage` | The database: the one place that opens it (`engines.py`), described in [Storage](storage.md). Nothing in the server uses it yet; the next parts of [#443](https://github.com/pvliesdonk/whatshisname/issues/443) do | SQLAlchemy, the standard library, the domain package |
+| `whatshisname.storage` | The database: the one place that opens it (`engines.py`), and the revisions that make it (`revisions.py`, `migrations/`), described in [Storage](storage.md). Nothing in the server uses it yet; the next parts of [#443](https://github.com/pvliesdonk/whatshisname/issues/443) do | SQLAlchemy, Alembic, the standard library, the domain package |
 | `whatshisname.domain` | Domain rules. Today one: `text.fold`, the form of a name used to match and sort it (case-folded, accents removed, compatibility characters expanded) | The standard library and other domain modules |
 
 Only `whatshisname.api` may import `whatshisname.storage`. The import rule for `domain` is written in the package's docstring and checked by `make boundary-server` (`scripts/check_boundary.py`); the one for `storage` is written in its docstring, and no check holds it.

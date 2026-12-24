@@ -106,13 +106,35 @@ def open_database(path: Path) -> Database:
     return database
 
 
-def _make_engine(path: Path, *, begin: str, read_only: bool) -> Engine:
+def open_for_revisions(path: Path) -> Engine:
+    """Open the database to change its tables, with foreign keys off.
+
+    Rebuilding a table drops it, which foreign keys would refuse or, worse,
+    follow; they can be turned off only here, before a database transaction.
+    Nothing but ``whatshisname.storage.revisions``, which checks them itself,
+    may use this.
+
+    Args:
+        path: The database file.
+
+    Returns:
+        An engine that is otherwise the writer; the caller disposes of it.
+
+    Raises:
+        UnusableSqliteError: This Python carries a SQLite that is too old.
+    """
+    check_sqlite_version()
+    return _make_engine(path, begin="BEGIN IMMEDIATE", read_only=False, foreign_keys=False)
+
+
+def _make_engine(path: Path, *, begin: str, read_only: bool, foreign_keys: bool = True) -> Engine:
     """Make an engine whose connections all carry the notebook's settings.
 
     Args:
         path: The database file.
         begin: The statement that begins each database transaction.
         read_only: Whether SQLite refuses writes on its connections.
+        foreign_keys: Whether SQLite enforces foreign keys on them.
 
     Returns:
         The engine, not yet connected.
@@ -131,7 +153,7 @@ def _make_engine(path: Path, *, begin: str, read_only: bool) -> Engine:
     @event.listens_for(engine, "connect")
     def configure(connection: sqlite3.Connection, _record: ConnectionPoolEntry) -> None:
         # SQLAlchemy closes the connection when this raises.
-        _configure(connection, read_only=read_only)
+        _configure(connection, read_only=read_only, foreign_keys=foreign_keys)
 
     @event.listens_for(engine, "begin")
     def send_begin(connection: Connection) -> None:
@@ -140,24 +162,25 @@ def _make_engine(path: Path, *, begin: str, read_only: bool) -> Engine:
     return engine
 
 
-def _configure(connection: sqlite3.Connection, *, read_only: bool) -> None:
+def _configure(connection: sqlite3.Connection, *, read_only: bool, foreign_keys: bool) -> None:
     """Apply the settings to a new connection, outside any database transaction.
 
     Args:
         connection: The driver's connection, just made.
         read_only: Whether SQLite refuses writes on it.
+        foreign_keys: Whether SQLite enforces foreign keys on it.
 
     Raises:
-        UnusableSqliteError: Foreign keys stay off.
+        UnusableSqliteError: Foreign keys are not what they were set to.
     """
     # sqlite3 then sends no BEGIN of its own.
     connection.isolation_level = None
     with closing(connection.cursor()) as cursor:
         # Inside a database transaction this does nothing and says nothing, and
         # a SQLite built without foreign keys answers with no row: so read it back.
-        cursor.execute("PRAGMA foreign_keys = ON")
-        if cursor.execute("PRAGMA foreign_keys").fetchone() != (1,):
-            message = "SQLite does not enforce foreign keys on a new connection"
+        cursor.execute(f"PRAGMA foreign_keys = {int(foreign_keys)}")
+        if cursor.execute("PRAGMA foreign_keys").fetchone() != (int(foreign_keys),):
+            message = f"SQLite does not turn foreign keys {'on' if foreign_keys else 'off'}"
             raise UnusableSqliteError(message)
         cursor.execute("PRAGMA journal_mode = WAL")
         cursor.execute("PRAGMA synchronous = NORMAL")

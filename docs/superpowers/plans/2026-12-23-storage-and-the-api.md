@@ -61,25 +61,29 @@ Branch `feat/441-ended-login`, base `feat/441-refusals`. Closes [#441](https://g
 
 ## 8. feat(storage): open the database in one place
 
-Branch `feat/443-engines`, base `feat/441-ended-login`. Refs [#443](https://github.com/pvliesdonk/whatshisname/issues/443).
+Branch `feat/443-engines`, base `feat/441-ended-login`. Refs [#443](https://github.com/pvliesdonk/whatshisname/issues/443). Done: [#465](https://github.com/pvliesdonk/whatshisname/pull/465).
 
 SQLAlchemy Core: the engine factory, a read and a write engine, every pragma pinned by a test, the refusals of an old SQLite and of foreign keys that are off.
 
-## 9. feat(storage): make the database from its first revision
+## 9a. feat(storage): make the database from its first revision
 
 Branch `feat/443-first-revision`, base `feat/443-engines`. Refs [#443](https://github.com/pvliesdonk/whatshisname/issues/443).
 
-Alembic as the storage design's section 7 sets it up; the first revision; a revision that fails leaves nothing behind; `alembic check`.
+Alembic as the storage design's section 7 sets it up; the first revision; a revision that fails leaves nothing behind; the whole of it from the installed package. Five source files, at the limit, so what holds the declared tables follows in the next section.
 
-Section 8 left ready: `_make_engine` in `whatshisname.storage.engines` builds each engine, and `_configure` holds the settings of a connection. The migration engine is the writer with foreign keys off, so `_configure` has to be told which it sets and reads back.
+## 9b. feat(storage): hold the declared tables to the rules and the database
+
+Branch `feat/443-declared-tables`, base `feat/443-first-revision`. Refs [#443](https://github.com/pvliesdonk/whatshisname/issues/443).
+
+The metadata every table is declared on, with the naming convention, handed to `migrations/env.py` as `target_metadata`, so that the convention also names what a revision makes; `alembic check` between the declared tables and a database made from the revisions, defaults and named CHECKs included (`compare_server_default`, and the plugin `alembic.ext.checkconstraint_byname`, off by default); a check that every declared table, and every table in that database but Alembic's own, is STRICT, and that every constraint has a name. There is no table yet, so each check is also shown to pass and to fail on tables made for the test, with the design's shapes: a 16-byte identifier, yes or no, a composite foreign key.
 
 ## 10. feat(server)!: keep the database in a folder the operator names
 
-Branch `feat/443-data-folder`, base `feat/443-first-revision`. Closes [#443](https://github.com/pvliesdonk/whatshisname/issues/443).
+Branch `feat/443-data-folder`, base `feat/443-declared-tables`. Closes [#443](https://github.com/pvliesdonk/whatshisname/issues/443).
 
 The required setting and the four start-up cases; `compose.yaml`, README, the image check, the browser tests, the threat model.
 
-`open_database` makes the file when there is none, as SQLite does, so the start-up cases are checked before it is called. `UnusableSqliteError` says why the database was not opened; a missing folder reaches the caller as `sqlite3.OperationalError`. The start-up also closes the database (`Database.close`), and `architecture.md` and `storage.md` stop saying that the server does not use it.
+`open_database` makes the file when there is none, as SQLite does, so the start-up cases are checked before it is called. `UnusableSqliteError` says why the database was not opened; a missing folder reaches the caller as `sqlite3.OperationalError`. `make_database` makes the first one and refuses a file that is there. A server killed while making it leaves a file short of its last revision, which looks like a database. The start-up also closes the database (`Database.close`), and `architecture.md` and `storage.md` stop saying that the server does not use it.
 
 ## 11. feat(server): back up the database with one command
 
@@ -92,6 +96,8 @@ One step of the online backup API into `backups`, dated; never deletes one.
 Branch `feat/445-upgrade`, base `feat/444-backup`. Closes [#445](https://github.com/pvliesdonk/whatshisname/issues/445).
 
 A backup first; a failure leaves the database as it was and stops the start; a database from a newer server is refused. Tested with a revision made for the test.
+
+`apply_revisions` in `whatshisname.storage.revisions` applies what a database lacks and takes another folder of revisions for a test. It makes no backup and does not look for a newer database's revision.
 
 ## 13. feat(storage): record every write as a change
 
