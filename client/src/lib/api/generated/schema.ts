@@ -151,6 +151,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/campaigns/{campaign_id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Members
+         * @description Give the campaign's members in the order they were added, the archived ones too.
+         */
+        get: operations["read_members"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -183,6 +203,16 @@ export interface components {
             position: string;
             /** Data */
             data: components["schemas"]["List"][];
+        };
+        /** Answer[list[Member]] */
+        Answer_list_Member__: {
+            /**
+             * Position
+             * @description Up to which change the data is true: a text to keep and hand back, not to read
+             */
+            position: string;
+            /** Data */
+            data: components["schemas"]["Member"][];
         };
         /**
          * Campaign
@@ -228,6 +258,25 @@ export interface components {
             place: number;
             /** Has Checkbox */
             has_checkbox: boolean;
+            /** Archived */
+            archived: boolean;
+        };
+        /**
+         * Member
+         * @description A member of a campaign's, one of the group.
+         *
+         *     ``user_id`` is the user they log in as, null for a member who never does.
+         */
+        Member: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** User Id */
+            user_id: string | null;
             /** Archived */
             archived: boolean;
         };
@@ -669,6 +718,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Answer_list_List__"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotLoggedIn"];
+                };
+            };
+            /** @description There is no such campaign */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+        };
+    };
+    read_members: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_list_Member__"];
                 };
             };
             /** @description Not logged in */

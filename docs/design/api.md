@@ -9,6 +9,7 @@ What the routes under `/api` share, and the resources they serve. It is the buil
 | `/api/campaigns` | Every campaign, in the order they were made |
 | `/api/campaigns/{campaign_id}` | One campaign: `id`, `name`, `archived`, `first_session_number` |
 | `/api/campaigns/{campaign_id}/lists` | The campaign's lists in their order, the archived ones too: `id`, `name`, `place`, `has_checkbox`, `archived` |
+| `/api/campaigns/{campaign_id}/members` | The campaign's members in the order they were added, the archived ones too: `id`, `name`, `user_id`, `archived` |
 
 The client does not use them yet.
 
@@ -16,7 +17,8 @@ The client does not use them yet.
 - **An identifier is a UUID as text.** A client reads nothing from it.
 - **Names** are the ontology's words in `snake_case`: collections in the plural, fields as storage names them.
 - **A collection comes whole.** Two lists with the same `place` come in the order of their `id`.
-- **Every user who is logged in reads every campaign** ([threat model](threat-model.md), What users can and cannot expect). The API does not show a campaign's members yet, and asks nobody for one.
+- **Every user who is logged in reads every campaign** ([threat model](threat-model.md), What users can and cannot expect). Nobody has to be a member to read; the check for one comes with the first write ([#451](https://github.com/pvliesdonk/whatshisname/issues/451)).
+- **A member names their user by `user_id`**, the user's identifier in the database, or null for a member who never logs in. The login service's issuer and subject for that user are on no answer. A user has at most one member in a campaign, so a `user_id` is there at most once. No answer tells a client its own user's identifier yet: `/api/me` has the name only.
 
 ## The envelope
 
