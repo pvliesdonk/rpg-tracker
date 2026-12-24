@@ -109,6 +109,7 @@ The observations below ran in a scratch Playwright script (`page.setContent`, fi
 - A `scrollTo()` across two panels went straight to its target with `always` set. [observed: the probe] As the spec says, a tapped tab is not stopped at the lists between.
 - When content or layout changes, "the UA must re-evaluate the resulting scroll position, and re-snap if required"; a container snapped before "must be re-snapped to those same snap areas" if they still exist. A re-snap to a different box honours `scroll-behavior`; one to the same box is UA-defined. [source: snap1]
 - Snapped to the third panel, the container stayed on it when the viewport widened from 412 to 915 px, as on turning a phone (`scrollLeft` 824 became 1830 = 2 × 915, where the nearest snap position would have been 915), and when a panel was inserted before it (`scrollLeft` moved to the same panel, now the fourth). [observed: the probe]
+- The client does not rest on that: when its lists change, it scrolls the row to the chosen list itself, or to the first when the chosen one is gone, at once. Held in Chromium and WebKit by `client/e2e/page.spec.ts`, "when the list in view is gone after a read, the first list is in view under its tab".
 - Support: `scroll-snap-type` and `scroll-snap-align` Chrome 69, Safari and iOS Safari 11; `scroll-snap-stop` Chrome 75, Safari 15. [source: bcd-css] Scroll snap is Baseline widely available since 2022-07-15. [source: web-features]
 
 ### Learning where a swipe settled

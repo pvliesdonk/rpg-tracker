@@ -203,4 +203,54 @@ describe('the main screen', { tags: ['medium'] }, () => {
 
 		expect(screen.getByRole('radio', { name: 'Places' })).toHaveProperty('checked', true);
 	});
+
+	it.each([
+		['shows the first list at once when the chosen one is gone', ['quests', 'loot'], 'Quests', 0],
+		['keeps the chosen list in view when one before it is gone', ['places', 'loot'], 'Places', 0],
+		['keeps it in view when it moves', ['quests', 'loot', 'places'], 'Places', 800]
+	])('%s', async (_, left, name, scrolledTo) => {
+		const loot: List = { id: 'loot', name: 'Loot', place: 3, has_checkbox: true, archived: false };
+		const three = [...lists, loot];
+		const { rerender } = render(MainScreen, { href, lists: three, entities, current: undefined });
+		const row = panelOf('Quests')?.parentElement;
+		if (!row) throw new Error('the lists have no row');
+		Object.defineProperty(row, 'clientWidth', { value: 400 });
+		row.scrollLeft = 400;
+		await fireEvent.scroll(row);
+		expect(screen.getByRole('radio', { name: 'Places' })).toHaveProperty('checked', true);
+		const scrollTo = vi.fn();
+		row.scrollTo = scrollTo;
+
+		await rerender({ lists: left.flatMap((id) => three.filter((list) => list.id === id)) });
+
+		expect(screen.getByRole('radio', { name })).toHaveProperty('checked', true);
+		expect([...row.children].filter((panel) => !(panel as HTMLElement).inert)).toEqual([
+			panelOf(name)
+		]);
+		expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ left: scrolledTo, behavior: 'instant' });
+	});
+
+	it('stays on the list chosen beside an open panel when the entities are read again', async () => {
+		const { rerender } = render(MainScreen, { href, lists, entities, current: 'inn' });
+		await fireEvent.click(screen.getByRole('radio', { name: 'Quests' }));
+
+		// Read again, with the entity in view in another list than before.
+		const loot: List = { id: 'loot', name: 'Loot', place: 3, has_checkbox: true, archived: false };
+		await rerender({
+			lists: [...lists, loot],
+			entities: entities.map((each) => (each.id === 'inn' ? { ...each, list_id: 'loot' } : each))
+		});
+
+		expect(screen.getByRole('radio', { name: 'Quests' })).toHaveProperty('checked', true);
+	});
+
+	it('follows the entity in view to another list from the one it was in', async () => {
+		const { rerender } = render(MainScreen, { href, lists, entities, current: 'inn' });
+
+		await rerender({
+			entities: entities.map((each) => (each.id === 'inn' ? { ...each, list_id: 'quests' } : each))
+		});
+
+		expect(screen.getByRole('radio', { name: 'Quests' })).toHaveProperty('checked', true);
+	});
 });

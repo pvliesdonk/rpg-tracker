@@ -70,7 +70,10 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 
 		const reading = reader.read();
 		expect(reader.failure).toBeUndefined();
+		// Known to have failed until a read succeeds.
+		expect(reader.failed).toBe(true);
 		await reading;
+		expect(reader.failed).toBe(false);
 
 		expect(reader.content?.campaign.name).toBe('The Salt Road');
 	});

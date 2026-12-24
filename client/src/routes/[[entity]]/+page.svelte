@@ -5,6 +5,7 @@ SPDX-License-Identifier: MIT
 <script lang="ts">
 	import { Button } from 'm3-svelte';
 	import { onMount, tick } from 'svelte';
+	import { afterNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import EntityPanel from '#lib/view/EntityPanel.svelte';
 	import MainAndPanel from '#lib/view/MainAndPanel.svelte';
@@ -13,7 +14,7 @@ SPDX-License-Identifier: MIT
 	import { createApi, logOut, type Entity, type Failure } from '#lib/api/client.ts';
 	import { CampaignReader } from '#lib/campaign.svelte.ts';
 	import { apiBaseUrl } from '#lib/config.ts';
-	import { endLogin, endLoginByLoggingOut, login } from '#lib/login.svelte.ts';
+	import { endLogin, endLoginByLoggingOut, login, onShownAgain } from '#lib/login.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -24,8 +25,21 @@ SPDX-License-Identifier: MIT
 	// Read here and not in the load function, so that the page can read it again
 	// while it goes on showing what it has.
 	const reader = new CampaignReader(createApi({ baseUrl: apiBaseUrl(), onLoginEnded: endLogin }));
+
+	/** Read the campaign, unless the login has ended: then a read could only fail. */
+	function read(): void {
+		if (!login.ended) void reader.read();
+	}
+
+	// What others wrote shows when the notebook opens, when the user returns to
+	// it and when they open an entity, until Live between devices.
 	onMount(() => {
-		void reader.read();
+		read();
+		return onShownAgain(document, read);
+	});
+	afterNavigate(({ type }) => {
+		// The page's own first address is read as it opens, above.
+		if (type !== 'enter' && params.entity !== undefined) read();
 	});
 
 	// Someone who logs out leaves nothing of the campaign on the screen. A login
@@ -35,18 +49,26 @@ SPDX-License-Identifier: MIT
 	let mainElement: HTMLElement | undefined = $state();
 	/** The main screen, for giving a row focus again. */
 	let mainScreen: { focusRow: (entity: string) => void } | undefined = $state();
-	/** Whether someone asked to try again: from then on the button stays until the campaign shows. */
-	let triedAgain = $state(false);
+	/** The open panel, if any, for giving it focus again. */
+	let openPanel: { takeFocus: () => void } | undefined = $state();
 
-	// The button is not disabled while it reads: that would take its focus, and
-	// choosing it again starts over when the answer does not come.
-	async function tryAgain() {
-		triedAgain = true;
-		await reader.read();
-		await tick();
-		// The button is gone once the campaign shows; unless focus has moved on, it went too.
-		if (content && document.activeElement === document.body)
-			mainElement?.focus({ preventScroll: true });
+	// New content can take away what has keyboard focus (a row, the panel, Try
+	// again), or move it, which loses its focus too.
+	$effect.pre(() => {
+		if (!content) return;
+		const focused = document.activeElement;
+		if (!focused || focused === document.body) return;
+		void tick().then(() => {
+			if (document.activeElement === document.body) giveFocusBack(focused);
+		});
+	});
+
+	/** Focus what had it if it is still in reach, and otherwise the open panel or the lists. */
+	function giveFocusBack(focused: Element): void {
+		if (focused instanceof HTMLElement && focused.isConnected && !focused.closest('[inert]'))
+			focused.focus({ preventScroll: true });
+		else if (openPanel) openPanel.takeFocus();
+		else mainElement?.focus({ preventScroll: true });
 	}
 
 	/** What to say of a call that failed; nothing of an ended login, which the layout says. */
@@ -81,6 +103,29 @@ SPDX-License-Identifier: MIT
 		else if (answer.reason !== 'login-ended') logOutProblem = m.log_out_failed();
 	}
 </script>
+
+{#snippet tryAgain()}
+	<!-- Not disabled while it reads: that would take its focus, and choosing it
+	     again starts over when the answer does not come. -->
+	<Button variant={content ? 'text' : 'filled'} onclick={read}>{m.campaign_try_again()}</Button>
+{/snippet}
+
+<!-- Above the main screen and the panel, which covers it on a phone. Kept while
+     it is empty, so that what it says is announced, without interrupting. -->
+<div aria-live="polite">
+	{#if content && reader.failed && !login.ended}
+		<div class="behind">
+			<p class="type-body-medium">
+				{#if reader.failure}
+					{m.campaign_behind()} {whyFailed(reader.failure)}
+				{:else}
+					{m.campaign_reading()}
+				{/if}
+			</p>
+			{@render tryAgain()}
+		</div>
+	{/if}
+</div>
 
 <MainAndPanel
 	lists={content?.lists.data ?? []}
@@ -140,7 +185,7 @@ SPDX-License-Identifier: MIT
 	{/snippet}
 
 	{#snippet main(shown: Entity | undefined)}
-		<!-- Takes focus when the campaign shows after Try again, so a keyboard and a
+		<!-- Takes focus when a read took away what had it, so a keyboard and a
 		     screen reader go on from there; it is no control, so it takes no ring. -->
 		<main bind:this={mainElement} tabindex="-1">
 			{#if logOutProblem}
@@ -164,14 +209,12 @@ SPDX-License-Identifier: MIT
 					href={(entity: string) => resolve('/[[entity]]', { entity })}
 					current={shown?.id}
 				/>
-			{:else if !login.ended && (triedAgain || reader.failure)}
+			{:else if !login.ended && reader.failed}
 				<!-- A new alert for each failure, so that each is announced. -->
 				{#if reader.failure}
 					<p class="notice" role="alert">{m.campaign_not_read()} {whyFailed(reader.failure)}</p>
 				{/if}
-				<div class="again">
-					<Button onclick={tryAgain}>{m.campaign_try_again()}</Button>
-				</div>
+				<div class="again">{@render tryAgain()}</div>
 			{/if}
 		</main>
 	{/snippet}
@@ -182,7 +225,7 @@ SPDX-License-Identifier: MIT
 		onback: () => void
 	)}
 		<!-- No journal, no Edit and no More: each comes with what it does (#507, #509, #513). -->
-		<EntityPanel {entity} {listName} {beside} {onback} />
+		<EntityPanel bind:this={openPanel} {entity} {listName} {beside} {onback} />
 	{/snippet}
 </MainAndPanel>
 
@@ -203,6 +246,23 @@ SPDX-License-Identifier: MIT
 	.notice {
 		margin: 0;
 		padding: 1rem;
+	}
+
+	/* The window's first line while it shows, so it keeps clear of the status bar itself. */
+	.behind {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding: calc(0.25rem + env(safe-area-inset-top)) 0.25rem 0.25rem 1rem;
+		background-color: var(--m3c-surface-container);
+		/* Try again stays on one line; the text beside it wraps. */
+		white-space: nowrap;
+	}
+
+	.behind p {
+		margin: 0;
+		white-space: normal;
 	}
 
 	.again {

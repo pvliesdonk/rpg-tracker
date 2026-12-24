@@ -23,6 +23,18 @@ sources:
     title: WHATWG HTML Living Standard (last updated 18 December 2026), 6.2 Page visibility
     resource: https://html.spec.whatwg.org/multipage/interaction.html#page-visibility
     accessed: 2026-12-19
+  - id: html-bfcache
+    title: WHATWG HTML Living Standard (last updated 21 December 2026), 7.4.6.2 "reactivate a document", and in document-lifecycle.html 7.5.9 "unload a document"
+    resource: https://html.spec.whatwg.org/multipage/browsing-the-web.html
+    accessed: 2026-12-24
+  - id: webkit-visibility
+    title: "WebKit source at 9cab4b8, Source/WebCore: history/CachedPage.cpp (firePageShowEvent), loader/FrameLoader.cpp, dom/Document.cpp (setVisibilityHiddenDueToDismissal)"
+    resource: https://github.com/WebKit/WebKit/blob/9cab4b8e84a0e38928e996b98cd5423445b28e00/Source/WebCore/history/CachedPage.cpp
+    accessed: 2026-12-24
+  - id: bcd-visibilitychange
+    title: MDN browser-compat-data, api/Document.json (visibilitychange_event)
+    resource: https://github.com/mdn/browser-compat-data/blob/main/api/Document.json
+    accessed: 2026-12-24
   - id: html-sse
     title: WHATWG HTML Standard, Server-sent events
     resource: https://html.spec.whatwg.org/multipage/server-sent-events.html
@@ -81,7 +93,7 @@ be kept and how a backend-for-frontend defends its cookie is in
 
 - Covers: `fetch()` and a cross-origin redirect, a same-origin 401, `redirect: "manual"`; `EventSource` and `WebSocket` failure reporting and credentials; whether a long-lived connection is re-authenticated; iOS and Android home-screen web apps; the device authorization grant.
 - Does not cover: a specific login service's answers, proxy timeouts and buffering on a streamed response, service workers.
-- Depended on by: research issue #267 and its options analysis (`docs/superpowers/specs/2026-12-18-web-api-auth-options.md`), the refinement of Capture at the table (#3) and Live between devices (#5), the home-screen check of #246.
+- Depended on by: `client/src/lib/login.svelte.ts` (`onShownAgain`), which the layout and the front page use; research issue #267 and its options analysis (`docs/superpowers/specs/2026-12-18-web-api-auth-options.md`), the refinement of Capture at the table (#3) and Live between devices (#5), the home-screen check of #246.
 
 ## Claims
 
@@ -101,7 +113,11 @@ be kept and how a backend-for-frontend defends its cookie is in
 
 - A document's visibility state is `hidden` or `visible`; when the user agent finds that the system visibility state changed (a minimised window, a tab in the background, a task switcher over the page), it updates each document's state and fires `visibilitychange` at the document, only when the state actually changes (§6.2). [source: html-visibility] Asserted by `checks each time the document is shown again, and not when it is hidden` (`client/src/lib/login.test.ts`).
 - The section names no mobile case; whether a phone's browser, or a home-screen app, fires it when brought back to the foreground is up to the user agent. [unverified]: #284 tries it on a phone.
-- The section does not say that a page restored from the back/forward cache fires `visibilitychange`; `pageshow` with `persisted` is the event for that restore. [unverified]: read from a summary of HTML §7.2.7.6, not its text; nothing here listens for `pageshow`.
+- A page restored from the back/forward cache fires both events, in this order: its visibility state is updated to `visible`, which fires `visibilitychange`, and then `pageshow` fires with `persisted` true. On leaving, `pagehide` fires and the state is updated to `hidden`, so there is a change to come back from. [source: html-bfcache] ("reactivate", "unload a document")
+- Chromium does so: `pagehide`, `visibilitychange` (hidden), `freeze`, `resume`, `visibilitychange` (visible), `pageshow` (persisted). [observed: a throwaway page left and gone back to, Chromium 153.0.8010.12 and 159.0.8154.112 driven by Playwright without its `--disable-back-forward-cache`, 2026-12-24]
+- WebKit does too: a restore sets the document visible and fires `visibilitychange` right before `pageshow`. [source: webkit-visibility] Safari fires the event on leaving a page from 14.1 on; before that it did not. [source: bcd-visibilitychange] Not seen in a run: neither Playwright's WebKit 27.2 nor its Chromium headless shell 161 restored the page from the cache; both loaded it afresh.
+- So `visibilitychange` alone covers every return, and a listener for `pageshow` as well would act twice on one. The client listens for the first only (`onShownAgain`, `client/src/lib/login.svelte.ts`).
+- A window that stays in view beside another, as in a tablet's split view, is never hidden, so using it again fires no `visibilitychange`. [unverified] Inferred from §6.2, which names a minimised window, a tab in the background and an obscured page; not tried on a tablet.
 
 ### What EventSource sees
 

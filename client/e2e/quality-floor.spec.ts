@@ -8,7 +8,7 @@
 import { m } from '#lib/paraglide/messages.js';
 import { expect, test, type Page } from '@playwright/test';
 import { NOT_LOGGED_IN } from '../tests/support/problems.ts';
-import { giveEntities, servedCampaign } from './campaign.ts';
+import { giveEntities, returnToPage, servedCampaign } from './campaign.ts';
 import {
 	accessibilityProblems,
 	focusWithoutRing,
@@ -116,6 +116,16 @@ const STATES: State[] = [
 			await expect(page.getByText(m.campaign_reading())).toBeVisible();
 			await expect(again).toBeVisible();
 			await expect(page.locator('.active-ripple')).toHaveCount(0);
+			await settled(page);
+		}
+	},
+	{
+		name: 'the campaign shown while it cannot be read again',
+		reach: async (page) => {
+			await openCampaign(page);
+			await page.route('**/api/campaigns', (route) => route.abort('connectionrefused'));
+			await returnToPage(page);
+			await expect(page.getByText(m.campaign_behind())).toBeVisible();
 			await settled(page);
 		}
 	},

@@ -32,6 +32,8 @@ export class CampaignReader {
 	content: CampaignContent | undefined = $state.raw();
 	/** Why the last read failed; none while one is under way or after one that did not. */
 	failure: Failure | undefined = $state.raw();
+	/** Whether the last read to end failed, which stays so while the next one is under way. */
+	failed: boolean = $state(false);
 
 	readonly #api: Api;
 	/** How many reads were asked for: the number of the latest. */
@@ -51,6 +53,7 @@ export class CampaignReader {
 		const asked = this.#asked;
 		const answer = await readContent(this.#api);
 		if (asked !== this.#asked) return;
+		this.failed = !answer.ok;
 		if (answer.ok) this.content = answer.value;
 		else this.failure = answer;
 	}
