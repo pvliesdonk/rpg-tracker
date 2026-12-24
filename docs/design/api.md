@@ -169,10 +169,11 @@ def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...)
 
 ## What holds the conventions
 
-Tests walk every route, and each has a second test that shows it finds a departure:
+Tests go over every route, and each has a second test that shows it finds a departure:
 
 - `tests/api/test_conventions.py`: every name is `snake_case`; every read has the envelope, or is listed there with a reason; every route in a campaign gives a 404 for a campaign there is not; every route that may change something asks for a member, or is listed there with a reason, as logging out is; every one of those says in its body what makes it safe, and has a `request_id` when it answers 201, or is listed likewise; and no body takes a field the description does not name.
 - `tests/api/test_route_errors.py`: every error is the one described, and a query parameter the description does not name is refused ([Errors](errors.md)).
 - `tests/api/test_app.py`: every route is under `/api`.
+- `tests/api/test_generated_requests.py`: every answer is one the description has, to requests that Schemathesis makes up from the description ([Testing](testing.md), Tests generated from the API's description). The second tests here are of its two own checks: that the status is listed, and that enough requests succeed.
 
 `tests/storage/test_reading.py` makes a change in the middle of a read; `tests/api/test_reads.py` holds the form of a position.

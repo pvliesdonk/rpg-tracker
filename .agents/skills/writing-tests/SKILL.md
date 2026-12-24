@@ -183,11 +183,17 @@ only when no seam exists, and then name the missing seam in the PR body.
   only for axes that interact, and say how they interact in a comment.
 - Use a Hypothesis property test when the behaviour holds over a whole input
   space: a round-trip, idempotence, or agreement with a reference
-  implementation. Hypothesis is not installed yet: the foundation design
+  implementation. The suite has none of its own yet: the foundation design
   (section 7) adopts property tests with the first domain rules. Keep
   `max_examples` at Hypothesis's default unless the test breaks the speed
   budget. Add each failing input Hypothesis finds, in CI, as an
   `@example(...)` on the test.
+- `tests/api/test_generated_requests.py` asks every operation of the API by
+  itself. When it fails for too few successes, give the operation something
+  that exists, in `tests/support/known_notebook.py` and the test's `_CONFIG`.
+  Never leave out a check for every operation: narrow it to the one answer,
+  with the reason (`docs/design/testing.md`, Tests generated from the API's
+  description).
 
 ## 6. Bug fixes
 

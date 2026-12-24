@@ -329,7 +329,7 @@ What section 29b can rely on:
 
 ## 29b. feat(api): read the campaign's history
 
-Branch `feat/453-history`, base `feat/453-read-history`. Closes [#453](https://github.com/pvliesdonk/whatshisname/issues/453).
+Branch `feat/453-history`, base `feat/453-read-history`. Closes [#453](https://github.com/pvliesdonk/whatshisname/issues/453). Done: [#499](https://github.com/pvliesdonk/whatshisname/pull/499).
 
 `GET .../changes` and `GET .../entities/{entity_id}/changes`, in pages, and what came after a position; an unknown position is 410.
 

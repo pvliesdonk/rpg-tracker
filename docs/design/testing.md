@@ -131,6 +131,8 @@ carries `{ tag: '@large' }`; nothing checks that it does ([#108](https://github.
 - API tests call the application through httpx2's `ASGITransport`, not
   Starlette's `TestClient`, which starts a thread
   ([testing a FastAPI application in-process](reference/fastapi-in-process-tests.md#which-client-starts-a-thread-and-what-the-size-guard-makes-of-it)).
+  The generated tests (below) use Schemathesis's own client, which starts one
+  too, so they are medium.
 - In the client, timers and the date are faked with Vitest's fake timers,
   `$app/navigation` is replaced with `vi.mock`, since SvelteKit's router is
   not started in jsdom, and a browser test answers for a server it does not
@@ -177,8 +179,45 @@ carries `{ tag: '@large' }`; nothing checks that it does ([#108](https://github.
   changes reach `client/`, `src/`, the lockfiles or `client/e2e/`,
   `AGENTS.md` asks for them locally (Hard PR Acceptance Gates, 7). The
   client's coverage run leaves large tests out (`--tags-filter='!large'`).
-- Property tests are not adopted yet: the [foundation design](../superpowers/specs/2026-12-13-repo-foundation-design.md) (section 7) adopts them with
-  the first domain rules.
+- Property tests of the project's own are not adopted yet: the [foundation design](../superpowers/specs/2026-12-13-repo-foundation-design.md) (section 7) adopts them with
+  the first domain rules. Hypothesis is installed, since Schemathesis is
+  built on it (below).
+
+## Tests generated from the API's description
+
+`tests/api/test_generated_requests.py` has Schemathesis make up requests for
+each operation of the API's description, some that fit it and some that do
+not, and holds each answer against it: the status, the shape, the media type,
+and whether a request that fits is taken and one that does not is refused.
+What it cannot tell is whether a rule is right; the rules keep their own
+tests. How the tool behaves, and what it reports wrongly, is in its
+[reference](reference/api-description-tests.md).
+
+- **They run in process**, as medium tests on every pull request, with the
+  notebook's own login, the page's header and a database in a temporary
+  folder. They use no network.
+- **A new operation is asked by itself.** One that names something in its
+  request needs that something to exist: its identifiers go in
+  `tests/support/known_notebook.py`, and in the test's configuration under the
+  parameter's name.
+- **An operation that hardly ever succeeds fails**: at least one answer in
+  twenty has to be a 2xx, since a run of nothing but 404s passes every check
+  and says nothing. The log has the count of each status.
+- **Two runs send the same requests**: the seed and the identifiers are fixed,
+  and no failure is kept for the next run.
+- **An answer has to be listed by its number.** Every operation also has a
+  `default` answer, which takes any status, so a check of the project's own
+  looks for the number. Two are not listed: the 405 to a method the operation
+  does not have, and FastAPI's 400 to a body whose bytes are not text
+  ([Errors](errors.md)).
+- **A check is left out only for the answer that needs it**, with the reason
+  beside it: a 410 for an unknown position, in the history. Two kinds of
+  request are not sent, since the description cannot say whether they fit:
+  `after` together with `cursor`, and a title of nothing but characters that
+  JavaScript and the server do not agree are spaces.
+- **They do not reach everything**: a made-up request never repeats an earlier
+  one whole, so the 200 for a repeated save is held by
+  `tests/api/test_entities.py` alone.
 
 ## Coverage
 

@@ -2,7 +2,7 @@
 type: Reference
 title: Tests generated from an OpenAPI description, and checks on the description itself
 description: What Schemathesis checks, finds and misreports against an in-process FastAPI application, what its stateful tests and seeds need, which API conventions a linter or a pytest walk can check, and what oasdiff reports as breaking.
-subject_version: "Schemathesis 4.36.5 with Hypothesis 6.177.3 and FastAPI 0.168.3; Spectral 6.17.1, Redocly CLI 2.98.0, vacuum 0.43.2, oasdiff 1.46.0"
+subject_version: "Schemathesis 4.36.5 with Hypothesis 6.177.1 and 6.177.3 and FastAPI 0.168; Spectral 6.17.1, Redocly CLI 2.98.0, vacuum 0.43.2, oasdiff 1.46.0"
 valid_for: "Schemathesis 4.x, Spectral 6.x, Redocly CLI 2.x, vacuum 0.43, oasdiff 1.x"
 generated:
   by: process:researching-references
@@ -55,6 +55,18 @@ sources:
     title: "Schemathesis 4.36.5, data generation"
     resource: https://github.com/schemathesis/schemathesis/blob/v4.36.5/docs/explanations/data-generation.md
     accessed: 2026-12-22
+  - id: st-dictionaries
+    title: "Schemathesis 4.36.5, Fuzz Dictionaries"
+    resource: https://github.com/schemathesis/schemathesis/blob/v4.36.5/docs/guides/fuzz-dictionary.md
+    accessed: 2026-12-24
+  - id: st-hooks
+    title: "Schemathesis 4.36.5, Hooks reference"
+    resource: https://github.com/schemathesis/schemathesis/blob/v4.36.5/docs/reference/hooks.md
+    accessed: 2026-12-24
+  - id: st-schemas-src
+    title: "Schemathesis 4.36.5 source, specs/openapi/schemas.py and specs/openapi/coverage/_operation.py (undeclared methods)"
+    resource: https://github.com/schemathesis/schemathesis/blob/v4.36.5/src/schemathesis/specs/openapi/schemas.py
+    accessed: 2026-12-24
   - id: st-extending
     title: "Schemathesis 4.36.5, Extending Schemathesis (hooks)"
     resource: https://github.com/schemathesis/schemathesis/blob/v4.36.5/docs/guides/extending.md
@@ -186,10 +198,10 @@ description is in [its own page](fastapi-openapi.md); Hypothesis itself is in
 - Covers: Schemathesis and its alternatives; its checks, stateful tests,
   seeds, headers and exclusions; the linters Spectral, Redocly CLI and vacuum
   against a pytest walk over the application; oasdiff.
-- Does not cover: which of these this project uses, load tests, security
-  scanners, GraphQL and gRPC, consumer-driven contracts (Pact).
-- Depended on by: the API design of issue #391, and issue #22, which builds
-  such tests ([FastAPI's OpenAPI](fastapi-openapi.md)). Nothing is built yet.
+- Does not cover: load tests, security scanners, GraphQL and gRPC, consumer-driven contracts (Pact).
+- Depended on by: the API design of issue #391, and
+  `tests/api/test_generated_requests.py` (#22), described in
+  [Testing](../testing.md).
 
 ## How the observations were made
 
@@ -208,6 +220,10 @@ description is in [its own page](fastapi-openapi.md); Hypothesis itself is in
   errors) and its size guard, 22 December 2026. "The scratch run" below
   means `@schema.parametrize()` with `case.call_and_validate(headers=...)`
   and 100 examples, unless it says otherwise.
+- **The notebook's own tests:** `tests/api/test_generated_requests.py`, 24
+  December 2026: fourteen operations, Python 3.15.3, Hypothesis 6.177.1,
+  FastAPI 0.168.4, the same Schemathesis. "The notebook's run" below means
+  these.
 
 ## Claims
 
@@ -224,6 +240,10 @@ description is in [its own page](fastapi-openapi.md); Hypothesis itself is in
   the added layer, `requests` and `werkzeug` among its requirements, and no
   run raised a warning under `filterwarnings = ["error"]`. [source: st-pypi]
   [observed: every run on this page]
+- Locked in the `dev` group it added 14 packages to `uv.lock`, itself
+  included, and `tomli`, which only Python below 3.15 needs. All are MIT, BSD
+  or Apache-2.0, but for Hypothesis and `certifi`, which are MPL-2.0.
+  [observed: 24 December 2026, the installed packages' metadata]
 
 ### Running in process, and the test sizes
 
@@ -240,6 +260,17 @@ description is in [its own page](fastapi-openapi.md); Hypothesis itself is in
   guard on the thread, or first on a socket that `urllib3` opens when it is
   first imported. [observed: real application both ways; a one-route
   application whose `def` route recorded `AnyIO worker thread`]
+- `schemathesis.python.asgi.ASGIClient(app)` is a `requests.Session` that
+  calls an application in process, for `case.call(session=...)`. Entered with
+  `with` it starts the lifespan; not entered it does not.
+  [source: st-python-apps] [source: st-asgi-src] With a description from
+  `from_dict`, nothing of the application is then started at import, and each
+  test can have an application of its own.
+  [pins: tests/api/test_generated_requests.py::test_every_answer_is_one_the_description_has]
+- It asks for no network: the notebook's run passes in a network namespace
+  without interfaces (`unshare -rn`). Its documentation and source name no
+  telemetry. [observed: 24 December 2026; a search for "telemetry", "usage
+  data" and "analytics" in the source of 4.36.5]
 - Schemathesis reads the route handlers' source and uses its literal values
   as test data; `[analysis.constants] enabled = false` stops it.
   [source: st-python-apps]
@@ -249,7 +280,9 @@ description is in [its own page](fastapi-openapi.md); Hypothesis itself is in
   in process. [source: st-python-apps]
 - Hypothesis writes `.hypothesis/` in the working directory, with its own
   `.gitignore`; `st run` also writes `.schemathesis/`. [observed: after the
-  runs]
+  runs] With `generation.database = "none"` no example is kept there, and the
+  folder holds only Hypothesis's own caches (`constants`, `unicode_data`).
+  [source: st-config] [observed: the notebook's run]
 
 ### The checks
 
@@ -295,6 +328,27 @@ All are on by default except `max_response_time`. [source: st-checks]
   declared, all five operations failed, on the undeclared 404 or on
   `application/problem+json` where the description still said
   `application/json`. [observed: scratch run]
+- **A `default` answer hides an undeclared status.** The notebook gives every
+  operation one ([Errors](../errors.md)), so `status_code_conformance` passes
+  any status. A check of the project's own asks for the number.
+  [source: st-checks] [observed: a planted 418]
+  [pins: tests/api/test_generated_requests.py::test_a_status_the_operation_does_not_list_is_found]
+- **An unknown position: false positive, both ways.** A 410 for a position
+  that fits its pattern failed `positive_data_acceptance`. One for a request
+  with another mistake failed `negative_data_rejection`, since the server
+  reads the position first. [observed: the notebook's run, without the
+  exclusion]
+- **A rule stated in words only: false positive.** `after` together with
+  `cursor` is a 422, which failed `positive_data_acceptance`. [observed: the
+  same]
+- **`\S` has two meanings.** JSON Schema's patterns are ECMA-262's, where
+  U+FEFF is white space and U+0085 is not; in Pydantic's Rust regex it is the
+  other way round. So a title of only U+0085 fits the description and got a
+  422, in one of three runs of 1500 examples per operation. [observed: seeds
+  1, 2 and 3, on Hypothesis 6.177.4; Node and `jsonschema-rs` agree with each
+  other]
+- **`$` before a last line feed: no problem here.** `jsonschema-rs` and the
+  server both refuse `"a\n"` for `^[^\r\n]*$`. [observed: 24 December 2026]
 - **Opaque cursor: false positive.** The description can only call a cursor a
   string, so a made-up one refused with 422 failed `positive_data_acceptance`.
   [observed: scratch run]
@@ -348,6 +402,16 @@ All are on by default except `max_response_time`. [source: st-checks]
   successes each; it acts in the fuzzing and stateful phases, not in the
   coverage phase. [observed: scratch run, with a global `before_call` hook
   putting the item back before every call] [source: st-extending]
+- A dictionary of known values, bound to a parameter or a field of the body
+  (`"path.campaign_id"`, `"body.list_id"`) with a probability, acts in the
+  fuzzing phase; the coverage phase takes its first valid entry.
+  [source: st-dictionaries] In the notebook's run no operation in a campaign
+  reached a 2xx without them; with them each did, from 19 of 129 requests
+  (an entity's history) to 71 of 117 (a campaign). [observed: both]
+- A value that stands in a dictionary more than once is drawn more often.
+  [observed: the notebook's run]
+- A `filter_case` hook on a schema leaves out cases in the coverage and the
+  fuzzing phase alike. [source: st-hooks]
 
 ### Stateful tests
 
@@ -382,6 +446,14 @@ All are on by default except `max_response_time`. [source: st-checks]
   not for `st run`. [source: st-cicd] [observed: three runs each,
   `-p no:randomly`] With pytest-randomly shuffling and `seed = 42`, two of three runs sent the same set of requests
   and the third a different one. [observed: hash of the sorted requests]
+- One cause of such a difference: the methods an address does not declare are
+  tried once per address and schema object, by whichever of its operations
+  runs first. [source: st-schemas-src] With a schema object per operation
+  (`schemathesis.pytest.parametrize(**schemas)`, [source: st-pytest]), five
+  shuffled runs, three of them under `CI`, sent the same requests; with one
+  for all, runs differed in nothing but that. The header
+  `X-Schemathesis-TestCaseId` is new each time. [observed: the notebook's run,
+  hash of method, address, body and the other headers]
 - The configured seed did not fix the state machine; `--hypothesis-seed` and
   `CI` did, with counted ids; with random ids from the server the requests
   differed under `CI` too. [observed: three runs each; the two seeds also through
@@ -390,6 +462,11 @@ All are on by default except `max_response_time`. [source: st-checks]
   parameters; 0.3 to 0.7 s in the scratch run; 0.05 to 0.25 s with 10
   examples. The state machine took 2.2 to 3.1 s for 100 scenarios, 0.2 s for
   10; loading costs about a second per run. [observed: `--durations`]
+- With SQLite behind the routes, the notebook's fourteen operations took 12 s
+  together, the slowest 1.6 s. [observed: `--durations`, 24 December 2026]
+- Lines that only a generated test runs count in the coverage report, though
+  the application runs on another thread. [observed: the notebook's run alone
+  under `--cov`]
 - `max_examples` limits the fuzzing phase and the state machine's scenarios;
   the coverage phase sends a fixed number of boundary cases. [source: st-data]
   [source: st-config]
@@ -507,7 +584,18 @@ generates requests from the description.
 
 ## Where this project departs from the subject
 
-Not assessed: nothing is built yet.
+It uses Schemathesis as it is meant to be used, under pytest and in process
+([Testing](../testing.md), Tests generated from the API's description). Three
+things differ from its defaults:
+
+- each operation gets a schema object of its own, so that shuffled runs send
+  the same requests;
+- a check of its own asks for the status by number, next to the built-in one;
+- for a 410 of the history alone, `positive_data_acceptance` and
+  `negative_data_rejection` are left out, and two kinds of request are
+  filtered out before they are sent (What it found, above).
+
+No linter, stateful test or oasdiff is used.
 
 ## Not covered
 
@@ -516,6 +604,3 @@ Not assessed: nothing is built yet.
   stream in process was not tried.
 - `object_level_authorization` with two users, as a check on who may write: a scratch
   application with two logins would settle what it needs.
-- Whether lines run only by generated tests count in `make coverage` when the
-  application runs on Schemathesis's thread.
-- Time and flakiness with SQLite behind the routes instead of a dict.

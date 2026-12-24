@@ -1,0 +1,199 @@
+# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+# SPDX-License-Identifier: MIT
+"""A notebook whose identifiers and positions are the same in every run.
+
+A generated request reaches a success only with an identifier that exists, and
+it is the same request in every run only when that identifier is, too. A new
+table whose rows a request can name gets some here.
+"""
+
+import sqlite3
+from contextlib import closing
+from typing import TYPE_CHECKING, Final
+from uuid import UUID
+
+from tests.fakes.oidc_provider import ISSUER
+from tests.support.database import rows
+from whatshisname.api.reads import position_text
+from whatshisname.storage.changes import SentRequest, Write, record_change
+from whatshisname.storage.entities import EntityCorrection, correct_entity
+from whatshisname.storage.reading import Position, read_position
+from whatshisname.storage.tables import CAMPAIGN, CHANGE, ENTITY, LIST, MEMBER
+from whatshisname.storage.users import find_or_add_user
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from pathlib import Path
+
+    from sqlalchemy import Table
+
+    from whatshisname.storage.engines import Database
+    from whatshisname.storage.entities import Correctable
+
+
+def _known(kind: int, number: int) -> UUID:
+    """An identifier in the form of the server's own (UUIDv7), the same in every run."""
+    return UUID(int=(7 << 76) | (0b10 << 62) | (kind << 32) | number)
+
+
+CAMPAIGN_ID: Final = _known(1, 1)
+"""The campaign Alice has a member in."""
+
+OTHER_CAMPAIGN_ID: Final = _known(1, 2)
+"""A campaign, with a list, that Alice has no member in."""
+
+LIST_ID: Final = _known(2, 1)
+"""A list of ``CAMPAIGN_ID``."""
+
+OTHER_LIST_ID: Final = _known(2, 2)
+"""A list of ``OTHER_CAMPAIGN_ID``."""
+
+_REMOVED_LIST_ID: Final = _known(2, 3)
+
+ENTITY_IDS: Final = tuple(_known(3, number) for number in range(1, 61))
+"""Entities of ``CAMPAIGN_ID``: enough for a second page of its history."""
+
+CORRECTED_ENTITY_ID: Final = ENTITY_IDS[-1]
+"""The one of them whose title and summary Alice has corrected since."""
+
+USED_REQUEST_ID: Final = _known(4, 1)
+"""The ``request_id`` Alice added the first of them with."""
+
+_GENERATION: Final = bytes(range(16))
+
+_LATEST: Final = 73
+"""The number of the last change ``fill`` makes."""
+
+
+def _position(number: int, generation: bytes = _GENERATION) -> str:
+    return position_text(Position(generation, number))
+
+
+POSITION: Final = _position(_LATEST)
+"""The position of the notebook as ``fill`` leaves it."""
+
+EARLIER_POSITION: Final = _position(_LATEST // 2)
+"""A position halfway its history."""
+
+FOREIGN_POSITION: Final = _position(_LATEST, generation=bytes(16))
+"""A position of another generation, as from before a restore."""
+
+
+def fill(database: Database, path: Path) -> UUID:
+    """Write the known notebook into a new database.
+
+    Its history has each kind of thing, new, changed and removed, by a user
+    with a member, by one without, and by the notebook itself.
+
+    Args:
+        database: The open database, with nothing in it.
+        path: Its file.
+
+    Returns:
+        The user Alice, who has a member in ``CAMPAIGN_ID``.
+    """
+    # Past the writer, which writes nothing but changes.
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute("UPDATE generation SET value = ?", (_GENERATION,))
+    alice = find_or_add_user(database, issuer=ISSUER, subject="alice")
+    guest = find_or_add_user(database, issuer=ISSUER, subject="guest")
+    _add_campaigns(database, alice)
+    _add_entities(database, alice)
+    _correct_one(database, alice)
+    _change_some(database, guest)
+    latest = rows(database, CHANGE)[-1]["number"]
+    assert latest == _LATEST, "fill makes another number of changes than _LATEST says"
+    return alice
+
+
+def _add_campaigns(database: Database, alice: UUID) -> None:
+    for campaign_id, list_id in ((CAMPAIGN_ID, LIST_ID), (OTHER_CAMPAIGN_ID, OTHER_LIST_ID)):
+        with record_change(database, user_id=None, campaign_id=campaign_id) as write:
+            write.add(
+                CAMPAIGN,
+                {
+                    "id": campaign_id,
+                    "name": "The Salt Road",
+                    "archived": 0,
+                    "first_session_number": 1,
+                },
+            )
+            _add_list(write, campaign_id, list_id)
+    with record_change(database, user_id=None, campaign_id=CAMPAIGN_ID) as write:
+        for number, (name, user_id) in enumerate((("Alice", alice), ("Bram", None)), start=1):
+            write.add(
+                MEMBER,
+                {
+                    "id": _known(5, number),
+                    "campaign_id": CAMPAIGN_ID,
+                    "name": name,
+                    "user_id": user_id,
+                    "archived": 0,
+                },
+            )
+    with record_change(database, user_id=None, campaign_id=CAMPAIGN_ID) as write:
+        _add_list(write, CAMPAIGN_ID, _REMOVED_LIST_ID)
+
+
+def _add_list(write: Write, campaign_id: UUID, list_id: UUID) -> None:
+    write.add(
+        LIST,
+        {
+            "id": list_id,
+            "campaign_id": campaign_id,
+            "name": "Quests",
+            "place": list_id.int & 0xFF,
+            "has_checkbox": 1,
+            "archived": 0,
+        },
+    )
+
+
+def _add_entities(database: Database, alice: UUID) -> None:
+    for entity_id in ENTITY_IDS:
+        request = SentRequest(USED_REQUEST_ID, bytes(32)) if entity_id == ENTITY_IDS[0] else None
+        with record_change(
+            database, user_id=alice, campaign_id=CAMPAIGN_ID, request=request
+        ) as write:
+            write.add(
+                ENTITY,
+                {
+                    "id": entity_id,
+                    "campaign_id": CAMPAIGN_ID,
+                    "list_id": LIST_ID,
+                    "title": "The hooded stranger",
+                    "summary": "",
+                    "parent_id": None,
+                    "deleted": 0,
+                },
+            )
+
+
+def _correct_one(database: Database, alice: UUID) -> None:
+    corrections: tuple[Mapping[Correctable, str], ...] = (
+        {"title": "Aldric"},
+        {"summary": "The miller's brother"},
+        {"title": "Aldric the miller", "summary": ""},
+    )
+    for fields in corrections:
+        with database.reader.connect() as connection:
+            read = read_position(connection)
+        correct_entity(
+            database,
+            EntityCorrection(CAMPAIGN_ID, CORRECTED_ENTITY_ID, fields, based_on=read),
+            user_id=alice,
+        )
+
+
+def _change_some(database: Database, guest: UUID) -> None:
+    """Change one of each kind, the entity as a user without a member."""
+    changed: tuple[tuple[UUID | None, Table, dict[str, object]], ...] = (
+        (None, CAMPAIGN, {"id": CAMPAIGN_ID, "archived": 1}),
+        (None, MEMBER, {"id": _known(5, 2), "archived": 1}),
+        (guest, ENTITY, {"id": CORRECTED_ENTITY_ID, "parent_id": ENTITY_IDS[0], "deleted": 1}),
+    )
+    for user_id, table, row in changed:
+        with record_change(database, user_id=user_id, campaign_id=CAMPAIGN_ID) as write:
+            write.change(table, row)
+    with record_change(database, user_id=None, campaign_id=CAMPAIGN_ID) as write:
+        write.remove(LIST, {"id": _REMOVED_LIST_ID})
