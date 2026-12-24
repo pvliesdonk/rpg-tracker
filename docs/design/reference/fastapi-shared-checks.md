@@ -139,7 +139,20 @@ Every observation was made on 22 December 2026 with small applications and
 - If the route has no such path parameter, a plain `campaign_id: int` silently becomes a required *query* parameter: the caller then chooses the value that is checked. On a route with `{cid}` in its path and a check that allows only campaign 1, `POST /campaigns/2/x?campaign_id=1` answered 200 and acted on campaign 2. [observed: one route]
 - With `Annotated[int, Path()]` the same mistake answers 422 on every request, so it fails closed. [observed: a route without the parameter]
 
+### A check on the query parameters
+
+Observed on 24 December 2026 with FastAPI 0.168.4.
+
+- A query parameter no route or dependency declares is ignored. [observed: `?q=1` on a route without it, 200]
+- A parameter model with `extra="forbid"` refuses one, as `extra_forbidden` at `["query", <name>]`, when it is the route's only query parameter; an empty model does so for a route that takes none. [observed: three routes]
+- Such an empty model on a router's dependency also refuses what a route below it declares, so it cannot be the shared check. [observed: `?after=1` on a route with a model of its own that has `after`, 422]
+- In a request, `request.scope["route"]` is the route as it was declared: its `path` lacks the prefix of the routers around it. [observed: `/{cid}/x` for `/api/c/{cid}/x`] The description has the whole path and the parameters of those routers' dependencies too. [observed: a parameter of a dependency given to `include_router`] [pins: tests/api/test_parameters.py::test_the_parameters_of_a_route_and_of_a_router_around_it_are_known]
+
 ## Where this project departs from the subject
+
+A query parameter that the description does not name is refused by one
+dependency on the router of the whole API, which looks the operation up in the
+description by its id (`whatshisname.api.parameters`).
 
 The login is a middleware ([the login](../login.md)), so the description has no
 `security`; the 401 and 403 it gives are added to the description afterwards

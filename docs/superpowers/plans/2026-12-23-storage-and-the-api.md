@@ -189,13 +189,21 @@ Section 22 was one pull request until it was sized: with the setting and all tha
 
 ## 22b. feat(server): make the campaign and its lists at the first start
 
-Branch `feat/449-first-start`, base `feat/449-campaign`. Refs [#449](https://github.com/pvliesdonk/whatshisname/issues/449).
+Branch `feat/449-first-start`, base `feat/449-campaign`. Refs [#449](https://github.com/pvliesdonk/whatshisname/issues/449). Done: [#485](https://github.com/pvliesdonk/whatshisname/pull/485).
 
 The setting for the name, without which a start that finds no campaign is refused; the developer's script, `compose.yaml` and the image check bring one. Whoever runs the `edge` image has to set it before updating.
 
-## 23. feat(api): serve the campaign and its lists
+## 23a. feat(api)!: refuse a query parameter the API does not know
 
-Branch `feat/449-campaign-api`, base `feat/449-first-start`. Closes [#449](https://github.com/pvliesdonk/whatshisname/issues/449).
+Branch `feat/449-query-parameters`, base `feat/449-first-start`. Refs [#449](https://github.com/pvliesdonk/whatshisname/issues/449).
+
+One dependency on one router that every route of the API hangs on, the present ones included; apart from the campaign, because it changes what those answer. `tests/api/test_route_errors.py` asks every route.
+
+Later sections: a route on that router (`_api_router`) needs nothing for it. A parameter counts as known once the description names it, a dependency's included.
+
+## 23b. feat(api): serve the campaign and its lists
+
+Branch `feat/449-campaign-api`, base `feat/449-query-parameters`. Closes [#449](https://github.com/pvliesdonk/whatshisname/issues/449).
 
 The envelope and the position; the checks of the API design's section 11 that apply to reads.
 

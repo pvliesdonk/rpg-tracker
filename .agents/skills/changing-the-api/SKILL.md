@@ -14,14 +14,13 @@ The client reaches the server only through types generated from the server's API
 
 ## Steps
 
-1. Change the server in `src/whatshisname/api/`, test first. Every route lives under `/api/`. An error it answers is a problem; a new type of error gets its section in `docs/design/errors.md`. The refusals of the login and of a forged request are described for every route without your naming them; an error of the route's own that says no more than its status goes in `responses=` as a status and a description, without a `model` (`docs/design/errors.md`, In the API's description).
+1. Change the server in `src/whatshisname/api/`, test first. Every route lives under `/api/`, on the router of `_api_router` in `app.py` or one included in it, which refuses a query parameter the description does not name. An error it answers is a problem; a new type of error gets its section in `docs/design/errors.md`. The refusals of the login and of a forged request are described for every route without your naming them; an error of the route's own that says no more than its status goes in `responses=` as a status and a description, without a `model` (`docs/design/errors.md`, In the API's description).
 2. Name the route function for what the client will call it: its name is the operation id (`read_version`). Pass neither `operation_id=` nor `name=` to the route decorator; either overrides that name. Two routes with one name only make FastAPI warn, and `make api-client` still succeeds; the tests fail on it because `pyproject.toml` turns warnings into errors.
 3. Run `make api-client`. Never edit `schema.ts` by hand.
 4. Read the diff of `schema.ts`: it is the API change as the client sees it. A removed or renamed field there breaks every client that still reads it. Look for these, which change it without looking like an API change:
    - Route and model docstrings and field titles are comments in `schema.ts`, so editing one alone changes it.
    - A model whose input and output schemas differ (a computed field, say) becomes two types, `Name-Input` and `Name-Output`, and the client's type name changes.
    - A model sharing its class name with one in another module renames both to module-qualified names.
-   - A route with a parameter or a body gets a 422 answer, and the first one adds the `InvalidRequest` and `Mistake` types (`describe_problems` in `src/whatshisname/api/problems.py`).
    - A field with a default, in a model a request body uses, is required in the client's type: the client must send it.
 5. Follow the change in the client:
    - Add or change the call in `client/src/lib/api/client.ts`, the one module that calls the server. Name the call after the operation id (`readVersion`); openapi-fetch calls by path and method, so only this convention keeps the two together. Give back an `Answer` rather than throwing.

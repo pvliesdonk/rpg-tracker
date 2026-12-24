@@ -71,6 +71,13 @@ async def test_the_callback_moves_on_to_the_notebook_with_a_page_not_a_redirect(
     assert answer.headers["cache-control"] == "no-store"
 
 
+async def test_the_callback_ignores_a_parameter_it_does_not_know(browser: Browser) -> None:
+    # RFC 6749, 4.1.2: a client must, unlike the API's own routes.
+    answer = await browser.come_back(await browser.start(), session_state="abc")
+
+    assert answer.status_code == 200
+
+
 async def test_the_login_session_cookie_is_strict_and_for_the_whole_host(browser: Browser) -> None:
     answer = await browser.log_in()
 
