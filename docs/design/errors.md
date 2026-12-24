@@ -94,6 +94,10 @@ Two more members show what is there: `data` has each refused field with its valu
 
 The client shows its user both texts. It sends what they choose, with every field that is still to change, based on the `position` of the refusal: if someone changed a refused field once more in between, that is refused again. A field that was not refused can go with it: nobody had changed it up to that position, or it already had the value sent.
 
+### position-unknown
+
+`https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#position-unknown`, status 410. The request reads the history from a position the server does not know: `after`, or the one in `cursor`, is of another generation, as after a restore or a stop that was not clean, its number was never handed out, or the text is none the server writes ([API](api.md), Pages and Positions). Nobody can tell what came after it. Asking again gives the same: the client reads afresh what it shows, and goes on from the `position` of that.
+
 ## In the API's description
 
 Every operation has a `default` answer, `PlainProblem`, whose `type` is always `about:blank`: an error the operation does not list by its status says no more than that status. An error with a type of its own is listed by its status, with a model that fixes the `type`, so that a client can tell the types apart by checking it. Every operation lists `InvalidRequest` as its 422, which the router they all hang on declares, in place of FastAPI's `HTTPValidationError`, which the description no longer holds (`describe_problems`).

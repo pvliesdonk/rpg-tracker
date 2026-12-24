@@ -81,7 +81,7 @@ def read_entity(
     """Give one entity of the campaign."""
     with read_notebook(database) as reading:
         existing_campaign(reading.connection, campaign_id)
-        entity = _existing_entity(reading.connection, campaign_id, entity_id)
+        entity = existing_entity(reading.connection, campaign_id, entity_id)
         return answer(reading.position, Entity.model_validate(entity))
 
 
@@ -124,7 +124,7 @@ def add_entity(
     if added.already_saved:
         response.status_code = HTTP_200_OK
     with read_notebook(database) as reading:
-        entity = _existing_entity(reading.connection, campaign_id, added.entity_id)
+        entity = existing_entity(reading.connection, campaign_id, added.entity_id)
         return answer(reading.position, Entity.model_validate(entity))
 
 
@@ -165,12 +165,24 @@ def correct_entity(
     except ChangedSinceError as changed:
         raise _refusal_to_overwrite(changed) from changed
     with read_notebook(database) as reading:
-        entity = _existing_entity(reading.connection, campaign_id, entity_id)
+        entity = existing_entity(reading.connection, campaign_id, entity_id)
         return answer(reading.position, Entity.model_validate(entity))
 
 
-def _existing_entity(connection: Connection, campaign_id: UUID, entity_id: UUID) -> RowMapping:
-    """Find an entity of the campaign, or answer the request with a 404."""
+def existing_entity(connection: Connection, campaign_id: UUID, entity_id: UUID) -> RowMapping:
+    """Find an entity of the campaign, or answer the request with a 404.
+
+    Args:
+        connection: What the route reads with.
+        campaign_id: The campaign in the address.
+        entity_id: The entity in the address.
+
+    Returns:
+        The entity, as storage has it.
+
+    Raises:
+        HTTPException: The campaign has no such entity.
+    """
     entity = find_entity(connection, campaign_id, entity_id)
     if entity is None:
         raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_ENTITY)

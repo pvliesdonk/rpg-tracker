@@ -219,6 +219,46 @@ export interface paths {
         patch: operations["correct_entity"];
         trace?: never;
     };
+    "/api/campaigns/{campaign_id}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read History
+         * @description Give the changes of the campaign, the newest first, or what came after a position.
+         */
+        get: operations["read_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/campaigns/{campaign_id}/entities/{entity_id}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Entity History
+         * @description Give the changes that touched one entity, as the campaign's history has them.
+         */
+        get: operations["read_entity_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -298,6 +338,34 @@ export interface components {
             /** First Session Number */
             first_session_number: number;
         };
+        /**
+         * CampaignValue
+         * @description What was recorded of a campaign.
+         */
+        CampaignValue: {
+            /** Name */
+            name: string;
+            /** Archived */
+            archived: boolean;
+            /** First Session Number */
+            first_session_number: number;
+        };
+        /**
+         * Change
+         * @description A change, with every thing it touched. A client passes over a kind it does not know.
+         *
+         *     ``position`` is the change's own place in the history. ``made_by`` is null
+         *     when the notebook itself made the change.
+         */
+        Change: {
+            /** Position */
+            position: string;
+            /** Moment */
+            moment: string;
+            made_by: components["schemas"]["MadeBy"] | null;
+            /** Things */
+            things: (components["schemas"]["TouchedCampaign"] | components["schemas"]["TouchedList"] | components["schemas"]["TouchedMember"] | components["schemas"]["TouchedEntity"])[];
+        };
         /** ChangedSince[RefusedEntityFields] */
         ChangedSince_RefusedEntityFields_: {
             /**
@@ -376,6 +444,25 @@ export interface components {
             summary?: string;
         };
         /**
+         * EntityValue
+         * @description What was recorded of an entity; ``parent_id`` is null for one without a parent.
+         */
+        EntityValue: {
+            /**
+             * List Id
+             * Format: uuid
+             */
+            list_id: string;
+            /** Title */
+            title: string;
+            /** Summary */
+            summary: string;
+            /** Parent Id */
+            parent_id: string | null;
+            /** Deleted */
+            deleted: boolean;
+        };
+        /**
          * Health
          * @description That the server is up, and nothing else.
          */
@@ -406,6 +493,36 @@ export interface components {
             archived: boolean;
         };
         /**
+         * ListValue
+         * @description What was recorded of a list.
+         */
+        ListValue: {
+            /** Name */
+            name: string;
+            /** Place */
+            place: number;
+            /** Has Checkbox */
+            has_checkbox: boolean;
+            /** Archived */
+            archived: boolean;
+        };
+        /**
+         * MadeBy
+         * @description The user who made a change.
+         *
+         *     ``name`` is what their member in the campaign is called now, null when
+         *     they have none there. It is the one part of a change that can differ later.
+         */
+        MadeBy: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Name */
+            name: string | null;
+        };
+        /**
          * Member
          * @description A member of a campaign's, one of the group.
          *
@@ -423,6 +540,50 @@ export interface components {
             user_id: string | null;
             /** Archived */
             archived: boolean;
+        };
+        /**
+         * MemberValue
+         * @description What was recorded of a member; ``user_id`` is null for one who never logs in.
+         */
+        MemberValue: {
+            /** Name */
+            name: string;
+            /** User Id */
+            user_id: string | null;
+            /** Archived */
+            archived: boolean;
+        };
+        /** Page[Change] */
+        Page_Change_: {
+            /**
+             * Position
+             * @description Up to which change the data is true: a text to keep and hand back, not to read
+             */
+            position: string;
+            /** Data */
+            data: components["schemas"]["Change"][];
+            /**
+             * Next
+             * @description What to ask for the next page with, as cursor and without after; null on the last page
+             */
+            next: string | null;
+        };
+        /**
+         * PositionUnknown
+         * @description A read of the history from a position the server does not know, or no longer.
+         */
+        PositionUnknown: {
+            /**
+             * Type
+             * @constant
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#position-unknown";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
         };
         /**
          * RefusedEntityFields
@@ -452,6 +613,90 @@ export interface components {
             /** Position */
             position: string;
             data: components["schemas"]["Entity"];
+        };
+        /**
+         * TouchedCampaign
+         * @description A campaign that a change touched.
+         */
+        TouchedCampaign: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "campaign";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Removed */
+            removed: boolean;
+            /** Changed */
+            changed: string[];
+            value: components["schemas"]["CampaignValue"];
+        };
+        /**
+         * TouchedEntity
+         * @description An entity that a change touched.
+         */
+        TouchedEntity: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "entity";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Removed */
+            removed: boolean;
+            /** Changed */
+            changed: string[];
+            value: components["schemas"]["EntityValue"];
+        };
+        /**
+         * TouchedList
+         * @description A list that a change touched.
+         */
+        TouchedList: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "list";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Removed */
+            removed: boolean;
+            /** Changed */
+            changed: string[];
+            value: components["schemas"]["ListValue"];
+        };
+        /**
+         * TouchedMember
+         * @description A member that a change touched.
+         */
+        TouchedMember: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "member";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Removed */
+            removed: boolean;
+            /** Changed */
+            changed: string[];
+            value: components["schemas"]["MemberValue"];
         };
         /**
          * User
@@ -1298,6 +1543,151 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+        };
+    };
+    read_history: {
+        parameters: {
+            query?: {
+                /** @description Give what came after this position, the oldest first; not together with cursor */
+                after?: string | null;
+                /** @description The next of the page before, to go on with that reading */
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Change_"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotLoggedIn"];
+                };
+            };
+            /** @description There is no such campaign */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description after or cursor is unknown here, as after a restore */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PositionUnknown"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+        };
+    };
+    read_entity_history: {
+        parameters: {
+            query?: {
+                /** @description Give what came after this position, the oldest first; not together with cursor */
+                after?: string | null;
+                /** @description The next of the page before, to go on with that reading */
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                campaign_id: string;
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Change_"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotLoggedIn"];
+                };
+            };
+            /** @description There is no such campaign, or no such entity */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description after or cursor is unknown here, as after a restore */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PositionUnknown"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidRequest"];
                 };
             };
             /** @description Any other error */

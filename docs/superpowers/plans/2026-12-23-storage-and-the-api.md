@@ -315,7 +315,7 @@ What the sections above can rely on:
 
 ## 29a. feat(storage): read a campaign's history
 
-Branch `feat/453-read-history`, base `feat/452-correct-entity`. Refs [#453](https://github.com/pvliesdonk/whatshisname/issues/453).
+Branch `feat/453-read-history`, base `feat/452-correct-entity`. Refs [#453](https://github.com/pvliesdonk/whatshisname/issues/453). Done: [#498](https://github.com/pvliesdonk/whatshisname/pull/498).
 
 **A change to a user must never be in a campaign's history**, which would show that user's issuer and subject to whoever reads it (decision [0018](../../decisions/0018-shape-of-a-change.md)). No table can hold that, since a user carries no campaign. `find_or_add_user`, the one place that writes users, names no campaign; this part has `record_change` refuse one, and tests that a campaign's history shows no user's version.
 
@@ -338,3 +338,12 @@ Branch `feat/453-history`, base `feat/453-read-history`. Closes [#453](https://g
 Branch `test/22-generated-requests`, base `feat/453-history`. Closes [#22](https://github.com/pvliesdonk/whatshisname/issues/22).
 
 Schemathesis, in process, with a fixed seed and known data; each adjusted check has its reason beside it.
+
+What it will meet:
+
+- **To get past the 404s and 403s a request needs known data**: a campaign's `campaign_id`; an `entity_id` in that campaign; for `POST .../entities` a `list_id` of the same campaign; a user who has a member there, not archived, and the header `X-Requested-With` (`REQUEST_HEADER`) on every write. `add_member` in `tests/support/campaigns.py` and the fixture `writer` in `tests/api/test_entities.py` have these. `make_first_campaign` makes the campaign and its lists.
+- **A position has to come from an answer.** A made-up `based_on`, `after` or `cursor` of the described form is an unknown position: a 409 `changed-since` for a correction that would change something, a 410 for the history. A `cursor` is the `next` of an answer with more than 50 changes.
+- **Deliberate refusals of a request that fits the description**: 404 for an identifier that names nothing; 409 `request-id-reused` for a `request_id` that was sent before with something else; 409 `changed-since`; 410 `position-unknown`; and 422 for `after` and `cursor` together, which the description says in words only.
+- **Deliberate successes that a check may take for a mistake**: a correction with only `based_on` is a 200; a repeated `request_id` with the same content is a 200 where the first was a 201.
+- **The patterns end in `$`.** In Python's `re` that also matches before a line feed at the end, and in the server's it does not. A generator that uses `re` can so make a `summary` or a position that ends in one, which the server rightly refuses with a 422.
+- **Every write stays**: nothing removes an entity, so a run's writes add up in its database.

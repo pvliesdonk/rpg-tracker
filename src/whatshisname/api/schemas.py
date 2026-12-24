@@ -2,11 +2,14 @@
 # SPDX-License-Identifier: MIT
 """Shapes of what the API sends and receives."""
 
+from datetime import datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, PlainSerializer
 from pydantic.json_schema import SkipJsonSchema
+
+from whatshisname.storage.values import moment_text
 
 
 def _without_default(schema: dict[str, Any]) -> None:
@@ -41,6 +44,15 @@ class Answer[Data](BaseModel):
         description="Up to which change the data is true: a text to keep and hand back, not to read"
     )
     data: Data
+
+
+class Page[Data](Answer[list[Data]]):
+    """A part of what is too long to give whole (``docs/design/api.md``, The history)."""
+
+    next: str | None = Field(
+        description="What to ask for the next page with, as cursor and without after; "
+        "null on the last page"
+    )
 
 
 class Campaign(BaseModel):
@@ -84,6 +96,110 @@ class Entity(BaseModel):
     list_id: UUID
     title: str
     summary: str
+
+
+Moment = Annotated[datetime, PlainSerializer(moment_text, when_used="json")]
+"""A moment, in UTC and to the millisecond: ``2026-12-23T20:14:07.312Z``."""
+
+
+class CampaignValue(BaseModel):
+    """What was recorded of a campaign."""
+
+    name: str
+    archived: bool
+    first_session_number: int
+
+
+class ListValue(BaseModel):
+    """What was recorded of a list."""
+
+    name: str
+    place: int
+    has_checkbox: bool
+    archived: bool
+
+
+class MemberValue(BaseModel):
+    """What was recorded of a member; ``user_id`` is null for one who never logs in."""
+
+    name: str
+    user_id: UUID | None
+    archived: bool
+
+
+class EntityValue(BaseModel):
+    """What was recorded of an entity; ``parent_id`` is null for one without a parent."""
+
+    list_id: UUID
+    title: str
+    summary: str
+    parent_id: UUID | None
+    deleted: bool
+
+
+class Touched[Kind: str, Value](BaseModel):
+    """A thing that a change touched, as the change left it.
+
+    ``changed`` names the members of ``value`` that differ from the version
+    before, all of them for a new thing. A thing that was ``removed`` has the
+    value it had before.
+    """
+
+    kind: Kind
+    id: UUID
+    removed: bool
+    changed: list[str]
+    value: Value
+
+
+class TouchedCampaign(Touched[Literal["campaign"], CampaignValue]):
+    """A campaign that a change touched."""
+
+
+class TouchedList(Touched[Literal["list"], ListValue]):
+    """A list that a change touched."""
+
+
+class TouchedMember(Touched[Literal["member"], MemberValue]):
+    """A member that a change touched."""
+
+
+class TouchedEntity(Touched[Literal["entity"], EntityValue]):
+    """An entity that a change touched."""
+
+
+Thing = Annotated[
+    TouchedCampaign | TouchedList | TouchedMember | TouchedEntity, Field(discriminator="kind")
+]
+"""Any thing a change can touch: the one place that says what the history shows of each kind.
+
+A value has what the versions table of its kind records and nothing worked
+out, which a later change would make untrue.
+"""
+
+
+class MadeBy(BaseModel):
+    """The user who made a change.
+
+    ``name`` is what their member in the campaign is called now, null when
+    they have none there. It is the one part of a change that can differ later.
+    """
+
+    user_id: UUID
+    name: str | None
+
+
+class Change(BaseModel):
+    """A change, with every thing it touched. A client passes over a kind it does not know.
+
+    ``position`` is the change's own place in the history. ``made_by`` is null
+    when the notebook itself made the change.
+    """
+
+    position: str
+    moment: Moment
+    made_by: MadeBy | None
+    things: list[Thing]
 
 
 Position = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,100}$")]
@@ -220,6 +336,14 @@ class ChangedSince[Fields](Problem):
     ]
     position: str
     data: Fields
+
+
+class PositionUnknown(Problem):
+    """A read of the history from a position the server does not know, or no longer."""
+
+    type: Literal[
+        "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#position-unknown"
+    ]
 
 
 class Mistake(BaseModel):

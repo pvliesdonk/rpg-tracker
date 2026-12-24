@@ -18,6 +18,7 @@ from starlette.status import (
 
 from whatshisname import __version__
 from whatshisname.api.campaigns import CAMPAIGN_PATH, campaign_router, campaigns_router
+from whatshisname.api.changes import changes_router
 from whatshisname.api.client_files import CLIENT_DIR_VARIABLE, ClientCacheControl, client_router
 from whatshisname.api.entities import entities_router
 from whatshisname.api.forgery import SAFE_METHODS, RefuseForgedRequests
@@ -53,6 +54,7 @@ __all__ = ["CLIENT_DIR_VARIABLE", "create_app"]
 
 # Once, and not for each application: an included router stays included.
 campaign_router.include_router(entities_router)
+campaign_router.include_router(changes_router)
 
 
 class _Application(FastAPI):

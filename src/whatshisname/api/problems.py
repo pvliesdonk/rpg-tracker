@@ -79,6 +79,11 @@ CHANGED_SINCE: Final = (
 )
 """The type of a correction of what was changed since it was read. It never changes."""
 
+POSITION_UNKNOWN: Final = (
+    "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#position-unknown"
+)
+"""The type of a read of the history from an unknown position. It never changes."""
+
 _SCHEMA_REF: Final = "#/components/schemas/"
 _FASTAPI_ERROR_SCHEMAS: Final = ("HTTPValidationError", "ValidationError")
 

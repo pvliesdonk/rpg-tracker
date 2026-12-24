@@ -1,6 +1,6 @@
 # API
 
-What the routes under `/api` share, and the resources they serve. It is the built part of the [API design](../superpowers/specs/2026-12-23-api-design.md) (decisions [0015](../decisions/0015-api-resources.md), [0016](../decisions/0016-writes-that-meet-and-repeat.md) and [0018](../decisions/0018-shape-of-a-change.md)): reading, adding an entity and correcting one. What fails is in [Errors](errors.md), who may ask in [Login](login.md). The shapes themselves are in the API's description (`/api/openapi.json`, or `/api/docs` for a person), which the client's types are made from ([Architecture](architecture.md), Contract between server and client).
+What the routes under `/api` share, and the resources they serve. It is the built part of the [API design](../superpowers/specs/2026-12-23-api-design.md) (decisions [0015](../decisions/0015-api-resources.md), [0016](../decisions/0016-writes-that-meet-and-repeat.md) and [0018](../decisions/0018-shape-of-a-change.md)): reading, the history too, adding an entity and correcting one. What fails is in [Errors](errors.md), who may ask in [Login](login.md). The shapes themselves are in the API's description (`/api/openapi.json`, or `/api/docs` for a person), which the client's types are made from ([Architecture](architecture.md), Contract between server and client).
 
 ## Resources
 
@@ -12,6 +12,8 @@ What the routes under `/api` share, and the resources they serve. It is the buil
 | `/api/campaigns/{campaign_id}/members` | The campaign's members in the order they were added, the archived ones too: `id`, `name`, `user_id`, `archived` |
 | `/api/campaigns/{campaign_id}/entities` | The campaign's entities, whatever their list, in the order they were added: `id`, `list_id`, `title`, `summary` |
 | `/api/campaigns/{campaign_id}/entities/{entity_id}` | One entity |
+| `/api/campaigns/{campaign_id}/changes` | The campaign's history, in pages: every change (The history, below) |
+| `/api/campaigns/{campaign_id}/entities/{entity_id}/changes` | The changes that touched one entity, in pages |
 
 | `POST` | Does |
 |---|---|
@@ -26,10 +28,10 @@ The client does not use them yet.
 - **Everything in a campaign has its address under that campaign.** A campaign there is not gives a 404 on every one of them, with the `detail` "There is no such campaign". An entity that is not in the campaign of the address is a 404 too, also when another campaign has it, with the `detail` "There is no such entity in this campaign". An identifier that is no UUID gives a 422.
 - **An identifier is a UUID as text.** A client reads nothing from it.
 - **Names** are the ontology's words in `snake_case`: collections in the plural, fields as storage names them.
-- **A collection comes whole.** Two lists with the same `place` come in the order of their `id`.
+- **A collection comes whole**, except the history. Two lists with the same `place` come in the order of their `id`.
 - **An entity's `summary` is empty when nobody wrote one.** Its title and summary are stored and given exactly as they were sent, with whatever a user typed. Spaces around them stay, and no letter is written another way (Unicode normalisation). A client shows them as text and never as markup.
 - **A title needs something besides spaces**, which the sheet that adds an entity waits for too ([Look](look.md), The sheet). **A summary is one line** ([ontology](ontology.md), Entity): a line feed or a carriage return in it is refused. Neither has a longest length, and two entities may have the same title ([flow page](../superpowers/specs/2026-12-20-capture-flow.md), section 2).
-- **An entity's parent, and whether it is deleted, are on no answer yet.** Storage has a place for both ([Storage](storage.md), The tables of the history) and nothing sets them. They come with what does.
+- **An entity's parent, and whether it is deleted, are on no resource yet.** Storage has a place for both ([Storage](storage.md), The tables of the history) and nothing sets them. They come with what does. A change does show them, as `parent_id` and `deleted`, since it has all that is recorded of a thing.
 - **Every user who is logged in reads every campaign** ([threat model](threat-model.md), What users can and cannot expect). Nobody has to be a member to read, only to change something (Who may change something in a campaign, below). The entity that [`request-id-reused`](errors.md#request-id-reused) shows can so be in any campaign. Whatever limits reading to a user's own campaigns has to limit that answer too: the user may have lost their member in the campaign of the first request since.
 - **A member names their user by `user_id`**, the user's identifier in the database, or null for a member who never logs in. The login service's issuer and subject for that user are on no answer. A user has at most one member in a campaign, so a `user_id` is there at most once. No answer tells a client its own user's identifier yet: `/api/me` has the name only.
 
@@ -49,9 +51,58 @@ Every read of what the notebook records answers this:
 
 - **A client keeps it and hands it back, and reads nothing from it.** It is at most 100 letters, digits, `-` and `_`, so it needs no quoting in an address or as the id of a server-sent event. That one position differs from another says only that there was a change in between, somewhere in the notebook, or a new generation.
 - **What is in it is the server's business**: the database's generation ([Storage](storage.md), The generation) and the number of the latest change, in whichever campaign's history or the notebook's own, 0 before the first. `position_text` in `whatshisname.api.reads` writes the 16 bytes of the one and the 8 of the other as base64url, 32 characters. It hides neither: whoever decodes it learns how many changes there have been, and a random value that opens nothing.
-- **A correction takes one back**, as `based_on` (Changing: `based_on`, below). The history will too ([#453](https://github.com/pvliesdonk/whatshisname/issues/453)).
-- **A position can be unknown**: it is of another generation, after a restore or a stop that was not clean, or its number was never handed out ([Storage](storage.md), A correction that meets another). The client then has to read afresh.
+- **A correction takes one back**, as `based_on` (Changing: `based_on`, below), and so does the history, as `after` (The history, below).
+- **A position can be unknown**: it is of another generation, after a restore or a stop that was not clean, or its number was never handed out ([Storage](storage.md), A correction that meets another). A correction is then refused for each field that differs, and the history answers 410: the client has to read afresh.
 - **Any text of the described form, 1 to 100 of those characters, is taken for a position**, `Position` in `whatshisname.api.schemas`. `position_from_text` in `whatshisname.api.reads` is the one place that reads one back. A text that `position_text` never writes stands for nothing the server knows, so it is unknown too, and not a mistake in the request: a client cannot tell the two apart, and one that kept a position across a change of what is in it has to do the same as after a restore. Only a text of another form gives a 422.
+
+## The history
+
+`/api/campaigns/{campaign_id}/changes` gives the campaign's history ([ontology](ontology.md), Change and History; decision [0018](../decisions/0018-shape-of-a-change.md)), and `/api/campaigns/{campaign_id}/entities/{entity_id}/changes` the changes of it that touched one entity. The notebook's own history, which holds the first login of each user, has no address.
+
+### A change
+
+```json
+{
+  "position": "AAECAwQFBgcICQoLDA0ODwAAAAAAAAAH",
+  "moment": "2026-12-23T20:14:07.312Z",
+  "made_by": { "user_id": "…", "name": "Anna" },
+  "things": [
+    {
+      "kind": "entity",
+      "id": "…",
+      "removed": false,
+      "changed": ["title"],
+      "value": { "list_id": "…", "title": "Aldric", "summary": "", "parent_id": null, "deleted": false }
+    }
+  ]
+}
+```
+
+- **`position` is the change's own**: up to it, and with it, the history is as it was just after the change.
+- **`made_by` is null when the notebook itself made the change**, such as the one that made the campaign and its lists. `name` is what that user's member in the campaign is called now, an archived one too, or null when they have none there. It is the one part of a change that can differ between two readings.
+- **`things` has every thing the change touched**, also in the history of one entity: first by `kind`, in the order campaign, list, member, entity, and then in the order the things were added.
+- **`value` is the whole thing as the change left it**, with the names and forms the resources have. It has what is recorded and nothing worked out, which a later change would make untrue. The thing's `id` stands beside it, and its campaign is the one in the address.
+- **`changed` names the members of `value` that differ from the version before**, all of them for a new thing. A thing that was `removed` has the `value` it had before, and so nothing in `changed`.
+- **A client passes over a `kind` it does not know**: later parts of the notebook add kinds.
+- **What a request to add something was recognised by is not shown** (Adding: `request_id`, below).
+
+`Thing` in `whatshisname.api.schemas` is the one place that says what the history shows of each kind. A new kind is a model of its value and an entry there; `tests/api/test_history.py` fails for a versions table in a campaign, or a column of one, that has none.
+
+### Pages
+
+An answer has the envelope with a third member, `next`: a text to go on with, or null on the last page. A page has at most 50 changes, `CHANGES_ON_A_PAGE` in `whatshisname.api.changes`: several screens of a phone, which storage reads in a few milliseconds ([Storage](storage.md), Reading the history). There is no parameter for another number.
+
+| Asked with | Gives |
+|---|---|
+| nothing | the latest changes, the newest first |
+| `after=<position>` | what came after that position, the oldest first |
+| `cursor=<next>` | the page after the one that gave it, in the same direction |
+
+- **`cursor` goes alone.** It says itself which reading it goes on with, so with `after` beside it the request is refused with a 422 that names `after`.
+- **No change comes twice and none is left out**, also when changes are made between two pages: a page goes on from the last change of the one before. Newest first, a change made meanwhile is not on a later page; oldest first, it comes at the end.
+- **`after` takes the `position` of any read**, of the history or of something else, and of a change. Changes in another campaign, or in the notebook's own history, move the position of a read and are not among what came after it.
+- **To follow the history**, a client asks for what came after the `position` of its last read. When that takes several pages, it goes on from the `position` of the last page, the one whose `next` is null: that of an earlier page is also later than changes it has not been given yet. After reading back, newest first, it is the other way around: it goes on from the `position` of the first page, since what was changed meanwhile is on none of the later ones.
+- **An unknown position, or a cursor with one, is a 410**, [`position-unknown`](errors.md#position-unknown). So a reading that a restore interrupts starts again. A text of the described form that is no cursor is unknown too.
 
 ## A route that reads
 
@@ -67,7 +118,7 @@ def read_lists(campaign_id: CampaignId, database: DatabaseDep) -> Answer[list[Li
 - **`DatabaseDep`** (`whatshisname.api.reads`) gives the open database the application was made with, never a connection: FastAPI may run a dependency and its route on different threads ([reference](reference/python-sqlite-access.md), FastAPI: its tutorial and its threads), and a connection is one thread's at a time. In an application made without a database, as to export the description, the routes are there and fail when asked.
 - **The route is a `def`**, so FastAPI runs it in a thread and the event loop never waits for the disk.
 - **One `read_notebook` block** (`whatshisname.storage.reading`) holds everything the route reads: one database transaction, whose first read is the position.
-- **A route in a campaign hangs on `campaign_router`** (`whatshisname.api.campaigns`), itself or in a router that one includes, as `entities_router` (`whatshisname.api.entities`) is, and takes `campaign_id` as `CampaignId`, from the address and nowhere else ([reference](reference/fastapi-shared-checks.md), A check that reads a path parameter). It has the check for a member, which lets every read pass.
+- **A route in a campaign hangs on `campaign_router`** (`whatshisname.api.campaigns`), itself or in a router that one includes, as `entities_router` (`whatshisname.api.entities`) and `changes_router` (`whatshisname.api.changes`) are, and takes `campaign_id` as `CampaignId`, from the address and nowhere else ([reference](reference/fastapi-shared-checks.md), A check that reads a path parameter). It has the check for a member, which lets every read pass.
 
 ## Who may change something in a campaign
 

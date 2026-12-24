@@ -16,6 +16,18 @@ if TYPE_CHECKING:
     from sqlalchemy import Dialect
 
 
+def moment_text(moment: datetime) -> str:
+    """Write a moment as the notebook does everywhere, cut off at the millisecond.
+
+    Args:
+        moment: The moment, in a time zone.
+
+    Returns:
+        UTC text such as ``2026-12-23T20:14:07.312Z``.
+    """
+    return moment.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
 class Identifier(TypeDecorator[UUID]):
     """A UUID, stored as its 16 bytes."""
 
@@ -51,8 +63,7 @@ class Moment(TypeDecorator[datetime]):
         if value.tzinfo is None:
             message = "a moment without a time zone cannot be stored"
             raise ValueError(message)
-        text = value.astimezone(UTC).isoformat(timespec="milliseconds")
-        return text.replace("+00:00", "Z")
+        return moment_text(value)
 
     @override
     def process_result_value(self, value: str | None, dialect: Dialect) -> datetime | None:
