@@ -18,6 +18,7 @@ from tests.fakes.clock import FakeWallClock
 from tests.support.database import rows
 from whatshisname.storage.changes import (
     EarlierRequestError,
+    HistoryOfAnotherError,
     RequestAlreadySavedError,
     RequestIdReusedError,
     SentRequest,
@@ -26,7 +27,15 @@ from whatshisname.storage.changes import (
     wall_clock,
 )
 from whatshisname.storage.engines import open_for_revisions
-from whatshisname.storage.tables import CHANGE, GENERATION, LOGIN_SESSION, USER, USER_VERSION
+from whatshisname.storage.tables import (
+    CAMPAIGN,
+    CAMPAIGN_VERSION,
+    CHANGE,
+    GENERATION,
+    LOGIN_SESSION,
+    USER,
+    USER_VERSION,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -54,28 +63,35 @@ def add(database: Database, *users: dict[str, Any]) -> int | None:
 
 
 def test_a_write_records_who_where_and_when_with_a_version(database: Database) -> None:
-    anna, bram, campaign = user("anna"), user("bram"), uuid7()
+    anna, campaign_id = user("anna"), uuid7()
     first = add(database, anna)
+    campaign = {"id": campaign_id, "name": "A", "archived": 0, "first_session_number": 1}
 
     clock = FakeWallClock()
     told = clock.next
-    with record_change(database, user_id=anna["id"], campaign_id=campaign, clock=clock) as write:
-        write.add(USER, bram)
+    with record_change(database, user_id=anna["id"], campaign_id=campaign_id, clock=clock) as write:
+        write.add(CAMPAIGN, campaign)
 
     assert (first, write.number) == (1, 2)
     assert rows(database, CHANGE)[1] == {
         "number": 2,
-        "campaign_id": campaign,
+        "campaign_id": campaign_id,
         "user_id": anna["id"],
         "moment": told,
         "request_id": None,
         "request_fingerprint": None,
     }
-    assert rows(database, USER) == [anna, bram]
-    assert rows(database, USER_VERSION) == [
-        {**anna, "change_number": 1, "removed": 0},
-        {**bram, "change_number": 2, "removed": 0},
-    ]
+    assert rows(database, CAMPAIGN) == [campaign]
+    assert rows(database, CAMPAIGN_VERSION) == [{**campaign, "change_number": 2, "removed": 0}]
+
+
+def test_a_user_is_never_changed_in_the_history_of_a_campaign(database: Database) -> None:
+    with (
+        pytest.raises(HistoryOfAnotherError, match="a user is in no campaign"),
+        record_change(database, user_id=None, campaign_id=uuid7()) as write,
+    ):
+        write.add(USER, user("anna"))
+    assert rows(database, USER) == rows(database, CHANGE) == []
 
 
 @pytest.mark.parametrize("clock", [wall_clock, FakeWallClock()], ids=["the real", "the fake"])

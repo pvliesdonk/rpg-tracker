@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any, Final
 
 from sqlalchemy import and_, delete, event, insert, select, update
 
-from whatshisname.storage.tables import CHANGE, METADATA
+from whatshisname.storage.tables import CAMPAIGN, CHANGE, METADATA
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Mapping
@@ -44,6 +44,14 @@ _WRITTEN_TABLE: Final = re.compile(
 
 class UnrecordedWriteError(Exception):
     """Something wrote a declared table without recording a change."""
+
+
+class HistoryOfAnotherError(Exception):
+    """Something that is in no campaign, such as a user, was changed in a campaign's history.
+
+    Whoever reads that history would then see it: of a user, who they are at
+    the login service.
+    """
 
 
 class EarlierRequestError(Exception):
@@ -175,6 +183,9 @@ class Write:
             left = now or before
             if now == before or left is None:
                 continue
+            if change["campaign_id"] is not None and not _is_in_a_campaign(table):
+                message = f"a {table.name} is in no campaign, so not in a campaign's history either"
+                raise HistoryOfAnotherError(message)
             if self.number is None:
                 self.number = self._execute(insert(CHANGE).values(**change)).lastrowid
             versions = table.metadata.tables[f"{table.name}_version"]
@@ -183,6 +194,11 @@ class Write:
 
     def _execute(self, statement: UpdateBase) -> CursorResult[Any]:
         return self.connection.execute(statement, execution_options={_RECORDED: True})
+
+
+def _is_in_a_campaign(table: Table) -> bool:
+    """Tell whether what a table holds is a campaign or in one."""
+    return table is CAMPAIGN or "campaign_id" in table.c
 
 
 def _same_key(table: Table, row: Row) -> ColumnElement[bool]:
@@ -243,6 +259,8 @@ def record_change(
         RequestAlreadySavedError: The user's same request was saved before.
         RequestIdReusedError: Another request of the user's with the same
             identifier was.
+        HistoryOfAnotherError: It names a campaign, and changes something
+            that is in none.
     """
     with database.writer.begin() as connection:
         if request is not None:

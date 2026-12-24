@@ -1,16 +1,209 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""What the versions of a thing say about the changes that made them."""
+"""Reads the history of a campaign, and what the versions of a thing say of its changes.
 
+What a page of it holds is in ``docs/design/storage.md``, Reading the history.
+"""
+
+from collections import defaultdict
+from dataclasses import dataclass
 from itertools import pairwise
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Final
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
+
+from whatshisname.storage.tables import CHANGE, ENTITY_VERSION, MEMBER, METADATA
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+    from datetime import datetime
     from uuid import UUID
 
-    from sqlalchemy import Connection, Table
+    from sqlalchemy import Connection, RowMapping, Table
+
+    type Row = Mapping[str, Any] | RowMapping
+
+VERSIONS_IN_A_CAMPAIGN: Final[Mapping[str, Table]] = {
+    name.removesuffix("_version"): table
+    for name, table in METADATA.tables.items()
+    if any(key.column is CHANGE.c.campaign_id for key in table.foreign_keys)
+}
+"""The versions table of each kind of thing in a campaign, by the kind.
+
+A versions table in a campaign points at its change together with its campaign,
+so ``user_version``, which has none, is not among them.
+"""
+
+_NO_FIELDS: Final = frozenset({"id", "campaign_id", "change_number", "removed"})
+"""The columns that say which version of which thing it is, and not what is recorded of it."""
+
+
+@dataclass(frozen=True)
+class Version:
+    """A thing as a change left it.
+
+    Attributes:
+        kind: What kind of thing it is, by the name of its table.
+        thing_id: The thing's identifier.
+        removed: Whether the change removed it; the fields are then what it was.
+        changed: The fields that differ from the version before, in the order
+            of ``fields``; all of them when there is none before.
+        fields: What is recorded of it, as storage has it.
+    """
+
+    kind: str
+    thing_id: UUID
+    removed: bool
+    changed: Sequence[str]
+    fields: Mapping[str, Any]
+
+
+@dataclass(frozen=True)
+class Change:
+    """A change, with what it did.
+
+    Attributes:
+        number: Its place in the order of the whole notebook's changes.
+        moment: When it was made.
+        user_id: Who made it; None when the notebook itself did.
+        member_name: What the member of that user is called in the campaign
+            now; None when they have none there.
+        versions: Everything it touched, by kind and then in the order the
+            things were added.
+    """
+
+    number: int
+    moment: datetime
+    user_id: UUID | None
+    member_name: str | None
+    versions: Sequence[Version]
+
+
+@dataclass(frozen=True)
+class Stretch:
+    """Which changes to read: from where, and which way.
+
+    Attributes:
+        campaign_id: The campaign whose history it is.
+        number: The change to go on from, which is not read itself; None to
+            begin with the latest, or with the first when ``onward``.
+        onward: Whether to read what came after it, the oldest first, and not
+            what came before it, the newest first.
+        entity_id: The entity whose changes to read; None for every change.
+    """
+
+    campaign_id: UUID
+    number: int | None = None
+    onward: bool = False
+    entity_id: UUID | None = None
+
+
+def read_changes(
+    connection: Connection, stretch: Stretch, *, at_most: int
+) -> tuple[Sequence[Change], bool]:
+    """Read some changes of a campaign's history, each whole.
+
+    Args:
+        connection: What to read with.
+        stretch: Which changes.
+        at_most: How many to read.
+
+    Returns:
+        The changes, and whether there are more after the last of them. A
+        change of one entity has the other things it touched too.
+    """
+    # One more than asked for shows whether there are more.
+    found = _find_changes(connection, stretch, at_most + 1)
+    versions = _find_versions(connection, [change["number"] for change in found[:at_most]])
+    changes = [
+        Change(
+            number=change["number"],
+            moment=change["moment"],
+            user_id=change["user_id"],
+            member_name=change["name"],
+            versions=versions[change["number"]],
+        )
+        for change in found[:at_most]
+    ]
+    return changes, len(found) > at_most
+
+
+def _find_changes(connection: Connection, stretch: Stretch, limit: int) -> Sequence[RowMapping]:
+    """Find the changes themselves, with the name of who made each."""
+    its_member = and_(
+        MEMBER.c.campaign_id == CHANGE.c.campaign_id, MEMBER.c.user_id == CHANGE.c.user_id
+    )
+    source, number = CHANGE.outerjoin(MEMBER, its_member), CHANGE.c.number
+    if stretch.entity_id is not None:
+        # The versions of one entity are in the order of their changes in an
+        # index of their own, so nothing else is looked through.
+        number = ENTITY_VERSION.c.change_number
+        source = ENTITY_VERSION.join(CHANGE, number == CHANGE.c.number).outerjoin(
+            MEMBER, its_member
+        )
+    # By name: what is kept of the request is no part of the history.
+    statement = (
+        select(CHANGE.c.number, CHANGE.c.moment, CHANGE.c.user_id, MEMBER.c.name)
+        .select_from(source)
+        .where(CHANGE.c.campaign_id == stretch.campaign_id)
+        .order_by(number if stretch.onward else number.desc())
+        .limit(limit)
+    )
+    if stretch.entity_id is not None:
+        statement = statement.where(ENTITY_VERSION.c.id == stretch.entity_id)
+    if stretch.number is not None:
+        statement = statement.where(
+            number > stretch.number if stretch.onward else number < stretch.number
+        )
+    return connection.execute(statement).mappings().all()
+
+
+def _find_versions(connection: Connection, numbers: Sequence[int]) -> Mapping[int, list[Version]]:
+    """Find everything these changes touched, by the number of the change.
+
+    One query for each kind of thing, however many changes.
+    """
+    found: defaultdict[int, list[Version]] = defaultdict(list)
+    for kind, table in VERSIONS_IN_A_CAMPAIGN.items():
+        before, earlier = table.alias("before"), table.alias("earlier")
+        number_before = (
+            select(func.max(earlier.c.change_number))
+            .where(earlier.c.id == table.c.id, earlier.c.change_number < table.c.change_number)
+            .scalar_subquery()
+        )
+        names = _fields(table)
+        its_version_before = and_(
+            before.c.id == table.c.id, before.c.change_number == number_before
+        )
+        statement = (
+            select(table, *(before.c[name].label(f"before_{name}") for name in ["id", *names]))
+            .select_from(table.outerjoin(before, its_version_before))
+            .where(table.c.change_number.in_(numbers))
+            .order_by(table.c.change_number, table.c.id)
+        )
+        for row in connection.execute(statement).mappings():
+            was = {name: row[f"before_{name}"] for name in names}
+            is_new = row["before_id"] is None
+            found[row["change_number"]].append(
+                Version(
+                    kind=kind,
+                    thing_id=row["id"],
+                    removed=bool(row["removed"]),
+                    changed=names if is_new else _differing(names, was, row),
+                    fields={name: row[name] for name in names},
+                )
+            )
+    return found
+
+
+def _fields(versions: Table) -> list[str]:
+    """Name what a versions table records of a thing, in the order it declares it."""
+    return [name for name in versions.c.keys() if name not in _NO_FIELDS]  # noqa: SIM118 -- a collection of columns gives the columns
+
+
+def _differing(names: Sequence[str], was: Row, now: Row) -> list[str]:
+    """Name the fields that differ between a version and the one after it."""
+    return [name for name in names if now[name] != was[name]]
 
 
 def fields_changed_since(
@@ -42,9 +235,7 @@ def fields_changed_since(
         .order_by(versions.c.change_number)
     )
     since = connection.execute(statement).mappings().all()
-    names = frozenset(versions.c.keys()) - {"change_number"}
+    names = _fields(versions)
     if not since or since[0]["change_number"] > number:
-        return names
-    return frozenset(
-        name for before, after in pairwise(since) for name in names if after[name] != before[name]
-    )
+        return frozenset(names)
+    return frozenset(name for was, now in pairwise(since) for name in _differing(names, was, now))
