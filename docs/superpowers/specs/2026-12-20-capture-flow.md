@@ -254,7 +254,7 @@ None of these existed when this page was written; the [index](../../design/refer
 
 ## 12. Settled at refinement, 24 December 2026
 
-The agent asked these while refining Capture at the table, and the owner agreed to each as proposed ("All agreed", twice; the round comments on [#3](https://github.com/pvliesdonk/whatshisname/issues/3)). Where they answer something above, they win.
+The agent asked these while refining Capture at the table, and the owner agreed to each as proposed ("All agreed", twice, then "Agreed"; the round comments on [#3](https://github.com/pvliesdonk/whatshisname/issues/3)). Where they answer something above, they win.
 
 - **Scope.** The milestone builds the whole flow, with mentions as its last feature. The campaign's own journal, which this page does not mention, waits for Finding it again, with the session view.
 - **What others wrote** appears when the notebook opens, when the user returns to it, when they open an entity, and after each save, until Live between devices. It never replaces text being typed.
@@ -266,5 +266,7 @@ The agent asked these while refining Capture at the table, and the owner agreed 
 - **A starting phone whose date is before the latest session's** (section 10): the new session takes the latest session's date.
 - **Clearing an entry** while correcting it is allowed, after one question.
 - **A user with no member** (section 6) learns their own identifier from the API, which gives it to that user only.
-- **A mention in the field** (section 4) is plain text while typing, and changing its letters makes it ordinary text again. Where one with a space ends is open, on [#517](https://github.com/pvliesdonk/whatshisname/issues/517). A saved mention is a link; links inside running text are the one exception to the 44 px touch target.
+- **A mention in the field** (section 4) is plain text while typing, and changing its letters makes it ordinary text again. A tint behind it shows where it ends, which a title with a space would otherwise hide (the owner's concern). If the tint does not line up in Safari on an iPhone, which was not tried, the field shows "@[Old Mill]" instead ([#517](https://github.com/pvliesdonk/whatshisname/issues/517)).
+- **The popup** (section 4) goes on past spaces, so "@old mi" finds Old Mill and a new name may have several words. It closes on a choice, a new line, or a full stop, comma or other closing punctuation. If nothing was chosen, what was typed stays ordinary text.
+- **A saved mention** is a link; links inside running text are the one exception to the 44 px touch target.
 - **The screens** the look did not describe are drawn on the [canvas](https://claude.ai/artifact/6DyRJLtqfHg4S7BriUrD82), in its rows "Capture at the table".
