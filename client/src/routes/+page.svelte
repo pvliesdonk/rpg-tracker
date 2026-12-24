@@ -4,7 +4,7 @@ SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
 	import { Button } from 'm3-svelte';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import MainScreen from '#lib/view/MainScreen.svelte';
 	import TopBar from '#lib/view/TopBar.svelte';
 	import { createApi, logOut, type Failure } from '#lib/api/client.ts';
@@ -26,6 +26,20 @@ SPDX-License-Identifier: MIT
 	// Someone who logs out leaves nothing of the campaign on the screen. A login
 	// that ends on its own does: what was being read stays, under the layout's notice.
 	const content = $derived(login.loggedOut ? undefined : reader.content);
+
+	let main: HTMLElement | undefined = $state();
+	/** Whether someone asked to try again: from then on the button stays until the campaign shows. */
+	let triedAgain = $state(false);
+
+	// The button is not disabled while it reads: that would take its focus, and
+	// choosing it again starts over when the answer does not come.
+	async function tryAgain() {
+		triedAgain = true;
+		await reader.read();
+		await tick();
+		// The button is gone once the campaign shows; unless focus has moved on, it went too.
+		if (content && document.activeElement === document.body) main?.focus({ preventScroll: true });
+	}
 
 	/** What to say of a call that failed; nothing of an ended login, which the layout says. */
 	function whyFailed(failure: Failure): string | undefined {
@@ -109,11 +123,13 @@ SPDX-License-Identifier: MIT
 		{/snippet}
 	</TopBar>
 
-	<main>
+	<!-- Takes focus when the campaign shows after Try again, so a keyboard and a
+	     screen reader go on from there; it is no control, so it takes no ring. -->
+	<main bind:this={main} tabindex="-1">
 		{#if logOutProblem}
 			<p class="notice" role="alert">{logOutProblem}</p>
 		{/if}
-		<!-- Kept while it is empty, so that a new read is announced when Try again starts one. -->
+		<!-- Kept while it is empty, so that a read is announced when Try again starts one. -->
 		<div aria-live="polite">
 			{#if !content && !reader.failure && !login.ended}
 				<p class="notice">{m.campaign_reading()}</p>
@@ -123,10 +139,13 @@ SPDX-License-Identifier: MIT
 			<!-- No ＋ and no row to open: adding an entity and its panel come later in
 			     Capture at the table (#503, #502). -->
 			<MainScreen lists={content.lists.data} entities={content.entities.data} />
-		{:else if reader.failure && !login.ended}
-			<div class="notice" role="alert">
-				<p>{m.campaign_not_read()} {whyFailed(reader.failure)}</p>
-				<Button onclick={() => reader.read()}>{m.campaign_try_again()}</Button>
+		{:else if !login.ended && (triedAgain || reader.failure)}
+			<!-- A new alert for each failure, so that each is announced. -->
+			{#if reader.failure}
+				<p class="notice" role="alert">{m.campaign_not_read()} {whyFailed(reader.failure)}</p>
+			{/if}
+			<div class="again">
+				<Button onclick={tryAgain}>{m.campaign_try_again()}</Button>
 			</div>
 		{/if}
 	</main>
@@ -147,14 +166,19 @@ SPDX-License-Identifier: MIT
 		min-height: 0;
 	}
 
+	main:focus {
+		outline: none;
+		animation: none;
+	}
+
 	/* What the page says in place of the lists, or above them. */
 	.notice {
 		margin: 0;
 		padding: 1rem;
 	}
 
-	.notice p {
-		margin-block: 0 1rem;
+	.again {
+		padding: 0 1rem 1rem;
 	}
 
 	.action {

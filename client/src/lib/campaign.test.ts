@@ -75,6 +75,27 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 		expect(reader.content?.campaign.name).toBe('The Salt Road');
 	});
 
+	it('keeps to the read asked for last when an earlier one answers after it', async () => {
+		const held = Promise.withResolvers<undefined>();
+		const now = serving(saltRoad());
+		const before = serving({ campaigns: [], lists: [], entities: [] });
+		let calls = 0;
+		const reader = readerOf(async (request) => {
+			calls += 1;
+			if (calls > 1) return now(request);
+			await held.promise;
+			return before(request);
+		});
+		const first = reader.read();
+		await reader.read();
+
+		held.resolve(undefined);
+		await first;
+
+		expect(reader.content?.campaign.name).toBe('The Salt Road');
+		expect(reader.failure).toBeUndefined();
+	});
+
 	it('keeps what it read when a later read fails', async () => {
 		let down = false;
 		const reader = readerOf(

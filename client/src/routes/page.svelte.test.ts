@@ -94,7 +94,7 @@ describe('the page', { tags: ['medium'] }, () => {
 		expect(screen.queryByText(m.campaign_reading())).toBeNull();
 	});
 
-	it('reads the campaign again when asked to try again', async () => {
+	it('reads the campaign again when asked to try again, and puts focus where it then shows', async () => {
 		let down = true;
 		vi.stubGlobal(
 			'fetch',
@@ -103,11 +103,32 @@ describe('the page', { tags: ['medium'] }, () => {
 		renderWith(answered);
 		const again = await screen.findByRole('button', { name: m.campaign_try_again() });
 		down = false;
+		again.focus();
 
 		await fireEvent.click(again);
 
 		expect(await screen.findByText('Find the ferryman')).toBeTruthy();
 		expect(screen.queryByRole('alert')).toBeNull();
+		await vi.waitFor(() => {
+			expect(document.activeElement).toBe(screen.getByRole('main'));
+		});
+	});
+
+	it('keeps Try again and its focus while it reads and when that fails too, which it says anew', async () => {
+		vi.stubGlobal('fetch', () => Promise.reject(new TypeError('refused')));
+		renderWith(answered);
+		const again = await screen.findByRole('button', { name: m.campaign_try_again() });
+		const firstAlert = screen.getByRole('alert');
+		again.focus();
+
+		await fireEvent.click(again);
+
+		expect(screen.getByText(m.campaign_reading())).toBeTruthy();
+		expect(screen.queryByRole('alert')).toBeNull();
+		expect(document.activeElement).toBe(again);
+		// A new alert, not the old one: that is what a screen reader announces.
+		expect(await screen.findByRole('alert')).not.toBe(firstAlert);
+		expect(document.activeElement).toBe(again);
 	});
 
 	it('says it is asking the server until the server answers', () => {

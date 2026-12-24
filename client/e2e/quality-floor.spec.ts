@@ -86,6 +86,22 @@ const STATES: State[] = [
 		}
 	},
 	{
+		name: 'the campaign being read again',
+		reach: async (page) => {
+			await page.route('**/api/campaigns', (route) => route.abort('connectionrefused'));
+			await page.goto('/');
+			const again = page.getByRole('button', { name: m.campaign_try_again() });
+			await expect(again).toBeVisible();
+			// Never answered.
+			await page.route('**/api/campaigns', () => undefined);
+			await again.click();
+			await expect(page.getByText(m.campaign_reading())).toBeVisible();
+			await expect(again).toBeVisible();
+			await expect(page.locator('.active-ripple')).toHaveCount(0);
+			await settled(page);
+		}
+	},
+	{
 		name: 'the open menu',
 		reach: async (page) => {
 			await openCampaign(page);

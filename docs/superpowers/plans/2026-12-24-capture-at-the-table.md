@@ -45,7 +45,7 @@ Branch `feat/502-open-campaign`. Refs #502.
 
 The start page shows the campaign's lists and entities in place of the example coins, keeps the menu, and says when the campaign cannot be read, with a way to try again.
 
-- **For later sections:** `CampaignReader` (`client/src/lib/campaign.svelte.ts`) holds what was read. `read()` reads everything again and keeps the old content until the new is there, or if it fails; the page then shows nothing of that failure, which section 5 decides. Two reads at once are not put in order: today only Try again starts a second, once the first has ended.
+- **For later sections:** `CampaignReader` (`client/src/lib/campaign.svelte.ts`) holds what was read. `read()` reads everything again and keeps the old content until the new is there, or if it fails; the page then shows nothing of that failure, which section 5 decides. Of reads that overlap, the one asked for last counts.
 - **Positions:** the lists and the entities each keep the `position` of their own read, for `based_on`.
 - **`href` and `onadd` of `MainScreen` are optional:** without them a row is text and there is no ＋. Section 4 gives `href` and can make it required again; section 7 needs the screen without ＋.
 - **On a tablet** the list takes the whole width until section 4 puts the panel beside it.

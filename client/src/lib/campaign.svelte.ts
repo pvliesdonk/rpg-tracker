@@ -34,15 +34,23 @@ export class CampaignReader {
 	failure: Failure | undefined = $state.raw();
 
 	readonly #api: Api;
+	/** How many reads were asked for: the number of the latest. */
+	#asked = 0;
 
 	constructor(api: Api) {
 		this.#api = api;
 	}
 
-	/** Read the campaign from the server, afresh each time. */
+	/**
+	 * Read the campaign from the server, afresh each time. Of reads that
+	 * overlap only the one asked for last counts, whichever is answered last.
+	 */
 	async read(): Promise<void> {
 		this.failure = undefined;
+		this.#asked += 1;
+		const asked = this.#asked;
 		const answer = await readContent(this.#api);
+		if (asked !== this.#asked) return;
 		if (answer.ok) this.content = answer.value;
 		else this.failure = answer;
 	}
