@@ -3,15 +3,25 @@
 """Tests of the ``whatshisname`` command that starts the server."""
 
 import re
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import httpx2
 import pytest
 
-from tests.support.database import read_generation
+from tests.support.database import read_generation, rows
 from whatshisname.api.app import CLIENT_DIR_VARIABLE
-from whatshisname.api.serve import DATA_DIR_VARIABLE, ROOT_PATH_VARIABLE, main
+from whatshisname.api.serve import (
+    DATA_DIR_VARIABLE,
+    FIRST_CAMPAIGN_VARIABLE,
+    ROOT_PATH_VARIABLE,
+    main,
+)
+from whatshisname.storage.engines import open_database
+from whatshisname.storage.revisions import make_database
+from whatshisname.storage.tables import CAMPAIGN
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -22,7 +32,7 @@ pytestmark = pytest.mark.medium
 
 @pytest.fixture(autouse=True)
 def _required_settings_only(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """Set a login and an empty data folder, and keep the shell's settings out."""
+    """Set a login, an empty data folder and a name, and keep the shell's settings out."""
     monkeypatch.delenv(CLIENT_DIR_VARIABLE, raising=False)
     monkeypatch.delenv(ROOT_PATH_VARIABLE, raising=False)
     monkeypatch.setenv("WHATSHISNAME_OIDC_ISSUER", "https://login.example.org")
@@ -30,6 +40,7 @@ def _required_settings_only(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> 
     monkeypatch.setenv("WHATSHISNAME_OIDC_CLIENT_SECRET", "s3cret")
     monkeypatch.setenv("WHATSHISNAME_PUBLIC_URL", "https://dnd.example.org")
     monkeypatch.setenv(DATA_DIR_VARIABLE, str(tmp_path))
+    monkeypatch.setenv(FIRST_CAMPAIGN_VARIABLE, "The Salt Road")
 
 
 def test_the_command_starts_uvicorn_with_proxy_headers_and_server_header_off() -> None:
@@ -108,6 +119,64 @@ def test_the_command_does_not_start_with_a_data_folder_it_cannot_use(
     calls: list[object] = []
     with pytest.raises(
         SystemExit, match=rf"^whatshisname: {DATA_DIR_VARIABLE}: there is no folder"
+    ):
+        main([], run=lambda app, **_kwargs: calls.append(app))
+    assert calls == []
+
+
+def campaign_names(folder: Path) -> list[str]:
+    """What the campaigns in a folder's database are called."""
+    with closing(open_database(folder / "notebook.db")) as database:
+        return [campaign["name"] for campaign in rows(database, CAMPAIGN)]
+
+
+def test_a_first_start_makes_the_campaign_before_it_serves(tmp_path: Path) -> None:
+    while_serving: list[str] = []
+    main([], run=lambda _app, **_kwargs: while_serving.extend(campaign_names(tmp_path)))
+    assert while_serving == ["The Salt Road"]
+
+
+@pytest.mark.parametrize("name", [None, "Another"])
+def test_once_there_is_a_campaign_the_setting_does_nothing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, name: str | None
+) -> None:
+    main([], run=lambda _app, **_kwargs: None)
+    monkeypatch.delenv(FIRST_CAMPAIGN_VARIABLE)
+    if name is not None:
+        monkeypatch.setenv(FIRST_CAMPAIGN_VARIABLE, name)
+    main([], run=lambda _app, **_kwargs: None)
+    assert campaign_names(tmp_path) == ["The Salt Road"]
+
+
+@pytest.mark.parametrize("value", [None, "", " "], ids=["unset", "empty", "blank"])
+def test_the_command_does_not_start_without_a_campaign_or_a_name_for_one(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, value: str | None
+) -> None:
+    # As a database of an earlier build is: whole, and without a campaign.
+    make_database(tmp_path / "notebook.db")
+    monkeypatch.delenv(FIRST_CAMPAIGN_VARIABLE)
+    if value is not None:
+        monkeypatch.setenv(FIRST_CAMPAIGN_VARIABLE, value)
+    calls: list[object] = []
+    with pytest.raises(SystemExit, match=rf"^whatshisname: {FIRST_CAMPAIGN_VARIABLE} is not set"):
+        main([], run=lambda app, **_kwargs: calls.append(app))
+    assert calls == []
+
+    monkeypatch.setenv(FIRST_CAMPAIGN_VARIABLE, " The Salt Road ")
+    main([], run=lambda _app, **_kwargs: None)
+    assert campaign_names(tmp_path) == ["The Salt Road"]
+
+
+def test_the_command_does_not_start_when_the_campaign_cannot_be_written(tmp_path: Path) -> None:
+    make_database(tmp_path / "notebook.db")
+    with closing(sqlite3.connect(tmp_path / "notebook.db")) as connection, connection:
+        connection.execute(
+            "CREATE TRIGGER refuse BEFORE INSERT ON list"
+            " BEGIN SELECT RAISE(ABORT, 'the disk is full'); END"
+        )
+    calls: list[object] = []
+    with pytest.raises(
+        SystemExit, match=rf"^whatshisname: {DATA_DIR_VARIABLE}: .*campaign: the disk is full$"
     ):
         main([], run=lambda app, **_kwargs: calls.append(app))
     assert calls == []

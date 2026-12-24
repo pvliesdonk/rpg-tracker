@@ -2,7 +2,7 @@
 
 How the server keeps its data: one SQLite database (decision [0007](../decisions/0007-sqlite.md)), reached through SQLAlchemy Core, synchronously (decision [0011](../decisions/0011-database-access.md)). The [storage design](../superpowers/specs/2026-12-22-storage-design.md) is the plan for what is not built yet.
 
-Built today: finding the database in the operator's folder, keeping a second server off it, making it at a first start, bringing it up to date, opening it, noticing that the last stop was not clean, backing it up, putting a backup back, and the one way to write to it, with the login sessions it keeps beside that. The server does all but the last four at its start ([Architecture](architecture.md), Server); a backup and a restore are each a command of their own, and the server makes one itself before it brings a database up to date. The tables are those of the history, of users and of campaigns with their lists (Writing, below), the generation's, and that of the login sessions (below). What writes to the history today is a login, which adds the user at their first one ([Login](login.md), The user behind a login). What makes the first campaign is there too (The first campaign, below), and nothing calls it yet.
+Built today: finding the database in the operator's folder, keeping a second server off it, making it at a first start, bringing it up to date, opening it, noticing that the last stop was not clean, backing it up, putting a backup back, and the one way to write to it, with the login sessions it keeps beside that. The server does all but the last four at its start ([Architecture](architecture.md), Server); a backup and a restore are each a command of their own, and the server makes one itself before it brings a database up to date. The tables are those of the history, of users and of campaigns with their lists (Writing, below), the generation's, and that of the login sessions (below). What writes to the history today is a start that finds no campaign, which makes one (The first campaign, below), and a login, which adds the user at their first one ([Login](login.md), The user behind a login).
 
 ## The data folder
 
@@ -176,7 +176,7 @@ So a write that changes nothing records nothing, and a caller that finds nothing
 - **A change's user has to exist** (a foreign key). The row of the change goes in after the rows it touched, where decision 0009 and the storage design put it first: only then is it known whether anything changed. Nobody can see the order inside one database transaction, and a user may so make the change that adds them.
 - **A change's campaign has no foreign key.** The versions hold the pair from the other side: one in a campaign points at its change by number and campaign together, for which `change` declares the two unique, so no change can touch a campaign other than its own. A key to the campaign would add little to that, and adding one would mean rebuilding `change`. Left to the caller of `record_change` is what no version shows: that a campaign it names exists, and that a change to a user, which carries no campaign, is recorded in the notebook's own history, as `find_or_add_user`, the one place that writes users, does. A campaign's history would otherwise show that user's login identity to whoever reads it (decision [0018](../decisions/0018-shape-of-a-change.md)).
 - **Nothing points across campaigns.** What is in a campaign carries its `campaign_id`, and every key to something else in a campaign includes it. `campaign_version` names its campaign by its own `id`, so the change that makes a campaign is in that campaign's history.
-- **A list has no colour** of its own: the look has one accent ([look design](../superpowers/specs/2026-12-20-notebook-look-design.md)), so the provisional column of the storage design is left out. That two lists of a campaign have the same `place` is not refused; whoever reads them orders those by `id`.
+- **A list has no colour** of its own: the look has one accent ([look design](../superpowers/specs/2026-12-20-notebook-look-design.md)), so the provisional column of the storage design is left out. That two lists of a campaign have the same `place` is not refused; whoever reads them orders those by `id`. Nor is a blank name, or any whole number as a first session's: whatever takes such a value from a person refuses it, and can say why.
 - **`request_id` and `request_fingerprint`** of the storage design are added with the first write that carries them ([#451](https://github.com/pvliesdonk/whatshisname/issues/451)). They need no rebuild of the table.
 
 ### Values
@@ -196,9 +196,12 @@ So a write that changes nothing records nothing, and a caller that finds nothing
 
 - **It is one change, which the notebook itself makes**, in the campaign's own history. So a server that is killed meanwhile leaves no campaign at all, and the next one makes it whole.
 - **Where there is a campaign, nothing happens**, whatever the name. It looks and writes in one database transaction.
-- **Without a name and without a campaign** it raises `NoCampaignNameError` and writes nothing.
+- **`serve` calls it at every start**, once the database is open and before uvicorn runs. So a database an earlier build left without a campaign gets one, and so does a backup of such a database that was put back.
+- **The name is the operator's**, `WHATSHISNAME_FIRST_CAMPAIGN_NAME`, without the spaces around it. A developer's run has one of its own ([Login](login.md), Developer's run). Nothing can change it yet; that comes with [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9).
+- **Without a name and without a campaign** it raises `NoCampaignNameError` and writes nothing, and the start is refused with a message that names the setting. A name made up by the server would stay, and nobody would have been asked. By then a first start has made its database and an upgrade is done; both are kept, and the next start with a name goes on from there.
+- **Once there is a campaign the setting is not looked at.** The README advises to remove it: a start that wrongly finds an empty folder, as when a disk is not mounted, is then refused instead of answered with a new campaign.
 
-`tests/storage/test_campaigns.py` has each of these.
+`tests/storage/test_campaigns.py` and `tests/api/test_serve.py` have these.
 
 ## Login sessions
 

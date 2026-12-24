@@ -22,18 +22,22 @@ import os
 import re
 import sys
 from contextlib import closing
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
 import uvicorn
+from sqlalchemy.exc import SQLAlchemyError
 
 from whatshisname.api.app import create_app
 from whatshisname.api.login import LoginSettingsError
 from whatshisname.api.oidc import load_oidc_login
+from whatshisname.storage.campaigns import NoCampaignNameError, make_first_campaign
 from whatshisname.storage.data_folder import (
     DataFolderError,
     back_up_data_folder,
     open_data_folder,
+    reason,
 )
 from whatshisname.storage.restore import RestoreError, restore_backup
 
@@ -41,6 +45,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
 
     from whatshisname.api.login import Login
+    from whatshisname.storage.engines import Database
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8000
@@ -51,9 +56,26 @@ ROOT_PATH_VARIABLE: Final = "WHATSHISNAME_ROOT_PATH"
 DATA_DIR_VARIABLE: Final = "WHATSHISNAME_DATA_DIR"
 """Names the folder that holds the database (``docs/design/storage.md``, The data folder)."""
 
+FIRST_CAMPAIGN_VARIABLE: Final = "WHATSHISNAME_FIRST_CAMPAIGN_NAME"
+"""Names the campaign the server makes when there is none; read for nothing else."""
+
 
 class RootPathError(ValueError):
     """The root path is one uvicorn would put in front of every path wrongly."""
+
+
+@dataclass(frozen=True)
+class NotebookSettings:
+    """What a start needs to know of the notebook itself.
+
+    Attributes:
+        data_folder: The folder that holds the database.
+        first_campaign_name: What to call the campaign the server makes when
+            there is none; ``None`` when nothing says.
+    """
+
+    data_folder: Path
+    first_campaign_name: str | None
 
 
 def load_root_path(environ: Mapping[str, str]) -> str:
@@ -132,8 +154,8 @@ def _load_data_folder(environ: Mapping[str, str]) -> Path:
 
 def serve(
     login: Login,
+    notebook: NotebookSettings,
     *,
-    data_folder: Path,
     host: str,
     port: int,
     run: Callable[..., None] = uvicorn.run,
@@ -141,12 +163,13 @@ def serve(
     """Serve the notebook behind a login: one uvicorn process, until it is stopped.
 
     Proxy headers and the Server header are off, and the root path is read
-    from the environment. The database is opened before uvicorn starts, so
-    that a folder it cannot use ends the start with a message.
+    from the environment. The database is opened before uvicorn starts, and
+    given its first campaign when it has none, so that a folder it cannot use
+    or a name that is missing ends the start with a message.
 
     Args:
         login: How the server learns who is asking.
-        data_folder: The folder that holds the database.
+        notebook: Where the database is, and what to call a first campaign.
         host: The address to listen on.
         port: The port to listen on.
         run: What serves the application; ``uvicorn.run``, replaced in tests.
@@ -156,6 +179,8 @@ def serve(
             setting.
         DataFolderError: The data folder cannot be used; the caller says where
             it was named.
+        NoCampaignNameError: There is no campaign yet, and no name for one;
+            the caller says where to give it.
     """
     try:
         root_path = load_root_path(os.environ)
@@ -163,10 +188,11 @@ def serve(
         message = f"whatshisname: {error}"
         raise SystemExit(message) from error
     _log_to_standard_error()
-    database = open_data_folder(data_folder)
+    database = open_data_folder(notebook.data_folder)
     # The application closes the database when it stops, since a SIGTERM can
     # end the process inside run. This does so when the application never ran.
     with closing(database):
+        _give_a_first_campaign(database, notebook)
         run(
             create_app(login, database),
             host=host,
@@ -175,6 +201,18 @@ def serve(
             server_header=False,
             root_path=root_path,
         )
+
+
+def _give_a_first_campaign(database: Database, notebook: NotebookSettings) -> None:
+    """Make the first campaign when there is none, or refuse to start."""
+    try:
+        make_first_campaign(database, notebook.first_campaign_name)
+    except SQLAlchemyError as error:
+        message = (
+            f"the database in {notebook.data_folder} could not be given its first campaign: "
+            f"{reason(error)}"
+        )
+        raise DataFolderError(message) from error
 
 
 def _back_up(data_folder: Path) -> None:
@@ -234,8 +272,8 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
 
     A backup or a restore needs the data folder's setting only. For a start, the login's
     settings are read from the environment first. Without them, with a root
-    path uvicorn would mangle, or without a data folder it can use, the server
-    does not start.
+    path uvicorn would mangle, without a data folder it can use, or without a
+    name for the first campaign while there is none, the server does not start.
 
     Args:
         argv: The command's arguments; the process's own when ``None``.
@@ -243,8 +281,9 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
 
     Raises:
         SystemExit: A setting of the login is missing or unusable, or the root
-            path is unusable, or the data folder is missing or unusable; the
-            message names the setting. Or no backup could be made or put back.
+            path is unusable, or the data folder is missing or unusable, or
+            the first campaign has no name; the message names the setting. Or
+            no backup could be made or put back.
     """
     arguments = _parse(argv)
     if arguments.command == "backup":
@@ -258,15 +297,19 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
     except LoginSettingsError as error:
         message = f"whatshisname: {error}"
         raise SystemExit(message) from error
-    folder = _load_data_folder(os.environ)
+    notebook = NotebookSettings(
+        data_folder=_load_data_folder(os.environ),
+        first_campaign_name=os.environ.get(FIRST_CAMPAIGN_VARIABLE, "").strip() or None,
+    )
     try:
-        serve(
-            login,
-            data_folder=folder,
-            host=arguments.host,
-            port=arguments.port,
-            run=run,
+        serve(login, notebook, host=arguments.host, port=arguments.port, run=run)
+    except NoCampaignNameError as error:
+        message = (
+            f"whatshisname: {FIRST_CAMPAIGN_VARIABLE} is not set, and there is no campaign yet. "
+            "The server makes the first one and needs a name for it, which nothing can change "
+            "yet; README.md, The first campaign"
         )
+        raise SystemExit(message) from error
     except DataFolderError as error:
         message = f"whatshisname: {DATA_DIR_VARIABLE}: {error}"
         raise SystemExit(message) from error

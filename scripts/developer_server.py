@@ -7,7 +7,8 @@ stays outside the package and the image, and listens on 127.0.0.1 only, with
 no option to change that: whoever reaches it is that user
 (``docs/design/login.md``, Developer's run).
 
-The user is recorded in the database at the start. The database is in a folder
+The user is recorded in the database at the start, and a new one gets a
+campaign with a name of the script's own. The database is in a folder
 of its own, ``.data`` in the repository, which git ignores and the script
 makes; remove the folder to start with an empty notebook.
 
@@ -27,7 +28,7 @@ from starlette.middleware.authentication import AuthenticationMiddleware
 
 from whatshisname.api.login import OPEN_PATHS, RequireLogin
 from whatshisname.api.login_sessions import LoggedInUser
-from whatshisname.api.serve import DEFAULT_PORT, serve
+from whatshisname.api.serve import DEFAULT_PORT, NotebookSettings, serve
 from whatshisname.storage.data_folder import DataFolderError
 from whatshisname.storage.users import find_or_add_user
 
@@ -51,6 +52,9 @@ DEVELOPER_ISSUER: Final = "developer"
 A login service's issuer is an ``https`` address, or the package's login does
 not start, so no user it names is ever taken for this one.
 """
+
+CAMPAIGN_NAME: Final = "Developer's campaign"
+"""What the campaign in a new developer's database is called."""
 
 
 class FixedNameLogin:
@@ -129,7 +133,7 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
     try:
         serve(
             FixedNameLogin(name),
-            data_folder=arguments.data_folder,
+            NotebookSettings(data_folder=arguments.data_folder, first_campaign_name=CAMPAIGN_NAME),
             host=HOST,
             port=arguments.port,
             run=run,

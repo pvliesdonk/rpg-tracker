@@ -46,9 +46,14 @@ make serve-client   # in another
 
 One image serves the API and the client's page from one origin. CI builds it, checks it, and publishes it from `main` as `ghcr.io/pvliesdonk/whatshisname:edge`, together with `sha-<commit>` for each build it publishes. It needs Docker with Compose.
 
-**If you already run the `edge` image, make the data folder before you update to a build that needs one.** The notebook now keeps a database in a folder of yours and does not start without it. An updater that takes `edge` by itself meets this too. First make the folder ([The data folder](#the-data-folder)), then add to your compose file what [`compose.yaml`](compose.yaml) now has, `WHATSHISNAME_DATA_DIR: /data` under `environment` and the whole `volumes` part, and only then update. If you updated first, the container restarts over and over, the page does not open, and `docker compose logs notebook` says `whatshisname: WHATSHISNAME_DATA_DIR is not set`. Nothing is lost, since earlier builds stored nothing: do the two steps and run `docker compose up --detach`.
+**If you already run the `edge` image, do two things before you update to a build that needs them.** An updater that takes `edge` by itself meets this too. The notebook now keeps a database in a folder of yours, and makes a campaign in it that needs a name; it does not start without either.
 
-[`compose.yaml`](compose.yaml) is the example to run it from. It needs the data folder and the login's settings, both below; then `docker compose up --detach` starts it. It publishes no port on purpose: the notebook is meant to sit behind your own reverse proxy, which terminates TLS ([threat model](docs/design/threat-model.md), T10). Put the service on your proxy's network and send the proxy to `http://notebook:8000`.
+1. Make the folder ([The data folder](#the-data-folder)), and add to your compose file what [`compose.yaml`](compose.yaml) now has for it: `WHATSHISNAME_DATA_DIR: /data` under `environment`, and the whole `volumes` part. Skip this if you have it already.
+2. Choose the campaign's name ([The first campaign](#the-first-campaign)), and set it as `WHATSHISNAME_FIRST_CAMPAIGN_NAME` under `environment`.
+
+Only then update. If you updated first, the container restarts over and over, the page does not open, and `docker compose logs notebook` says which is missing: `whatshisname: WHATSHISNAME_DATA_DIR is not set`, or the same of `WHATSHISNAME_FIRST_CAMPAIGN_NAME`. Nothing is lost: do what is missing and run `docker compose up --detach`.
+
+[`compose.yaml`](compose.yaml) is the example to run it from. It needs the data folder, a name for the campaign and the login's settings, all below; then `docker compose up --detach` starts it. It publishes no port on purpose: the notebook is meant to sit behind your own reverse proxy, which terminates TLS ([threat model](docs/design/threat-model.md), T10). Put the service on your proxy's network and send the proxy to `http://notebook:8000`.
 
 To bring a newer build into use, from the directory with your compose file:
 
@@ -146,6 +151,18 @@ The command says what it put back and where the database it replaced is. When it
 
 Do not put a backup back by hand. If the old database's `notebook.db-wal` is still there, SQLite adds its changes to the backup, and you get a mix of the two without any error. Login sessions in the backup come back to life, also of those who have logged out since. And nothing tells the notebook that it went back in time, so once devices keep their place in its history, they would show the wrong things.
 
+### The first campaign
+
+At its first start the server makes one campaign, with five lists: Quests, Places, People & things, Lore & rumours, and Loot. You choose its name, with `WHATSHISNAME_FIRST_CAMPAIGN_NAME`. In the `.env` file beside the compose file, put it in single quotes, so that a space, a `#` or a `$` in it stays as it is; write an apostrophe as `\'`:
+
+```sh
+WHATSHISNAME_FIRST_CAMPAIGN_NAME='The Salt Road'
+```
+
+- **Choose it with care: nothing can change it yet**, nor add a campaign or change the lists ([milestone 9](https://github.com/pvliesdonk/whatshisname/milestone/9)). Until the group has written something, you can start again: stop the server, empty the data folder, and start it with another name.
+- **It is needed until there is a campaign.** Without it the server does not start, and `docker compose logs notebook` says that it `is not set, and there is no campaign yet`. A database that an earlier build made without a campaign gets one in the same way.
+- **After that it does nothing**, and another name there changes nothing. Best remove it then: if the server ever finds an empty folder where your database should be, such as when a disk is not mounted, it then refuses to start, where it would otherwise make a new campaign. Only a backup from before there was a campaign asks for the name again.
+
 ### The login
 
 The notebook logs users in itself: it sends them to your OpenID Connect login service, such as Authelia, and keeps a login session of its own ([Login](docs/design/login.md)); the server does not start without it. It has been run against Authelia, on the owner's deployment and phone ([#284](https://github.com/pvliesdonk/whatshisname/issues/284)). Register the notebook there as a confidential client, with the redirect address `<public address>/api/login/callback`, and set:
@@ -161,11 +178,12 @@ Login sessions are kept in the database, so nobody has to log in again after a r
 
 `WHATSHISNAME_ROOT_PATH` names the path prefix your proxy strips, such as `/tracker`, when the notebook is not at the root of its host; it starts with `/` and does not end with one. The page works without it; the API's documentation page (`/api/docs`) and the server list in its description (`/api/openapi.json`), which other programs use to find the API, need it.
 
-Every page and API call then needs a login; only `/api/health`, the API's description (`/api/openapi.json`), its page (`/api/docs`), the tab's icon (`/favicon.svg`) and an iPhone's home-screen icon (`/apple-touch-icon.png`) answer without one. The description lists routes and shapes, no campaign data. The image has no login but this one: the script behind `make serve-api` is not in it, and `WHATSHISNAME_DEV_USER`, which earlier builds read, no longer does anything. To check on this machine alone that the image starts, publish the port to loopback only; starting does not reach the login service, so stand-in settings do. It needs a data folder as well, `data` in the directory you are in, made as [The data folder](#the-data-folder) says; `--mount` refuses a folder that is not there, where `--volume` would make one:
+Every page and API call then needs a login; only `/api/health`, the API's description (`/api/openapi.json`), its page (`/api/docs`), the tab's icon (`/favicon.svg`) and an iPhone's home-screen icon (`/apple-touch-icon.png`) answer without one. The description lists routes and shapes, no campaign data. The image has no login but this one: the script behind `make serve-api` is not in it, and `WHATSHISNAME_DEV_USER`, which earlier builds read, no longer does anything. To check on this machine alone that the image starts, publish the port to loopback only; starting does not reach the login service, so stand-in settings do. It needs a data folder and a name for the campaign as well. The campaign it makes stays in that folder, so give it one of its own and never your notebook's: `check-data` in the directory you are in, made as [The data folder](#the-data-folder) says; `--mount` refuses a folder that is not there, where `--volume` would make one:
 
 ```sh
 docker run --detach --rm --name notebook-check -p 127.0.0.1:8000:8000 \
-  --mount type=bind,src="$PWD/data",dst=/data -e WHATSHISNAME_DATA_DIR=/data \
+  --mount type=bind,src="$PWD/check-data",dst=/data -e WHATSHISNAME_DATA_DIR=/data \
+  -e WHATSHISNAME_FIRST_CAMPAIGN_NAME=Check \
   -e WHATSHISNAME_OIDC_ISSUER=https://login.example.invalid \
   -e WHATSHISNAME_OIDC_CLIENT_ID=check -e WHATSHISNAME_OIDC_CLIENT_SECRET=check \
   -e WHATSHISNAME_PUBLIC_URL=https://notebook.example.invalid \
@@ -206,7 +224,7 @@ identity_providers:
 
 Authelia matches the redirect address exactly, letter case included. The notebook identifies users by Authelia's issuer and subject, a random identifier Authelia keeps in its database; the notebook stores both at a user's first login, and not their name. If Authelia's database is lost, everyone is a new user to the notebook, unless its identifiers were exported (`authelia storage user identifiers export`).
 
-In the notebook's compose file, beside the data folder's part, set the login and give the route no ForwardAuth middleware:
+In the notebook's compose file, beside the data folder's part and the campaign's name, set the login and give the route no ForwardAuth middleware:
 
 ```yaml
 services:
