@@ -2,7 +2,7 @@
 
 This page describes the system as it is built on `main`: the thin slice of the foundation milestone. It says what exists, not what is planned; a planned piece appears only as a gap, with the issue that fills it. When the code and this page disagree, one of them is fixed in the same pull request. Each part of the product gets a page of its own in `docs/design/`, linked from the overview below, with the pull request that builds its first feature; the product spec (`../superpowers/specs/2026-12-12-party-notebook-design.md`) stays the plan for the rest.
 
-The reasons behind the shape are in the decision records: [the stack](../decisions/0001-stack.md), [the repository layout](../decisions/0002-repository-layout.md) and [one server process](../decisions/0003-single-server-process.md). What can go wrong, and what a user can expect, is in the [threat model](threat-model.md). The words of the domain are defined in the [ontology](ontology.md), which runs ahead of this page: none of its concepts is built yet.
+The reasons behind the shape are in the decision records: [the stack](../decisions/0001-stack.md), [the repository layout](../decisions/0002-repository-layout.md) and [one server process](../decisions/0003-single-server-process.md). What can go wrong, and what a user can expect, is in the [threat model](threat-model.md). The words of the domain are defined in the [ontology](ontology.md), which runs ahead of this page: of its concepts only the user, the change and the version are built.
 
 ## Overview
 
@@ -20,7 +20,7 @@ browser ── page and scripts ──> client build (vite dev server, or the se
 browser ── JSON under /api ───> server (uvicorn, FastAPI)
 ```
 
-The slice holds no data: the server makes and opens its database, with its first tables ([Storage](storage.md)), but no route uses it yet. Every request but a bare health answer, the API's description and its page needs a login ([Login](login.md), What is refused): a login session of the notebook's own OpenID Connect login, kept in memory, or, in a developer's run on loopback, a fixed name, which only a script outside the package supplies ([Login](login.md), Developer's run). Nothing a user writes is stored anywhere.
+The slice holds no data of a campaign: the server makes and opens its database, with its first tables ([Storage](storage.md)), and records in it only who has logged in ([Login](login.md), The user behind a login). Every request but a bare health answer, the API's description and its page needs a login ([Login](login.md), What is refused): a login session of the notebook's own OpenID Connect login, kept in memory, or, in a developer's run on loopback, a fixed name, which only a script outside the package supplies ([Login](login.md), Developer's run). Nothing a user writes is stored anywhere.
 
 ## Server
 
@@ -29,7 +29,7 @@ The slice holds no data: the server makes and opens its database, with its first
 | Package | Holds | May import |
 |---|---|---|
 | `whatshisname.api` | The HTTP layer: the application factory (`app.py`), the shapes of what the API sends and receives (`schemas.py`, Pydantic models), its errors (`problems.py`), the client's build and its cache headers (`client_files.py`), the login (`login.py`, and the notebook's own OpenID Connect login in `oidc.py` with its login sessions in `login_sessions.py`, and the defence against forged requests in `forgery.py`), and the command that starts the server or backs up its database (`serve.py`) | FastAPI, Pydantic, the storage and domain packages |
-| `whatshisname.storage` | The database: the operator's folder and what each state of it means (`data_folder.py`), the one place that opens it (`engines.py`), its backups (`backups.py`), its declared tables (`tables.py`) with the stored form of their values (`values.py`), the one way to write to them (`changes.py`), and the revisions that make it (`revisions.py`, `migrations/`), described in [Storage](storage.md). The server opens and closes it (`serve.py`, `app.py`); no route uses it yet | SQLAlchemy, Alembic, the standard library, the domain package |
+| `whatshisname.storage` | The database: the operator's folder and what each state of it means (`data_folder.py`), the one place that opens it (`engines.py`), its backups (`backups.py`), its declared tables (`tables.py`) with the stored form of their values (`values.py`), the one way to write to them (`changes.py`), the users it knows (`users.py`), and the revisions that make it (`revisions.py`, `migrations/`), described in [Storage](storage.md). The server opens and closes it (`serve.py`, `app.py`); the login records users in it | SQLAlchemy, Alembic, the standard library, the domain package |
 | `whatshisname.domain` | Domain rules. Today one: `text.fold`, the form of a name used to match and sort it (case-folded, accents removed, compatibility characters expanded) | The standard library and other domain modules |
 
 Only `whatshisname.api` may import `whatshisname.storage`. The import rule for `domain` is written in the package's docstring and checked by `make boundary-server` (`scripts/check_boundary.py`); the one for `storage` is written in its docstring, and no check holds it.
@@ -67,7 +67,7 @@ Behind a proxy that strips a path prefix, `WHATSHISNAME_ROOT_PATH` names that pr
 
 `serve` opens the database in the data folder it is given before it starts uvicorn, having backed it up and brought it up to date when an older server left it, so a folder it cannot use ends the start with a message that names the setting, or the script's option ([Storage](storage.md), The data folder). The application's lifespan closes it at the stop, once no request is left: code after `uvicorn.run` may never run, since uvicorn raises the signal that stopped it again and a SIGTERM then ends the process ([reference](reference/container-image-ci.md)). The `whatshisname` command takes the folder from `WHATSHISNAME_DATA_DIR` and does not start without it. `whatshisname backup` starts no server: it copies the database in that folder, in a process of its own beside the running server ([Storage](storage.md), Backups).
 
-The server keeps no state between requests but the login sessions, and does no I/O beyond answering HTTP, reading the client's build, and opening and closing its database.
+The server keeps no state between requests but the login sessions, and does no I/O beyond answering HTTP, reading the client's build, opening and closing its database, and finding or adding the user there at a login.
 
 ## Client
 

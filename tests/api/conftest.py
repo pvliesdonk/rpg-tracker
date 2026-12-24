@@ -7,6 +7,8 @@ from typing import TYPE_CHECKING
 import httpx2
 import pytest
 
+from tests.fakes.clock import FakeClock
+from tests.fakes.oidc_provider import FakeOidcProvider
 from tests.support.login import AS_DEVELOPER
 from whatshisname.api.app import CLIENT_DIR_VARIABLE, create_app
 
@@ -33,3 +35,15 @@ async def client(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[httpx2.AsyncC
     transport = httpx2.ASGITransport(app=create_app(AS_DEVELOPER))
     async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as http:
         yield http
+
+
+@pytest.fixture
+def provider() -> FakeOidcProvider:
+    """The login service, with Alice logged in there."""
+    return FakeOidcProvider()
+
+
+@pytest.fixture
+def clock() -> FakeClock:
+    """The clock the notebook's login sessions and loop guard read."""
+    return FakeClock()

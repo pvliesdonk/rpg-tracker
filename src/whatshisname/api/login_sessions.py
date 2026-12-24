@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: MIT
 """The notebook's own login sessions, kept in the server's memory.
 
-A login session is an id in a cookie and an entry here; nothing about the
-user outlives the process. This is temporary on purpose: the domain's data
-will decide what is stored about a user, not the login (decision record 0005).
+A login session is an id in a cookie and an entry here, which end with the
+process. The user it belongs to is in the database and stays
+(``whatshisname.storage.users``).
 How the parts behave: ``docs/design/login.md``, Login sessions.
 """
 
@@ -18,6 +18,7 @@ from starlette.authentication import AuthCredentials, AuthenticationBackend, Bas
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from uuid import UUID
 
     from starlette.requests import HTTPConnection
     from starlette.responses import Response
@@ -52,26 +53,33 @@ class LoginSessionTimeouts:
 
 
 @dataclass(frozen=True)
-class Identity:
-    """Who logged in, as the login service named them.
+class LoggedInUser(BaseUser):
+    """The user a login session belongs to, as Starlette's ``request.user``.
 
     Attributes:
-        issuer: The login service's issuer.
-        subject: The login service's subject for the user; with the
-            issuer, what identifies them.
-        name: The name shown for them.
+        user_id: The user's identifier in the database.
+        name: The name the login service gave them at this login.
     """
 
-    issuer: str
-    subject: str
+    user_id: UUID
     name: str
+
+    @property
+    def is_authenticated(self) -> bool:
+        """Say that someone is logged in: always."""
+        return True
+
+    @property
+    def display_name(self) -> str:
+        """The name shown for the user."""
+        return self.name
 
 
 @dataclass(frozen=True)
 class _LoginSession:
     """One login session: who it belongs to, when it began and when it was last used."""
 
-    identity: Identity
+    user: LoggedInUser
     created: float
     last_used: float
 
@@ -106,11 +114,11 @@ class LoginSessionStore:
         """
         return len(self._sessions)
 
-    def create(self, identity: Identity) -> str:
+    def create(self, user: LoggedInUser) -> str:
         """Begin a login session under a fresh id, dropping every ended one.
 
         Args:
-            identity: Who logged in.
+            user: Who logged in.
 
         Returns:
             The new login session's id, for the cookie.
@@ -120,10 +128,10 @@ class LoginSessionStore:
             key: session for key, session in self._sessions.items() if self._is_live(session, now)
         }
         session_id = secrets.token_urlsafe(_ID_BYTES)
-        self._sessions[session_id] = _LoginSession(identity=identity, created=now, last_used=now)
+        self._sessions[session_id] = _LoginSession(user=user, created=now, last_used=now)
         return session_id
 
-    def find(self, session_id: str) -> Identity | None:
+    def find(self, session_id: str) -> LoggedInUser | None:
         """Look a login session up and count this as a use of it.
 
         Args:
@@ -141,7 +149,7 @@ class LoginSessionStore:
             del self._sessions[session_id]
             return None
         self._sessions[session_id] = replace(session, last_used=now)
-        return session.identity
+        return session.user
 
     def end(self, session_id: str) -> None:
         """End a login session now, as logging out does; an unknown id is ignored.
@@ -156,28 +164,6 @@ class LoginSessionStore:
         idle = self.timeouts.idle.total_seconds()
         absolute = self.timeouts.absolute.total_seconds()
         return now - session.last_used < idle and now - session.created < absolute
-
-
-class LoggedInUser(BaseUser):
-    """The user a login session belongs to, as Starlette's ``request.user``."""
-
-    def __init__(self, identity: Identity) -> None:
-        """Keep who logged in.
-
-        Args:
-            identity: Who the login session belongs to.
-        """
-        self._identity = identity
-
-    @property
-    def is_authenticated(self) -> bool:
-        """Say that someone is logged in: always."""
-        return True
-
-    @property
-    def display_name(self) -> str:
-        """The name shown for the user."""
-        return self._identity.name
 
 
 class LoginSessionBackend(AuthenticationBackend):
@@ -209,10 +195,10 @@ class LoginSessionBackend(AuthenticationBackend):
         session_id = conn.cookies.get(LOGIN_SESSION_COOKIE)
         if not session_id:
             return None
-        identity = self.store.find(session_id)
-        if identity is None:
+        user = self.store.find(session_id)
+        if user is None:
             return None
-        return AuthCredentials(["authenticated"]), LoggedInUser(identity)
+        return AuthCredentials(["authenticated"]), user
 
 
 def set_login_session_cookie(

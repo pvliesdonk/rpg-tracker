@@ -2,15 +2,29 @@
 # SPDX-License-Identifier: MIT
 """Tests of the script that starts the server for a developer."""
 
+from contextlib import closing
 from typing import TYPE_CHECKING
+from uuid import UUID
 
 import httpx2
 import pytest
 
 from scripts import developer_server
-from scripts.developer_server import main
+from scripts.developer_server import DEVELOPER_ISSUER, main
+from tests.support.database import rows
+from tests.support.login import USER_ID_PATH, tell_user_ids
 from whatshisname.api.app import CLIENT_DIR_VARIABLE
+from whatshisname.api.login import LoginSettingsError
+from whatshisname.api.oidc import (
+    CLIENT_ID_VARIABLE,
+    CLIENT_SECRET_VARIABLE,
+    ISSUER_VARIABLE,
+    PUBLIC_URL_VARIABLE,
+    load_oidc_login,
+)
 from whatshisname.api.serve import ROOT_PATH_VARIABLE
+from whatshisname.storage.engines import open_database
+from whatshisname.storage.tables import USER
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -99,3 +113,32 @@ async def test_every_request_is_from_the_fixed_name(argv: list[str], name: str) 
     transport = httpx2.ASGITransport(app=apps[0])
     async with httpx2.AsyncClient(transport=transport, base_url="http://test") as client:
         assert (await client.get("/api/me")).json() == {"name": name}
+
+
+@pytest.mark.anyio
+async def test_the_script_records_its_user_once_and_says_who_each_request_is_from(
+    data_folder: Path,
+) -> None:
+    apps: list[FastAPI] = []
+    for name in ["zoë", "zoë", "dev"]:
+        main(["--name", name], run=lambda app, **_kwargs: apps.append(app))
+
+    with closing(open_database(data_folder / "notebook.db")) as database:
+        users = {user["id"]: (user["issuer"], user["subject"]) for user in rows(database, USER)}
+    assert sorted(users.values()) == [(DEVELOPER_ISSUER, "dev"), (DEVELOPER_ISSUER, "zoë")]
+    tell_user_ids(apps[1])
+    transport = httpx2.ASGITransport(app=apps[1])
+    async with httpx2.AsyncClient(transport=transport, base_url="http://test") as client:
+        asking = UUID((await client.get(USER_ID_PATH)).json())
+    assert users[asking] == (DEVELOPER_ISSUER, "zoë")
+
+
+def test_no_login_service_can_name_the_developers_user() -> None:
+    environ = {
+        ISSUER_VARIABLE: DEVELOPER_ISSUER,
+        CLIENT_ID_VARIABLE: "a client",
+        CLIENT_SECRET_VARIABLE: "a secret",
+        PUBLIC_URL_VARIABLE: "https://notebook.example",
+    }
+    with pytest.raises(LoginSettingsError, match=ISSUER_VARIABLE):
+        load_oidc_login(environ)

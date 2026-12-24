@@ -7,8 +7,9 @@ stays outside the package and the image, and listens on 127.0.0.1 only, with
 no option to change that: whoever reaches it is that user
 (``docs/design/login.md``, Developer's run).
 
-Its database is in a folder of its own, ``.data`` in the repository, which git
-ignores and the script makes; remove the folder to start with an empty notebook.
+The user is recorded in the database at the start. The database is in a folder
+of its own, ``.data`` in the repository, which git ignores and the script
+makes; remove the folder to start with an empty notebook.
 
 Usage: ``python -m scripts.developer_server [--port PORT] [--name NAME]
 [--data-folder FOLDER]``;
@@ -18,14 +19,17 @@ Usage: ``python -m scripts.developer_server [--port PORT] [--name NAME]
 import argparse
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
+from uuid import uuid7
 
 import uvicorn
-from starlette.authentication import AuthCredentials, AuthenticationBackend, SimpleUser
+from starlette.authentication import AuthCredentials, AuthenticationBackend
 from starlette.middleware.authentication import AuthenticationMiddleware
 
 from whatshisname.api.login import OPEN_PATHS, RequireLogin
+from whatshisname.api.login_sessions import LoggedInUser
 from whatshisname.api.serve import DEFAULT_PORT, serve
 from whatshisname.storage.data_folder import DataFolderError
+from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -33,14 +37,23 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
     from starlette.requests import HTTPConnection
 
+    from whatshisname.storage.engines import Database
+
 HOST: Final = "127.0.0.1"
 """The one address it listens on, reachable from this machine only."""
 
 DATA_FOLDER: Final = Path(__file__).parents[1] / ".data"
 """Where the developer's database is, unless another folder is given."""
 
+DEVELOPER_ISSUER: Final = "developer"
+"""What stands where a login service's issuer would, for the user of a developer's run.
 
-class FixedNameLogin(AuthenticationBackend):
+A login service's issuer is an ``https`` address, or the package's login does
+not start, so no user it names is ever taken for this one.
+"""
+
+
+class FixedNameLogin:
     """A login that checks nothing: every request is from the same user."""
 
     def __init__(self, name: str) -> None:
@@ -51,28 +64,36 @@ class FixedNameLogin(AuthenticationBackend):
         """
         self.name = name
 
-    async def authenticate(
-        self,
-        conn: HTTPConnection,  # noqa: ARG002 -- the backend interface passes it; the name ignores it
-    ) -> tuple[AuthCredentials, SimpleUser]:
-        """Name the user asking: always the same one.
-
-        Args:
-            conn: The request or WebSocket being answered; unused.
-
-        Returns:
-            The fixed user.
-        """
-        return AuthCredentials(["authenticated"]), SimpleUser(self.name)
-
-    def put_in_front_of(self, app: FastAPI) -> None:
-        """Name every request as the one user; there is no logout.
+    def put_in_front_of(self, app: FastAPI, database: Database | None) -> None:
+        """Name every request as the one user, recorded now; there is no logout.
 
         Args:
             app: The application.
+            database: Where the user is recorded; ``None`` records nobody.
         """
+        user_id = (
+            find_or_add_user(database, issuer=DEVELOPER_ISSUER, subject=self.name)
+            if database
+            else uuid7()
+        )
+        user = LoggedInUser(user_id=user_id, name=self.name)
         app.add_middleware(RequireLogin, open_paths=OPEN_PATHS)
-        app.add_middleware(AuthenticationMiddleware, backend=self)
+        app.add_middleware(AuthenticationMiddleware, backend=_OneUser(user))
+
+
+class _OneUser(AuthenticationBackend):
+    """Names every request as the same user."""
+
+    def __init__(self, user: LoggedInUser) -> None:
+        """Keep the user."""
+        self.user = user
+
+    async def authenticate(
+        self,
+        conn: HTTPConnection,  # noqa: ARG002 -- the backend interface passes it; the user is the same for all
+    ) -> tuple[AuthCredentials, LoggedInUser]:
+        """Name the user asking: always the same one."""
+        return AuthCredentials(["authenticated"]), self.user
 
 
 def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.run) -> None:

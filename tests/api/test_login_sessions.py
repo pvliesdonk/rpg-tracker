@@ -5,6 +5,7 @@
 import time
 from datetime import timedelta
 from typing import TYPE_CHECKING
+from uuid import uuid7
 
 import httpx2
 import pytest
@@ -17,7 +18,7 @@ from starlette.routing import Route
 from tests.fakes.clock import FakeClock
 from whatshisname.api.login_sessions import (
     LOGIN_SESSION_COOKIE,
-    Identity,
+    LoggedInUser,
     LoginSessionBackend,
     LoginSessionStore,
     LoginSessionTimeouts,
@@ -31,7 +32,7 @@ if TYPE_CHECKING:
 
 pytestmark = pytest.mark.small
 
-ALICE = Identity(issuer="https://login.example.org", subject="a1b2", name="Alice")
+ALICE = LoggedInUser(user_id=uuid7(), name="Alice")
 HOUR = 3600.0
 TIMEOUTS = LoginSessionTimeouts(idle=timedelta(hours=10), absolute=timedelta(hours=24))
 
@@ -164,8 +165,8 @@ def _app(store: LoginSessionStore) -> Starlette:
 
     async def who(request: Request) -> PlainTextResponse:
         user = request.user
-        name = user.display_name if user.is_authenticated else "anonymous"
-        return PlainTextResponse(name)
+        named = f"{user.display_name} {user.user_id}" if user.is_authenticated else "anonymous"
+        return PlainTextResponse(named)
 
     middleware = [Middleware(AuthenticationMiddleware, backend=LoginSessionBackend(store))]
     return Starlette(routes=[Route("/", who)], middleware=middleware)
@@ -184,7 +185,9 @@ async def _who(store: LoginSessionStore, cookies: dict[str, str]) -> str:
 async def test_the_backend_names_the_user_whose_login_session_the_cookie_holds() -> None:
     store = _store(FakeClock())
 
-    assert await _who(store, {LOGIN_SESSION_COOKIE: store.create(ALICE)}) == "Alice"
+    named = await _who(store, {LOGIN_SESSION_COOKIE: store.create(ALICE)})
+
+    assert named == f"Alice {ALICE.user_id}"
 
 
 @pytest.mark.anyio

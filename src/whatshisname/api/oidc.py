@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any, Final
 from urllib.parse import urlsplit
+from uuid import uuid7
 
 import httpx2
 from authlib.integrations.base_client import (
@@ -28,6 +29,8 @@ from authlib.integrations.base_client import (
 )
 from authlib.integrations.starlette_client import OAuth, OAuthError
 from authlib.oauth2 import OAuth2Error
+from sqlalchemy.exc import SQLAlchemyError
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.authentication import AuthenticationMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.requests import Request
@@ -37,18 +40,20 @@ from starlette.status import (
     HTTP_400_BAD_REQUEST,
     HTTP_409_CONFLICT,
     HTTP_502_BAD_GATEWAY,
+    HTTP_503_SERVICE_UNAVAILABLE,
 )
 
 from whatshisname.api.login import OPEN_PATHS, LoginSettingsError, RequireLogin
 from whatshisname.api.login_sessions import (
     LOGIN_SESSION_COOKIE,
-    Identity,
+    LoggedInUser,
     LoginSessionBackend,
     LoginSessionStore,
     LoginSessionTimeouts,
     clear_login_session_cookie,
     set_login_session_cookie,
 )
+from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -57,6 +62,7 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
 
     from whatshisname.api.login import EndLoginSession
+    from whatshisname.storage.engines import Database
 
 _LOG: Final = logging.getLogger(__name__)
 _LOGGED_CHARACTERS: Final = 200
@@ -125,7 +131,7 @@ class OidcLogin:
         """Where the login service sends the browser back to."""
         return self.public_url + CALLBACK_PATH
 
-    def put_in_front_of(self, app: FastAPI) -> EndLoginSession:
+    def put_in_front_of(self, app: FastAPI, database: Database | None) -> EndLoginSession:
         """Put the notebook's own login in front of everything the application answers.
 
         A navigation without a login session is sent to log in; every other
@@ -133,12 +139,14 @@ class OidcLogin:
 
         Args:
             app: The application.
+            database: Where a user is recorded at their first login; ``None``
+                records nobody.
 
         Returns:
             What logging out does under this login.
         """
         store = LoginSessionStore(self.timeouts, clock=self.clock)
-        routes = OidcRoutes(self, store)
+        routes = OidcRoutes(self, store, database)
         app.add_api_route(LOGIN_PATH, routes.start_login, methods=["GET"], include_in_schema=False)
         app.add_api_route(
             CALLBACK_PATH, routes.finish_login, methods=["GET"], include_in_schema=False
@@ -238,18 +246,37 @@ def _page(status: int, text: str, link: str, link_text: str, *, refresh: bool = 
     return HTMLResponse(body, status_code=status, headers=_NO_STORE)
 
 
+@dataclass(frozen=True)
+class _Identity:
+    """Who logged in, as the login service named them.
+
+    Attributes:
+        issuer: The login service's issuer.
+        subject: Its subject for the user; with the issuer, what identifies them.
+        name: The name shown for them.
+    """
+
+    issuer: str
+    subject: str
+    name: str
+
+
 class OidcRoutes:
     """The two steps of a browser's login: start it, and take the browser back."""
 
-    def __init__(self, login: OidcLogin, store: LoginSessionStore) -> None:
+    def __init__(
+        self, login: OidcLogin, store: LoginSessionStore, database: Database | None
+    ) -> None:
         """Register the login service as an Authlib client.
 
         Args:
             login: The login's settings.
             store: Where login sessions are kept.
+            database: Where users are recorded; ``None`` records nobody.
         """
         self.login = login
         self.store = store
+        self.database = database
         client_kwargs: dict[str, Any] = {"scope": SCOPE, "code_challenge_method": "S256"}
         if login.transport is not None:
             client_kwargs["transport"] = login.transport
@@ -309,7 +336,7 @@ class OidcRoutes:
             return self._failed(HTTP_502_BAD_GATEWAY, UNREADABLE)
 
     async def finish_login(self, request: Request) -> Response:
-        """Check the login service's answer and begin a login session.
+        """Check the login service's answer, find or add the user and begin a login session.
 
         Args:
             request: The login service's redirect back, with its code and state.
@@ -337,16 +364,7 @@ class OidcRoutes:
             return self._failed(HTTP_400_BAD_REQUEST, str(error))
         except _UNREADABLE:
             return self._failed(HTTP_502_BAD_GATEWAY, UNREADABLE)
-        session_id = self.store.create(identity)
-        request.session[_COMPLETED] = self.login.clock()
-        # A page rather than a redirect: a navigation the notebook's own page
-        # starts is same-site, so the Strict cookie comes with it even when
-        # the login began with a link on another site.
-        response = _page(
-            200, "Logged in.", self.login.public_url + "/", "Open the notebook", refresh=True
-        )
-        set_login_session_cookie(response, session_id, self.login.timeouts)
-        return response
+        return await self._begin_login_session(request, identity)
 
     async def end_login_session(self, request: Request) -> Response:
         """Log the user out: end their login session here, and leave the login service's.
@@ -366,7 +384,35 @@ class OidcRoutes:
         clear_login_session_cookie(response)
         return response
 
-    async def _identity(self, request: Request) -> Identity:
+    async def _begin_login_session(self, request: Request, identity: _Identity) -> Response:
+        """Log in who the login service named: the page that moves on, or one that says why not."""
+        try:
+            user = await self._user(identity)
+        except SQLAlchemyError:
+            return self._failed(HTTP_503_SERVICE_UNAVAILABLE, UNRECORDED)
+        session_id = self.store.create(user)
+        request.session[_COMPLETED] = self.login.clock()
+        # A page rather than a redirect: a navigation the notebook's own page
+        # starts is same-site, so the Strict cookie comes with it even when
+        # the login began with a link on another site.
+        response = _page(
+            200, "Logged in.", self.login.public_url + "/", "Open the notebook", refresh=True
+        )
+        set_login_session_cookie(response, session_id, self.login.timeouts)
+        return response
+
+    async def _user(self, identity: _Identity) -> LoggedInUser:
+        """Find who logged in, and add them at their first login."""
+        if self.database is None:
+            return LoggedInUser(user_id=uuid7(), name=identity.name)
+        # Off the event loop: a write may wait for another one, and every
+        # request would wait with it.
+        user_id = await run_in_threadpool(
+            find_or_add_user, self.database, issuer=identity.issuer, subject=identity.subject
+        )
+        return LoggedInUser(user_id=user_id, name=identity.name)
+
+    async def _identity(self, request: Request) -> _Identity:
         """Exchange the code, check the ID token and read who logged in."""
         # Authlib checks the ID token's issuer against the one registered and
         # its audience for the client id
@@ -388,7 +434,7 @@ class OidcRoutes:
         if not name:
             message = "The login service sent no name for you."
             raise _RefusedError(message)
-        return Identity(issuer=str(claims["iss"]), subject=str(claims["sub"]), name=name)
+        return _Identity(issuer=str(claims["iss"]), subject=str(claims["sub"]), name=name)
 
 
 class _RefusedError(Exception):
@@ -404,6 +450,7 @@ UNREADABLE: Final = "The login service answered something the notebook cannot re
 WRONG_ISSUER: Final = "The login service is not the one this notebook is set up for."
 INVALID: Final = "The login service's answer is invalid."
 TWO_PEOPLE: Final = "The login service named two different people."
+UNRECORDED: Final = "The notebook cannot save anything right now, so it could not log you in."
 
 KNOWN_ERRORS: Final = frozenset(
     {

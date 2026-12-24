@@ -11,20 +11,20 @@ from typing import TYPE_CHECKING, Any
 from uuid import uuid7
 
 import pytest
-from sqlalchemy import insert, select, text
+from sqlalchemy import insert, text
 from sqlalchemy.exc import IntegrityError
 
 from tests.fakes.clock import FakeWallClock
+from tests.support.database import rows
 from whatshisname.storage.changes import UnrecordedWriteError, record_change, wall_clock
-from whatshisname.storage.engines import open_database, open_for_revisions
-from whatshisname.storage.revisions import make_database
+from whatshisname.storage.engines import open_for_revisions
 from whatshisname.storage.tables import CHANGE, USER, USER_VERSION
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Callable
     from pathlib import Path
 
-    from sqlalchemy import Executable, Table
+    from sqlalchemy import Executable
 
     from whatshisname.storage.changes import Write
     from whatshisname.storage.engines import Database
@@ -32,25 +32,9 @@ if TYPE_CHECKING:
 pytestmark = pytest.mark.medium
 
 
-@pytest.fixture
-def database(tmp_path: Path) -> Iterator[Database]:
-    """A new database, open."""
-    make_database(tmp_path / "notebook.db")
-    opened = open_database(tmp_path / "notebook.db")
-    yield opened
-    opened.close()
-
-
 def user(subject: str) -> dict[str, Any]:
     """A row for a user the login service knows by this subject."""
     return {"id": uuid7(), "issuer": "https://login.example", "subject": subject}
-
-
-def rows(database: Database, table: Table) -> list[dict[str, Any]]:
-    """Every row of a table, in the order of its primary key."""
-    with database.reader.connect() as connection:
-        found = connection.execute(select(table).order_by(*table.primary_key))
-        return [dict(row) for row in found.mappings()]
 
 
 def add(database: Database, *users: dict[str, Any]) -> int | None:
