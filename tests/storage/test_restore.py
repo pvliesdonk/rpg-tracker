@@ -336,6 +336,17 @@ def test_a_backup_that_cannot_be_used_is_refused_before_anything_changes(
     assert names(folder) == ["backups", DATABASE_NAME]
 
 
+def test_a_backup_that_was_cut_off_is_refused_and_stays(folder: Path, backup: Path) -> None:
+    # Even one that is whole: the next backup removes a file of that name.
+    unfinished = backup.rename(backup.with_name("unfinished.db"))
+
+    with pytest.raises(RestoreError, match="is no backup: it was still being made"):
+        restore_backup(folder, unfinished)
+
+    assert unfinished.exists()
+    assert users(folder / DATABASE_NAME) == AFTER
+
+
 def test_a_present_database_that_cannot_be_backed_up_is_not_replaced(
     folder: Path, backup: Path, tmp_path: Path
 ) -> None:

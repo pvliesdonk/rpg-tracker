@@ -21,6 +21,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from whatshisname.storage.backups import (
     BACKUPS_NAME,
+    UNFINISHED_NAME,
     DamagedCopyError,
     add_backup,
     backup_name,
@@ -118,12 +119,16 @@ def restore_backup(folder: Path, backup: Path) -> Restored:
 
 
 def _check_backup(backup: Path) -> None:
-    """Refuse what is no file, or only a part of a database."""
+    """Refuse what is no file, no finished backup, or only a part of a database."""
     if not backup.is_file():
         message = (
             f"there is no file {backup}. Give the name of a file in the folder {BACKUPS_NAME}, "
             "or a whole path as this command sees it, which in a container is not the host's"
         )
+        raise RestoreError(message)
+    if backup.name == UNFINISHED_NAME:
+        # Backing up the present database would remove it, too.
+        message = f"{backup} is no backup: it was still being made, or was cut off"
         raise RestoreError(message)
     for end in _BESIDE:
         beside = backup.with_name(backup.name + end)

@@ -24,8 +24,10 @@ if TYPE_CHECKING:
 BACKUPS_NAME: Final = "backups"
 """The folder of backups, beside the database."""
 
-_UNFINISHED: Final = "unfinished.db"
-_UNFINISHED_FILES: Final = tuple(_UNFINISHED + end for end in ("", "-journal", "-wal", "-shm"))
+UNFINISHED_NAME: Final = "unfinished.db"
+"""The backup that is being made, or was cut off; the next one removes it."""
+
+_UNFINISHED_FILES: Final = tuple(UNFINISHED_NAME + end for end in ("", "-journal", "-wal", "-shm"))
 
 _PART: Final = 1 << 20
 
@@ -103,7 +105,7 @@ def add_backup(folder: Path, database: Path, *, mark: str, now: datetime) -> Pat
     if backup.exists():
         # The rename below would replace it.
         raise FileExistsError(backup)
-    unfinished = folder / _UNFINISHED
+    unfinished = folder / UNFINISHED_NAME
     try:
         # Before SQLite opens it: SQLite would let others read it.
         unfinished.touch(mode=0o600, exist_ok=False)
