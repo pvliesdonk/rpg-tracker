@@ -180,6 +180,17 @@ async def test_a_deep_link_gets_the_fallback_page_to_revalidate(
 
 @pytest.mark.medium
 @pytest.mark.anyio
+async def test_a_page_opens_whatever_a_link_adds_to_its_address(
+    served: httpx2.AsyncClient,
+) -> None:
+    # Unlike a route of the API, which refuses a query parameter it does not know.
+    response = await served.get("/?utm_source=chat", headers=NAVIGATION)
+    assert response.status_code == 200
+    assert response.text == PAGE
+
+
+@pytest.mark.medium
+@pytest.mark.anyio
 async def test_a_hashed_asset_is_served_and_cached_forever(served: httpx2.AsyncClient) -> None:
     response = await served.get("/_app/immutable/chunks/a1b2.js", headers=SCRIPT)
     assert response.status_code == 200

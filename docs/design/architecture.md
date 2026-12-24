@@ -44,6 +44,8 @@ Only `whatshisname.api` may import `whatshisname.storage`. The import rule for `
 | `GET /api/openapi.json` | The OpenAPI description FastAPI generates from the routes and schemas |
 | `GET /api/docs` | FastAPI's interactive page for the description, which loads its scripts and styles from outside hosts ([#42](https://github.com/pvliesdonk/whatshisname/issues/42)) and asks for the description under the root path (below) |
 
+Every route of the API hangs on one router (`_api_router` in `whatshisname.api.app`), which refuses a query parameter the description does not name ([Errors](errors.md), invalid-request). The two steps of the browser's login, the description, its page and the client's files are outside it.
+
 Two settings of the factory shape what a client will see:
 
 - Trailing slashes are not redirected (`redirect_slashes=False`). A path that differs only by its trailing slash is unknown and answers 404. The reason is in the code: under `/api` the server keeps redirects to the two steps of its own login, which only a browser's navigation reaches, so that a client's call never meets one.

@@ -125,6 +125,39 @@ export interface components {
             version: string;
         };
         /**
+         * Mistake
+         * @description One thing in a request that does not fit the API's description.
+         *
+         *     ``place`` leads to it: the part of the request (``body``, ``query``,
+         *     ``path``, ``header`` or ``cookie``), then names and positions inside it.
+         *     ``kind`` is Pydantic's name for what is wrong, such as ``missing``.
+         */
+        Mistake: {
+            /** Place */
+            place: (string | number)[];
+            /** Kind */
+            kind: string;
+        };
+        /**
+         * InvalidRequest
+         * @description A request that does not fit the API's description, and each mistake in it.
+         */
+        InvalidRequest: {
+            /**
+             * Type
+             * @constant
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#invalid-request";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+            /** Errors */
+            errors: components["schemas"]["Mistake"][];
+        };
+        /**
          * PlainProblem
          * @description An error that says no more than its status.
          */
@@ -202,6 +235,15 @@ export interface operations {
                     "application/json": components["schemas"]["Health"];
                 };
             };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
             /** @description Any other error */
             default: {
                 headers: {
@@ -240,6 +282,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["NotLoggedIn"];
                 };
             };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
             /** @description Any other error */
             default: {
                 headers: {
@@ -276,6 +327,15 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["NotLoggedIn"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidRequest"];
                 };
             };
             /** @description Any other error */
@@ -330,6 +390,15 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidRequest"];
                 };
             };
             /** @description Logging out failed: the user is still logged in */

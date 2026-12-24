@@ -6,10 +6,15 @@ import os
 from contextlib import asynccontextmanager, closing
 from typing import TYPE_CHECKING, Any, Final
 
-from fastapi import FastAPI, Request
+from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.responses import Response
 from fastapi.routing import APIRoute
-from starlette.status import HTTP_204_NO_CONTENT, HTTP_404_NOT_FOUND, HTTP_503_SERVICE_UNAVAILABLE
+from starlette.status import (
+    HTTP_204_NO_CONTENT,
+    HTTP_404_NOT_FOUND,
+    HTTP_422_UNPROCESSABLE_CONTENT,
+    HTTP_503_SERVICE_UNAVAILABLE,
+)
 
 from whatshisname import __version__
 from whatshisname.api.client_files import CLIENT_DIR_VARIABLE, ClientCacheControl, client_router
@@ -20,6 +25,7 @@ from whatshisname.api.login import (
     OPEN_PATHS,
     STILL_LOGGED_IN,
 )
+from whatshisname.api.parameters import RefuseUnknownParameters
 from whatshisname.api.problems import (
     answer_errors_as_problems,
     describe_problems,
@@ -32,7 +38,7 @@ if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Callable
     from contextlib import AbstractAsyncContextManager
 
-    from whatshisname.api.login import Login
+    from whatshisname.api.login import EndLoginSession, Login
     from whatshisname.storage.engines import Database
 
 _NAME = "Whatshisname"
@@ -91,7 +97,8 @@ def create_app(login: Login, database: Database | None = None) -> FastAPI:
     ``frontend()`` answers every request outside /api from it, and
     ``ClientCacheControl`` says how long a browser may keep each answer.
     Every error under /api is a problem, the two refusals below included
-    (``whatshisname.api.problems``).
+    (``whatshisname.api.problems``). A query parameter the description does
+    not name is refused, too (``whatshisname.api.parameters``).
     The login puts itself in front of everything: it names who is asking
     and refuses everyone it cannot name, except on the paths it leaves open
     (at least ``OPEN_PATHS``).
@@ -126,21 +133,6 @@ def create_app(login: Login, database: Database | None = None) -> FastAPI:
     )
     answer_errors_as_problems(app)
 
-    @app.get("/api/health")
-    async def read_health() -> Health:
-        """Say that the server is up, for the image's health check."""
-        return Health(status="up")
-
-    @app.get("/api/me")
-    async def read_current_user(request: Request) -> User:
-        """Name the user asking, as the login named them."""
-        return User(name=request.user.display_name)
-
-    @app.get("/api/version")
-    async def read_version() -> VersionInfo:
-        """Report which software is answering, and which version of it."""
-        return VersionInfo(name=_NAME, version=__version__)
-
     client_dir = os.environ.get(CLIENT_DIR_VARIABLE)
     if client_dir:
         # Checked here, so a missing build or fallback page stops the start.
@@ -150,9 +142,41 @@ def create_app(login: Login, database: Database | None = None) -> FastAPI:
     # Inside the login, so a request without one is still refused for that.
     app.add_middleware(RefuseForgedRequests)
     end_login_session = login.put_in_front_of(app, database) or _no_log_out
+    app.include_router(_api_router(end_login_session))
+    return app
 
-    @app.post(
-        "/api/logout",
+
+def _api_router(end_login_session: EndLoginSession) -> APIRouter:
+    """Make the router every route of the API hangs on.
+
+    It refuses a query parameter the description does not name. The steps of a
+    browser's login hang on the application itself: what the login service adds
+    to the address it sends a browser back to is not the notebook's to refuse.
+    """
+    router = APIRouter(
+        prefix="/api",
+        dependencies=[Depends(RefuseUnknownParameters())],
+        # So every operation can give it, one that takes no input too.
+        responses={HTTP_422_UNPROCESSABLE_CONTENT: {"description": "Invalid request"}},
+    )
+
+    @router.get("/health")
+    async def read_health() -> Health:
+        """Say that the server is up, for the image's health check."""
+        return Health(status="up")
+
+    @router.get("/me")
+    async def read_current_user(request: Request) -> User:
+        """Name the user asking, as the login named them."""
+        return User(name=request.user.display_name)
+
+    @router.get("/version")
+    async def read_version() -> VersionInfo:
+        """Report which software is answering, and which version of it."""
+        return VersionInfo(name=_NAME, version=__version__)
+
+    @router.post(
+        "/logout",
         status_code=HTTP_204_NO_CONTENT,
         responses={
             HTTP_404_NOT_FOUND: {"description": NO_LOGOUT},
@@ -168,7 +192,7 @@ def create_app(login: Login, database: Database | None = None) -> FastAPI:
         """
         return await end_login_session(request)
 
-    return app
+    return router
 
 
 async def _no_log_out(_request: Request) -> Response:

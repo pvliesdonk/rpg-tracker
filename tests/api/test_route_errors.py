@@ -4,9 +4,10 @@
 
 It walks the routes with FastAPI's ``iter_route_contexts``, which also sees
 those of an included router (``docs/design/reference/fastapi-shared-checks.md``),
-asks each one without a login and as another site would, and compares what
-comes back with the API's description. An error only a route itself can give
-is compared as far as the description goes; the route's own tests hold the rest.
+asks each one without a login, as another site would, and with a query
+parameter it cannot know, and compares what comes back with the API's
+description. An error only a route itself can give is compared as far as the
+description goes; the route's own tests hold the rest.
 """
 
 from typing import TYPE_CHECKING, Any, Final
@@ -19,6 +20,7 @@ from fastapi.routing import iter_route_contexts
 
 from tests.support.login import WITHOUT_A_LOGIN_SESSION, HeaderLogin
 from whatshisname.api.app import create_app
+from whatshisname.api.forgery import REQUEST_HEADER
 from whatshisname.api.problems import PROBLEM_MEDIA_TYPE
 from whatshisname.api.schemas import Health
 
@@ -40,6 +42,14 @@ NOT_DESCRIBED: Final = {
 """The routes the description leaves out, each with the reason."""
 
 AS_ZOE: Final = {"x-test-user": "zoe"}
+
+REFUSALS: Final[dict[str, dict[str, Any]]] = {
+    "401": {},
+    # As another site makes a logged-in browser ask.
+    "403": {"headers": AS_ZOE},
+    "422": {"headers": AS_ZOE | {REQUEST_HEADER: "tests"}, "params": {"no-such-parameter": ""}},
+}
+"""What to ask every route so that it refuses, by the status of the refusal."""
 
 
 def _operations(app: FastAPI) -> Iterator[tuple[str, str, dict[str, Any] | None]]:
@@ -82,11 +92,12 @@ async def _errors_that_differ(app: FastAPI) -> list[str]:
             errors = {key: value for key, value in answers.items() if key[0] not in "123"}
             types = {status: _type_described(app, answer) for status, answer in errors.items()}
             found += [f"{method} {path}: {key} is no problem" for key in types if not types[key]]
-            # Without a login, and as another site makes a logged-in browser ask.
-            for refusal, headers in (("401", {}), ("403", AS_ZOE)):
-                response = await http.request(method, path, headers=headers)
+            for refusal, asked in REFUSALS.items():
+                response = await http.request(method, path, **asked)
                 status = str(response.status_code)
-                if refusal in types and status != refusal:
+                if refusal == "422" and status != refusal:
+                    found.append(f"{method} {path}: takes a query parameter it does not know")
+                elif refusal in types and status != refusal:
                     found.append(f"{method} {path}: lists {refusal} but gives {status}")
                 if response.is_error and _type_given(response) != types.get(
                     status, types["default"]
@@ -128,6 +139,10 @@ async def test_the_check_finds_the_routes_whose_errors_differ() -> None:
 
     assert await _errors_that_differ(app) == [
         "GET /api/described-as-json: 409 is no problem",
+        "GET /api/described-as-json: takes a query parameter it does not know",
+        "GET /api/answered-as-json: gives another 409 than described",
+        "GET /api/answered-as-json: takes a query parameter it does not know",
         "GET /api/answered-as-json: gives another 409 than described",
         "GET /api/never-refused: lists 403 but gives 200",
+        "GET /api/never-refused: takes a query parameter it does not know",
     ]

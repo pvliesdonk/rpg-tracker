@@ -47,7 +47,7 @@ Any other error a route or FastAPI raises as an `HTTPException` is answered the 
 
 ### invalid-request
 
-`https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#invalid-request`, status 422. The request does not fit the API's description. No route takes input yet; the first that does can answer it.
+`https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#invalid-request`, status 422. The request does not fit the API's description. Every operation can answer it, since every one refuses a query parameter the description does not name for it (`RefuseUnknownParameters` in `whatshisname.api.parameters`): FastAPI ignores one, so that a typing mistake would go unseen ([API design](../superpowers/specs/2026-12-23-api-design.md), section 12). When there is such a parameter, `errors` lists only those.
 
 One more member, `errors`, lists each mistake:
 
@@ -66,16 +66,16 @@ One more member, `errors`, lists each mistake:
 
 ## In the API's description
 
-Every operation has a `default` answer, `PlainProblem`, whose `type` is always `about:blank`: an error the operation does not list by its status says no more than that status. An error with a type of its own is listed by its status, with a model that fixes the `type`, so that a client can tell the types apart by checking it. An operation that takes input lists `InvalidRequest` as its 422, in place of FastAPI's `HTTPValidationError`, which the description no longer holds (`describe_problems`).
+Every operation has a `default` answer, `PlainProblem`, whose `type` is always `about:blank`: an error the operation does not list by its status says no more than that status. An error with a type of its own is listed by its status, with a model that fixes the `type`, so that a client can tell the types apart by checking it. Every operation lists `InvalidRequest` as its 422, which the router they all hang on declares, in place of FastAPI's `HTTPValidationError`, which the description no longer holds (`describe_problems`).
 
 The refusals are given in front of the routes, where FastAPI does not see them, so `describe_problems` adds them from the same two lists the refusals are decided by: `NotLoggedIn` as the 401 of every operation whose path is not in `OPEN_PATHS`, and `ForgedRequest` as the 403 of every operation whose method is not in `SAFE_METHODS`. A new route therefore has them without naming them. The [API design](../superpowers/specs/2026-12-23-api-design.md), section 9, has a dependency on each route declare them; in FastAPI a dependency can declare how to log in but not an answer, so that dependency waits for the second way to log in ([#278](https://github.com/pvliesdonk/whatshisname/issues/278)). An error a route lists itself without a body, such as the logout's 404, is described as a `PlainProblem`. The 401 and 403 above replace any a route lists itself: the first route with another error at one of those statuses needs both types described there.
 
-`tests/api/test_route_errors.py` walks every route, asks each one without a login and as another site would, and fails when an answer is not the problem the description names for it, when an operation lists an error that is no problem, or when a route is in neither the description nor that test's list of exceptions.
+`tests/api/test_route_errors.py` walks every route, asks each one without a login, as another site would, and with a query parameter it cannot know, and fails when it takes that parameter, when an answer is not the problem the description names for it, when an operation lists an error that is no problem, or when a route is in neither the description nor that test's list of exceptions.
 
 ## Not a problem
 
 A body that is too large is not a problem yet: nothing limits the size of a body today, so no request is refused for it, and no route takes a body yet. Setting FastAPI's `max_body_size` is not enough to get a problem: the 413 decided from `Content-Length` is plain text that no exception handler sees ([reference](reference/http-api-errors.md), Replacing the answers).
 
-The two steps of a browser's login, `/api/login` and `/api/login/callback`, answer their own failures with a small page, since a person's browser opens them and no client calls them ([Login](login.md), The notebook's own login).
+The two steps of a browser's login, `/api/login` and `/api/login/callback`, answer their own failures with a small page, since a person's browser opens them and no client calls them ([Login](login.md), The notebook's own login). They ignore a query parameter they do not know: the login service may add one to the address it sends the browser back to, and OAuth 2.0 has a client ignore it (RFC 6749, 4.1.2).
 
 Outside `/api` errors stay as the framework and the login make them: those answers are for a browser opening a page. A WebSocket to an address that does not exist is closed.
