@@ -84,8 +84,9 @@ class Login(Protocol):
         ``AuthenticationMiddleware``, whose user is a ``LoggedInUser``: the
         ``display_name`` that ``/api/me`` answers, and the ``user_id`` of the
         user in the database, whom the login adds there at their first login
-        (``find_or_add_user``). Inside that it adds ``RequireLogin`` with at
-        least ``OPEN_PATHS``, which refuses everyone the first left anonymous.
+        (``find_or_add_user``), and whose subject ``/api/me`` reads there.
+        Inside that it adds ``RequireLogin`` with at least ``OPEN_PATHS``,
+        which refuses everyone the first left anonymous.
 
         Args:
             app: The application.

@@ -35,7 +35,10 @@ from whatshisname.api.problems import (
     plain_problem,
     problem_response,
 )
+from whatshisname.api.reads import DatabaseDep
 from whatshisname.api.schemas import Health, User, VersionInfo
+from whatshisname.storage.reading import read_notebook
+from whatshisname.storage.users import find_subject
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Callable
@@ -181,9 +184,13 @@ def _api_router(end_login_session: EndLoginSession) -> APIRouter:
         return Health(status="up")
 
     @router.get("/me")
-    async def read_current_user(request: Request) -> User:
-        """Name the user asking, as the login named them."""
-        return User(name=request.user.display_name)
+    def read_current_user(request: Request, response: Response, database: DatabaseDep) -> User:
+        """Tell the user asking who they are, and nobody else."""
+        response.headers["cache-control"] = "no-store"
+        user_id = request.user.user_id
+        with read_notebook(database) as reading:
+            subject = find_subject(reading.connection, user_id)
+        return User(id=user_id, name=request.user.display_name, subject=subject)
 
     @router.get("/version")
     async def read_version() -> VersionInfo:

@@ -39,7 +39,7 @@ Only `whatshisname.api` may import `whatshisname.storage`. The import rule for `
 | Path | Answers |
 |---|---|
 | `GET /api/health` | `{"status": "up"}` and nothing else; the image's health check asks it, and it is the one route answered without a login (the API's description, its page and the tab's icon are the other open paths: [Login](login.md)) |
-| `GET /api/me` | `{"name": "<name>"}`: the user asking, as the login named them ([Login](login.md)) |
+| `GET /api/me` | `{"id": "<uuid>", "name": "<name>", "subject": "<subject>"}`: who the user asking is, to that user only ([Login](login.md), Telling the client) |
 | `GET /api/version` | `{"name": "Whatshisname", "version": "<package version>"}`, the version read from the installed package's metadata |
 | `GET /api/campaigns` and below | The campaigns, their lists, members and entities, and the history of a campaign and of an entity: [API](api.md) |
 | `POST /api/campaigns/{campaign_id}/entities` | Adds an entity: [API](api.md), A route that writes |

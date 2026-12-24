@@ -24,9 +24,16 @@ class Health(BaseModel):
 
 
 class User(BaseModel):
-    """The user asking, named as the login names them."""
+    """The user asking.
 
+    ``id`` is the ``user_id`` of the member they have in a campaign. ``name``
+    is what the login calls them. ``subject`` is what the login service knows
+    them by, and is given to that user only.
+    """
+
+    id: UUID
     name: str
+    subject: str
 
 
 class VersionInfo(BaseModel):

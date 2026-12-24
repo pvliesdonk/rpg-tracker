@@ -36,7 +36,7 @@ export interface paths {
         };
         /**
          * Read Current User
-         * @description Name the user asking, as the login named them.
+         * @description Tell the user asking who they are, and nobody else.
          */
         get: operations["read_current_user"];
         put?: never;
@@ -700,11 +700,22 @@ export interface components {
         };
         /**
          * User
-         * @description The user asking, named as the login names them.
+         * @description The user asking.
+         *
+         *     ``id`` is the ``user_id`` of the member they have in a campaign. ``name``
+         *     is what the login calls them. ``subject`` is what the login service knows
+         *     them by, and is given to that user only.
          */
         User: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
             /** Name */
             name: string;
+            /** Subject */
+            subject: string;
         };
         /**
          * VersionInfo

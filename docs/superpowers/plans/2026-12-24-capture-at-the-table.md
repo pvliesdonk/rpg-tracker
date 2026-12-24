@@ -67,7 +67,7 @@ The panel over the list on a phone and beside it on a tablet, with an address of
 
 ### 5. feat(client): read the campaign again when the user returns
 
-Branch `feat/502-read-again`. Closes #502 and #369.
+Branch `feat/502-read-again`. Closes #502 and #369. Done: [#526](https://github.com/pvliesdonk/whatshisname/pull/526).
 
 On returning to the notebook and on opening an entity. When the list in view is gone, the first list shows and the row follows its tab ([#369](https://github.com/pvliesdonk/whatshisname/issues/369)).
 
@@ -85,6 +85,10 @@ On returning to the notebook and on opening an entity. When the list in view is 
 Branch `feat/514-who-am-i`. Closes #514.
 
 The user's id and subject on `/api/me`, to that user only. Threat model.
+
+- **For section 7:** `readCurrentUser` gives `id`, `name` and `subject`, none of them ever null. The line shows `subject`, which the roster file needs, and not `id`. The README, "Temporary: the campaign's members", sends people to `/api/me` for it until the screen shows it.
+- **Whether the user is a member** a client works out itself: one of the campaign's members (`GET .../members`, which `client.ts` does not call yet) has `user_id` equal to `id` and is not `archived`.
+- **The browser tests' user** has a name for a subject, the one given to the developer's script.
 
 ### 7. feat(client): tell a user without a member why they cannot write
 

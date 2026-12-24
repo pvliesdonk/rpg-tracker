@@ -194,10 +194,10 @@ async def test_the_application_takes_a_login_made_outside_the_package() -> None:
     transport = httpx2.ASGITransport(app=create_app(HeaderLogin()))
     zoe = {"x-test-user": "zoe", REQUEST_HEADER: "whatshisname"}
     async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as http:
-        refused = await http.get("/api/me")
-        named = await http.get("/api/me", headers=zoe)
+        refused = await http.get("/api/version")
+        let_in = await http.get("/api/version", headers=zoe)
         logged_out = await http.post("/api/logout", headers=zoe)
 
     assert refused.status_code == 401
-    assert named.json() == {"name": "zoe"}
+    assert let_in.status_code == 200
     assert logged_out.json() == {"logged out": "zoe"}

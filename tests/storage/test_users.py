@@ -10,7 +10,7 @@ import pytest
 
 from tests.support.database import rows
 from whatshisname.storage.tables import CHANGE, USER, USER_VERSION
-from whatshisname.storage.users import find_or_add_user
+from whatshisname.storage.users import find_or_add_user, find_subject
 
 if TYPE_CHECKING:
     from uuid import UUID
@@ -66,3 +66,11 @@ def test_two_first_logins_at_once_make_one_user(database: Database) -> None:
     assert first == second
     assert [user["id"] for user in rows(database, USER)] == [first]
     assert len(rows(database, CHANGE)) == 1
+
+
+def test_a_users_subject_is_given_exactly_as_the_login_service_wrote_it(database: Database) -> None:
+    find_or_add_user(database, issuer=ISSUER, subject="bram")
+    anna = find_or_add_user(database, issuer=ISSUER, subject="Anna|A1-b2")
+
+    with database.reader.connect() as connection:
+        assert find_subject(connection, anna) == "Anna|A1-b2"

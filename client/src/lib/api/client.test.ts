@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { notLoggedIn } from '../../../tests/support/problems.ts';
 import { POSITIONS, saltRoad, serving } from '../../../tests/support/campaign.ts';
 import {
+	type User,
 	createApi,
 	logOut,
 	readCampaigns,
@@ -15,6 +16,8 @@ import {
 } from './client.ts';
 
 const BASE = 'http://api.test';
+
+const zoe: User = { id: '0193e0a0-0000-7000-8000-000000000001', name: 'Zoë', subject: 'subject-z' };
 
 /** A fetch that answers every request with one response, and keeps the requests it was given. */
 function answering(response: () => Response) {
@@ -89,15 +92,15 @@ describe('readVersion', { tags: ['small'] }, () => {
 
 describe('readCurrentUser', { tags: ['small'] }, () => {
 	// Its failures are told apart as readVersion's are: both go through one helper.
-	it('asks who is logged in at the base address and gives the name', async () => {
-		const server = answering(() => Response.json({ name: 'Zoë' }));
+	it('asks who is logged in at the base address and gives who that is', async () => {
+		const server = answering(() => Response.json(zoe));
 
 		const answer = await readCurrentUser(createApi({ baseUrl: BASE, fetch: server.fetch }));
 
 		expect(server.requests.map((request) => [request.method, request.url])).toEqual([
 			['GET', 'http://api.test/api/me']
 		]);
-		expect(answer).toEqual({ ok: true, value: { name: 'Zoë' } });
+		expect(answer).toEqual({ ok: true, value: zoe });
 	});
 
 	it('says the login has ended when the server says nobody is logged in', async () => {
@@ -191,7 +194,7 @@ describe('createApi with onLoginEnded', { tags: ['small'] }, () => {
 
 describe('createApi', { tags: ['small'] }, () => {
 	it("marks every call as the notebook's own, which the server asks of a call that changes something", async () => {
-		const server = answering(() => Response.json({ name: 'Zoë' }));
+		const server = answering(() => Response.json(zoe));
 
 		await readCurrentUser(createApi({ baseUrl: BASE, fetch: server.fetch }));
 

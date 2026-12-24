@@ -3,11 +3,14 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PageLoad } from './$types';
+import type { User } from '#lib/api/client.ts';
 import { login } from '#lib/login.svelte.ts';
 import { notLoggedIn } from '../../../tests/support/problems.ts';
 import { load } from './+page.ts';
 
 type LoadEvent = Parameters<PageLoad>[0];
+
+const zoe: User = { id: '0193e0a0-0000-7000-8000-000000000001', name: 'Zoë', subject: 'subject-z' };
 
 describe('the page’s load function', { tags: ['small'] }, () => {
 	afterEach(() => {
@@ -21,7 +24,7 @@ describe('the page’s load function', { tags: ['small'] }, () => {
 		const fetch = (request: Request) => {
 			urls.push(request.url);
 			const body = request.url.endsWith('/api/me')
-				? { name: 'Zoë' }
+				? zoe
 				: { name: 'Whatshisname', version: '1.2.3' };
 			return Promise.resolve(Response.json(body));
 		};
@@ -33,7 +36,7 @@ describe('the page’s load function', { tags: ['small'] }, () => {
 			ok: true,
 			value: { name: 'Whatshisname', version: '1.2.3' }
 		});
-		expect(await data.me).toEqual({ ok: true, value: { name: 'Zoë' } });
+		expect(await data.me).toEqual({ ok: true, value: zoe });
 		expect(urls.toSorted()).toEqual(['http://api.test/api/me', 'http://api.test/api/version']);
 	});
 
