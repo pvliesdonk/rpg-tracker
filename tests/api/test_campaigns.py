@@ -7,18 +7,19 @@ That an unknown campaign is a 404 on every route is in
 """
 
 from typing import TYPE_CHECKING
-from uuid import UUID, uuid7
 
 import pytest
 
+from tests.support.campaigns import add_another_campaign, add_member
 from tests.support.database import rows
 from whatshisname.api.reads import position_text
-from whatshisname.storage.changes import record_change
 from whatshisname.storage.reading import read_notebook
-from whatshisname.storage.tables import CAMPAIGN, LIST, MEMBER
+from whatshisname.storage.tables import CAMPAIGN, LIST
 from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
+    from uuid import UUID
+
     import httpx2
 
     from whatshisname.storage.engines import Database
@@ -39,29 +40,6 @@ def position(notebook: Database) -> str:
     """The position of the notebook as the fixtures leave it."""
     with read_notebook(notebook) as reading:
         return position_text(reading.position)
-
-
-def add_another_campaign(database: Database, *places: int) -> UUID:
-    """Add a campaign that has a list at each place, named after it."""
-    campaign_id = uuid7()
-    with record_change(database, user_id=None, campaign_id=campaign_id) as write:
-        write.add(
-            CAMPAIGN,
-            {"id": campaign_id, "name": "Another", "archived": 1, "first_session_number": 40},
-        )
-        for place in places:
-            write.add(
-                LIST,
-                {
-                    "id": uuid7(),
-                    "campaign_id": campaign_id,
-                    "name": f"List {place}",
-                    "place": place,
-                    "has_checkbox": 0,
-                    "archived": 1,
-                },
-            )
-    return campaign_id
 
 
 async def test_the_campaigns_come_whole_in_the_order_they_were_made(
@@ -119,14 +97,6 @@ async def test_the_lists_are_the_campaigns_own_in_the_order_of_their_places(
     another = add_another_campaign(notebook, 3, 1, 2)
     answer = (await notebook_client.get(f"/api/campaigns/{another}/lists")).json()
     assert [each["name"] for each in answer["data"]] == ["List 1", "List 2", "List 3"]
-
-
-def add_member(database: Database, campaign_id: UUID, **fields: object) -> str:
-    """Add a member, and give their identifier as the API writes it."""
-    member_id = uuid7()
-    with record_change(database, user_id=None, campaign_id=campaign_id) as write:
-        write.add(MEMBER, {"id": member_id, "campaign_id": campaign_id, **fields})
-    return str(member_id)
 
 
 async def test_the_members_come_with_their_user_and_nothing_of_the_login_service(

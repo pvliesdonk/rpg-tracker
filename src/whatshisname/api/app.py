@@ -17,7 +17,7 @@ from starlette.status import (
 )
 
 from whatshisname import __version__
-from whatshisname.api.campaigns import campaign_router, campaigns_router
+from whatshisname.api.campaigns import CAMPAIGN_PATH, campaign_router, campaigns_router
 from whatshisname.api.client_files import CLIENT_DIR_VARIABLE, ClientCacheControl, client_router
 from whatshisname.api.forgery import SAFE_METHODS, RefuseForgedRequests
 from whatshisname.api.login import (
@@ -44,6 +44,8 @@ if TYPE_CHECKING:
 
 _NAME = "Whatshisname"
 
+_API_PATH: Final = "/api"
+
 NO_LOGOUT: Final = "This login has no logout"
 
 __all__ = ["CLIENT_DIR_VARIABLE", "create_app"]
@@ -55,7 +57,10 @@ class _Application(FastAPI):
     def openapi(self) -> dict[str, Any]:
         """Describe the API, naming the problems it answers."""
         return describe_problems(
-            super().openapi(), open_paths=OPEN_PATHS, safe_methods=SAFE_METHODS
+            super().openapi(),
+            open_paths=OPEN_PATHS,
+            safe_methods=SAFE_METHODS,
+            campaign_path=_API_PATH + CAMPAIGN_PATH,
         )
 
 
@@ -158,7 +163,7 @@ def _api_router(end_login_session: EndLoginSession) -> APIRouter:
     to the address it sends a browser back to is not the notebook's to refuse.
     """
     router = APIRouter(
-        prefix="/api",
+        prefix=_API_PATH,
         dependencies=[Depends(RefuseUnknownParameters())],
         # So every operation can give it, one that takes no input too.
         responses={HTTP_422_UNPROCESSABLE_CONTENT: {"description": "Invalid request"}},

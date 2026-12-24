@@ -17,7 +17,7 @@ The client does not use them yet.
 - **An identifier is a UUID as text.** A client reads nothing from it.
 - **Names** are the ontology's words in `snake_case`: collections in the plural, fields as storage names them.
 - **A collection comes whole.** Two lists with the same `place` come in the order of their `id`.
-- **Every user who is logged in reads every campaign** ([threat model](threat-model.md), What users can and cannot expect). Nobody has to be a member to read; the check for one comes with the first write ([#451](https://github.com/pvliesdonk/whatshisname/issues/451)).
+- **Every user who is logged in reads every campaign** ([threat model](threat-model.md), What users can and cannot expect). Nobody has to be a member to read, only to change something (Who may change something in a campaign, below).
 - **A member names their user by `user_id`**, the user's identifier in the database, or null for a member who never logs in. The login service's issuer and subject for that user are on no answer. A user has at most one member in a campaign, so a `user_id` is there at most once. No answer tells a client its own user's identifier yet: `/api/me` has the name only.
 
 ## The envelope
@@ -52,13 +52,22 @@ def read_lists(campaign_id: CampaignId, database: DatabaseDep) -> Answer[list[Li
 - **`DatabaseDep`** (`whatshisname.api.reads`) gives the open database the application was made with, never a connection: FastAPI may run a dependency and its route on different threads ([reference](reference/python-sqlite-access.md), FastAPI: its tutorial and its threads), and a connection is one thread's at a time. In an application made without a database, as to export the description, the routes are there and fail when asked.
 - **The route is a `def`**, so FastAPI runs it in a thread and the event loop never waits for the disk.
 - **One `read_notebook` block** (`whatshisname.storage.reading`) holds everything the route reads: one database transaction, whose first read is the position.
-- **A route in a campaign hangs on `campaign_router`** (`whatshisname.api.campaigns`), and takes `campaign_id` as `CampaignId`, from the address and nowhere else ([reference](reference/fastapi-shared-checks.md), A check that reads a path parameter). It is where the check for a member will go, with the first write in a campaign ([#451](https://github.com/pvliesdonk/whatshisname/issues/451)).
+- **A route in a campaign hangs on `campaign_router`** (`whatshisname.api.campaigns`), and takes `campaign_id` as `CampaignId`, from the address and nowhere else ([reference](reference/fastapi-shared-checks.md), A check that reads a path parameter). It has the check for a member, which lets every read pass.
+
+## Who may change something in a campaign
+
+A user who has a member there; being a member is the notebook's one permission ([ontology](ontology.md), Member). `require_member` in `whatshisname.api.campaigns` checks it, in one place: it is a dependency of `campaign_router`, so a route that hangs there has it without naming it. No route there changes anything yet; the first one adds an entity ([#451](https://github.com/pvliesdonk/whatshisname/issues/451)).
+
+- **It asks by the method.** A request with one of `SAFE_METHODS` (`whatshisname.api.forgery`) reads and passes. Any other needs the user's member in the campaign of the address, and is refused without one ([Errors](errors.md), not-a-member).
+- **An archived member does not count**: archived means no longer in use. Nothing archives a member yet, and the owner has not been asked; the part that does ([Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9)) settles it.
+- **It comes after the login and the check for a forged request, and before the rest.** A campaign there is not is a 404 to anyone who is logged in. Only a query parameter the description does not name, an identifier that is no UUID and a body that is no JSON are refused earlier: FastAPI reads the body before any dependency runs, whoever sent it ([reference](reference/fastapi-shared-checks.md), What an application-wide dependency covers). Whether the body fits is only looked at for a member.
+- **The check and the write are two database transactions.** That does no harm today: nothing removes or archives a member, or links one to another user, while the server serves, except the roster file, which is read before it serves ([Storage](storage.md), Temporary: the roster from a file). **Whatever comes to do so in the app has to settle this**, by checking the member again in the database transaction of the write, or by accepting that a write which was under way still arrives.
 
 ## What holds the conventions
 
 Tests walk every route, and each has a second test that shows it finds a departure:
 
-- `tests/api/test_conventions.py`: every name is `snake_case`; every read has the envelope, or is listed there with a reason; every read in a campaign gives a 404 for a campaign there is not.
+- `tests/api/test_conventions.py`: every name is `snake_case`; every read has the envelope, or is listed there with a reason; every route in a campaign gives a 404 for a campaign there is not; every route that may change something asks for a member, or is listed there with a reason, as logging out is.
 - `tests/api/test_route_errors.py`: every error is the one described, and a query parameter the description does not name is refused ([Errors](errors.md)).
 - `tests/api/test_app.py`: every route is under `/api`.
 

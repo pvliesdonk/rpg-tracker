@@ -397,6 +397,9 @@ versions in `subject_version`.
 - Models with a `Literal` `type` can share one status as a discriminated
   union: `Annotated[A | B, Field(discriminator="type")]` became `oneOf` with
   a `discriminator`. [observed: a 409 with two problem models]
+- A `oneOf` of two such models without a `discriminator` became the union
+  `ForgedRequest | NotAMember` in TypeScript, each with its literal `type`.
+  [observed: for #451, openapi-typescript 7.13.0]
 
 ### What the generated client makes of it
 

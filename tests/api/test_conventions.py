@@ -13,18 +13,20 @@ from uuid import uuid7
 
 import httpx2
 import pytest
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request, Response
 from fastapi.routing import iter_route_contexts
 from pydantic import BaseModel
 
 from tests.support.login import AS_DEVELOPER
 from whatshisname.api.app import create_app
-from whatshisname.api.campaigns import NO_SUCH_CAMPAIGN
+from whatshisname.api.campaigns import NO_SUCH_CAMPAIGN, campaign_router, require_member
+from whatshisname.api.forgery import REQUEST_HEADER, SAFE_METHODS
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
     from fastapi import FastAPI
+    from fastapi.dependencies.models import Dependant
 
     from whatshisname.storage.engines import Database
 
@@ -34,6 +36,11 @@ WITHOUT_THE_ENVELOPE: Final = {
     "/api/version": "which software answers",
 }
 """The reads that give nothing of what the notebook records, each with the reason."""
+
+WITHOUT_A_MEMBER: Final = {
+    "POST /api/logout": "ends the user's own login session, and touches no campaign",
+}
+"""The writes anyone who is logged in may make, each with the reason."""
 
 IN_A_CAMPAIGN: Final = "/api/campaigns/{campaign_id}"
 
@@ -79,24 +86,46 @@ def reads_without_the_envelope(app: FastAPI) -> set[str]:
     return found
 
 
-def _reads_in_a_campaign(app: FastAPI) -> Iterator[str]:
-    """The address of every read in a campaign, one campaign itself included."""
+def _routes_in_a_campaign(app: FastAPI) -> Iterator[tuple[str, str]]:
+    """The method and address of every route in a campaign, one campaign itself included."""
     for route in iter_route_contexts(app.routes):
         path = route.path or ""
-        if path.startswith("/api/campaigns/") and "GET" in (route.methods or ()):
-            yield path
+        if path.startswith("/api/campaigns/"):
+            yield from ((method, path) for method in route.methods or ())
 
 
-async def reads_of_an_unknown_campaign(app: FastAPI) -> set[str]:
-    """The addresses that answer something else than the 404 for a campaign there is not."""
+async def routes_that_miss_an_unknown_campaign(app: FastAPI) -> set[str]:
+    """The routes that answer something else than the 404 for a campaign there is not."""
     found = set()
     transport = httpx2.ASGITransport(app=app)
-    async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as http:
-        for path in _reads_in_a_campaign(app):
-            response = await http.get(re.sub(r"\{\w+\}", str(uuid7()), path))
-            if (response.status_code, response.json().get("detail")) != (404, NO_SUCH_CAMPAIGN):
-                found.add(path)
+    async with httpx2.AsyncClient(
+        transport=transport, base_url="http://testserver", headers={REQUEST_HEADER: "tests"}
+    ) as http:
+        for method, path in _routes_in_a_campaign(app):
+            response = await http.request(method, re.sub(r"\{\w+\}", str(uuid7()), path))
+            if response.status_code != 404 or response.json().get("detail") != NO_SUCH_CAMPAIGN:
+                found.add(f"{method} {path}")
     return found
+
+
+def _asks_for_a_member(dependant: Dependant | None) -> bool:
+    """Whether the check for a member is among what a route depends on."""
+    if dependant is None:
+        return False
+    return dependant.call is require_member or any(
+        _asks_for_a_member(each) for each in dependant.dependencies
+    )
+
+
+def writes_without_the_member_check(app: FastAPI) -> set[str]:
+    """Every route that may change something and lets anyone who is logged in do so."""
+    return {
+        f"{method} {route.path}"
+        for route in iter_route_contexts(app.routes)
+        for method in (route.methods or set()) - SAFE_METHODS
+        # A plain Starlette route has no dependencies at all.
+        if not _asks_for_a_member(getattr(route, "dependant", None))
+    }
 
 
 @pytest.mark.small
@@ -113,8 +142,13 @@ def test_every_read_has_the_envelope_or_is_named_with_a_reason() -> None:
 @pytest.mark.anyio
 async def test_nothing_is_found_in_a_campaign_there_is_not(notebook: Database) -> None:
     app = create_app(AS_DEVELOPER, notebook)
-    assert f"{IN_A_CAMPAIGN}/lists" in set(_reads_in_a_campaign(app))
-    assert await reads_of_an_unknown_campaign(app) == set()
+    assert ("GET", f"{IN_A_CAMPAIGN}/lists") in set(_routes_in_a_campaign(app))
+    assert await routes_that_miss_an_unknown_campaign(app) == set()
+
+
+@pytest.mark.small
+def test_every_write_asks_for_a_member_or_is_named_with_a_reason() -> None:
+    assert writes_without_the_member_check(create_app(AS_DEVELOPER)) == set(WITHOUT_A_MEMBER)
 
 
 class _Odd(BaseModel):
@@ -136,9 +170,31 @@ async def test_the_checks_find_what_departs(notebook: Database) -> None:
     ) -> _Odd:
         return _Odd(listId=len(thingId + sortBy))
 
+    # In a campaign, but not on the router with the check.
+    @router.post("/things")
+    async def add_unasked() -> None: ...
+
+    guarded = APIRouter(dependencies=campaign_router.dependencies)
+
+    @guarded.post(f"{IN_A_CAMPAIGN}/guarded")
+    async def add_guarded() -> None: ...
+
+    async def write_past_fastapi(_request: Request) -> Response:
+        return Response()
+
     app.include_router(router)
+    app.include_router(guarded)
+    app.add_route("/api/plain", write_past_fastapi, methods=["PUT"])
     path = f"{IN_A_CAMPAIGN}/oddThings/{{thingId}}"
 
     assert names_that_are_not_snake_case(app) == {"oddThings", "thingId", "sortBy", "listId"}
     assert reads_without_the_envelope(app) == {*WITHOUT_THE_ENVELOPE, path}
-    assert await reads_of_an_unknown_campaign(app) == {path}
+    assert await routes_that_miss_an_unknown_campaign(app) == {
+        f"GET {path}",
+        f"POST {IN_A_CAMPAIGN}/things",
+    }
+    assert writes_without_the_member_check(app) == {
+        *WITHOUT_A_MEMBER,
+        f"POST {IN_A_CAMPAIGN}/things",
+        "PUT /api/plain",
+    }

@@ -72,7 +72,7 @@ repeated here.
 
 - Covers: the `security` part of the generated OpenAPI, alternatives between schemes, `dependencies=` on the application and on routers compared with a Starlette middleware, dependency caching and order, walking the routes in a test, and a check that reads a path parameter.
 - Does not cover: token checking ([access tokens for programs](program-access-tokens.md)); Starlette's `AuthenticationMiddleware` ([its page](starlette-authentication.md)); the rest of the description ([FastAPI's OpenAPI](fastapi-openapi.md)).
-- Depended on by: `tests/api/test_app.py` and `tests/api/test_route_errors.py`, which walk the routes. Informs the API design of issue #391.
+- Depended on by: `require_member` in `whatshisname.api.campaigns`, a check on a router, and `tests/api/test_app.py`, `tests/api/test_route_errors.py` and `tests/api/test_conventions.py`, which walk the routes. Informs the API design of issue #391.
 
 Every observation was made on 22 December 2026 with small applications and
 `fastapi.testclient.TestClient` on the versions above.
@@ -109,7 +109,7 @@ Every observation was made on 22 December 2026 with small applications and
 | A plain Starlette `Route` | 200 | 401 |
 | A mounted application | 200 | 401 |
 
-- The 422 comes first because FastAPI reads and parses the body before it solves dependencies. [source: fa-routing-src] (L470-535)
+- The 422 comes first because FastAPI reads and parses the body before it solves dependencies. [source: fa-routing-src] (L470-535) [pins: tests/api/test_membership.py::test_only_a_body_that_is_no_json_is_refused_before_the_user_is]
 - `app.frontend()` files are covered by an application-wide dependency: both a file and the fallback page gave 401. [observed: a one-page directory] Support for that was added on purpose. [source: fa-notes] (PR #15908) So a check on the application also guards the client's files when the application serves them; one on a router does not.
 - A WebSocket route is covered too. A dependency that takes a `Request` fails there with a `TypeError`; one that takes an `HTTPConnection` works. [observed: both]
 - A middleware runs before routing, so `scope` has no `path_params` and no `route` yet; a dependency has both. [observed: a middleware and a dependency that report them]
@@ -153,6 +153,11 @@ Observed on 24 December 2026 with FastAPI 0.168.4.
 A query parameter that the description does not name is refused by one
 dependency on the router of the whole API, which looks the operation up in the
 description by its id (`whatshisname.api.parameters`).
+
+Whether the user has a member in the campaign is a dependency on the router
+of everything in a campaign ([API](../api.md), Who may change something in a
+campaign). `tests/api/test_conventions.py` reads each route's `dependant` to
+see that a route that may change something has it.
 
 The login is a middleware ([the login](../login.md)), so the description has no
 `security`; the 401 and 403 it gives are added to the description afterwards
