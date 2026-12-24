@@ -95,7 +95,7 @@ How a test calls this repository's FastAPI application without a server: the two
 - FastAPI's async-tests page says an application that "needs startup and shutdown to run" should wrap the client in asgi-lifespan's `LifespanManager` and pass `ASGITransport(app=manager.app)`. [source: fa-async-tests] (warning under In Detail)
 - Starlette's pages say to use `TestClient` "as a context manager, to ensure that the lifespan is called"; it ran the lifespan only inside a `with` block, not for a bare request. [source: st-lifespan-doc] (Running lifespan in tests) [observed: the scratch app, with a medium test]
 - Entering `app.router.lifespan_context(app)` in the test ran the lifespan with no thread, so a small test passed. [observed: the scratch app] Neither FastAPI's nor Starlette's pages read here mention `router.lifespan_context`. [source: fa-async-tests] [source: fa-testing] [source: st-lifespan-doc]
-- This repository's application has no lifespan today. [observed: `create_app` in `src/whatshisname/api/app.py` passes none]
+- This repository's application has a lifespan only when it is given a database, which it then closes at its stop; the in-process tests give it none. [observed: `create_app` in `src/whatshisname/api/app.py`] [pins: tests/api/test_serve_process.py::test_a_stopped_server_has_closed_its_database]
 
 ### Exceptions, streamed bodies, cookies
 

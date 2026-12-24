@@ -70,8 +70,19 @@ def _read_lines(stream: IO[str], lines: queue.Queue[str]) -> None:
 
 
 @pytest.fixture
-def server_url() -> Iterator[str]:
-    """A running ``whatshisname`` on loopback. Starting does not reach the login service."""
+def data_folder(tmp_path: Path) -> Path:
+    """The folder the running server keeps its database in, empty before it starts."""
+    folder = tmp_path / "data"
+    folder.mkdir()
+    return folder
+
+
+@pytest.fixture
+def server(data_folder: Path) -> Iterator[tuple[subprocess.Popen[str], str]]:
+    """A running ``whatshisname`` on loopback, and its address.
+
+    Starting does not reach the login service.
+    """
     port = _free_port()
     command = Path(sys.executable).parent / "whatshisname"
     # Only what the command needs: an inherited WHATSHISNAME_OIDC_ISSUER,
@@ -82,23 +93,41 @@ def server_url() -> Iterator[str]:
         "WHATSHISNAME_OIDC_CLIENT_ID": "process-test",
         "WHATSHISNAME_OIDC_CLIENT_SECRET": "not-a-secret",
         "WHATSHISNAME_PUBLIC_URL": "https://notebook.example.invalid",
+        "WHATSHISNAME_DATA_DIR": str(data_folder),
     }
     with subprocess.Popen(  # noqa: S603 -- the project's own command, with fixed arguments
         [str(command), "--port", str(port)],
         env=environment,
         stderr=subprocess.PIPE,
         text=True,
-    ) as server:
+    ) as process:
         try:
-            _wait_for_start(server)
-            yield f"http://127.0.0.1:{port}"
+            _wait_for_start(process)
+            yield process, f"http://127.0.0.1:{port}"
         finally:
-            server.terminate()
-            server.wait(timeout=START_TIMEOUT)
+            process.terminate()
+            process.wait(timeout=START_TIMEOUT)
 
 
-def test_the_health_answer_does_not_name_the_server_software(server_url: str) -> None:
-    with httpx2.Client(base_url=server_url) as http:
+def test_the_health_answer_does_not_name_the_server_software(
+    server: tuple[subprocess.Popen[str], str],
+) -> None:
+    _, url = server
+    with httpx2.Client(base_url=url) as http:
         health = http.get("/api/health")
     assert health.status_code == 200
     assert "server" not in health.headers
+
+
+def test_a_stopped_server_has_closed_its_database(
+    server: tuple[subprocess.Popen[str], str], data_folder: Path
+) -> None:
+    # SIGTERM, as `docker stop` sends it, after which nothing past uvicorn.run
+    # runs. A database left open keeps its write-ahead log beside it.
+    process, _ = server
+    assert (data_folder / "notebook.db-wal").exists()
+
+    process.terminate()
+    process.wait(timeout=START_TIMEOUT)
+
+    assert [path.name for path in data_folder.iterdir()] == ["notebook.db"]

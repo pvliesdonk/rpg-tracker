@@ -79,7 +79,7 @@ Branch `feat/443-declared-tables`, base `feat/443-first-revision`. Refs [#443](h
 
 ## 11. feat(storage): tell a first start from a database that has gone
 
-Branch `feat/443-first-start`, base `feat/443-declared-tables`. Refs [#443](https://github.com/pvliesdonk/whatshisname/issues/443).
+Branch `feat/443-first-start`, base `feat/443-declared-tables`. Refs [#443](https://github.com/pvliesdonk/whatshisname/issues/443). Done: [#468](https://github.com/pvliesdonk/whatshisname/pull/468).
 
 `open_data_folder` in `whatshisname.storage.data_folder`: the four start-up cases the owner agreed, and a refusal that says what to do for a folder the server cannot write to. The first database is made under another name and renamed into place, so that a server killed while making it leaves nothing that looks like one. `open_database` refuses when WAL does not take. #443 is nine source files, so the server and the operator's side follow in the next two sections.
 
@@ -87,13 +87,13 @@ Branch `feat/443-first-start`, base `feat/443-declared-tables`. Refs [#443](http
 
 Branch `feat/443-server-database`, base `feat/443-first-start`. Refs [#443](https://github.com/pvliesdonk/whatshisname/issues/443).
 
-`serve` opens the folder it is given before uvicorn starts, so that a refusal ends the start with a message; the application's lifespan closes it, since a stop by SIGTERM runs nothing after `uvicorn.run`. That lifespan is also where #447 clears its marker. The developer's script gives a folder of its own that git ignores; the browser tests, a fresh one for each server and run. The `whatshisname` command gives none yet. The threat model gains the database.
+`serve` opens the folder it is given before uvicorn starts, so that a refusal ends the start with a message; the application's lifespan closes it, since a stop by SIGTERM runs nothing after `uvicorn.run`. That lifespan is also where #447 clears its marker. The developer's script gives a folder of its own that git ignores; the browser tests, a fresh one for each server and run. The `whatshisname` command gives the one `WHATSHISNAME_DATA_DIR` names and runs without a database when it is unset, as the image does until the next section. An application can always be built without a database, for the export of the description and for tests. The threat model gains the database.
 
 ## 13. feat(server)!: keep the database in a folder the operator names
 
 Branch `feat/443-data-folder`, base `feat/443-server-database`. Closes [#443](https://github.com/pvliesdonk/whatshisname/issues/443).
 
-The setting becomes required; `compose.yaml` with `create_host_path: false`, the README with what an operator does before updating, and the image check: a first start, a second one that finds the database, and a missing folder refused.
+`WHATSHISNAME_DATA_DIR` becomes required: the `whatshisname` command refuses to start without it, and `serve` no longer takes `None`. The tests of the command set it already. The README also says that a network share may claim the write-ahead log SQLite needs without supporting it. `compose.yaml` with `create_host_path: false`, the README with what an operator does before updating, and the image check: a first start, a second one that finds the database, and a missing folder refused.
 
 ## 14. feat(server): back up the database with one command
 
@@ -140,6 +140,8 @@ Branch `feat/279-login-sessions`, base `feat/447-generation`. Closes [#279](http
 Branch `feat/448-restore`, base `feat/279-login-sessions`. Closes [#448](https://github.com/pvliesdonk/whatshisname/issues/448).
 
 Refuses while the server runs, removes `-wal` and `-shm`, keeps the replaced database, writes a new generation, ends every login session.
+
+An idea for noticing a running server, neither built nor tried: the server holds a lock on a file in the data folder (`fcntl.flock`) for as long as it runs, and the restore refuses when it cannot take it. The system drops the lock when the process ends, however it ends, so a killed server leaves nothing to clear. The same lock would refuse a second server on the folder, which decision 0003 rules out and nothing notices today. To find out first: whether it holds between two containers bound to the same folder, and that the file does not make an empty folder look otherwise to `open_data_folder`.
 
 ## 21. feat(storage): make the campaign and its lists at the first start
 

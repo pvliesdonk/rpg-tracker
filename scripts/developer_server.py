@@ -7,11 +7,16 @@ stays outside the package and the image, and listens on 127.0.0.1 only, with
 no option to change that: whoever reaches it is that user
 (``docs/design/login.md``, Developer's run).
 
-Usage: ``python -m scripts.developer_server [--port PORT] [--name NAME]``;
+Its database is in a folder of its own, ``.data`` in the repository, which git
+ignores and the script makes; remove the folder to start with an empty notebook.
+
+Usage: ``python -m scripts.developer_server [--port PORT] [--name NAME]
+[--data-folder FOLDER]``;
 `make serve-api` and the browser tests run it.
 """
 
 import argparse
+from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
 import uvicorn
@@ -20,6 +25,7 @@ from starlette.middleware.authentication import AuthenticationMiddleware
 
 from whatshisname.api.login import OPEN_PATHS, RequireLogin
 from whatshisname.api.serve import DEFAULT_PORT, serve
+from whatshisname.storage.data_folder import DataFolderError
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -29,6 +35,9 @@ if TYPE_CHECKING:
 
 HOST: Final = "127.0.0.1"
 """The one address it listens on, reachable from this machine only."""
+
+DATA_FOLDER: Final = Path(__file__).parents[1] / ".data"
+"""Where the developer's database is, unless another folder is given."""
 
 
 class FixedNameLogin(AuthenticationBackend):
@@ -74,7 +83,8 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
         run: What serves the application; ``uvicorn.run``, replaced in tests.
 
     Raises:
-        SystemExit: An argument is unknown or unusable, such as a blank name.
+        SystemExit: An argument is unknown or unusable, such as a blank name
+            or a data folder without its database.
     """
     parser = argparse.ArgumentParser(
         prog="python -m scripts.developer_server",
@@ -84,11 +94,27 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
         "--port", type=int, default=DEFAULT_PORT, help="port to listen on (%(default)s)"
     )
     parser.add_argument("--name", default="dev", help="who every request is from (%(default)s)")
+    parser.add_argument(
+        "--data-folder",
+        type=Path,
+        default=DATA_FOLDER,
+        help="folder of the database, made when missing (%(default)s)",
+    )
     arguments = parser.parse_args(argv)
     name = arguments.name.strip()
     if not name:
         parser.error("--name must not be blank: it is who every request is from")
-    serve(FixedNameLogin(name), host=HOST, port=arguments.port, run=run)
+    arguments.data_folder.mkdir(parents=True, exist_ok=True)
+    try:
+        serve(
+            FixedNameLogin(name),
+            data_folder=arguments.data_folder,
+            host=HOST,
+            port=arguments.port,
+            run=run,
+        )
+    except DataFolderError as error:
+        parser.error(f"--data-folder: {error}")
 
 
 if __name__ == "__main__":

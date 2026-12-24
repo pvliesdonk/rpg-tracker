@@ -21,6 +21,9 @@ dist/
 /.agents/skills/fastapi
 /.claude/skills/fastapi
 
+# The database of `make serve-api`
+/.data/
+
 # Agent working files
 .superpowers/
 # Claude Code's worktrees of this clone: each is a whole checkout, which

@@ -457,6 +457,16 @@ host. Read it before changing `Dockerfile`, `compose.yaml`, the `image` and
   it unless it handles them; `--init` adds a tini-backed init. uvicorn
   installs its own `SIGTERM` handler, which its 0.57.0 source shows and its
   docs do not state. [source: docker-run-ref] [source: uvicorn-server-source]
+- When uvicorn has stopped, the lifespan's shutdown included, it puts the
+  earlier signal handlers back and raises the signal it got again
+  (`capture_signals`). [source: uvicorn-server-source] After a SIGTERM the
+  process ended there with status 143: the lifespan had closed, and neither the
+  line after `uvicorn.run` nor a `finally` around it ran. [observed: the script
+  in the body of #443's fifth pull request, uvicorn 0.57.0, outside a container]
+  [pins: tests/api/test_serve_process.py::test_a_stopped_server_has_closed_its_database]
+  As process 1 in the notebook's image, after `docker stop`, both ran as well
+  and the status was 0. [observed: the same script, Docker 29.9.3] Linux does
+  not end process 1 by a signal it does not handle, which would explain it.
 - FastAPI recommends one uvicorn process per container when a cluster
   replicates containers, and names a single server run with Docker Compose
   as a case for several workers in one container; uvicorn's Docker page

@@ -2,7 +2,7 @@
 
 How the server keeps its data: one SQLite database (decision [0007](../decisions/0007-sqlite.md)), reached through SQLAlchemy Core, synchronously (decision [0011](../decisions/0011-database-access.md)). The [storage design](../superpowers/specs/2026-12-22-storage-design.md) is the plan for what is not built yet.
 
-Built today: finding the database in the operator's folder, making it at a first start, and opening it. The server does none of this yet, and there are no tables; the next parts of [#443](https://github.com/pvliesdonk/whatshisname/issues/443) give the server its folder.
+Built today: finding the database in the operator's folder, making it at a first start, and opening it. The server does this when it is given a folder ([Architecture](architecture.md), Server): a developer's run always is, the `whatshisname` command when `WHATSHISNAME_DATA_DIR` names one. The last part of [#443](https://github.com/pvliesdonk/whatshisname/issues/443) makes that setting required and gives the image its folder. There are no tables, and no route uses the database yet.
 
 ## The data folder
 
