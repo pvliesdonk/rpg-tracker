@@ -6,7 +6,7 @@
 // adds each of its states to STATES, and the checks of e2e/floor.ts run on it.
 
 import { m } from '#lib/paraglide/messages.js';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import { NOT_LOGGED_IN } from '../tests/support/problems.ts';
 import { giveEntities, giveMembers, returnToPage, servedCampaign } from './campaign.ts';
 import { allowCopying } from './clipboard.ts';
@@ -87,6 +87,24 @@ async function copyWithoutMember(page: Page): Promise<void> {
 	await settled(page);
 }
 
+/** Asks for an entity to be added on the front page, and has `answer` decide what becomes of that. */
+async function addEntity(page: Page, answer: (route: Route) => unknown): Promise<void> {
+	await openCampaign(page);
+	await page.route('**/api/campaigns/*/entities', (route) =>
+		route.request().method() === 'POST' ? answer(route) : route.fallback()
+	);
+	await page.getByRole('button', { name: m.add_entity() }).click();
+	const sheet = page.getByRole('dialog', { name: m.sheet_heading() });
+	await sheet.getByRole('textbox', { name: m.sheet_title() }).fill('The Ferry');
+	await sheet.getByRole('button', { name: m.sheet_add() }).click();
+}
+
+/** Waits until nothing is left of the last tap and nothing moves. */
+async function atRest(page: Page): Promise<void> {
+	await expect(page.locator('.active-ripple')).toHaveCount(0);
+	await settled(page);
+}
+
 const STATES: State[] = [
 	{
 		name: "the campaign's first list, to a user without a member",
@@ -102,6 +120,47 @@ const STATES: State[] = [
 	},
 	{ name: "the campaign's first list", reach: openCampaign },
 	{ name: "the panel of one of the campaign's entities", reach: openEntity },
+	{
+		name: 'the sheet while an entity is being saved',
+		reach: async (page) => {
+			// Never answered.
+			await addEntity(page, () => undefined);
+			await expect(page.getByText(m.sheet_saving())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with an entity that was not saved',
+		reach: async (page) => {
+			await addEntity(page, (route) => route.abort('connectionrefused'));
+			await expect(page.getByRole('button', { name: m.sheet_retry() })).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the main screen saying that an entity is not saved',
+		reach: async (page) => {
+			await addEntity(page, (route) => route.abort('connectionrefused'));
+			await expect(page.getByRole('button', { name: m.sheet_retry() })).toBeVisible();
+			await page.keyboard.press('Escape');
+			await expect(page.getByText(m.entity_not_saved({ title: 'The Ferry' }))).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the main screen saying that an entity was added',
+		reach: async (page) => {
+			const [list] = (await servedCampaign(page.request)).lists;
+			const data = { id: 'ferry', list_id: list.id, title: 'The Ferry', summary: '' };
+			await addEntity(page, (route) =>
+				route.fulfill({ status: 201, json: { position: 'a-position', data } })
+			);
+			await expect(
+				page.getByText(m.entity_added({ title: 'The Ferry', list: list.name }))
+			).toBeVisible();
+			await atRest(page);
+		}
+	},
 	{
 		name: 'an address with no entity to show',
 		reach: async (page) => {

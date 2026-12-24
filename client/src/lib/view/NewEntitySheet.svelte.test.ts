@@ -6,6 +6,7 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { List } from '#lib/api/client.ts';
+import { UnsavedEntity } from '#lib/new-entity.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { standInForDialogs } from '../../../tests/support/dialog.ts';
 import NewEntitySheet from './NewEntitySheet.svelte';
@@ -101,6 +102,85 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 
 		expect(dialog.hasAttribute('open')).toBe(false);
 		expect(onclose).toHaveBeenCalledOnce();
+	});
+
+	/** The sheet as the front page opens it: what is typed is the caller's, and there is no first entry. */
+	function savingSheet(
+		change: (unsaved: UnsavedEntity) => void = () => undefined,
+		notSaved?: string
+	) {
+		const unsaved = new UnsavedEntity('places');
+		unsaved.title = 'The hooded stranger';
+		change(unsaved);
+		const props = { onsave: vi.fn(), oncancel: vi.fn(), onclose: vi.fn() };
+		render(NewEntitySheet, { lists, list: 'quests', unsaved, notSaved, ...props });
+		return { unsaved, ...props };
+	}
+
+	it('goes on with what its caller kept, and has no first entry when its caller takes none', () => {
+		savingSheet();
+
+		expect(screen.getByRole('textbox')).toHaveProperty('value', 'The hooded stranger');
+		expect(screen.getByRole('combobox')).toHaveProperty('value', 'places');
+	});
+
+	it('asks to be saved, and stays open until its caller closes it', async () => {
+		const { onsave, onclose } = savingSheet();
+
+		await fireEvent.click(screen.getByRole('button', { name: m.sheet_add() }));
+
+		expect(onsave).toHaveBeenCalledOnce();
+		expect(onclose).not.toHaveBeenCalled();
+	});
+
+	it('says that it is saving, and lets nothing be changed or thrown away meanwhile', async () => {
+		const { oncancel, onclose } = savingSheet((unsaved) => {
+			unsaved.saving = true;
+		});
+
+		expect(screen.getByRole('status').textContent.trim()).toBe(m.sheet_saving());
+		expect(screen.getByRole('textbox')).toHaveProperty('readOnly', true);
+		expect(screen.getByRole('combobox')).toHaveProperty('disabled', true);
+		const cancel = screen.getByRole('button', { name: m.sheet_cancel() });
+		expect(cancel).toHaveProperty('disabled', true);
+		await fireEvent.keyDown(document.body, { key: 'Escape' });
+		expect(oncancel).not.toHaveBeenCalled();
+		expect(onclose).not.toHaveBeenCalled();
+		// Add keeps its focus, which a disabled button would lose.
+		expect(screen.getByRole('button', { name: m.sheet_add() })).toHaveProperty('disabled', false);
+	});
+
+	it('says why it was not saved, and offers to retry', async () => {
+		const { onsave } = savingSheet(undefined, m.server_unreachable());
+
+		expect(screen.getByRole('alert').textContent.trim()).toBe(
+			`${m.sheet_not_saved()} ${m.server_unreachable()}`
+		);
+		await fireEvent.click(screen.getByRole('button', { name: m.sheet_retry() }));
+		expect(onsave).toHaveBeenCalledOnce();
+	});
+
+	it('says that what is typed is thrown away on Cancel only', async () => {
+		const { oncancel, onclose } = savingSheet();
+
+		await fireEvent.click(screen.getByRole('button', { name: m.sheet_cancel() }));
+
+		expect(oncancel).toHaveBeenCalledOnce();
+		expect(onclose).toHaveBeenCalledOnce();
+	});
+
+	it('waits for another list when the one chosen is gone', async () => {
+		const { unsaved } = savingSheet((entity) => {
+			entity.list = 'rumours';
+		});
+		const add = screen.getByRole('button', { name: m.sheet_add() });
+		expect(screen.getByRole('combobox')).toHaveProperty('value', '');
+		expect(add).toHaveProperty('disabled', true);
+
+		await fireEvent.change(screen.getByRole('combobox'), { target: { value: 'quests' } });
+
+		expect(unsaved.list).toBe('quests');
+		expect(add).toHaveProperty('disabled', false);
 	});
 
 	// A while after session 3 started: a first entry asks whether it is still session 3.

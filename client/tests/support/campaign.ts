@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 // A server that has a campaign, for tests that read one: a stand-in for the
-// routes under /api/campaigns and for /api/me (docs/design/api.md). Its answers have the
+// routes under /api/campaigns and for /api/me (docs/design/api.md). It adds every
+// entity it is asked to, and knows no request again. Its answers have the
 // generated types, so one that no longer matches the API's description fails
 // the type check.
 
@@ -54,7 +55,16 @@ export function saltRoad(): Notebook {
 	};
 }
 
-/** The answer to a request for `path`, or `undefined` for an address that is no campaign's. */
+/** Adds an entity the way the server does, at the top as the one changed last, and answers with it. */
+async function add(request: Request, notebook: Notebook): Promise<Response> {
+	const { list_id, title, summary } = (await request.json()) as Schemas['EntityToAdd'];
+	const entity = { id: `added-${String(notebook.entities.length)}`, list_id, title, summary };
+	notebook.entities = [entity, ...notebook.entities];
+	const body: Schemas['Answer_Entity_'] = { position: 'position-5', data: entity };
+	return Response.json(body, { status: 201 });
+}
+
+/** The answer to a read of `path`, or `undefined` for an address that is no campaign's. */
 function answerTo(path: string, notebook: Notebook): Response | undefined {
 	if (path === '/api/campaigns') {
 		const body: Schemas['Answer_list_Campaign__'] = {
@@ -90,18 +100,22 @@ function answerTo(path: string, notebook: Notebook): Response | undefined {
 }
 
 /**
- * A `fetch` answered by a server that holds `notebook`, read at each request.
+ * A `fetch` answered by a server that holds `notebook`, read at each request. An
+ * entity it is asked to add goes into `notebook`, for the reads after it.
  *
  * @param notebook - What the server holds; a test may change it between requests.
- * @param instead - What answers a path first, for a refusal or another route.
+ * @param instead - What answers a request first, for a refusal or another route.
  */
 export function serving(
 	notebook: Notebook,
-	instead: (path: string) => Response | undefined = () => undefined
+	instead: (path: string, request: Request) => Response | undefined = () => undefined
 ): (request: Request) => Promise<Response> {
-	return (request) => {
+	return async (request) => {
 		const path = new URL(request.url).pathname;
-		const response = instead(path) ?? answerTo(path, notebook);
-		return Promise.resolve(response ?? new Response(null, { status: 404 }));
+		const first = instead(path, request);
+		if (first) return first;
+		if (request.method === 'POST' && path.endsWith('/entities')) return add(request, notebook);
+		const response = request.method === 'GET' ? answerTo(path, notebook) : undefined;
+		return response ?? new Response(null, { status: 404 });
 	};
 }

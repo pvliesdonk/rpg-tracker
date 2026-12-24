@@ -10,12 +10,20 @@ SPDX-License-Identifier: MIT
 	import EntityPanel from '#lib/view/EntityPanel.svelte';
 	import MainAndPanel from '#lib/view/MainAndPanel.svelte';
 	import MainScreen from '#lib/view/MainScreen.svelte';
+	import NewEntitySheet from '#lib/view/NewEntitySheet.svelte';
 	import NotInRoster from '#lib/view/NotInRoster.svelte';
 	import TopBar from '#lib/view/TopBar.svelte';
-	import { createApi, logOut, type Entity, type Failure } from '#lib/api/client.ts';
+	import {
+		createApi,
+		logOut,
+		type AddEntityFailure,
+		type Entity,
+		type Failure
+	} from '#lib/api/client.ts';
 	import { CampaignReader } from '#lib/campaign.svelte.ts';
 	import { apiBaseUrl } from '#lib/config.ts';
 	import { endLogin, endLoginByLoggingOut, login, onShownAgain } from '#lib/login.svelte.ts';
+	import { UnsavedEntity } from '#lib/new-entity.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
@@ -25,7 +33,8 @@ SPDX-License-Identifier: MIT
 
 	// Read here and not in the load function, so that the page can read it again
 	// while it goes on showing what it has.
-	const reader = new CampaignReader(createApi({ baseUrl: apiBaseUrl(), onLoginEnded: endLogin }));
+	const api = createApi({ baseUrl: apiBaseUrl(), onLoginEnded: endLogin });
+	const reader = new CampaignReader(api);
 
 	/** Read the campaign, unless the login has ended: then a read could only fail. */
 	function read(): void {
@@ -40,7 +49,9 @@ SPDX-License-Identifier: MIT
 	});
 	afterNavigate(({ type }) => {
 		// The page's own first address is read as it opens, above.
-		if (type !== 'enter' && params.entity !== undefined) read();
+		if (type === 'enter' || params.entity === undefined) return;
+		added = undefined;
+		read();
 	});
 
 	// Someone who logs out leaves nothing of the campaign on the screen. A login
@@ -86,6 +97,67 @@ SPDX-License-Identifier: MIT
 		}
 	}
 
+	/** What is typed of an entity and not saved, also while the sheet is closed: ＋ brings it back. */
+	let unsaved: UnsavedEntity | undefined = $state.raw();
+	/** What the open sheet holds; it stays until the sheet has closed. */
+	let inSheet: UnsavedEntity | undefined = $state.raw();
+	let sheet: { close: () => void } | undefined = $state();
+	/** The entity last added, which the page says until the user goes on. */
+	let added: Entity | undefined = $state.raw();
+	const addedTo = $derived(content?.lists.data.find((list) => list.id === added?.list_id));
+
+	/** Opens the sheet on what was not saved, or on a new entity in the list in view. */
+	function openSheet(list: string): void {
+		added = undefined;
+		const goesOn = unsaved && (unsaved.title.trim() !== '' || unsaved.saving || unsaved.problem);
+		if (!goesOn) unsaved = new UnsavedEntity(list);
+		inSheet = unsaved;
+	}
+
+	/**
+	 * Saves what the sheet holds, and closes the sheet once the server has it.
+	 * The campaign is read again then, and when the refusal says that what this
+	 * page shows of it is out of date.
+	 */
+	async function save(entity: UnsavedEntity, campaign: string): Promise<void> {
+		const saved = await entity.save(api, campaign);
+		if (saved) {
+			unsaved = undefined;
+			added = saved;
+			sheet?.close();
+		}
+		if (saved || outOfDate(entity.problem)) read();
+	}
+
+	function outOfDate(problem: AddEntityFailure | undefined): boolean {
+		return (
+			problem !== undefined &&
+			['not-a-member', 'no-such-list', 'saved-before'].includes(problem.reason)
+		);
+	}
+
+	/** Throws away what is typed. A save that seemed to fail may have arrived: a read shows it. */
+	function discard(entity: UnsavedEntity): void {
+		unsaved = undefined;
+		if (entity.problem) read();
+	}
+
+	/** What to say in the sheet of a save that failed. */
+	function whyNotSaved(problem: AddEntityFailure): string | undefined {
+		switch (problem.reason) {
+			case 'login-ended':
+				return m.not_saved_login_ended();
+			case 'not-a-member':
+				return m.not_saved_not_in_roster();
+			case 'no-such-list':
+				return m.not_saved_no_list();
+			case 'saved-before':
+				return m.not_saved_before({ title: problem.saved.title });
+			default:
+				return whyFailed(problem);
+		}
+	}
+
 	/** What went wrong with logging out, said on the page once the menu has closed. */
 	let logOutProblem: string | undefined = $state();
 
@@ -94,7 +166,7 @@ SPDX-License-Identifier: MIT
 	async function onLogOut() {
 		// A new try says nothing about the last one's failure.
 		logOutProblem = undefined;
-		const answer = await logOut(createApi({ baseUrl: apiBaseUrl(), onLoginEnded: endLogin }));
+		const answer = await logOut(api);
 		if (answer.ok) endLoginByLoggingOut();
 		else if (answer.reason === 'status' && answer.status === 404)
 			logOutProblem = m.log_out_not_possible();
@@ -201,14 +273,25 @@ SPDX-License-Identifier: MIT
 					<p class="notice">{m.entity_not_there()}</p>
 				{/if}
 			</div>
+			<!-- Kept while it is empty, as above. That an entity was added stays when the
+			     campaign cannot be read again after it, so nobody takes it for lost. -->
+			<div aria-live="polite">
+				{#if added && addedTo}
+					<p class="notice">{m.entity_added({ title: added.title, list: addedTo.name })}</p>
+				{:else if content?.member && !inSheet && unsaved?.problem}
+					<p class="notice">{m.entity_not_saved({ title: unsaved.title })}</p>
+				{/if}
+			</div>
 			{#if content}
-				<!-- No ＋ yet: adding an entity comes later in Capture at the table (#503). -->
+				<!-- ＋ stays when the login ends by itself, since it brings back what was
+				     typed; the sheet then says that nothing can be saved. -->
 				<MainScreen
 					bind:this={mainScreen}
 					lists={content.lists.data}
 					entities={content.entities.data}
 					href={(entity: string) => resolve('/[[entity]]', { entity })}
 					current={shown?.id}
+					{...content.member && { onadd: openSheet }}
 				/>
 			{:else if !login.ended && reader.failed}
 				<!-- A new alert for each failure, so that each is announced. -->
@@ -229,6 +312,27 @@ SPDX-License-Identifier: MIT
 		<EntityPanel bind:this={openPanel} {entity} {listName} {beside} {onback} />
 	{/snippet}
 </MainAndPanel>
+
+{#if inSheet && content}
+	{const entity = $derived(inSheet)}
+	{const campaign = $derived(content.campaign.id)}
+	<!-- Only a title and a list yet: a first entry comes later in Capture at the
+	     table (#507). -->
+	<NewEntitySheet
+		bind:this={sheet}
+		lists={content.lists.data}
+		list={entity.list}
+		unsaved={entity}
+		notSaved={entity.problem && whyNotSaved(entity.problem)}
+		onsave={() => void save(entity, campaign)}
+		oncancel={() => {
+			discard(entity);
+		}}
+		onclose={() => {
+			inSheet = undefined;
+		}}
+	/>
+{/if}
 
 <!-- Where ＋ and the panel's field would be: under the main screen and, on a
      phone, under the panel that covers it. Whoever is logged out has no name
@@ -252,6 +356,7 @@ SPDX-License-Identifier: MIT
 
 	/* What the page says in place of the lists, or above them. */
 	.notice {
+		overflow-wrap: anywhere;
 		margin: 0;
 		padding: 1rem;
 	}
