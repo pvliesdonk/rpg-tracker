@@ -194,7 +194,7 @@ docker stop notebook-check
 
 ### Temporary: the campaign's members
 
-Everyone who logs in can read the notebook. To write in it, once writing is built, a user has to be a member of the campaign. There is no screen for that yet, so for now you list the members in a small file, and the server reads it when it starts. The members themselves are kept in the database. The file goes once the app can do this ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)), so build nothing on it.
+Everyone who logs in can read the notebook. To write in it, a user has to be a member of the campaign. There is no screen for that yet, so for now you list the members in a small file, and the server reads it when it starts. The members themselves are kept in the database. The file goes once the app can do this ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)), so build nothing on it.
 
 1. **Have each person log in once.** Only then does the notebook know them, and only then does Authelia have an identifier for them, the *subject*.
 2. **Look up their subjects.** Authelia writes them to a new file with `authelia storage user identifiers export`, run where Authelia runs: the subject is the `identifier` beside the `username`, of the entry whose `service` is `openid`. Delete that file afterwards. With another login service, look for the user's `sub`. It is not their username or email address, which can change or go to someone else.

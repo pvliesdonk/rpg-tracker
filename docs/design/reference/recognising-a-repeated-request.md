@@ -171,7 +171,7 @@ A client sends a write and gets no answer. It cannot tell whether the write happ
 
 - Covers: idempotent methods and automatic retries by browsers and proxies; the IETF `Idempotency-Key` draft; what Stripe, Google, Azure, AWS and PayPal document; identifiers made by the client; natural keys and preconditions as far as they meet a retry; the key and the write in one database transaction; a page reload between attempts; Python packages.
 - Does not cover: refusing a write because the resource changed ([http-conditional-requests.md](http-conditional-requests.md)); the format of an error body ([http-api-errors.md](http-api-errors.md)); how SQLite and SQLAlchemy begin a database transaction ([python-sqlite-access.md](python-sqlite-access.md)) or report a broken constraint ([sqlite-constraints.md](sqlite-constraints.md)); how long a client waits between attempts.
-- Depended on by: the API design of issue #391, and `whatshisname.storage.changes`, which recognises a request.
+- Depended on by: the API design of issue #391, `whatshisname.storage.changes`, which recognises a request, and `whatshisname.api.writes`, which makes its fingerprint.
 - The scripts the observations name are scratch scripts, not kept in the repository; each claim says what its script did. They ran on Linux on 22 December 2026.
 
 ## Claims

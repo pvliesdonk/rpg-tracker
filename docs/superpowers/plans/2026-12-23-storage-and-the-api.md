@@ -272,7 +272,7 @@ What the sections above can rely on:
 
 ## 27b. feat(api): read the campaign's entities
 
-Branch `feat/451-entity-reads`, base `feat/451-member-check`. Refs [#451](https://github.com/pvliesdonk/whatshisname/issues/451).
+Branch `feat/451-entity-reads`, base `feat/451-member-check`. Refs [#451](https://github.com/pvliesdonk/whatshisname/issues/451). Done: [#494](https://github.com/pvliesdonk/whatshisname/pull/494).
 
 `GET .../entities`, whole, and `GET .../entities/{entity_id}`.
 
@@ -281,6 +281,13 @@ Branch `feat/451-entity-reads`, base `feat/451-member-check`. Refs [#451](https:
 Branch `feat/451-entity-api`, base `feat/451-entity-reads`. Closes [#451](https://github.com/pvliesdonk/whatshisname/issues/451).
 
 `POST .../entities` with `request_id`, and what every write shares: the fingerprint, the answer to a repeat, a database that cannot save, and the check that a write says what makes it safe (API design, section 11).
+
+What sections 28 and 29 can rely on:
+
+- `Title` and `Summary` in `whatshisname.api.schemas` are what a user may give; a correction takes the same two. A body is a `RequestBody`.
+- `saving()` in `whatshisname.api.writes` answers the 503, for any write.
+- `tests/api/test_conventions.py` fails for a write whose body does not require `request_id`, `based_on` or `follows`.
+- `find_entity_added_by` finds only an entity. The first other thing that is added with a `request_id` has to say what `request-id-reused` shows when the value was used for something of another kind.
 
 ## 28. feat(api): correct an entity's title or summary
 

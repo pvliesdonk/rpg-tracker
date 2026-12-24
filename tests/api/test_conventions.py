@@ -42,6 +42,14 @@ WITHOUT_A_MEMBER: Final = {
 }
 """The writes anyone who is logged in may make, each with the reason."""
 
+WHAT_MAKES_IT_SAFE: Final = {"request_id", "based_on", "follows"}
+"""What a write carries, so that it can meet another one and arrive twice."""
+
+WITHOUT_WHAT_MAKES_IT_SAFE: Final = {
+    "POST /api/logout": "touches none of the notebook's data, and has no body",
+}
+"""The writes that carry none of those, each with the reason."""
+
 IN_A_CAMPAIGN: Final = "/api/campaigns/{campaign_id}"
 
 _SNAKE_CASE: Final = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)*")
@@ -128,6 +136,38 @@ def writes_without_the_member_check(app: FastAPI) -> set[str]:
     }
 
 
+def _bodies(app: FastAPI) -> Iterator[tuple[str, dict[str, Any], dict[str, Any]]]:
+    """Every operation that may change something, with the schema of its body, if it has one."""
+    description = app.openapi()
+    for path, operations in description["paths"].items():
+        for method, operation in operations.items():
+            if method.upper() in SAFE_METHODS:
+                continue
+            content = operation.get("requestBody", {}).get("content", {})
+            schema = content.get("application/json", {}).get("schema", {})
+            yield f"{method.upper()} {path}", operation, _resolve(description, schema)
+
+
+def writes_that_do_not_say_what_makes_them_safe(app: FastAPI) -> set[str]:
+    """Every write whose body need not have one of the three, or that adds without a request_id."""
+    found = set()
+    for name, operation, body in _bodies(app):
+        carried = WHAT_MAKES_IT_SAFE & set(body.get("required", ()))
+        adds = "201" in operation["responses"]
+        if not carried or (adds and "request_id" not in carried):
+            found.add(name)
+    return found
+
+
+def bodies_that_take_an_unknown_field(app: FastAPI) -> set[str]:
+    """Every request whose body may have a field the description does not name."""
+    return {
+        name
+        for name, _operation, body in _bodies(app)
+        if body and body.get("additionalProperties") is not False
+    }
+
+
 @pytest.mark.small
 def test_every_name_is_in_snake_case() -> None:
     assert names_that_are_not_snake_case(create_app(AS_DEVELOPER)) == set()
@@ -149,6 +189,41 @@ async def test_nothing_is_found_in_a_campaign_there_is_not(notebook: Database) -
 @pytest.mark.small
 def test_every_write_asks_for_a_member_or_is_named_with_a_reason() -> None:
     assert writes_without_the_member_check(create_app(AS_DEVELOPER)) == set(WITHOUT_A_MEMBER)
+
+
+@pytest.mark.small
+def test_every_write_says_what_makes_it_safe_or_is_named_with_a_reason() -> None:
+    app = create_app(AS_DEVELOPER)
+    assert writes_that_do_not_say_what_makes_them_safe(app) == set(WITHOUT_WHAT_MAKES_IT_SAFE)
+    assert bodies_that_take_an_unknown_field(app) == set()
+
+
+class _Correction(BaseModel):
+    """A body that has what a correction needs, and takes any field."""
+
+    based_on: str
+    request_id: str = ""
+
+
+@pytest.mark.small
+def test_the_check_finds_the_writes_that_are_not_safe() -> None:
+    app = create_app(AS_DEVELOPER)
+
+    @app.patch("/api/corrected")
+    async def correct(_body: _Correction) -> None: ...
+
+    @app.post("/api/added", status_code=201)
+    async def add(_body: _Correction) -> None: ...
+
+    @app.post("/api/bare")
+    async def write_bare() -> None: ...
+
+    assert writes_that_do_not_say_what_makes_them_safe(app) == {
+        *WITHOUT_WHAT_MAKES_IT_SAFE,
+        "POST /api/added",
+        "POST /api/bare",
+    }
+    assert bodies_that_take_an_unknown_field(app) == {"PATCH /api/corrected", "POST /api/added"}
 
 
 class _Odd(BaseModel):

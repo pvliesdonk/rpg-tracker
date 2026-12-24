@@ -2,11 +2,12 @@
 # SPDX-License-Identifier: MIT
 """Tests of the errors under /api: what each answers, and how the description names it.
 
-No route of the notebook takes input or fails yet, so these tests put the
-handlers around an application with routes of their own. That the notebook's
+So that each error shows by itself, these tests put the handlers around an
+application with routes of their own. That the notebook's
 application has them is tested in ``test_version.py`` and ``test_route_errors.py``.
 """
 
+import json
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any
 
@@ -22,9 +23,12 @@ from whatshisname.api.problems import (
     NOT_A_MEMBER,
     NOT_LOGGED_IN,
     PROBLEM_MEDIA_TYPE,
+    REQUEST_ID_REUSED,
     answer_errors_as_problems,
     describe_problems,
+    problem_response,
 )
+from whatshisname.api.schemas import RequestIdReused
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -328,6 +332,36 @@ def test_an_error_a_route_lists_without_a_body_is_a_plain_problem() -> None:
 
 
 @pytest.mark.small
+def test_a_problem_a_route_gives_as_its_model_is_described_as_a_problem() -> None:
+    app = _application()
+
+    @app.get("/api/thing", responses={409: {"model": RequestIdReused[int], "description": "No"}})
+    async def read_thing() -> None: ...
+
+    # Twice, since FastAPI gives the same description again.
+    _described(app)
+    description = _described(app)
+
+    assert _error_schema(description, "/api/thing", "get", "409") == "RequestIdReused_int_"
+    answer = description["paths"]["/api/thing"]["get"]["responses"]["409"]
+    assert set(answer["content"]) == {PROBLEM_MEDIA_TYPE}
+
+
+@pytest.mark.small
+def test_nothing_but_a_missing_detail_is_left_out_of_a_problem() -> None:
+    problem = RequestIdReused[dict[str, None]](
+        type=REQUEST_ID_REUSED, title="No", status=409, position="p", data={"parent_id": None}
+    )
+    assert json.loads(bytes(problem_response(problem).body)) == {
+        "type": REQUEST_ID_REUSED,
+        "title": "No",
+        "status": 409,
+        "position": "p",
+        "data": {"parent_id": None},
+    }
+
+
+@pytest.mark.small
 def test_describing_the_problems_again_changes_nothing() -> None:
     # FastAPI keeps the description it made and gives the same object again.
     app = _application()
@@ -337,7 +371,8 @@ def test_describing_the_problems_again_changes_nothing() -> None:
 
 @pytest.mark.medium
 @pytest.mark.parametrize(
-    "problem_type", [INVALID_REQUEST, NOT_LOGGED_IN, FORGED_REQUEST, NOT_A_MEMBER]
+    "problem_type",
+    [INVALID_REQUEST, NOT_LOGGED_IN, FORGED_REQUEST, NOT_A_MEMBER, REQUEST_ID_REUSED],
 )
 def test_every_problem_type_leads_to_its_section_of_the_documentation(problem_type: str) -> None:
     # The address is part of the API: neither the page nor its heading may move.

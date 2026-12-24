@@ -1,6 +1,6 @@
 # API
 
-What the routes under `/api` share, and the resources they serve. It is the built part of the [API design](../superpowers/specs/2026-12-23-api-design.md) (decisions [0015](../decisions/0015-api-resources.md) and [0018](../decisions/0018-shape-of-a-change.md)): reading. What fails is in [Errors](errors.md), who may ask in [Login](login.md). The shapes themselves are in the API's description (`/api/openapi.json`, or `/api/docs` for a person), which the client's types are made from ([Architecture](architecture.md), Contract between server and client).
+What the routes under `/api` share, and the resources they serve. It is the built part of the [API design](../superpowers/specs/2026-12-23-api-design.md) (decisions [0015](../decisions/0015-api-resources.md), [0016](../decisions/0016-writes-that-meet-and-repeat.md) and [0018](../decisions/0018-shape-of-a-change.md)): reading, and adding an entity. What fails is in [Errors](errors.md), who may ask in [Login](login.md). The shapes themselves are in the API's description (`/api/openapi.json`, or `/api/docs` for a person), which the client's types are made from ([Architecture](architecture.md), Contract between server and client).
 
 ## Resources
 
@@ -13,15 +13,20 @@ What the routes under `/api` share, and the resources they serve. It is the buil
 | `/api/campaigns/{campaign_id}/entities` | The campaign's entities, whatever their list, in the order they were added: `id`, `list_id`, `title`, `summary` |
 | `/api/campaigns/{campaign_id}/entities/{entity_id}` | One entity |
 
+| `POST` | Does |
+|---|---|
+| `/api/campaigns/{campaign_id}/entities` | Adds an entity to one of the campaign's lists: `request_id`, `list_id`, `title`, `summary` |
+
 The client does not use them yet.
 
 - **Everything in a campaign has its address under that campaign.** A campaign there is not gives a 404 on every one of them, with the `detail` "There is no such campaign". An entity that is not in the campaign of the address is a 404 too, also when another campaign has it, with the `detail` "There is no such entity in this campaign". An identifier that is no UUID gives a 422.
 - **An identifier is a UUID as text.** A client reads nothing from it.
 - **Names** are the ontology's words in `snake_case`: collections in the plural, fields as storage names them.
 - **A collection comes whole.** Two lists with the same `place` come in the order of their `id`.
-- **An entity's `summary` is empty when nobody wrote one.** Its title and summary come as they are stored, with whatever a user typed: a client shows them as text and never as markup.
+- **An entity's `summary` is empty when nobody wrote one.** Its title and summary are stored and given exactly as they were sent, with whatever a user typed. Spaces around them stay, and no letter is written another way (Unicode normalisation). A client shows them as text and never as markup.
+- **A title needs something besides spaces**, which the sheet that adds an entity waits for too ([Look](look.md), The sheet). **A summary is one line** ([ontology](ontology.md), Entity): a line feed or a carriage return in it is refused. Neither has a longest length, and two entities may have the same title ([flow page](../superpowers/specs/2026-12-20-capture-flow.md), section 2).
 - **An entity's parent, and whether it is deleted, are on no answer yet.** Storage has a place for both ([Storage](storage.md), The tables of the history) and nothing sets them. They come with what does.
-- **Every user who is logged in reads every campaign** ([threat model](threat-model.md), What users can and cannot expect). Nobody has to be a member to read, only to change something (Who may change something in a campaign, below).
+- **Every user who is logged in reads every campaign** ([threat model](threat-model.md), What users can and cannot expect). Nobody has to be a member to read, only to change something (Who may change something in a campaign, below). The entity that [`request-id-reused`](errors.md#request-id-reused) shows can so be in any campaign. Whatever limits reading to a user's own campaigns has to limit that answer too: the user may have lost their member in the campaign of the first request since.
 - **A member names their user by `user_id`**, the user's identifier in the database, or null for a member who never logs in. The login service's issuer and subject for that user are on no answer. A user has at most one member in a campaign, so a `user_id` is there at most once. No answer tells a client its own user's identifier yet: `/api/me` has the name only.
 
 ## The envelope
@@ -60,18 +65,47 @@ def read_lists(campaign_id: CampaignId, database: DatabaseDep) -> Answer[list[Li
 
 ## Who may change something in a campaign
 
-A user who has a member there; being a member is the notebook's one permission ([ontology](ontology.md), Member). `require_member` in `whatshisname.api.campaigns` checks it, in one place: it is a dependency of `campaign_router`, so a route that hangs there has it without naming it. No route there changes anything yet; the first one adds an entity ([#451](https://github.com/pvliesdonk/whatshisname/issues/451)).
+A user who has a member there; being a member is the notebook's one permission ([ontology](ontology.md), Member). `require_member` in `whatshisname.api.campaigns` checks it, in one place: it is a dependency of `campaign_router`, so a route that hangs there has it without naming it.
 
 - **It asks by the method.** A request with one of `SAFE_METHODS` (`whatshisname.api.forgery`) reads and passes. Any other needs the user's member in the campaign of the address, and is refused without one ([Errors](errors.md), not-a-member).
 - **An archived member does not count**: archived means no longer in use. Nothing archives a member yet, and the owner has not been asked; the part that does ([Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9)) settles it.
 - **It comes after the login and the check for a forged request, and before the rest.** A campaign there is not is a 404 to anyone who is logged in. Only a query parameter the description does not name, an identifier that is no UUID and a body that is no JSON are refused earlier: FastAPI reads the body before any dependency runs, whoever sent it ([reference](reference/fastapi-shared-checks.md), What an application-wide dependency covers). Whether the body fits is only looked at for a member.
 - **The check and the write are two database transactions.** That does no harm today: nothing removes or archives a member, or links one to another user, while the server serves, except the roster file, which is read before it serves ([Storage](storage.md), Temporary: the roster from a file). **Whatever comes to do so in the app has to settle this**, by checking the member again in the database transaction of the write, or by accepting that a write which was under way still arrives.
 
+## A route that writes
+
+```python
+@entities_router.post("", status_code=201, responses={...})
+def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...) -> Answer[Entity]:
+    with saving():
+        added = save_entity(
+            database, NewEntity(...), user_id=request.user.user_id,
+            request=sent_request(f"/campaigns/{campaign_id}/entities", new),
+        )
+    ...
+```
+
+- **It says what makes it safe** to meet another write and to arrive twice, in its body (decision [0016](../decisions/0016-writes-that-meet-and-repeat.md)): `request_id` when it adds something, `based_on` when it changes something ([#452](https://github.com/pvliesdonk/whatshisname/issues/452)), `follows` when it starts a session. Only the first is built.
+- **Its body is a `RequestBody`** (`whatshisname.api.schemas`), which refuses a field it does not know; one that adds something is an `Addition`, which has the `request_id`.
+- **The write is a function of `whatshisname.storage`**, with the user of the login session as the one who made the change. What the request names in the notebook, such as a list, is looked at there, in the database transaction of the write.
+- **It answers with the envelope and the resource as it now is**, read after the write in a database transaction of its own. The `position` can so be later than the write's own change, and is true of what is given.
+- **`saving()`** (`whatshisname.api.writes`) answers 503 when SQLite says it cannot do the write now, or no connection comes free: mostly because another write held the database for longer than five seconds, or its disk is full. The log gets the error, with the statement that failed and nothing of what was sent. Anything else that goes wrong is a 500. After either, and after no answer at all, the client can send the same request again.
+
+### Adding: `request_id`
+
+- **It is a random UUID the client makes for a text that is not saved yet.** It stays with that text, also when the user edits it or the page is loaded again, and is replaced by a new one once the server has confirmed the save.
+- **The first arrival of a request is answered with 201.** Every later one adds nothing and gets 200 with the resource as it is now, whatever became of the resource and its list.
+- **With another request it is refused**, as [`request-id-reused`](errors.md#request-id-reused), with what the first one added. It counts per user: the same value from another user is another request.
+- **Another request is one that says something else**: `sent_request` hashes the method, the address and the checked body, in one written form. Spaces between the fields, their order and the way an identifier is written make no difference; any change to a text does, a space at its end included. A field the client left out is left out of the hash too, so an optional field that is added to the API later changes no request that is still being repeated.
+- **Only what was saved is remembered**, for good ([Storage](storage.md), A request that arrives twice). After a refusal or a 503 the same `request_id` is still free.
+- **The error `saved-and-removed` of the API design is not built**: it is for a repeat whose resource has been removed since, and nothing removes an entity.
+- **An archived list takes a new entity.** Nothing can archive a list yet; whether one still takes entities is for [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9).
+
 ## What holds the conventions
 
 Tests walk every route, and each has a second test that shows it finds a departure:
 
-- `tests/api/test_conventions.py`: every name is `snake_case`; every read has the envelope, or is listed there with a reason; every route in a campaign gives a 404 for a campaign there is not; every route that may change something asks for a member, or is listed there with a reason, as logging out is.
+- `tests/api/test_conventions.py`: every name is `snake_case`; every read has the envelope, or is listed there with a reason; every route in a campaign gives a 404 for a campaign there is not; every route that may change something asks for a member, or is listed there with a reason, as logging out is; every one of those says in its body what makes it safe, and has a `request_id` when it answers 201, or is listed likewise; and no body takes a field the description does not name.
 - `tests/api/test_route_errors.py`: every error is the one described, and a query parameter the description does not name is refused ([Errors](errors.md)).
 - `tests/api/test_app.py`: every route is under `/api`.
 

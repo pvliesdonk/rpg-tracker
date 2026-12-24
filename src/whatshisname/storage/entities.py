@@ -99,7 +99,8 @@ def add_entity(
             )
     except RequestAlreadySavedError as earlier:
         with database.reader.connect() as connection:
-            return AddedEntity(find_entity_added_by(connection, earlier.number), already_saved=True)
+            entity = find_entity_added_by(connection, earlier.number)
+            return AddedEntity(entity["id"], already_saved=True)
     return AddedEntity(entity_id, already_saved=False)
 
 
@@ -145,7 +146,7 @@ def find_entity(connection: Connection, campaign_id: UUID, entity_id: UUID) -> R
     return connection.execute(entity).mappings().one_or_none()
 
 
-def find_entity_added_by(connection: Connection, change_number: int) -> UUID:
+def find_entity_added_by(connection: Connection, change_number: int) -> RowMapping:
     """Find the entity a request added, by the change that was made for it.
 
     Args:
@@ -153,13 +154,11 @@ def find_entity_added_by(connection: Connection, change_number: int) -> UUID:
         change_number: The number of the change.
 
     Returns:
-        The entity's identifier, also when it was changed since.
+        The entity as it is now, in whichever campaign that is.
 
     Raises:
         sqlalchemy.exc.NoResultFound: The change added no entity.
         sqlalchemy.exc.MultipleResultsFound: It touched several.
     """
-    added: UUID = connection.scalars(
-        select(ENTITY_VERSION.c.id).where(ENTITY_VERSION.c.change_number == change_number)
-    ).one()
-    return added
+    touched = select(ENTITY_VERSION.c.id).where(ENTITY_VERSION.c.change_number == change_number)
+    return connection.execute(select(ENTITY).where(ENTITY.c.id.in_(touched))).mappings().one()

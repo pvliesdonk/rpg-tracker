@@ -1,27 +1,37 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""Tests of the routes that serve a campaign's entities.
+"""Tests of the routes that serve a campaign's entities and add one.
 
 That an unknown campaign is a 404 on every route is in
-``test_conventions.py``.
+``test_conventions.py``; that only a member writes, in ``test_membership.py``;
+and what of a request is recognised when it arrives again, in ``test_writes.py``
+and ``tests/storage/test_entities.py``.
 """
 
-from typing import TYPE_CHECKING
+import sqlite3
+from contextlib import closing
+from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid7
 
 import pytest
 
-from tests.support.campaigns import add_another_campaign
+from scripts.developer_server import DEVELOPER_ISSUER
+from tests.support.campaigns import add_another_campaign, add_member
 from tests.support.database import rows
-from whatshisname.api.entities import NO_SUCH_ENTITY
+from whatshisname.api.entities import NO_SUCH_ENTITY, NO_SUCH_LIST
+from whatshisname.api.forgery import REQUEST_HEADER
+from whatshisname.api.problems import INVALID_REQUEST, PROBLEM_MEDIA_TYPE, REQUEST_ID_REUSED
 from whatshisname.api.reads import position_text
-from whatshisname.storage.changes import SentRequest
+from whatshisname.api.writes import CANNOT_SAVE
+from whatshisname.storage.changes import SentRequest, record_change
 from whatshisname.storage.entities import NewEntity, add_entity
 from whatshisname.storage.reading import read_notebook
-from whatshisname.storage.tables import LIST
+from whatshisname.storage.tables import CHANGE, ENTITY, LIST
 from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     import httpx2
 
     from whatshisname.storage.engines import Database
@@ -89,3 +99,168 @@ async def test_an_entity_is_found_in_its_own_campaign_only(
     response = await notebook_client.get(f"/api/campaigns/{campaign_id}/entities/{elsewhere}")
 
     assert (response.status_code, response.json()["detail"]) == (404, NO_SUCH_ENTITY)
+
+
+@pytest.fixture
+def writer(
+    notebook: Database, notebook_client: httpx2.AsyncClient, campaign_id: UUID
+) -> httpx2.AsyncClient:
+    """A client whose user, alice, has a member in the campaign, asking as the page does."""
+    alice = find_or_add_user(notebook, issuer=DEVELOPER_ISSUER, subject="alice")
+    add_member(notebook, campaign_id, name="Alice", user_id=alice, archived=0)
+    notebook_client.headers[REQUEST_HEADER] = "tests"
+    return notebook_client
+
+
+@pytest.fixture
+def stranger(notebook: Database) -> dict[str, Any]:
+    """The body of a request that adds the hooded stranger to the first list."""
+    return {
+        "request_id": str(uuid7()),
+        "list_id": str(rows(notebook, LIST)[0]["id"]),
+        # Spaces around it, and an e with an accent of its own, not to be touched.
+        "title": " The hooded e\u0301tranger ",
+        "summary": "<b>Waits</b> at the Old Mill",
+    }
+
+
+async def test_an_entity_is_added_as_it_was_sent(
+    notebook: Database, writer: httpx2.AsyncClient, campaign_id: UUID, stranger: dict[str, Any]
+) -> None:
+    address = f"/api/campaigns/{campaign_id}/entities"
+
+    response = await writer.post(address, json=stranger)
+
+    assert response.status_code == 201
+    added = response.json()
+    [entity] = rows(notebook, ENTITY)
+    assert added["data"] == {
+        "id": str(entity["id"]),
+        **{field: stranger[field] for field in ("list_id", "title", "summary")},
+    }
+    assert (await writer.get(f"{address}/{entity['id']}")).json() == added
+    alice = find_or_add_user(notebook, issuer=DEVELOPER_ISSUER, subject="alice")
+    assert rows(notebook, CHANGE)[-1]["user_id"] == alice
+
+
+async def test_the_same_request_again_gives_the_entity_as_it_is_now(
+    notebook: Database, writer: httpx2.AsyncClient, campaign_id: UUID, stranger: dict[str, Any]
+) -> None:
+    address = f"/api/campaigns/{campaign_id}/entities"
+    first = (await writer.post(address, json=stranger)).json()
+    with record_change(notebook, user_id=None, campaign_id=campaign_id) as write:
+        write.change(ENTITY, {"id": UUID(first["data"]["id"]), "title": "Aldric"})
+
+    again = await writer.post(f"/api/campaigns/{str(campaign_id).upper()}/entities", json=stranger)
+
+    assert again.status_code == 200
+    assert again.json()["data"] == {**first["data"], "title": "Aldric"}
+    assert again.json()["position"] != first["position"]
+    assert len(rows(notebook, ENTITY)) == 1
+
+
+async def test_another_request_with_its_request_id_is_refused_with_what_was_added(
+    notebook: Database, writer: httpx2.AsyncClient, campaign_id: UUID, stranger: dict[str, Any]
+) -> None:
+    address = f"/api/campaigns/{campaign_id}/entities"
+    first = (await writer.post(address, json=stranger)).json()
+
+    refused = await writer.post(address, json={**stranger, "title": "Aldric"})
+
+    assert refused.status_code == 409
+    assert refused.headers["content-type"] == PROBLEM_MEDIA_TYPE
+    assert refused.json() == {
+        "type": REQUEST_ID_REUSED,
+        "title": "Another request with this request_id was saved before",
+        "status": 409,
+        **first,
+    }
+    assert len(rows(notebook, ENTITY)) == 1
+
+
+async def test_a_request_id_used_in_another_campaign_is_refused_too(
+    notebook: Database, writer: httpx2.AsyncClient, campaign_id: UUID, stranger: dict[str, Any]
+) -> None:
+    first = (await writer.post(f"/api/campaigns/{campaign_id}/entities", json=stranger)).json()
+    another = add_another_campaign(notebook, 1)
+    alice = find_or_add_user(notebook, issuer=DEVELOPER_ISSUER, subject="alice")
+    add_member(notebook, another, name="Alice", user_id=alice, archived=0)
+
+    refused = await writer.post(f"/api/campaigns/{another}/entities", json=stranger)
+
+    assert (refused.status_code, refused.json()["data"]) == (409, first["data"])
+
+
+async def test_a_list_the_campaign_does_not_have_is_not_found(
+    writer: httpx2.AsyncClient, campaign_id: UUID, stranger: dict[str, Any]
+) -> None:
+    response = await writer.post(
+        f"/api/campaigns/{campaign_id}/entities", json={**stranger, "list_id": str(uuid7())}
+    )
+    assert (response.status_code, response.json()["detail"]) == (404, NO_SUCH_LIST)
+
+
+@pytest.mark.parametrize(
+    ("said", "place"),
+    [
+        ({"title": " \u00a0\t"}, "title"),
+        ({"summary": "Waits\nat the Old Mill"}, "summary"),
+        ({"summary": "Waits\n"}, "summary"),
+        ({"titel": "The hooded stranger"}, "titel"),
+    ],
+    ids=["a blank title", "two lines", "a line break at the end", "an unknown field"],
+)
+async def test_what_does_not_fit_is_refused(
+    writer: httpx2.AsyncClient,
+    campaign_id: UUID,
+    stranger: dict[str, Any],
+    said: dict[str, str],
+    place: str,
+) -> None:
+    response = await writer.post(
+        f"/api/campaigns/{campaign_id}/entities", json={**stranger, **said}
+    )
+
+    assert response.json()["type"] == INVALID_REQUEST
+    assert [mistake["place"] for mistake in response.json()["errors"]] == [["body", place]]
+
+
+async def test_a_database_that_cannot_be_written_is_no_refusal(
+    notebook: Database,
+    writer: httpx2.AsyncClient,
+    campaign_id: UUID,
+    stranger: dict[str, Any],
+    tmp_path: Path,
+) -> None:
+    address = f"/api/campaigns/{campaign_id}/entities"
+    with notebook.writer.connect() as connection:
+        # The pool gives this connection again; it then does not wait five seconds.
+        connection.exec_driver_sql("PRAGMA busy_timeout = 0")
+    with closing(sqlite3.connect(tmp_path / "notebook.db", isolation_level=None)) as another:
+        another.execute("BEGIN IMMEDIATE")
+        busy = await writer.post(address, json=stranger)
+    retried = await writer.post(address, json=stranger)
+
+    assert (busy.status_code, busy.json()["detail"]) == (503, CANNOT_SAVE)
+    assert retried.status_code == 201
+
+
+async def test_a_failed_write_tells_the_log_nothing_of_what_was_sent(
+    notebook: Database,
+    writer: httpx2.AsyncClient,
+    campaign_id: UUID,
+    stranger: dict[str, Any],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with notebook.writer.connect() as connection:
+        # As when the disk is full: the row of the entity is the first to need it.
+        pages = connection.exec_driver_sql("PRAGMA page_count").scalar_one()
+        connection.exec_driver_sql(f"PRAGMA max_page_count = {pages}")
+    stranger["title"] = "The hooded stranger" * 2_000
+
+    response = await writer.post(f"/api/campaigns/{campaign_id}/entities", json=stranger)
+
+    assert response.status_code == 503
+    assert "INSERT INTO entity" in caplog.text
+    assert "hooded" not in caplog.text
+    assert UUID(stranger["request_id"]).hex not in caplog.text.replace("-", "")
