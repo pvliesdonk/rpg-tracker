@@ -130,6 +130,7 @@ def _environment(data_folder: Path) -> dict[str, str]:
         "WHATSHISNAME_OIDC_CLIENT_SECRET": "not-a-secret",
         "WHATSHISNAME_PUBLIC_URL": "https://notebook.example.invalid",
         "WHATSHISNAME_DATA_DIR": str(data_folder),
+        "WHATSHISNAME_FIRST_CAMPAIGN_NAME": "The Salt Road",
     }
 
 
@@ -220,10 +221,11 @@ def test_a_second_server_on_the_same_folder_does_not_start(data_folder: Path) ->
 
 
 def test_an_upgrade_is_told_on_standard_error(data_folder: Path, tmp_path: Path) -> None:
-    # In a process, since pytest sets up logging of its own. The database has no
-    # table of users, so the login is one that records nobody at the start.
+    # In a process, since pytest sets up logging of its own. The login is one
+    # that records nobody at the start.
     revisions = Revisions(tmp_path)
     revisions.add_generation()
+    revisions.add_campaigns()
     make_database(data_folder / "notebook.db", tmp_path)
     revisions.add("pass")
     program = (
@@ -232,7 +234,8 @@ def test_an_upgrade_is_told_on_standard_error(data_folder: Path, tmp_path: Path)
         "from whatshisname.api import serve;"
         "made_for_the_test = Path(sys.argv[2]); real = serve.open_data_folder;"
         "serve.open_data_folder = lambda folder: real(folder, made_for_the_test);"
-        "serve.serve(WITHOUT_A_LOGIN_SESSION, data_folder=Path(sys.argv[1]), host='', port=0,"
+        "serve.serve(WITHOUT_A_LOGIN_SESSION,"
+        " serve.NotebookSettings(Path(sys.argv[1]), 'The Salt Road'), host='', port=0,"
         " run=lambda *_, **__: logging.getLogger('another').warning('bare'))"
     )
 
@@ -244,5 +247,5 @@ def test_an_upgrade_is_told_on_standard_error(data_folder: Path, tmp_path: Path)
     ).stderr.splitlines()
 
     assert len(told) == 4
-    assert told[0].startswith("whatshisname: the database is at revision 1")
-    assert told[2:] == ["whatshisname: the database is at revision 2 now", "bare"]
+    assert told[0].startswith("whatshisname: the database is at revision 3")
+    assert told[2:] == ["whatshisname: the database is at revision 4 now", "bare"]

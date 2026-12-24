@@ -181,7 +181,7 @@ What it can rely on from section 21a: `FolderLock.take` fails at once while a se
 
 ## 22a. feat(storage): keep a campaign and its lists
 
-Branch `feat/449-campaign`, base `feat/448-restore`. Refs [#449](https://github.com/pvliesdonk/whatshisname/issues/449).
+Branch `feat/449-campaign`, base `feat/448-restore`. Refs [#449](https://github.com/pvliesdonk/whatshisname/issues/449). Done: [#484](https://github.com/pvliesdonk/whatshisname/pull/484).
 
 `campaign`, `list` and their versions; what makes the first campaign with its five lists, as one change of the notebook's own; the check that a campaign's table names the campaign in every key. Nothing makes a campaign yet.
 
@@ -205,6 +205,8 @@ Branch `feat/450-roster-file`, base `feat/449-campaign-api`. Refs [#450](https:/
 
 `member` and its versions; the setting whose name says temporary; the removal issue, blocked by #9; the developer's script passes a file of its own. Threat model.
 
+`NotebookSettings` in `api/serve.py` is what a start is told of the notebook itself; the file's path joins it. The campaign is there from section 22b on, before uvicorn runs.
+
 ## 25. feat(api): serve the campaign's roster
 
 Branch `feat/450-roster-api`, base `feat/450-roster-file`. Closes [#450](https://github.com/pvliesdonk/whatshisname/issues/450).
@@ -215,7 +217,7 @@ The members, as a collection.
 
 Branch `feat/451-entity`, base `feat/450-roster-api`. Refs [#451](https://github.com/pvliesdonk/whatshisname/issues/451).
 
-`entity` and its versions; `request_id` and its fingerprint in the write path. This section also adds the two columns to `change`, as its last, with the partial unique index.
+`entity` and its versions; `request_id` and its fingerprint in the write path. This section also adds the two columns to `change`, as its last, with the partial unique index. The first campaign is a change too, so the revision that adds them joins `Revisions.add_campaigns` (`tests/support/revisions.py`), whose database a test starts the server on.
 
 ## 27. feat(api): add an entity and read the campaign's entities
 
