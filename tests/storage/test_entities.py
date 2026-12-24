@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""Tests of adding an entity, and of what the database holds of one, whoever writes it.
+"""Tests of adding and correcting an entity, and of what the database holds of one.
 
 What a change keeps of a request, and when it is remembered, is in
 ``test_changes.py``.
@@ -11,6 +11,7 @@ from __future__ import annotations
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from dataclasses import replace
 from threading import Barrier
 from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid7
@@ -23,11 +24,16 @@ from whatshisname.storage.campaigns import make_first_campaign
 from whatshisname.storage.changes import RequestIdReusedError, SentRequest, record_change
 from whatshisname.storage.engines import open_database
 from whatshisname.storage.entities import (
+    ChangedSinceError,
+    EntityCorrection,
     NewEntity,
+    NoSuchEntityError,
     NoSuchListError,
     add_entity,
+    correct_entity,
     find_entity_added_by,
 )
+from whatshisname.storage.reading import Position, read_notebook
 from whatshisname.storage.revisions import apply_revisions
 from whatshisname.storage.tables import CAMPAIGN, CHANGE, ENTITY, ENTITY_VERSION, LIST
 from whatshisname.storage.users import find_or_add_user
@@ -36,6 +42,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     from whatshisname.storage.engines import Database
+    from whatshisname.storage.entities import Correctable
 
 pytestmark = pytest.mark.medium
 
@@ -219,3 +226,194 @@ def test_a_database_from_before_requests_were_kept_goes_on(tmp_path: Path) -> No
         added = add_entity(database, new, user_id=anna, request=a_request())
         assert kept == [(None, None)] * 2
         assert [each["id"] for each in rows(database, ENTITY)] == [added.entity_id]
+
+
+def position(database: Database) -> Position:
+    """The position of a read made now."""
+    with read_notebook(database) as reading:
+        return reading.position
+
+
+@pytest.fixture
+def aldric(database: Database, quests: dict[str, Any], anna: UUID) -> EntityCorrection:
+    """The hooded stranger turns out to be Aldric; nothing of it is saved yet."""
+    entity = add_entity(database, stranger(quests), user_id=anna, request=a_request())
+    return EntityCorrection(
+        quests["campaign_id"], entity.entity_id, {"title": "Aldric"}, position(database)
+    )
+
+
+def also(correction: EntityCorrection, **fields: str) -> EntityCorrection:
+    """Another correction from the same read."""
+    named: dict[Correctable, str] = {}
+    for name in ("title", "summary"):
+        if name in fields:
+            named[name] = fields[name]
+    return replace(correction, fields=named)
+
+
+def test_a_correction_changes_only_the_fields_it_names(
+    database: Database, aldric: EntityCorrection, anna: UUID
+) -> None:
+    correct_entity(database, aldric, user_id=anna)
+
+    [entity] = rows(database, ENTITY)
+    assert (entity["title"], entity["summary"]) == ("Aldric", "Waits at the Old Mill")
+    change = rows(database, CHANGE)[-1]
+    assert (change["campaign_id"], change["user_id"]) == (aldric.campaign_id, anna)
+    assert rows(database, ENTITY_VERSION)[-1] == {
+        **entity,
+        "change_number": change["number"],
+        "removed": 0,
+    }
+
+
+def test_two_fields_corrected_from_one_read_do_not_meet(
+    database: Database, aldric: EntityCorrection, anna: UUID
+) -> None:
+    correct_entity(database, aldric, user_id=anna)
+    correct_entity(database, also(aldric, summary="A smith"), user_id=anna)
+
+    [entity] = rows(database, ENTITY)
+    assert (entity["title"], entity["summary"]) == ("Aldric", "A smith")
+
+
+def test_a_field_changed_since_is_refused_with_its_value_now_and_nothing_is_saved(
+    database: Database, aldric: EntityCorrection, anna: UUID
+) -> None:
+    correct_entity(database, aldric, user_id=anna)
+    before = rows(database, CHANGE)
+
+    with pytest.raises(ChangedSinceError) as refused:
+        correct_entity(database, also(aldric, title="Aldrik", summary="A smith"), user_id=anna)
+
+    assert refused.value.present == {"title": "Aldric"}
+    assert refused.value.position == position(database)
+    assert rows(database, CHANGE) == before
+    assert rows(database, ENTITY)[0]["summary"] == "Waits at the Old Mill"
+    # What the user then chooses is based on what the refusal showed.
+    chosen = replace(also(aldric, title="Aldrik"), based_on=refused.value.position)
+    correct_entity(database, chosen, user_id=anna)
+    assert rows(database, ENTITY)[0]["title"] == "Aldrik"
+
+
+def test_a_field_changed_and_changed_back_is_refused(
+    database: Database, aldric: EntityCorrection, anna: UUID
+) -> None:
+    correct_entity(database, aldric, user_id=anna)
+    back = replace(also(aldric, title=" The hooded stranger "), based_on=position(database))
+    correct_entity(database, back, user_id=anna)
+
+    # As when the first correction arrives a second time, late.
+    with pytest.raises(ChangedSinceError) as refused:
+        correct_entity(database, aldric, user_id=anna)
+    assert refused.value.present == {"title": " The hooded stranger "}
+
+
+def test_a_correction_that_arrives_twice_succeeds_and_changes_nothing(
+    database: Database, aldric: EntityCorrection, anna: UUID
+) -> None:
+    correct_entity(database, aldric, user_id=anna)
+    before = rows(database, CHANGE)
+
+    correct_entity(database, aldric, user_id=anna)
+
+    assert rows(database, CHANGE) == before
+
+
+def test_only_the_field_that_differs_is_refused_or_saved(
+    database: Database, aldric: EntityCorrection, anna: UUID
+) -> None:
+    correct_entity(database, aldric, user_id=anna)
+
+    # The title is there already, although it was changed since.
+    correct_entity(database, also(aldric, title="Aldric", summary="A smith"), user_id=anna)
+    with pytest.raises(ChangedSinceError) as refused:
+        correct_entity(database, also(aldric, title="Aldric", summary="A mage"), user_id=anna)
+
+    assert refused.value.present == {"summary": "A smith"}
+
+
+@pytest.mark.parametrize("unknown", ["no position", "another generation", "never handed out"])
+def test_with_an_unknown_position_whatever_differs_is_refused(
+    database: Database, aldric: EntityCorrection, anna: UUID, unknown: str
+) -> None:
+    known = position(database)
+    based_on = {
+        "no position": None,
+        "another generation": Position(bytes(16), known.number),
+        "never handed out": Position(known.generation, known.number + 1),
+    }[unknown]
+    before = rows(database, CHANGE)
+
+    same = also(aldric, title=" The hooded stranger ")
+    correct_entity(database, replace(same, based_on=based_on), user_id=anna)
+    with pytest.raises(ChangedSinceError) as refused:
+        correct_entity(database, replace(aldric, based_on=based_on), user_id=anna)
+
+    assert refused.value.present == {"title": " The hooded stranger "}
+    assert rows(database, CHANGE) == before
+
+
+def test_an_entity_added_after_the_read_was_not_seen(
+    database: Database, quests: dict[str, Any], anna: UUID
+) -> None:
+    earlier = position(database)
+    entity = add_entity(database, stranger(quests), user_id=anna, request=a_request())
+
+    with pytest.raises(ChangedSinceError):
+        correct_entity(
+            database,
+            EntityCorrection(quests["campaign_id"], entity.entity_id, {"title": "Aldric"}, earlier),
+            user_id=anna,
+        )
+
+
+def test_a_change_of_something_else_since_refuses_nothing(
+    database: Database, quests: dict[str, Any], aldric: EntityCorrection, anna: UUID
+) -> None:
+    another = add_entity(database, stranger(quests), user_id=anna, request=a_request())
+    correct_entity(
+        database,
+        replace(aldric, entity_id=another.entity_id, based_on=position(database)),
+        user_id=anna,
+    )
+
+    correct_entity(database, aldric, user_id=anna)
+
+    assert [each["title"] for each in rows(database, ENTITY)] == ["Aldric", "Aldric"]
+
+
+def test_an_entity_is_corrected_in_its_own_campaign_only(
+    database: Database, aldric: EntityCorrection, anna: UUID
+) -> None:
+    for elsewhere in (
+        replace(aldric, campaign_id=uuid7()),
+        replace(aldric, entity_id=uuid7()),
+    ):
+        with pytest.raises(NoSuchEntityError):
+            correct_entity(database, elsewhere, user_id=anna)
+    assert rows(database, ENTITY)[0]["title"] == " The hooded stranger "
+
+
+def test_of_two_corrections_at_once_the_second_is_refused_with_the_first(
+    database: Database, aldric: EntityCorrection, anna: UUID
+) -> None:
+    together = Barrier(2)
+
+    def arrive(title: str) -> tuple[str, str | None]:
+        """Correct the title, and say what it was instead when that is refused."""
+        together.wait(timeout=30)
+        try:
+            correct_entity(database, also(aldric, title=title), user_id=anna)
+        except ChangedSinceError as refused:
+            return title, refused.present["title"]
+        return title, None
+
+    with ThreadPoolExecutor(2) as threads:
+        answers = dict(threads.map(arrive, ("Aldric", "Aldrik")))
+
+    [entity] = rows(database, ENTITY)
+    other = "Aldrik" if entity["title"] == "Aldric" else "Aldric"
+    assert answers == {entity["title"]: None, other: entity["title"]}
+    assert len(rows(database, ENTITY_VERSION)) == 2

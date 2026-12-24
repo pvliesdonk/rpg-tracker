@@ -2,26 +2,58 @@
 # SPDX-License-Identifier: MIT
 """The entities of a campaign.
 
-How a request that arrives twice is recognised is in
-``docs/design/storage.md``, A request that arrives twice.
+How a request that arrives twice is recognised, and when a correction is
+refused, is in ``docs/design/storage.md``, A request that arrives twice and A
+correction that meets another.
 """
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 from uuid import UUID, uuid7
 
 from sqlalchemy import select
 
 from whatshisname.storage.changes import RequestAlreadySavedError, record_change
+from whatshisname.storage.history import fields_changed_since
+from whatshisname.storage.reading import read_position
 from whatshisname.storage.tables import ENTITY, ENTITY_VERSION, LIST
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Mapping, Sequence
 
     from sqlalchemy import Connection, RowMapping
 
     from whatshisname.storage.changes import SentRequest
     from whatshisname.storage.engines import Database
+    from whatshisname.storage.reading import Position
+
+type Correctable = Literal["title", "summary"]
+"""The fields of an entity that a correction may change."""
+
+
+class NoSuchEntityError(Exception):
+    """The campaign has no entity with this identifier."""
+
+
+class ChangedSinceError(Exception):
+    """A field to correct was changed after what the user had read.
+
+    Attributes:
+        present: Each such field, with its value now.
+        position: Up to which change those values are true.
+    """
+
+    def __init__(self, present: Mapping[str, str], position: Position) -> None:
+        """Keep what the user has not seen.
+
+        Args:
+            present: Each refused field, with its value now.
+            position: Up to which change those values are true.
+        """
+        # Not the values, which would come into a log with the message.
+        super().__init__(f"changed since it was read: {', '.join(present)}")
+        self.present = present
+        self.position = position
 
 
 class NoSuchListError(Exception):
@@ -57,6 +89,26 @@ class AddedEntity:
 
     entity_id: UUID
     already_saved: bool
+
+
+@dataclass(frozen=True)
+class EntityCorrection:
+    """What a user makes different about an entity.
+
+    Attributes:
+        campaign_id: The campaign it is in.
+        entity_id: The entity.
+        fields: The new value of each field to correct, stored as it is.
+        based_on: The position of what the user had read; None when what they
+            gave is no position this server can read. When it is unknown,
+            nobody can tell what they had seen, and every field that differs
+            is refused.
+    """
+
+    campaign_id: UUID
+    entity_id: UUID
+    fields: Mapping[Correctable, str]
+    based_on: Position | None
 
 
 def add_entity(
@@ -115,6 +167,49 @@ def _check_list(connection: Connection, new: NewEntity) -> None:
     if found is None:
         message = "the campaign has no such list"
         raise NoSuchListError(message)
+
+
+def correct_entity(database: Database, correction: EntityCorrection, *, user_id: UUID) -> None:
+    """Correct an entity's title or summary, or neither when either was changed since.
+
+    What is refused is decided in the database transaction of the write, so
+    no other change comes between. A field that already has the value given is
+    left at that, whoever gave it; when no other is left, no change is recorded.
+
+    Args:
+        database: The open database.
+        correction: What to correct.
+        user_id: The user who corrects it. That they may is for the caller to know.
+
+    Raises:
+        NoSuchEntityError: The campaign has no such entity.
+        ChangedSinceError: A field that would become different was changed
+            since the user read it, or nobody can tell. Nothing is written, of
+            the other fields either.
+        sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
+    """
+    campaign_id, entity_id = correction.campaign_id, correction.entity_id
+    based_on = correction.based_on
+    with record_change(database, user_id=user_id, campaign_id=campaign_id) as write:
+        present = find_entity(write.connection, campaign_id, entity_id)
+        if present is None:
+            message = "the campaign has no such entity"
+            raise NoSuchEntityError(message)
+        differing: dict[str, str] = {
+            name: value for name, value in correction.fields.items() if value != present[name]
+        }
+        if not differing:
+            return
+        now = read_position(write.connection)
+        unseen = (
+            fields_changed_since(write.connection, ENTITY_VERSION, entity_id, based_on.number)
+            if based_on is not None and now.knows(based_on)
+            else differing.keys()
+        )
+        refused = {name: present[name] for name in differing if name in unseen}
+        if refused:
+            raise ChangedSinceError(refused, now)
+        write.change(ENTITY, {"id": entity_id, **differing})
 
 
 def find_entities(connection: Connection, campaign_id: UUID) -> Sequence[RowMapping]:

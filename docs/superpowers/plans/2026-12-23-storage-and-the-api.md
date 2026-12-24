@@ -278,7 +278,7 @@ Branch `feat/451-entity-reads`, base `feat/451-member-check`. Refs [#451](https:
 
 ## 27c. feat(api): add an entity
 
-Branch `feat/451-entity-api`, base `feat/451-entity-reads`. Closes [#451](https://github.com/pvliesdonk/whatshisname/issues/451).
+Branch `feat/451-entity-api`, base `feat/451-entity-reads`. Closes [#451](https://github.com/pvliesdonk/whatshisname/issues/451). Done: [#495](https://github.com/pvliesdonk/whatshisname/pull/495).
 
 `POST .../entities` with `request_id`, and what every write shares: the fingerprint, the answer to a repeat, a database that cannot save, and the check that a write says what makes it safe (API design, section 11).
 
@@ -289,19 +289,38 @@ What sections 28 and 29 can rely on:
 - `tests/api/test_conventions.py` fails for a write whose body does not require `request_id`, `based_on` or `follows`.
 - `find_entity_added_by` finds only an entity. The first other thing that is added with a `request_id` has to say what `request-id-reused` shows when the value was used for something of another kind.
 
-## 28. feat(api): correct an entity's title or summary
+## 28a. feat(storage): correct an entity, unless someone else did since
 
-Branch `feat/452-correct-entity`, base `feat/451-entity-api`. Closes [#452](https://github.com/pvliesdonk/whatshisname/issues/452).
+Branch `feat/452-correction`, base `feat/451-entity-api`. Refs [#452](https://github.com/pvliesdonk/whatshisname/issues/452).
 
-`based_on`, refused per field; a repeat succeeds quietly.
+Sections 28 and 29 were one pull request each until 24 December 2026, and are two each for size: what storage does, and the routes.
 
-## 29. feat(api): read the campaign's history
+`correct_entity`, refused per field, with the comparison and the write in one database transaction; which positions are known.
 
-Branch `feat/453-history`, base `feat/452-correct-entity`. Closes [#453](https://github.com/pvliesdonk/whatshisname/issues/453).
+What the sections above can rely on:
+
+- `Position.knows` tells an unknown position, for a correction and for the history.
+- `fields_changed_since` works for any kind of thing that has an `id`.
+
+## 28b. feat(api): correct an entity's title or summary
+
+Branch `feat/452-correct-entity`, base `feat/452-correction`. Closes [#452](https://github.com/pvliesdonk/whatshisname/issues/452).
+
+`PATCH .../entities/{entity_id}` with `based_on`, the text of a position read back, and the 409 `changed-since`.
+
+## 29a. feat(storage): read a campaign's history
+
+Branch `feat/453-read-history`, base `feat/452-correct-entity`. Refs [#453](https://github.com/pvliesdonk/whatshisname/issues/453).
 
 **A change to a user must never be in a campaign's history**, which would show that user's issuer and subject to whoever reads it (decision [0018](../../decisions/0018-shape-of-a-change.md)). No table can hold that, since a user carries no campaign. `find_or_add_user`, the one place that writes users, names no campaign; this part has `record_change` refuse one, and tests that a campaign's history shows no user's version.
 
-The changes of a campaign and of an entity in pages, and what came after a position; an unknown position is 410.
+The changes of a campaign and of an entity, a page at a time, from either end, with every thing each touched and the fields that differ from before.
+
+## 29b. feat(api): read the campaign's history
+
+Branch `feat/453-history`, base `feat/453-read-history`. Closes [#453](https://github.com/pvliesdonk/whatshisname/issues/453).
+
+`GET .../changes` and `GET .../entities/{entity_id}/changes`, in pages, and what came after a position; an unknown position is 410.
 
 ## 30. test(api): generate requests from the API's description
 
