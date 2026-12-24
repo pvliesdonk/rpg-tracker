@@ -4,7 +4,15 @@
 import { m } from '#lib/paraglide/messages.js';
 import { expect, test, type Page } from '@playwright/test';
 import { NOT_LOGGED_IN } from '../tests/support/problems.ts';
-import { giveEntities, giveLists, returnToPage, servedCampaign } from './campaign.ts';
+import {
+	giveEntities,
+	giveLists,
+	giveMembers,
+	returnToPage,
+	servedCampaign,
+	servedUser
+} from './campaign.ts';
+import { allowCopying } from './clipboard.ts';
 
 /** Opens the top bar's menu, which holds who is logged in, the version and Log out. */
 async function openMenu(page: Page): Promise<void> {
@@ -168,7 +176,7 @@ test(
 		const list = await giveOldMill(page);
 		let asked = 0;
 		page.on('request', (request) => {
-			if (request.url().endsWith('/api/me')) asked += 1;
+			if (request.url().endsWith('/api/version')) asked += 1;
 		});
 		await page.goto('/');
 
@@ -401,5 +409,85 @@ test(
 
 		await expect(page.getByText(m.campaign_behind())).toHaveCount(0);
 		await expect(panel).toBeFocused();
+	}
+);
+
+/** As long as a login service may make a subject: 255 characters (OpenID Connect Core, section 2). */
+const LONG_SUBJECT = 'Zq7-'.repeat(64).slice(0, 255);
+
+/** Makes the page's user one without a member, known to the login service by `LONG_SUBJECT`. */
+async function withoutMember(page: Page): Promise<void> {
+	await giveMembers(page, []);
+	const user = await servedUser(page.request);
+	await page.route('**/api/me', (route) =>
+		route.fulfill({ json: { ...user, subject: LONG_SUBJECT } })
+	);
+}
+
+test(
+	"what a user without a member reads stands at the window's foot, under the lists and under a panel, and a long identifier wraps",
+	{ tag: '@large' },
+	async ({ page }) => {
+		await giveOldMill(page);
+		await withoutMember(page);
+		await page.goto('/');
+		const line = page.getByRole('complementary', { name: m.not_in_roster() });
+		await expect(line).toBeVisible();
+		const height = page.viewportSize()?.height ?? 0;
+		const place = async (locator: ReturnType<Page['locator']>) => {
+			const box = await locator.boundingBox();
+			if (!box) throw new Error('nothing has a box there');
+			return box;
+		};
+
+		const foot = await place(line);
+		expect(foot.y + foot.height).toBeCloseTo(height, 0);
+		// The lists end where it starts, so it covers no row.
+		const lists = await place(page.getByRole('main'));
+		expect(lists.y + lists.height).toBeCloseTo(foot.y, 0);
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+			page.viewportSize()?.width ?? 0
+		);
+		expect(
+			await page.getByText(LONG_SUBJECT).evaluate((code) => code.scrollWidth <= code.clientWidth)
+		).toBe(true);
+
+		await page.getByRole('link', { name: /^The Old Mill/ }).click();
+		const panel = page.getByRole('article', { name: 'The Old Mill' });
+		await expect(panel).toBeFocused();
+		const over = await place(panel);
+		expect(over.y + over.height).toBeCloseTo((await place(line)).y, 0);
+	}
+);
+
+test(
+	'in a low window it takes half at most, and the rest of it scrolls into view',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 256 });
+		await withoutMember(page);
+		await page.goto('/');
+
+		const line = page.getByRole('complementary', { name: m.not_in_roster() });
+		expect((await line.boundingBox())?.height).toBeLessThanOrEqual(128);
+		const copy = line.getByRole('button', { name: m.not_in_roster_copy_label() });
+		await copy.scrollIntoViewIfNeeded();
+		await expect(copy).toBeInViewport();
+	}
+);
+
+test(
+	'one tap selects the whole identifier, and Copy copies it',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await allowCopying(page);
+		await withoutMember(page);
+		await page.goto('/');
+
+		await page.getByText(LONG_SUBJECT).click();
+		expect(await page.evaluate(() => getSelection()?.toString())).toBe(LONG_SUBJECT);
+
+		await page.getByRole('button', { name: m.not_in_roster_copy_label() }).click();
+		await expect(page.getByText(m.not_in_roster_copied())).toBeVisible();
 	}
 );

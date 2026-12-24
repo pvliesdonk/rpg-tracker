@@ -10,6 +10,7 @@ SPDX-License-Identifier: MIT
 	import EntityPanel from '#lib/view/EntityPanel.svelte';
 	import MainAndPanel from '#lib/view/MainAndPanel.svelte';
 	import MainScreen from '#lib/view/MainScreen.svelte';
+	import NotInRoster from '#lib/view/NotInRoster.svelte';
 	import TopBar from '#lib/view/TopBar.svelte';
 	import { createApi, logOut, type Entity, type Failure } from '#lib/api/client.ts';
 	import { CampaignReader } from '#lib/campaign.svelte.ts';
@@ -228,6 +229,13 @@ SPDX-License-Identifier: MIT
 		<EntityPanel bind:this={openPanel} {entity} {listName} {beside} {onback} />
 	{/snippet}
 </MainAndPanel>
+
+<!-- Where ＋ and the panel's field would be: under the main screen and, on a
+     phone, under the panel that covers it. Whoever is logged out has no name
+     here, and no identifier either. -->
+{#if content && !content.member && !login.ended}
+	<NotInRoster subject={content.user.subject} />
+{/if}
 
 <style>
 	main {

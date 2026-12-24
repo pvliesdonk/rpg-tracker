@@ -50,6 +50,23 @@ export async function giveLists(page: Page, lists: readonly Schemas['List'][]): 
 }
 
 /**
+ * Answers this page's read of the campaign's members with these: none makes the
+ * user one without a member, whatever the tests' server has.
+ */
+export async function giveMembers(
+	page: Page,
+	members: readonly Schemas['Member'][]
+): Promise<void> {
+	const json: Schemas['Answer_list_Member__'] = { position: 'a-position', data: [...members] };
+	await page.route('**/api/campaigns/*/members', (route) => route.fulfill({ json }));
+}
+
+/** Who the server takes this page's user for. */
+export async function servedUser(request: APIRequestContext): Promise<Schemas['User']> {
+	return (await (await request.get('/api/me')).json()) as Schemas['User'];
+}
+
+/**
  * Tells the page that it is shown again, as when the user returns to it. Sent
  * by hand: a headless browser keeps the page visible.
  */

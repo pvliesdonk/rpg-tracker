@@ -82,7 +82,7 @@ On returning to the notebook and on opening an entity. When the list in view is 
 
 ### 6. feat(api): tell a user who they are
 
-Branch `feat/514-who-am-i`. Closes #514.
+Branch `feat/514-who-am-i`. Closes #514. Done: [#527](https://github.com/pvliesdonk/whatshisname/pull/527).
 
 The user's id and subject on `/api/me`, to that user only. Threat model.
 
@@ -95,6 +95,12 @@ The user's id and subject on `/api/me`, to that user only. Threat model.
 Branch `feat/515-not-in-roster`. Closes #515.
 
 Before any screen writes, so that every later one asks the same question in one place.
+
+- **For later sections:** `reader.content.member` is the member the user writes as, and `undefined` when they may not write: offer ＋ (section 8), the panel's field (20), Edit (26), More (29) and Correct (31) only with one. Without `content` it is not known, and there is nothing to offer them on.
+- **The line is already there,** once, at the foot of the window on every width, so none of them says anything in place of its control.
+- **A write can still be refused** with `not-a-member`, when the user's member went while the page was open; `read()` then brings the line.
+- **Browser tests:** `giveMembers(page, [])` in `client/e2e/campaign.ts` makes the user one without a member, whatever the tests' server has, so the tests of this section hold when section 8 makes that user a member. The others see the line until then.
+- **`/api/me` is asked with each read of the campaign,** so a test that counts loads of the page counts `/api/version`.
 
 ## Adding an entity (#503)
 

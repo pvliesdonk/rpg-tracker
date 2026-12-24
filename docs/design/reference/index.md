@@ -182,6 +182,10 @@ frontmatter of every page and of this bundle.
   `popover="auto"`, browser support, what a closed popover hides from
   assistive technology, and jsdom. Read it before changing the top bar's
   menu or adding another popover.
+- [Copying text from a web page on a phone](copying-text.md): when
+  `navigator.clipboard.writeText` is there and how it refuses, what headless
+  Chromium and WebKit allow a test, and selecting a whole text with one tap.
+  Read it before changing a button that copies.
 - [Refusing colours and typefaces in Svelte components](stylelint-separation.md):
   stylelint 18's colour and property rules, postcss-html on `.svelte` files
   (style blocks and attributes, not directives; a scss block read only when
