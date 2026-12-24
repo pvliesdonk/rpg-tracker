@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
 from whatshisname.storage.engines import (
@@ -107,6 +108,23 @@ def test_a_revision_holds_off_writes_from_its_first_read(path: Path) -> None:
                 other.execute("BEGIN IMMEDIATE")
     finally:
         engine.dispose()
+
+
+def test_a_failing_statement_does_not_say_what_it_was_given(database: Database, path: Path) -> None:
+    given = {"subject": "a1b2-c3d4"}
+    statement = text("SELECT * FROM nowhere WHERE subject = :subject")
+    for_one_purpose = [open_for_revisions(path), open_for_the_disk(path)]
+    said = []
+    for engine in (database.writer, database.reader, *for_one_purpose):
+        with engine.begin() as connection, pytest.raises(OperationalError) as failure:
+            connection.execute(statement, given)
+        said.append(str(failure.value))
+    for engine in for_one_purpose:
+        engine.dispose()
+
+    assert len(said) == 4
+    assert all("no such table: nowhere" in each for each in said)
+    assert not any(given["subject"] in each for each in said)
 
 
 def test_the_way_to_begin_rests_on_sqlite3s_legacy_mode(engine: Engine) -> None:

@@ -54,7 +54,9 @@ Every connection of both engines gets these settings when it is made, before any
 | `synchronous` | NORMAL | Small writes do not stall beside a large copy. A power loss may undo the last commits but does not damage the file (decision 0011, Durability). What notices that is The generation, below |
 | busy timeout | 10 seconds | How long a write waits for the one before it, before it fails. A small write took at most 0.14 seconds beside a backup (decision 0011, Durability), so a longer wait means a fault, not a queue |
 
-`tests/storage/test_engines.py` reads each one back. Two more functions each open the database for one purpose, as the writer but for one setting: `open_for_revisions` (Making the database, below) and `open_for_the_disk` (The generation, below).
+An error of either engine does not say what the failing statement was given (`hide_parameters`, [reference](reference/python-sqlite-access.md)), only the statement: errors go to the log, and what is given may say who a user is. So a value is always given to a statement, never written into its text.
+
+`tests/storage/test_engines.py` reads each setting back and has a statement fail. Two more functions each open the database for one purpose, as the writer but for one setting: `open_for_revisions` (Making the database, below) and `open_for_the_disk` (The generation, below).
 
 ## What is refused
 
