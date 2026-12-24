@@ -220,7 +220,8 @@ def fields_changed_since(
         number: The number of the change, which need not have touched the thing.
 
     Returns:
-        The names of the fields; every one when the thing was not there yet.
+        The names of the fields; everything that is recorded of the thing when
+        it was not there yet.
     """
     of_the_thing = versions.c.id == thing_id
     # The thing as it was at that change is its last version up to there.
