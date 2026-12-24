@@ -44,6 +44,8 @@ if TYPE_CHECKING:
 
 PROBLEM_MEDIA_TYPE: Final = "application/problem+json"
 
+_JSON_MEDIA_TYPE: Final = "application/json"
+
 ABOUT_BLANK: Final = "about:blank"
 """The type of a problem that says no more than its status (RFC 9457, 4.2.1)."""
 
@@ -66,6 +68,11 @@ NOT_A_MEMBER: Final = (
     "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-a-member"
 )
 """The type of a write by a user without a member in the campaign. It never changes."""
+
+REQUEST_ID_REUSED: Final = (
+    "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#request-id-reused"
+)
+"""The type of an addition with the ``request_id`` of another one. It never changes."""
 
 _SCHEMA_REF: Final = "#/components/schemas/"
 _FASTAPI_ERROR_SCHEMAS: Final = ("HTTPValidationError", "ValidationError")
@@ -102,7 +109,8 @@ def problem_response(problem: Problem, headers: Mapping[str, str] | None = None)
         The answer, which no cache may keep.
     """
     response = JSONResponse(
-        problem.model_dump(exclude_none=True),
+        # Only the detail is left out: a null in a problem's data says something.
+        problem.model_dump(mode="json", exclude={"detail"} if problem.detail is None else None),
         status_code=problem.status,
         headers=headers,
         media_type=PROBLEM_MEDIA_TYPE,
@@ -197,11 +205,12 @@ def describe_problems(
     Every operation gets ``PlainProblem`` as its ``default`` answer: any error
     it does not name by status says no more than that status. An operation that
     takes input, for which FastAPI describes a 422, gets ``InvalidRequest``
-    there, and any other error a route lists without a body is a
-    ``PlainProblem``. The refusals are given in front of the routes or by a
-    dependency, where FastAPI does not see them: ``NotLoggedIn`` on every path
-    that needs a login, ``ForgedRequest`` on every method that may change
-    something, and beside it ``NotAMember`` where that is in a campaign.
+    there. Any other error a route lists is a ``PlainProblem``, or the problem
+    the route gives as its ``model``. The refusals are given in front of the
+    routes or by a dependency, where FastAPI does not see them:
+    ``NotLoggedIn`` on every path that needs a login, ``ForgedRequest`` on
+    every method that may change something, and beside it ``NotAMember`` where
+    that is in a campaign.
     Describing a description again changes nothing.
 
     Args:
@@ -238,8 +247,13 @@ def _describe_listed_errors(responses: dict[str, Any], schemas: dict[str, Any]) 
     if "422" in responses:
         responses["422"] = _described("Invalid request", schemas, InvalidRequest)
     for status, answer in responses.items():
-        if status[0] in "45" and "content" not in answer:
+        if status[0] not in "45":
+            continue
+        if "content" not in answer:
             responses[status] = _described(answer["description"], schemas, PlainProblem)
+        elif _JSON_MEDIA_TYPE in answer["content"]:
+            # FastAPI describes a model under the media type of the route's answers.
+            answer["content"][PROBLEM_MEDIA_TYPE] = answer["content"].pop(_JSON_MEDIA_TYPE)
 
 
 def _described(

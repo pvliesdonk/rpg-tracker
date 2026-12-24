@@ -184,7 +184,11 @@ export interface paths {
          */
         get: operations["read_entities"];
         put?: never;
-        post?: never;
+        /**
+         * Add Entity
+         * @description Add an entity to a list of the campaign, once however often the request arrives.
+         */
+        post: operations["add_entity"];
         delete?: never;
         options?: never;
         head?: never;
@@ -313,6 +317,29 @@ export interface components {
             summary: string;
         };
         /**
+         * EntityToAdd
+         * @description An entity to add to a list of the campaign's.
+         *
+         *     ``title`` holds more than spaces. ``summary`` is one line, or empty for none.
+         */
+        EntityToAdd: {
+            /**
+             * Request Id
+             * Format: uuid
+             * @description A random UUID the client makes for the text it has not saved yet, and keeps with it, also when the text is edited, until a save is confirmed
+             */
+            request_id: string;
+            /**
+             * List Id
+             * Format: uuid
+             */
+            list_id: string;
+            /** Title */
+            title: string;
+            /** Summary */
+            summary: string;
+        };
+        /**
          * Health
          * @description That the server is up, and nothing else.
          */
@@ -360,6 +387,23 @@ export interface components {
             user_id: string | null;
             /** Archived */
             archived: boolean;
+        };
+        /** RequestIdReused[Entity] */
+        RequestIdReused_Entity_: {
+            /**
+             * Type
+             * @constant
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#request-id-reused";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+            /** Position */
+            position: string;
+            data: components["schemas"]["Entity"];
         };
         /**
          * User
@@ -456,6 +500,23 @@ export interface components {
              * @constant
              */
             type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#forged-request";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+        };
+        /**
+         * NotAMember
+         * @description A write in a campaign by a user who has no member there, or an archived one.
+         */
+        NotAMember: {
+            /**
+             * Type
+             * @constant
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-a-member";
             /** Title */
             title: string;
             /** Status */
@@ -942,6 +1003,104 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+        };
+    };
+    add_entity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntityToAdd"];
+            };
+        };
+        responses: {
+            /** @description The same request added it before; this is the entity as it is now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_Entity_"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_Entity_"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotLoggedIn"];
+                };
+            };
+            /** @description Forged request, or no member */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ForgedRequest"] | components["schemas"]["NotAMember"];
+                };
+            };
+            /** @description There is no such campaign, or no such list */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description Another request with this request_id added an entity before */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["RequestIdReused_Entity_"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
+            /** @description The notebook cannot save this right now; send the same request again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
             /** @description Any other error */

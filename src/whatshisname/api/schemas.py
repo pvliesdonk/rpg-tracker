@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Shapes of what the API sends and receives."""
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -81,6 +81,37 @@ class Entity(BaseModel):
     summary: str
 
 
+Title = Annotated[str, Field(pattern=r"\S")]
+"""An entity's title as a user gives it: not blank, and otherwise anything."""
+
+Summary = Annotated[str, Field(pattern=r"^[^\r\n]*$")]
+"""An entity's summary as a user gives it: one line, or empty for none."""
+
+
+class RequestBody(BaseModel, extra="forbid"):
+    """What every request's body is made from: one that refuses a field it does not know."""
+
+
+class Addition(RequestBody):
+    """A request that adds something, once however often it arrives."""
+
+    request_id: UUID = Field(
+        description="A random UUID the client makes for the text it has not saved yet, "
+        "and keeps with it, also when the text is edited, until a save is confirmed"
+    )
+
+
+class EntityToAdd(Addition):
+    """An entity to add to a list of the campaign's.
+
+    ``title`` holds more than spaces. ``summary`` is one line, or empty for none.
+    """
+
+    list_id: UUID
+    title: Title
+    summary: Summary
+
+
 def _without_default(schema: dict[str, Any]) -> None:
     """Describe a member that is left out when it has no value, not sent as null."""
     del schema["default"]
@@ -128,6 +159,20 @@ class NotAMember(Problem):
     type: Literal[
         "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-a-member"
     ]
+
+
+class RequestIdReused[Data](Problem):
+    """An addition whose ``request_id`` the user sent before with another request, which was saved.
+
+    ``data`` is what that one added, as it is now, and ``position`` up to
+    which change that is true.
+    """
+
+    type: Literal[
+        "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#request-id-reused"
+    ]
+    position: str
+    data: Data
 
 
 class Mistake(BaseModel):

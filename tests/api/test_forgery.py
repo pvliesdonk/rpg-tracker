@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: MIT
 """Tests of the defence against a request forged by another site.
 
-No route changes anything yet, so the rule is tested on a small application
-of its own, and its place in the server through ``create_app``.
+The rule is tested on a small application of its own, and its place in the
+server through ``create_app``.
 """
 
 from typing import TYPE_CHECKING
