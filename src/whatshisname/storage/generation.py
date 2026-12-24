@@ -28,6 +28,8 @@ if TYPE_CHECKING:
 
     from sqlalchemy import Connection
 
+    from whatshisname.storage.folder_lock import FolderLock
+
 _LOG: Final = logging.getLogger(__name__)
 
 
@@ -87,14 +89,20 @@ class _RunningMarker:
 
 
 @dataclass(frozen=True)
-class _ServedDatabase(Database):
-    """The open database of a running server; closing it is a clean stop."""
+class ServedDatabase(Database):
+    """The open database of a running server; closing it is a clean stop.
+
+    Attributes:
+        marker: The marker in it that says a server is running.
+        lock: The lock on its folder.
+    """
 
     marker: _RunningMarker
+    lock: FolderLock
 
     @override
     def close(self) -> None:
-        """Clear the marker, then close every connection that is not in use.
+        """Clear the marker, close every connection that is not in use, let go of the folder.
 
         Call it when the last write is done: the marker speaks for every
         commit before it, and for none after.
@@ -102,10 +110,14 @@ class _ServedDatabase(Database):
         try:
             self.marker.clear()
         finally:
-            super().close()
+            try:
+                super().close()
+            finally:
+                # Last: the next server may start from here on.
+                self.lock.release()
 
 
-def note_start(database: Database, path: Path) -> Database:
+def note_start(database: Database, path: Path, lock: FolderLock) -> ServedDatabase:
     """Note on the disk that a server runs on the database, before it serves anything.
 
     When the last one did not stop cleanly, the database gets a new generation
@@ -114,16 +126,20 @@ def note_start(database: Database, path: Path) -> Database:
     Args:
         database: The open database.
         path: Its file.
+        lock: The lock on its folder.
 
     Returns:
-        The same database, whose ``close`` notes a clean stop as well.
+        The same database, whose ``close`` notes a clean stop as well and
+        then releases the lock.
 
     Raises:
         sqlalchemy.exc.SQLAlchemyError: It could not be noted; the database
-            is closed then.
+            is closed and the lock released then.
     """
     marker = _RunningMarker(path)
-    served = _ServedDatabase(writer=database.writer, reader=database.reader, marker=marker)
+    served = ServedDatabase(
+        writer=database.writer, reader=database.reader, marker=marker, lock=lock
+    )
     try:
         marker.set()
     except BaseException:

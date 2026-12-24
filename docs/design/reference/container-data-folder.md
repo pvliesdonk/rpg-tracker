@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: "A container's data folder: what is there without a volume, and what Docker does when the source is missing"
-description: What a program in a Docker container sees at its data folder with and without a volume, when Docker and compose create a missing source folder or refuse it, and how four self-hosted applications tell a first start from a forgotten volume.
+description: What a program in a Docker container sees at its data folder with and without a volume, when Docker and compose create a missing source folder or refuse it, how four self-hosted applications tell a first start from a forgotten volume, and what a lock on the folder does between containers.
 subject_version: "Docker Engine 29.9.3, Docker Compose 5.8.1"
 valid_for: "Docker Engine 29.x, Compose 5.x"
 generated:
@@ -38,6 +38,10 @@ sources:
     title: Nextcloud server, lib/private/legacy/OC_Util.php
     resource: https://github.com/nextcloud/server/blob/master/lib/private/legacy/OC_Util.php
     accessed: 2026-12-23
+  - id: flock
+    title: Linux man-pages 6.20, flock(2)
+    resource: https://man7.org/linux/man-pages/man2/flock.2.html
+    accessed: 2026-12-24
 ---
 
 # A container's data folder
@@ -46,9 +50,9 @@ The server will keep its database in a folder on a volume the operator binds. Th
 
 ## Scope
 
-- Covers: the folder as a program sees it, Docker's and compose's handling of a missing source, and what four applications check.
+- Covers: the folder as a program sees it, Docker's and compose's handling of a missing source, what four applications check, and a lock on the folder between containers.
 - Does not cover: Podman, Kubernetes, rootless Docker, or who owns a new named volume.
-- Depended on by: [#443](https://github.com/pvliesdonk/whatshisname/issues/443), the server's database: `whatshisname.storage.data_folder`, `compose.yaml`, `image-check` in the `Makefile`, and the README, The data folder.
+- Depended on by: [#443](https://github.com/pvliesdonk/whatshisname/issues/443), the server's database: `whatshisname.storage.data_folder`, `whatshisname.storage.folder_lock` ([#448](https://github.com/pvliesdonk/whatshisname/issues/448)), `compose.yaml`, `image-check` in the `Makefile`, and the README, The data folder.
 
 ## Claims
 
@@ -66,6 +70,18 @@ The server will keep its database in a folder on a volume the operator binds. Th
 - `docker run --mount type=bind` refuses, unless `bind-create-src` is given. [source: docker-bind] [observed: "bind source path does not exist"]
 - Compose creates it by default, in the short form always. In the long form `bind: create_host_path: false` prevents that. [source: compose-services] [observed: with `false` the container was not started and the folder not made; with `true` it was made, owned by root]
 - An empty volume is filled with what the image has at that place, unless `volume-nocopy` is set; a bind mount hides it instead. [source: docker-volumes] [source: docker-bind] So a marker file in the image does not show reliably that a volume is missing: a new volume gets a copy of it.
+
+### A lock on the folder
+
+- `flock` puts an advisory lock on an open file, whatever the mode it was opened with. With `LOCK_NB` it fails at once when the lock is taken. [source: flock]
+- The lock belongs to that opening of the file: a second `open` of the same file is refused too, in the same process as well. [source: flock] [pins: tests/storage/test_folder_lock.py::test_a_locked_folder_is_refused_until_it_is_released]
+- It ends when every descriptor of that opening is closed, so when its process ends. [source: flock]
+- It has nothing to do with the locks of `fcntl`, which SQLite uses, on a local Linux file system. [source: flock]
+- A folder can be locked, opened read-only. While it is, files in it can be made, renamed and removed, and a folder in it can be locked. [observed: Python's `fcntl.flock` on a folder on ext4, 24 December 2026]
+- It holds between two containers bound to the same folder, and both ways between a container and its host. [observed: the notebook's image, twice, as user 10001 with a read-only root, no capabilities and no new privileges, and Python on the host as another user; each refusal was `BlockingIOError`, errno 11; Docker 29.9.3, Linux 7.2.14, 24 December 2026]
+- It is gone after the container is killed (`docker kill`, SIGKILL), and after a process on the host is. [observed: the same runs] [pins: tests/api/test_serve_process.py::test_the_next_start_renews_the_generation_only_after_a_stop_that_was_not_clean]
+- Over NFS, Linux turns it into an `fcntl` lock on the whole file, for which a file must be opened for writing. [source: flock] A folder cannot be, so that it fails there is reasoning, not a run.
+- With Docker Desktop the containers share the kernel of a virtual machine and the folder comes from the host, so a lock may hold between containers and not reach the host. [unverified] Docker Desktop was not at hand; two containers and a program on the host would show it.
 
 ### What other applications do
 

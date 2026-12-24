@@ -21,6 +21,7 @@ from whatshisname.storage.backups import (
     make_backup,
 )
 from whatshisname.storage.engines import UnusableSqliteError, open_database
+from whatshisname.storage.folder_lock import FolderLock
 from whatshisname.storage.generation import note_start
 from whatshisname.storage.revisions import (
     NOTEBOOK_REVISIONS,
@@ -59,8 +60,9 @@ def open_data_folder(folder: Path, revisions: Path = NOTEBOOK_REVISIONS) -> Data
     """Open the folder's database, making it when the folder is empty.
 
     A database an older server left is backed up and brought up to date first.
-    The database says from then on that a server is running on it, until it is
-    closed (``whatshisname.storage.generation``).
+    Until the database is closed it says that a server is running on it
+    (``whatshisname.storage.generation``), and the folder is locked: a second
+    server is refused before it touches anything.
 
     The folder itself is never made, and a folder that holds anything but the
     database is refused: a new, empty database there would hide that the
@@ -74,12 +76,37 @@ def open_data_folder(folder: Path, revisions: Path = NOTEBOOK_REVISIONS) -> Data
         The open database; the caller closes it.
 
     Raises:
-        DataFolderError: The folder is missing or cannot be written to, its
-            database has gone or was changed by a newer server, or SQLite
-            cannot make, open or keep one there. Or it could not be backed up
-            or brought up to date, and is as it was.
+        DataFolderError: The folder is missing, cannot be written to or has
+            a server on it already, its database has gone or was changed by a
+            newer server, or SQLite cannot make, open or keep one there. Or it
+            could not be backed up or brought up to date, and is as it was.
     """
     _check_folder(folder)
+    lock = _lock(folder)
+    try:
+        return _open_locked(folder, revisions, lock)
+    except BaseException:
+        lock.release()
+        raise
+
+
+def _lock(folder: Path) -> FolderLock:
+    """Take the folder for this process alone, or refuse."""
+    try:
+        return FolderLock.take(folder)
+    except BlockingIOError as e:
+        message = (
+            f"a server is already running on the folder {folder}, or a command that needs it "
+            "stopped. Never run two on one folder: stop the other one first"
+        )
+        raise DataFolderError(message) from e
+    except OSError as e:
+        message = f"the folder {folder} cannot be locked, so a second server would go unseen: {e}"
+        raise DataFolderError(message) from e
+
+
+def _open_locked(folder: Path, revisions: Path, lock: FolderLock) -> Database:
+    """Open or make the database of a folder nothing else runs on."""
     path = folder / DATABASE_NAME
     try:
         if path.exists():
@@ -89,7 +116,7 @@ def open_data_folder(folder: Path, revisions: Path = NOTEBOOK_REVISIONS) -> Data
         else:
             _check_first_start(folder)
             make_database(path, revisions)
-        return note_start(open_database(path), path)
+        return note_start(open_database(path), path, lock)
     except (
         OSError,
         sqlite3.Error,

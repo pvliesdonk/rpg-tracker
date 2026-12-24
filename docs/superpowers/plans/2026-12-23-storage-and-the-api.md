@@ -155,13 +155,21 @@ Branch `feat/279-login-session-table`, base `fix/279-values-out-of-the-log`. Ref
 
 ## 20c. feat(login): keep login sessions in the database
 
-Branch `feat/279-login-sessions`, base `feat/279-login-session-table`. Closes [#279](https://github.com/pvliesdonk/whatshisname/issues/279).
+Branch `feat/279-login-sessions`, base `feat/279-login-session-table`. Closes [#279](https://github.com/pvliesdonk/whatshisname/issues/279). Done: [#481](https://github.com/pvliesdonk/whatshisname/pull/481).
 
 The login uses them, off the event loop; what a user sees when the database fails. `README.md`, `login.md`, threat model.
 
-## 21. feat(server): put a backup back with one command
+## 21a. feat(server): refuse a second server on one data folder
 
-Branch `feat/448-restore`, base `feat/279-login-sessions`. Closes [#448](https://github.com/pvliesdonk/whatshisname/issues/448).
+Branch `feat/448-folder-lock`, base `feat/279-login-sessions`. Refs [#448](https://github.com/pvliesdonk/whatshisname/issues/448).
+
+A lock (`flock`) on the data folder itself, for as long as the server runs. It holds between containers and between a container and its host, and leaves no file ([reference](../../design/reference/container-data-folder.md), A lock on the folder).
+
+Section 21 was one pull request until it was sized: the lock is a behaviour of its own, and the restore rests on it.
+
+## 21b. feat(server): put a backup back with one command
+
+Branch `feat/448-restore`, base `feat/448-folder-lock`. Closes [#448](https://github.com/pvliesdonk/whatshisname/issues/448).
 
 Refuses while the server runs, removes `-wal` and `-shm`, keeps the replaced database, writes a new generation, ends every login session.
 
@@ -169,7 +177,7 @@ What it can rely on from section 19: a backup of a running server's database car
 
 What it can rely on from section 20b: the writer lets a plain `DELETE FROM login_session` through, which ends every login session. A backup from before revision 0004 has no such table.
 
-An idea for noticing a running server, neither built nor tried: the server holds a lock on a file in the data folder (`fcntl.flock`) for as long as it runs, and the restore refuses when it cannot take it. The system drops the lock when the process ends, however it ends, so a killed server leaves nothing to clear. The same lock would refuse a second server on the folder, which decision 0003 rules out and nothing notices today. To find out first: whether it holds between two containers bound to the same folder, and that the file does not make an empty folder look otherwise to `open_data_folder`.
+What it can rely on from section 21a: `FolderLock.take` fails at once while a server runs on the folder. `whatshisname backup` does not take that lock, so the restore has to keep a backup off by the lock on `backups`.
 
 ## 22. feat(storage): make the campaign and its lists at the first start
 
