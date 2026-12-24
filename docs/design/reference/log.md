@@ -2,6 +2,7 @@
 
 ## 2026-12-24
 
+- For #450: added to [Authelia 4.39](authelia.md) what the export of user identifiers holds, from the source of 4.39.28, and to [a container's data folder](container-data-folder.md) when a container sees that a single bound file was replaced, observed on Docker 29.9.3. Their other claims were not re-read, so Authelia's `verified` dates stay.
 - For #449: added to [shared checks in FastAPI](fastapi-shared-checks.md) how a query parameter that no route declares can be refused, and what a request's route object lacks, observed on FastAPI 0.168.4. Its other claims were not re-read. [HTTP API design guidelines](http-api-design-guides.md) and [how a FastAPI server in Python talks to SQLite](python-sqlite-access.md) name the first routes that read the database; no claim changed.
 - For #448: [copying, restoring and checking an SQLite database](sqlite-backup-and-blobs.md) says which errors a damaged database gives a backup, and when the next connection tidies up what a killed process left, both observed on SQLite 3.55.0; it names the restore as resting on it. Its other claims were not re-read, so its `verified` date stays.
 - For #448: added to [a container's data folder](container-data-folder.md) what a lock on the folder (`flock`) does between containers, from its man page and runs on Docker 29.9.3. Its other claims were not re-read.

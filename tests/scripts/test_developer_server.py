@@ -24,7 +24,7 @@ from whatshisname.api.oidc import (
 )
 from whatshisname.api.serve import ROOT_PATH_VARIABLE
 from whatshisname.storage.engines import open_database
-from whatshisname.storage.tables import CAMPAIGN, USER
+from whatshisname.storage.tables import CAMPAIGN, MEMBER, USER
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -85,6 +85,37 @@ def test_the_script_makes_the_developers_folder_and_a_database_with_a_campaign(
     assert [path.name for path in data_folder.iterdir()] == ["notebook.db"]
     with closing(open_database(data_folder / "notebook.db")) as database:
         assert [campaign["name"] for campaign in rows(database, CAMPAIGN)] == [CAMPAIGN_NAME]
+
+
+@pytest.mark.parametrize(("argv", "names"), [([], ["Dev"]), (["--name", "zoë"], [])])
+def test_the_developer_is_in_the_campaign_from_the_first_start_and_another_name_is_not(
+    data_folder: Path, argv: list[str], names: list[str]
+) -> None:
+    main(argv, run=lambda _app, **_kwargs: None)
+    with closing(open_database(data_folder / "notebook.db")) as database:
+        [user] = rows(database, USER)
+        members = rows(database, MEMBER)
+    assert [member["name"] for member in members] == names
+    assert all(member["user_id"] == user["id"] for member in members)
+
+
+def test_a_mistake_in_the_roster_file_is_refused_with_a_message(
+    data_folder: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # The file is the script's own and no argument names it, so there is no seam.
+    broken = tmp_path / "broken_roster.toml"
+    broken.write_text("[[member]]", "utf-8")
+    monkeypatch.setattr("scripts.developer_server.ROSTER_FILE", broken)
+    calls: list[object] = []
+    with pytest.raises(SystemExit):
+        main([], run=lambda app, **_kwargs: calls.append(app))
+    assert "the roster of a developer's run: " in (said := capsys.readouterr().err)
+    assert "member 1 has no name" in said
+    assert calls == []
+    assert not (data_folder / "notebook.db").exists()
 
 
 def test_the_script_keeps_its_database_in_the_folder_it_is_given(

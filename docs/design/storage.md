@@ -2,7 +2,7 @@
 
 How the server keeps its data: one SQLite database (decision [0007](../decisions/0007-sqlite.md)), reached through SQLAlchemy Core, synchronously (decision [0011](../decisions/0011-database-access.md)). The [storage design](../superpowers/specs/2026-12-22-storage-design.md) is the plan for what is not built yet.
 
-Built today: finding the database in the operator's folder, keeping a second server off it, making it at a first start, bringing it up to date, opening it, noticing that the last stop was not clean, backing it up, putting a backup back, one way to write to it and one to read it, and the login sessions it keeps beside that. The server does all but the last five at its start ([Architecture](architecture.md), Server); a backup and a restore are each a command of their own, and the server makes one itself before it brings a database up to date. The tables are those of the history, of users and of campaigns with their lists and members (Writing, below), the generation's, and that of the login sessions (below). What writes to the history today is a start that finds no campaign, which makes one (The first campaign, below), and a login, which adds the user at their first one ([Login](login.md), The user behind a login).
+Built today: finding the database in the operator's folder, keeping a second server off it, making it at a first start, bringing it up to date, opening it, noticing that the last stop was not clean, backing it up, putting a backup back, one way to write to it and one to read it, and the login sessions it keeps beside that. The server does all but the last five at its start ([Architecture](architecture.md), Server); a backup and a restore are each a command of their own, and the server makes one itself before it brings a database up to date. The tables are those of the history, of users and of campaigns with their lists and members (Writing, below), the generation's, and that of the login sessions (below). What writes to the history today is a start that finds no campaign, which makes one (The first campaign, below), a start with a roster file that says something new (Temporary: the roster from a file, below), and a login, which adds the user at their first one ([Login](login.md), The user behind a login).
 
 ## The data folder
 
@@ -209,7 +209,11 @@ So a write that changes nothing records nothing, and a caller that finds nothing
 
 **This is not design, and goes.** The roster's home is the database. Until members can be added and renamed in the app, they get there from a small file that the operator writes (the owner, 20 December 2026; [flow page](../superpowers/specs/2026-12-20-capture-flow.md), section 6). The roster's screen, which comes with [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9), replaces it, and [#488](https://github.com/pvliesdonk/whatshisname/issues/488) removes the file and all that reads it. Nothing is to be built on it: `whatshisname.storage.temporary_roster` is a module that can be deleted whole, with this section and its tests.
 
-No start of the server reads a file yet; the setting that names one comes with the next part of [#450](https://github.com/pvliesdonk/whatshisname/issues/450).
+The operator names the file with `WHATSHISNAME_TEMPORARY_ROSTER_FILE`; the README, "Temporary: the campaign's members", says how to write it and bind it. Without the setting, or with a blank one, the roster stays as it is.
+
+- **The file is read before the database is opened**, so a mistake in it ends the start with a message that names the setting, and no database is made or upgraded. Only that there is not exactly one campaign shows later; no member is written then either.
+- **`serve` fills the roster at every start**, after the first campaign is made and the login is put in front of the application, and before uvicorn runs. A developer's run records its user when its login is put in front, and so has its member from the first start ([Login](login.md), Developer's run).
+- **As long as the file is there it has the last word on names**: each start gives a member the name in the file again.
 
 The file is TOML, which Python reads itself:
 
@@ -220,13 +224,13 @@ subject = "4f1c3f0e-…"  # her identifier at the login service, never a usernam
 ```
 
 - **`read_temporary_roster(path, issuer=...)` takes all of the file or none of it.** It refuses, with a `TemporaryRosterError`, a file it cannot read, text that is not TOML, anything but members, a member with anything but a name and a subject or without one of the two, one that is blank or no text, and a subject that is there twice. The message says where, by the line when the text is no TOML and by the member's place in the file otherwise, and repeats no name or subject, since it goes to the log. Spaces around a name or a subject are left out. Two members may have the same name.
-- **The issuer is not in the file**: it is the one the login has.
+- **The issuer is not in the file**: it is the login's own, `WHATSHISNAME_OIDC_ISSUER`, or that of a developer's run.
 - **`fill_roster(database, roster)` writes what differs, as one change** that the notebook itself makes, in the campaign's history; when nothing differs there is no change. It never removes or archives a member: one who is no longer in the file stays, and keeps what being a member allows. An archived member who is in the file is renamed and stays archived.
 - **A member is recognised by the user they are linked to**, so another name for the same subject is a rename. Another subject is another user, and gives a second member beside the first.
 - **A member whose user has never logged in is left out**, and the log says so at each start, by the member's place in the file. A user is made by a login only ([Login](login.md), The user behind a login), so there is nobody to link the member to, and a member without a user could not be recognised at the next start. The first start after that login adds them.
 - **It is for the one campaign a notebook has**, which it does not name. With none or with several it refuses rather than guess.
 
-`tests/storage/test_temporary_roster.py` has each of these.
+`tests/storage/test_temporary_roster.py` and `tests/api/test_serve.py` have each of these.
 
 ## Reading
 

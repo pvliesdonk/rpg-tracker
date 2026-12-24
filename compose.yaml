@@ -41,6 +41,10 @@ services:
       # until there is one, does nothing after that, and nothing can change the
       # name yet (README.md, "The first campaign").
       WHATSHISNAME_FIRST_CAMPAIGN_NAME: ${WHATSHISNAME_FIRST_CAMPAIGN_NAME:-}
+      # Temporary, until the campaign's members can be changed in the app: the
+      # file that says who they are, bound below (README.md, "Temporary: the
+      # campaign's members"). Switch on both or neither.
+      # WHATSHISNAME_TEMPORARY_ROSTER_FILE: /roster.toml
     volumes:
       # The folder on this machine that holds the database: `data` beside this
       # file, or the one WHATSHISNAME_DATA_FOLDER names. It must exist, be on a
@@ -52,6 +56,14 @@ services:
           # Docker would otherwise make a missing folder, and a new, empty
           # database in it would hide that yours is somewhere else.
           create_host_path: false
+      # The temporary file above, switched on together with its setting:
+      # `roster.toml` beside this file. Make it first.
+      # - type: bind
+      #   source: ./roster.toml
+      #   target: /roster.toml
+      #   read_only: true
+      #   bind:
+      #     create_host_path: false
     restart: unless-stopped
     # One container, one server process: live updates will be held in its
     # memory (docs/decisions/0003-single-server-process.md). Do not scale it.

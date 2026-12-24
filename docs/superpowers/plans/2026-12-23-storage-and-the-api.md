@@ -216,7 +216,7 @@ Later sections can rely on this ([API](../../design/api.md), A route that reads)
 
 ## 24a. feat(storage): keep a campaign's members
 
-Branch `feat/450-roster-storage`, base `feat/449-campaign-api`. Refs [#450](https://github.com/pvliesdonk/whatshisname/issues/450).
+Branch `feat/450-roster-storage`, base `feat/449-campaign-api`. Refs [#450](https://github.com/pvliesdonk/whatshisname/issues/450). Done: [#489](https://github.com/pvliesdonk/whatshisname/pull/489).
 
 `member` and its versions; what reads the temporary file and brings the roster in step with it, in a module of its own that nothing calls yet; the issue for removing that, [#488](https://github.com/pvliesdonk/whatshisname/issues/488), blocked by #9.
 
