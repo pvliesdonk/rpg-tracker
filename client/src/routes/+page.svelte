@@ -18,7 +18,7 @@ SPDX-License-Identifier: MIT
 	let logOutProblem: string | undefined = $state();
 
 	// Under a developer's fixed name the server has no
-	// logout, and answers 404; a 401 is said by the layout, as everywhere.
+	// logout, and answers 404; an ended login is said by the layout, as everywhere.
 	async function onLogOut() {
 		// A new try says nothing about the last one's failure.
 		logOutProblem = undefined;

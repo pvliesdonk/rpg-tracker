@@ -4,6 +4,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PageLoad } from './$types';
 import { login } from '#lib/login.svelte.ts';
+import { notLoggedIn } from '../../tests/support/problems.ts';
 import { load } from './+page.ts';
 
 type LoadEvent = Parameters<PageLoad>[0];
@@ -36,9 +37,9 @@ describe('the page’s load function', { tags: ['small'] }, () => {
 		expect(urls.toSorted()).toEqual(['http://api.test/api/me', 'http://api.test/api/version']);
 	});
 
-	it('notes that the login has ended when the server answers 401', async () => {
+	it('notes that the login has ended when the server says nobody is logged in', async () => {
 		vi.stubEnv('VITE_API_BASE_URL', 'http://api.test');
-		const fetch = () => Promise.resolve(new Response(null, { status: 401 }));
+		const fetch = () => Promise.resolve(notLoggedIn());
 
 		const data = load({ fetch } as unknown as LoadEvent);
 		await Promise.all([data.version, data.me]);

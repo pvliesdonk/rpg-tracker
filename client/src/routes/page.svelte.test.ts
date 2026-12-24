@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Answer, User, VersionInfo } from '#lib/api/client.ts';
 import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
+import { notLoggedIn } from '../../tests/support/problems.ts';
 import Page from './+page.svelte';
 
 const zoe = Promise.resolve<Answer<User>>({ ok: true, value: { name: 'Zoë' } });
@@ -141,7 +142,7 @@ describe('the page', { tags: ['medium'] }, () => {
 	});
 
 	it('logs out when asked, and then names nobody', async () => {
-		const asked = answerLogOut(204);
+		const asked = answerLogOut(() => new Response(null, { status: 204 }));
 		renderWith(answered);
 
 		await fireEvent.click(await screen.findByRole('button', { name: m.log_out(), ...inMenu }));
@@ -154,7 +155,7 @@ describe('the page', { tags: ['medium'] }, () => {
 	});
 
 	it('says logging out is not possible when this login has no logout', async () => {
-		answerLogOut(404);
+		answerLogOut(() => new Response(null, { status: 404 }));
 		renderWith(answered);
 
 		await fireEvent.click(await screen.findByRole('button', { name: m.log_out(), ...inMenu }));
@@ -164,7 +165,7 @@ describe('the page', { tags: ['medium'] }, () => {
 	});
 
 	it('says logging out failed on any other failure', async () => {
-		answerLogOut(500);
+		answerLogOut(() => new Response(null, { status: 500 }));
 		renderWith(answered);
 
 		await fireEvent.click(await screen.findByRole('button', { name: m.log_out(), ...inMenu }));
@@ -173,7 +174,7 @@ describe('the page', { tags: ['medium'] }, () => {
 	});
 
 	it('clears what a failed logout said when someone tries again', async () => {
-		answerLogOut(500);
+		answerLogOut(() => new Response(null, { status: 500 }));
 		renderWith(answered);
 		const logOutButton = await screen.findByRole('button', { name: m.log_out(), ...inMenu });
 		await fireEvent.click(logOutButton);
@@ -186,7 +187,7 @@ describe('the page', { tags: ['medium'] }, () => {
 	});
 
 	it('leaves an ended login to the layout when logging out finds it ended', async () => {
-		answerLogOut(401);
+		answerLogOut(notLoggedIn);
 		renderWith(answered);
 
 		await fireEvent.click(await screen.findByRole('button', { name: m.log_out(), ...inMenu }));
@@ -199,13 +200,13 @@ describe('the page', { tags: ['medium'] }, () => {
 	});
 });
 
-/** Answer every call with `status`, keeping each call's method and path. */
-function answerLogOut(status: number): string[][] {
+/** Answer every call with what `answer` makes, keeping each call's method and path. */
+function answerLogOut(answer: () => Response): string[][] {
 	vi.stubEnv('VITE_API_BASE_URL', 'http://api.test');
 	const asked: string[][] = [];
 	vi.stubGlobal('fetch', (request: Request) => {
 		asked.push([request.method, new URL(request.url).pathname]);
-		return Promise.resolve(new Response(null, { status }));
+		return Promise.resolve(answer());
 	});
 	return asked;
 }

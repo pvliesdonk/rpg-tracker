@@ -43,7 +43,7 @@ RFC 9457 for 404, 405, 422 and 500 under `/api`; none repeats what was sent; an 
 
 ## 6. feat(api)!: answer every refusal of the login as a problem
 
-Branch `feat/441-refusals`, base `feat/441-problems`. Refs [#441](https://github.com/pvliesdonk/whatshisname/issues/441).
+Branch `feat/441-refusals`, base `feat/441-problems`. Refs [#441](https://github.com/pvliesdonk/whatshisname/issues/441). Done: [#463](https://github.com/pvliesdonk/whatshisname/pull/463).
 
 Not logged in, forged request, no logout; described on every route that can give them. The check that walks every route's errors, and the `/api` prefix check on the same walk. Five source files, at the limit, so the client follows in the next section; its page keeps working, since the statuses stay.
 
@@ -54,7 +54,7 @@ Branch `feat/441-ended-login`, base `feat/441-refusals`. Closes [#441](https://g
 `client/src/lib/api/client.ts` takes a login for ended when the answer's `type` is `not-logged-in`, not on 401 alone. What section 6 left ready, and found:
 
 - The type is in `schema.ts` as the constant of `NotLoggedIn`, listed as the 401 of every operation behind the login. An open one, `/api/health`, lists none.
-- A 401 from something else, such as a proxy in front, is today shown as an ended login, with a link to log in again. Authelia in front answers one to a request that asks for JSON ([reference](../../design/reference/authelia.md)). What the page says then is seen by a user: weigh it first, and ask if it is a major question.
+- A 401 from something else, such as a proxy in front, is today shown as an ended login, with a link to log in again. Authelia in front answers one to a request that asks for JSON ([reference](../../design/reference/authelia.md)). The issue settles what the page says then: it "still tells an ended login from other failures", so this is one of those, an error status with the text the page already has.
 - Tests and browser tests answer a bare 401 in many places (`client.test.ts`, `page.test.ts`, `page.svelte.test.ts`, `layout.svelte.test.ts`, `e2e/page.spec.ts`, `e2e/quality-floor.spec.ts`). Change them through one helper that answers as the server does; do not loosen the check.
 - The page reads the logout's 404 by its status, which stays: that problem has no type of its own.
 - Pages that say "by its 401": `login.md` (Telling the client, What is refused, Without a login session), `architecture.md`, `threat-model.md` (its rule on redirects).
