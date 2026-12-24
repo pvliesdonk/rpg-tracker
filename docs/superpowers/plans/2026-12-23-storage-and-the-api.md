@@ -304,7 +304,7 @@ What the sections above can rely on:
 
 ## 28b. feat(api): correct an entity's title or summary
 
-Branch `feat/452-correct-entity`, base `feat/452-correction`. Closes [#452](https://github.com/pvliesdonk/whatshisname/issues/452).
+Branch `feat/452-correct-entity`, base `feat/452-correction`. Closes [#452](https://github.com/pvliesdonk/whatshisname/issues/452). Done: [#497](https://github.com/pvliesdonk/whatshisname/pull/497).
 
 `PATCH .../entities/{entity_id}` with `based_on`, the text of a position read back, and the 409 `changed-since`.
 
@@ -320,6 +320,12 @@ Branch `feat/453-read-history`, base `feat/452-correct-entity`. Refs [#453](http
 **A change to a user must never be in a campaign's history**, which would show that user's issuer and subject to whoever reads it (decision [0018](../../decisions/0018-shape-of-a-change.md)). No table can hold that, since a user carries no campaign. `find_or_add_user`, the one place that writes users, names no campaign; this part has `record_change` refuse one, and tests that a campaign's history shows no user's version.
 
 The changes of a campaign and of an entity, a page at a time, from either end, with every thing each touched and the fields that differ from before.
+
+What section 29b can rely on:
+
+- `read_changes` gives a page and whether there are more; `Stretch` says from which change and which way. Whether a position or a cursor is known is for `Position.knows`, before it.
+- `VERSIONS_IN_A_CAMPAIGN` names every kind there can be. The route has to know how each becomes its `value`, with a test that fails for one it does not know.
+- Storage keeps yes and no as 1 and 0; the API turns them.
 
 ## 29b. feat(api): read the campaign's history
 
