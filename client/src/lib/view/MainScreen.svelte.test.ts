@@ -3,7 +3,7 @@
 
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Entity, List } from '#lib/api/client.ts';
 import { m } from '#lib/paraglide/messages.js';
@@ -66,11 +66,12 @@ describe('the main screen', { tags: ['medium'] }, () => {
 			current: undefined
 		});
 
-		const titles = (name: string) =>
-			[...(panelOf(name)?.querySelectorAll('.title') ?? [])].map((title) => title.textContent);
-		expect(titles('Quests')).toEqual(['Find the ferryman']);
-		expect(titles('Places')).toEqual(['The Bitter Cup', 'The ferry landing']);
-		expect(panelOf('Places')?.textContent).toContain(m.row_latest_session({ number: 3 }));
+		const rowsOf = (name: string) =>
+			within(screen.getByRole('list', { name })).getAllByRole('link');
+		const addresses = (name: string) => rowsOf(name).map((row) => row.getAttribute('href'));
+		expect(addresses('Quests')).toEqual([href('ferryman')]);
+		expect(addresses('Places')).toEqual([href('inn'), href('jetty')]);
+		expect(rowsOf('Places')[0]?.textContent).toContain(m.row_latest_session({ number: 3 }));
 	});
 
 	it('stays on the first list when the entity in view is in a list that is not shown', () => {
