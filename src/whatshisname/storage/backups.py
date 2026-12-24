@@ -24,8 +24,10 @@ if TYPE_CHECKING:
 BACKUPS_NAME: Final = "backups"
 """The folder of backups, beside the database."""
 
-_UNFINISHED: Final = "unfinished.db"
-_UNFINISHED_FILES: Final = tuple(_UNFINISHED + end for end in ("", "-journal", "-wal", "-shm"))
+UNFINISHED_NAME: Final = "unfinished.db"
+"""The backup that is being made, or was cut off; the next one removes it."""
+
+_UNFINISHED_FILES: Final = tuple(UNFINISHED_NAME + end for end in ("", "-journal", "-wal", "-shm"))
 
 _PART: Final = 1 << 20
 
@@ -61,26 +63,58 @@ def make_backup(
         UnusableSqliteError: This Python carries a SQLite that is too old.
         DamagedCopyError: The copy did not pass SQLite's check.
     """
+    with hold_backups(database) as folder:
+        return add_backup(folder, database, mark=mark, now=now())
+
+
+@contextmanager
+def hold_backups(database: Path) -> Iterator[Path]:
+    """Keep every other backup of the database off, once one being made is done.
+
+    Args:
+        database: The database file; the folder of backups is made beside it.
+
+    Yields:
+        The folder of backups.
+
+    Raises:
+        OSError: The folder cannot be made or locked.
+    """
     folder = database.parent / BACKUPS_NAME
     folder.mkdir(mode=0o700, exist_ok=True)
     put_on_disk(folder.parent)
     with _alone_in(folder):
-        # A killed process holds no lock, so nobody is at work on this file.
+        yield folder
+
+
+def add_backup(folder: Path, database: Path, *, mark: str, now: datetime) -> Path:
+    """Make a backup, as ``make_backup`` does, for whoever holds the folder already.
+
+    Args:
+        folder: The folder of backups, as ``hold_backups`` gave it.
+        database: The database file.
+        mark: What to add to the name.
+        now: The moment that dates the backup, in UTC.
+
+    Returns:
+        The backup. What it raises is what ``make_backup`` does.
+    """
+    # A killed process holds no lock, so nobody is at work on this file.
+    _remove_unfinished(folder)
+    backup = folder / backup_name(now, mark)
+    if backup.exists():
+        # The rename below would replace it.
+        raise FileExistsError(backup)
+    unfinished = folder / UNFINISHED_NAME
+    try:
+        # Before SQLite opens it: SQLite would let others read it.
+        unfinished.touch(mode=0o600, exist_ok=False)
+        _copy(database, unfinished)
+        put_on_disk(unfinished)
+        unfinished.rename(backup)
+    finally:
         _remove_unfinished(folder)
-        backup = folder / _name(now(), mark)
-        if backup.exists():
-            # The rename below would replace it.
-            raise FileExistsError(backup)
-        unfinished = folder / _UNFINISHED
-        try:
-            # Before SQLite opens it: SQLite would let others read it.
-            unfinished.touch(mode=0o600, exist_ok=False)
-            _copy(database, unfinished)
-            put_on_disk(unfinished)
-            unfinished.rename(backup)
-        finally:
-            _remove_unfinished(folder)
-        put_on_disk(folder)
+    put_on_disk(folder)
     return backup
 
 
@@ -132,8 +166,16 @@ def _without_counters(header: bytes) -> bytes:
     return header[:18] + header[20:24] + header[28:40] + header[44:92]
 
 
-def _name(moment: datetime, mark: str) -> str:
-    """Name a backup so that names sort by time, on any file system."""
+def backup_name(moment: datetime, mark: str) -> str:
+    """Name a backup so that names sort by time, on any file system.
+
+    Args:
+        moment: When it is made, in UTC.
+        mark: Why, or an empty text.
+
+    Returns:
+        The file's name.
+    """
     return f"notebook-{moment:%Y-%m-%dT%H-%M-%S.%fZ}{mark and f'-{mark}'}.db"
 
 

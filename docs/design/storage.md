@@ -2,7 +2,7 @@
 
 How the server keeps its data: one SQLite database (decision [0007](../decisions/0007-sqlite.md)), reached through SQLAlchemy Core, synchronously (decision [0011](../decisions/0011-database-access.md)). The [storage design](../superpowers/specs/2026-12-22-storage-design.md) is the plan for what is not built yet.
 
-Built today: finding the database in the operator's folder, keeping a second server off it, making it at a first start, bringing it up to date, opening it, noticing that the last stop was not clean, backing it up, and the one way to write to it, with the login sessions it keeps beside that. The server does all but the last three at its start ([Architecture](architecture.md), Server); a backup is a command of its own, and the server makes one itself before it brings a database up to date. The tables are those of the history and of users (Writing, below), the generation's, and that of the login sessions (below). What writes to the history today is a login, which adds the user at their first one ([Login](login.md), The user behind a login).
+Built today: finding the database in the operator's folder, keeping a second server off it, making it at a first start, bringing it up to date, opening it, noticing that the last stop was not clean, backing it up, putting a backup back, and the one way to write to it, with the login sessions it keeps beside that. The server does all but the last four at its start ([Architecture](architecture.md), Server); a backup and a restore are each a command of their own, and the server makes one itself before it brings a database up to date. The tables are those of the history and of users (Writing, below), the generation's, and that of the login sessions (below). What writes to the history today is a login, which adds the user at their first one ([Login](login.md), The user behind a login).
 
 ## The data folder
 
@@ -37,8 +37,8 @@ How an operator makes the folder, and who should own and read it, is in the READ
 
 Decision [0003](../decisions/0003-single-server-process.md) allows one server process. A second one on the same folder is refused with a `DataFolderError`, before it makes, changes or backs up anything: `open_data_folder` first takes a lock on the folder (`FolderLock` in `whatshisname.storage.folder_lock`) and keeps it until the database is closed, as the last step of that. Without it the second server would also take the first one's marker for a crash and write a new generation under it (The generation, below).
 
-- **It is a `flock` on the folder itself**, so no file for it appears there. It holds between two containers bound to the same folder and between a container and its host, and the system drops it when the process ends, however it ends, so a killed server leaves nothing to clear ([reference](reference/container-data-folder.md), A lock on the folder).
-- **It stops only whoever asks for it.** `whatshisname backup` does not, so it works while the server runs. Nor does any other program: the operator's own tools can still open the database.
+- **It is a `flock` on the folder itself**, so no file for it appears there. It holds between two containers bound to the same folder and between a container and its host, tried on Linux (not with Docker Desktop), and the system drops it when the process ends, however it ends, so a killed server leaves nothing to clear ([reference](reference/container-data-folder.md), A lock on the folder).
+- **It stops only whoever asks for it.** A restore does (Putting a backup back, below). `whatshisname backup` does not, so it works while the server runs. Nor does any other program: the operator's own tools can still open the database.
 - **A folder that cannot be locked is refused**, since a second server would go unseen there.
 
 `tests/storage/test_folder_lock.py`, `tests/storage/test_data_folder.py` and, with two real servers, `tests/api/test_serve_process.py` hold this.
@@ -80,10 +80,11 @@ A file SQLite cannot open or make, as in a folder that is missing, is its own `s
 
 A power loss may undo the last commits, and their numbers are then given to other changes. A device that had seen the first ones would hold a number that names something else. So the database carries a **generation**, 16 random bytes, which is to be part of a device's position in the history ([#453](https://github.com/pvliesdonk/whatshisname/issues/453)); nothing reads it yet. A new one makes every earlier position unknown (decisions [0011](../decisions/0011-database-access.md) and [0014](../decisions/0014-backups-and-restores.md)).
 
-The table `generation` has one row: the `value`, and the marker `server_running`, 0 or 1. The revision that makes the table fills it, with 0, so neither a first start nor the first one after that upgrade counts as following a stop that was not clean. `whatshisname.storage.generation` is all that writes it:
+The table `generation` has one row: the `value`, and the marker `server_running`, 0 or 1. The revision that makes the table fills it, with 0, so neither a first start nor the first one after that upgrade counts as following a stop that was not clean. `whatshisname.storage.generation` writes it, and a restore:
 
 - **At a start**, as the last step of `open_data_folder`, in one database transaction: when the marker is still set, a new generation is written and the log tells the operator that the server did not stop cleanly; then the marker is set. It is on the disk before uvicorn runs. When this fails, the server does not start.
 - **At a clean stop**, in `close()` of the database `open_data_folder` gave. The application's lifespan calls it once no request is left; when the application never ran, `serve` does ([Architecture](architecture.md), Server). The marker is cleared first and the connections are closed after it. The clearing waits for a write that has begun, and speaks for none that begins after it. After the lifespan none does: uvicorn waits for every request first, since `serve` gives it no limit on that wait. A second Ctrl+C skips the lifespan and the wait; `serve` then clears the marker, and a write that began after that would not be covered. It clears at most once, since `serve` may close the database a second time, when another server may have started.
+- **At a restore**, which writes a new generation into the copy it puts in place and clears the marker there (Putting a backup back, below). `whatshisname.storage.restore` does that.
 - **When it cannot be cleared**, the log says so and the stop goes on. The next start then writes a new generation without need. That way round is harmless; a marker cleared too early would not be.
 
 | How the server ended | The next start |
@@ -93,7 +94,7 @@ The table `generation` has one row: the `value`, and the marker `server_running`
 
 A process that is killed loses no commit, so its new generation costs devices a reading for nothing. The marker cannot tell it from a power loss, and decision 0011 renews the generation after every stop that was not clean.
 
-**Both writes are on the disk when they are committed**: `open_for_the_disk` gives an engine of its own with `synchronous = FULL`, and only this uses it. Such a commit makes every earlier one durable too, those of the writer at `NORMAL` included, so the marker is never found cleared after a power loss that undid a commit before it. That is read in SQLite's source and seen in the calls it makes to the system, but no power was cut ([reference](reference/sqlite-commit-durability.md)). It rests on a disk that does not lie about having written.
+**Both writes are on the disk when they are committed**: `open_for_the_disk` gives an engine of its own with `synchronous = FULL`, and only this and a restore use it. Such a commit makes every earlier one durable too, those of the writer at `NORMAL` included, so the marker is never found cleared after a power loss that undid a commit before it. That is read in SQLite's source and seen in the calls it makes to the system, but no power was cut ([reference](reference/sqlite-commit-durability.md)). It rests on a disk that does not lie about having written.
 
 The table is no part of the history: a change of it is no change, and it has no versions. The writer refuses to write it, as it refuses every declared table outside `record_change`, which keeps a write that is not on the disk out of it.
 
@@ -111,10 +112,31 @@ The table is no part of the history: a change of it is no change, and it has no 
 - **It has its name only when it is whole**, checked and on the disk. Until then it is `backups/unfinished.db`. A failure, a full disk included, removes that; a killed process leaves it, and the next backup removes it. No other file in the folder is ever removed or replaced.
 - **One at a time.** A backup holds a lock on the folder (`flock`), which ends with its process, so a second one waits and never takes the first one's unfinished copy for a leftover.
 - **The name** is `notebook-<moment>.db`, such as `notebook-2026-12-23T03-00-00.123456Z.db`: the moment the copy was begun, in UTC to the microsecond, so names sort by time, two in one second differ, and no character is one a common file system refuses. `make_backup(database, mark="...")` adds a word after the moment that says why the backup was made. The command gives none; the backup before an upgrade is marked `before-upgrade` (The data folder, above).
-- **It carries the marker of a running server** (The generation, above) when one is running. A start from such a copy therefore writes a new generation; one from a copy of a stopped server's database does not.
+- **It carries the marker of a running server** (The generation, above) when one is running. So a start from such a copy put back by hand writes a new generation, and one from a copy of a stopped server's database does not. A restore by the command does not go by it.
 - **Only the user it runs as can read it**: the copy has mode 0600 from before its first byte, and `backups` has 0700 when the command makes it. A `backups` folder that is there already keeps its rights.
 
-`tests/storage/test_backups.py` has each of these. Putting a backup back is [#448](https://github.com/pvliesdonk/whatshisname/issues/448).
+`tests/storage/test_backups.py` has each of these.
+
+## Putting a backup back
+
+`whatshisname restore BACKUP` puts a backup in the place of the database, while the server is stopped ([#448](https://github.com/pvliesdonk/whatshisname/issues/448); decision [0014](../decisions/0014-backups-and-restores.md)). `BACKUP` is the name of a file in `backups`, or the path of one elsewhere. A restore, on this page, is always of a whole backup; restoring an earlier version of one thing is a change ([ontology](ontology.md), Change). Like a backup it needs only `WHATSHISNAME_DATA_DIR`. It prints what it put back, when that was made if the name says so, and where the replaced database is. It asks nothing first, since it can be undone by restoring what it replaced. A refusal ends it with status 1 and a message on standard error.
+
+`restore_backup(folder, backup)` in `whatshisname.storage.restore` does it, in this order:
+
+1. **Take the folder's lock** (One server on a folder, above), so it refuses while a server runs and no server starts meanwhile.
+2. **Copy the backup** to `notebook.db.restoring`, beside the database, byte by byte: SQLite may write to a file it only reads, and the backup must stay as it is. A file with a `-journal`, `-wal` or `-shm` beside it is refused, since part of what it holds may be in there, and so is `unfinished.db`, which step 5 would remove.
+3. **Check the copy** with `PRAGMA quick_check`, and that its revision is one this server knows. An older one is left as it is: the next start brings it up to date, with a backup first.
+4. **Begin it anew**, in one database transaction: every login session is removed, a new generation is written, whatever the marker says, and the marker is cleared. A backup from before the revision that brings one of the tables has none; the start makes it, the generation with a new value. The copy is then put on the disk.
+5. **Keep the present database** as a backup marked `before-restore`. Making it has SQLite write the `-wal` a killed server left back into the database, so those last changes are in the backup. Decision 0014 has the command delete `-wal` and `-shm`; this way SQLite removes them itself, once nothing is left in them. If one is still there, another program has the database open, and the restore refuses.
+6. **Rename the copy to `notebook.db`**, in one step, and put that on the disk.
+
+- **Killed at any step, it leaves the old database or the new one**, each whole, and never the old one's log beside the new one. A `notebook.db.restoring` may stay behind; the next restore removes it. A failure, a full disk included, leaves the database as it was.
+- **A present database that is damaged, empty or missing** is no obstacle, since that is when one restores. Damage is what SQLite calls so (`SQLITE_CORRUPT`, `SQLITE_NOTADB`) or what `quick_check` finds. Its files are renamed, beside the new database and not among the backups, to `notebook-<moment>-damaged.db` and the same with `-wal` and `-shm`. The database goes first and its log after it. Killed between that and step 6, the restore leaves a folder without a database, which the server refuses until one is put back; if the log had not been renamed yet, the next restore gives it a moment of its own. Anything else that keeps the present database from being backed up, such as a failing disk, ends the restore.
+- **No backup is made meanwhile.** From step 5 on it holds the lock on `backups`, so `whatshisname backup` waits; one that had the old database open would keep its log beside the new one.
+- **Only the user it runs as can read the new database** (mode 0600).
+- **A restore by hand is not noticed**, and the README says what it risks.
+
+`tests/storage/test_restore.py` has each of these; one of its tests kills a restore at every step.
 
 ## Writing
 
@@ -174,6 +196,7 @@ The table `login_session` has a row for each: `id_hash`, `user_id`, `name` (what
 - **Not every use is written**, only one that comes a sixtieth of the idle timeout or more after the last one written. A login session can therefore end up to that much too early: 2.8 hours with a timeout of a week, a minute with one of an hour.
 - **A use holds no request up and fails none.** It is written through `write_without_waiting` (`whatshisname.storage.engines`), which fails at once when another write is going on. Whatever keeps it from being written goes to the log, and the next request tries again. If no use can be written for a whole idle timeout, the login session ends. One wait is left: for a connection, when fifteen other writes already wait.
 - **The clock is the server's own**, since no other survives a restart. Set forward, it ends login sessions too early, by as much as it was set. Set back, it lets one live longer by as much; but one that then began, or was last used, more than a minute in the future counts as ended, so a login made under a clock that was years ahead does not last for years. The minute is there because two requests at once may read the clock in another order than they reach the database, and because clocks are corrected by a little all the time.
+- **A restore ends all of them** (Putting a backup back, above).
 - **A user with a login session cannot be removed** (a foreign key without a cascade). Nothing removes a user yet.
 
 `tests/storage/test_login_sessions.py` has each of these but the wait for a connection.

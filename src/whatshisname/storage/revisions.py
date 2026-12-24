@@ -71,7 +71,8 @@ def compare_revisions(path: Path, revisions: Path = NOTEBOOK_REVISIONS) -> tuple
     if revision not in known:
         message = (
             f"a newer version of the server has changed it (to revision {revision}, which this "
-            "one does not know). Run that newer version, or put back a backup from before it"
+            "one does not know). Run that newer version, or put back a backup from before it "
+            "with `whatshisname restore`"
         )
         raise UnknownRevisionError(message)
     return revision, known[0]

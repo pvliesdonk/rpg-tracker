@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: MIT
 """Tests of the ``whatshisname`` command that starts the server."""
 
+import re
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import httpx2
@@ -12,8 +14,6 @@ from whatshisname.api.app import CLIENT_DIR_VARIABLE
 from whatshisname.api.serve import DATA_DIR_VARIABLE, ROOT_PATH_VARIABLE, main
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from fastapi import FastAPI
 
 # The command makes its database in a real folder.
@@ -165,6 +165,63 @@ def test_the_backup_command_fails_with_the_reason(capsys: pytest.CaptureFixture[
     with pytest.raises(SystemExit, match=rf"^whatshisname: {DATA_DIR_VARIABLE}: .* no database"):
         main(["backup"])
     assert capsys.readouterr().out == ""
+
+
+def test_the_restore_command_says_what_it_did_and_needs_no_login(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    calls: list[object] = []
+    main([], run=lambda _app, **_kwargs: None)
+    monkeypatch.delenv("WHATSHISNAME_OIDC_ISSUER")
+    main(["backup"])
+    backup = Path(capsys.readouterr().out.strip())
+
+    main(["restore", backup.name], run=lambda app, **_kwargs: calls.append(app))
+
+    (replaced,) = (tmp_path / "backups").glob("*-before-restore.db")
+    first, second, third = capsys.readouterr().out.splitlines()
+    assert re.fullmatch(rf"Put back {backup}, made on \d{{4}}-\d\d-\d\d at \d\d:\d\d UTC", first)
+    assert second == f"The database it replaced is kept as {replaced}"
+    assert third.endswith("Now start the server.")
+    assert calls == []
+
+
+@pytest.mark.parametrize(
+    ("present", "told"),
+    [
+        (None, "There was no database to replace."),
+        (b"", "The database it replaced is damaged. What is left of it is .*-damaged.db"),
+    ],
+)
+def test_the_restore_command_says_what_became_of_a_lost_database(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], present: bytes | None, told: str
+) -> None:
+    main([], run=lambda _app, **_kwargs: None)
+    # A name that no longer says when it was made.
+    kept = (tmp_path / "notebook.db").rename(tmp_path / "kept.db")
+    if present is not None:
+        (tmp_path / "notebook.db").write_bytes(present)
+
+    main(["restore", str(kept)])
+
+    first, second, _ = capsys.readouterr().out.splitlines()
+    assert first == f"Put back {kept}"
+    assert re.fullmatch(told, second)
+
+
+@pytest.mark.parametrize(
+    ("folder", "told"),
+    [
+        ("", "there is no file"),
+        ("missing", f"{DATA_DIR_VARIABLE}: there is no folder"),
+    ],
+)
+def test_the_restore_command_fails_with_the_reason(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, folder: str, told: str
+) -> None:
+    monkeypatch.setenv(DATA_DIR_VARIABLE, str(tmp_path / folder))
+    with pytest.raises(SystemExit, match=f"^whatshisname: {told}"):
+        main(["restore", "nothing.db"])
 
 
 @pytest.mark.anyio

@@ -81,8 +81,8 @@ def open_data_folder(folder: Path, revisions: Path = NOTEBOOK_REVISIONS) -> Data
             newer server, or SQLite cannot make, open or keep one there. Or it
             could not be backed up or brought up to date, and is as it was.
     """
-    _check_folder(folder)
-    lock = _lock(folder)
+    check_folder(folder)
+    lock = lock_folder(folder)
     try:
         return _open_locked(folder, revisions, lock)
     except BaseException:
@@ -90,8 +90,18 @@ def open_data_folder(folder: Path, revisions: Path = NOTEBOOK_REVISIONS) -> Data
         raise
 
 
-def _lock(folder: Path) -> FolderLock:
-    """Take the folder for this process alone, or refuse."""
+def lock_folder(folder: Path) -> FolderLock:
+    """Take the folder for this process alone, or refuse.
+
+    Args:
+        folder: The folder the operator named.
+
+    Returns:
+        The lock; the caller releases it.
+
+    Raises:
+        DataFolderError: A server runs on the folder, or it cannot be locked.
+    """
     try:
         return FolderLock.take(folder)
     except BlockingIOError as e:
@@ -125,7 +135,7 @@ def _open_locked(folder: Path, revisions: Path, lock: FolderLock) -> Database:
         UnknownRevisionError,
         UnwrittenLogError,
     ) as e:
-        message = f"the database {path} cannot be used: {_reason(e)}"
+        message = f"the database {path} cannot be used: {reason(e)}"
         raise DataFolderError(message) from e
 
 
@@ -155,14 +165,21 @@ def _bring_up_to_date(path: Path, revisions: Path) -> None:
     except Exception as e:
         message = (
             f"the database {path} could not be brought from revision {revision} to {last}, and is "
-            f"as it was: {type(e).__name__}: {_reason(e)}. The backup made first is {backup}"
+            f"as it was: {type(e).__name__}: {reason(e)}. The backup made first is {backup}"
         )
         raise DataFolderError(message) from e
     _LOG.info("the database is at revision %s now", last)
 
 
-def _reason(error: Exception) -> object:
-    """Say what went wrong without the statement and the link SQLAlchemy adds."""
+def reason(error: Exception) -> object:
+    """Say what went wrong without the statement and the link SQLAlchemy adds.
+
+    Args:
+        error: What was raised.
+
+    Returns:
+        What to show the operator.
+    """
     return error.orig if isinstance(error, StatementError) else error
 
 
@@ -179,7 +196,7 @@ def back_up_data_folder(folder: Path) -> Path:
         DataFolderError: The folder or its database is missing or cannot be
             used, or no whole copy could be made.
     """
-    _check_folder(folder)
+    check_folder(folder)
     path = folder / DATABASE_NAME
     if not path.exists():
         message = (
@@ -195,8 +212,15 @@ def back_up_data_folder(folder: Path) -> Path:
         raise DataFolderError(message) from e
 
 
-def _check_folder(folder: Path) -> None:
-    """Refuse a folder that is not there or that the server may not write to."""
+def check_folder(folder: Path) -> None:
+    """Refuse a folder that is not there or that the server may not write to.
+
+    Args:
+        folder: The folder the operator named.
+
+    Raises:
+        DataFolderError: It is one of the two.
+    """
     if not folder.is_dir():
         message = (
             f"there is no folder {folder}. Make it, or mount it there in a container; "
@@ -217,7 +241,8 @@ def _check_file(path: Path) -> None:
         # SQLite would take it for a new database.
         message = (
             f"the database {path} is an empty file, so what it held has gone. "
-            "Put it back from a backup; for a new notebook, name an empty folder"
+            "Put a backup back with `whatshisname restore`; "
+            "for a new notebook, name an empty folder"
         )
         raise DataFolderError(message)
     if not os.access(path, os.R_OK | os.W_OK):
@@ -236,7 +261,7 @@ def _check_first_start(folder: Path) -> None:
         shown = ", ".join(others[:_NAMES_SHOWN]) + (", ..." if len(others) > _NAMES_SHOWN else "")
         message = (
             f"the folder {folder} is not empty and has no database {DATABASE_NAME}; it holds "
-            f"{shown}. If there was one, put it back, from a backup if need be. "
+            f"{shown}. If there was one, put a backup back with `whatshisname restore`. "
             "For a new notebook, name an empty folder"
         )
         raise DataFolderError(message)

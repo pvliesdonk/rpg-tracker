@@ -110,7 +110,8 @@ GENERATION: Final = Table(
 )
 """One row: the database's generation, and whether a server is running on it.
 
-Only ``whatshisname.storage.generation`` writes it. It is no part of the history.
+Only ``whatshisname.storage.generation`` writes it, and a restore
+(``whatshisname.storage.restore``). It is no part of the history.
 """
 
 LOGIN_SESSION: Final = Table(
@@ -133,5 +134,6 @@ LOGIN_SESSION: Final = Table(
 )
 """Each login session: whose it is, the name the login service gave, and its use.
 
-Only ``whatshisname.storage.login_sessions`` writes it. It is no part of the history.
+Only ``whatshisname.storage.login_sessions`` writes it, and a restore, which
+empties it (``whatshisname.storage.restore``). It is no part of the history.
 """

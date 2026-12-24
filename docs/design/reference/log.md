@@ -2,6 +2,7 @@
 
 ## 2026-12-24
 
+- For #448: [copying, restoring and checking an SQLite database](sqlite-backup-and-blobs.md) says which errors a damaged database gives a backup, and when the next connection tidies up what a killed process left, both observed on SQLite 3.55.0; it names the restore as resting on it. Its other claims were not re-read, so its `verified` date stays.
 - For #448: added to [a container's data folder](container-data-folder.md) what a lock on the folder (`flock`) does between containers, from its man page and runs on Docker 29.9.3. Its other claims were not re-read.
 - For #279: [testing a FastAPI application in-process](fastapi-in-process-tests.md), [how a FastAPI server in Python talks to SQLite](python-sqlite-access.md) and [the authentication building blocks](python-web-auth-libraries.md) name the tests and the class that now have the login sessions. No claim about the outside changed.
 

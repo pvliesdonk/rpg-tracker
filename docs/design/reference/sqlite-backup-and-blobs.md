@@ -126,7 +126,7 @@ snapshot reads and `data_version`; this page refines its backup claims.
   BLOB I/O, and what one copy covers.
 - Does not cover: encryption of copies, off-site storage, retention,
   scheduling, PostgreSQL, the notebook's own export format.
-- Depended on by: `src/whatshisname/storage/backups.py`. Informs research issue #390 and the Pictures
+- Depended on by: `src/whatshisname/storage/backups.py` and `restore.py`. Informs research issue #390 and the Pictures
   feature (the domain model, section 10, "A picture in the database or in a
   file beside it").
 - Observations ran in the current image, `python:3.15-slim` with Debian's
@@ -314,6 +314,14 @@ These runs were made on 23 December 2026 with uv's CPython 3.15.3 and SQLite
   2,948 rows at v1, 12 at v2 and 40 at v3, 3,000 rows instead of 3,001:
   part of one database transaction, silently. [observed: `copy_file_slow.py`, SQLite 3.46.1 and 3.55.0]
 
+- `Connection.backup` from a damaged file raised a `sqlite3.DatabaseError`
+  with `sqlite_errorcode` `SQLITE_CORRUPT` for a file cut off anywhere, in its
+  header included, and for a lost first page, and `SQLITE_NOTADB` for a lost
+  header. A lost page further on was copied without an error, and only
+  `quick_check` of the copy found it. [observed: a table of 200 rows damaged in
+  eight ways, SQLite 3.55.0, 24 December 2026]
+  [pins: tests/storage/test_restore.py::test_a_damaged_database_is_kept_as_it_is_and_replaced]
+
 ### Checkpoints
 
 - In WAL mode commits are appended to the `-wal` file; a checkpoint moves
@@ -323,6 +331,14 @@ These runs were made on 23 December 2026 with uv's CPython 3.15.3 and SQLite
   always present the WAL grows without bound. The last connection to close
   checkpoints and deletes the `-wal` and `-shm` files. [source: sqlite-wal]
   (§2.1, §6) [observed: `env.py (PRAGMA compile_options)`, SQLite 3.46.1 and 3.55.0]
+- After a process ended without closing, that holds for the next connection
+  that reads the database and closes: the rows that were only in the `-wal`
+  were then in the main file, and `-wal` and `-shm` were gone. While a second
+  connection was open, closing the first left both. [observed: a copy of all
+  three files of an open database, opened by one and by two connections,
+  Python's `sqlite3`, SQLite 3.55.0, 24 December 2026]
+  [pins: tests/storage/test_restore.py::test_what_a_killed_server_left_in_its_log_is_kept_and_not_mixed_in,
+  tests/storage/test_restore.py::test_nothing_is_put_back_while_another_program_has_the_database_open]
 - A checkpoint is PASSIVE (never waits, may not finish), FULL, RESTART or
   TRUNCATE (each waits for the writer and blocks new ones; TRUNCATE also
   empties the WAL); `PRAGMA wal_checkpoint(MODE)` runs one from SQL.
@@ -400,6 +416,8 @@ These runs were made on 23 December 2026 with uv's CPython 3.15.3 and SQLite
   `integrity_check`. The open connection kept reading and writing its old
   file with no error and with `data_version` unchanged. Same on SQLite 3.53.1
   (Python 3.15.2 on the host). [observed: `restore_wal_leftover.py, cases 1 and 2; restore_sequence.py, case C`, SQLite 3.46.1 and 3.55.0]
+  [pins: tests/storage/test_restore.py::test_what_a_killed_server_left_in_its_log_is_kept_and_not_mixed_in,
+  tests/storage/test_restore.py::test_a_restore_killed_at_any_step_leaves_the_old_database_or_the_new]
 - Unlinking or renaming an open database file and putting a new one in its
   place is undefined behaviour: both share one `-wal` name. [source:
   sqlite-howtocorrupt] (§2.5) Litestream's tips say the same of a deleted

@@ -64,13 +64,13 @@ A newer build may need another layout of the database. The server then changes i
 
 One update logs everyone out, once: the one to the first build that keeps login sessions in the database. Earlier builds kept them in memory.
 
-To go back, set `WHATSHISNAME_IMAGE` to an earlier `ghcr.io/pvliesdonk/whatshisname:sha-<commit>` and run the same command. That works until a newer build has changed the layout of the database: an earlier one then refuses it and changes nothing. The container restarts over and over, and `docker compose logs notebook` says that `a newer version of the server has changed it`. Go forward again, to the build you came from or a later one; the way back past such a change is the backup from before it ([The data folder](#the-data-folder)). `edge` follows `main`: there are no releases or version tags yet ([#11](https://github.com/pvliesdonk/whatshisname/milestone/11)).
+To go back, set `WHATSHISNAME_IMAGE` to an earlier `ghcr.io/pvliesdonk/whatshisname:sha-<commit>` and run the same command. That works until a newer build has changed the layout of the database: an earlier one then refuses it and changes nothing. The container restarts over and over, and `docker compose logs notebook` says that `a newer version of the server has changed it`. Go forward again, to the build you came from or a later one; the way back past such a change is the backup from before it, whose name ends in `-before-upgrade.db`: stop the server, set `WHATSHISNAME_IMAGE` to the earlier build, and put that backup back as [The data folder](#the-data-folder) says. `edge` follows `main`: there are no releases or version tags yet ([#11](https://github.com/pvliesdonk/whatshisname/milestone/11)).
 
 To build and check the image from a checkout instead:
 
 ```sh
 make image        # build whatshisname:local
-make image-check  # start the compose example on it with a data folder of its own, check its API, its login, its page, its database and a backup, and stop it
+make image-check  # start the compose example on it with a data folder of its own, check its API, its login, its page, its database, a backup and putting it back, and stop it
 ```
 
 Run your own build with `WHATSHISNAME_IMAGE=whatshisname:local docker compose up --detach`, without `--pull always`, which would look for that tag in a registry. The published image pulls without a login: the package is public, like the repository.
@@ -96,7 +96,7 @@ At the start, the server goes by what is in the folder:
 |---|---|
 | is empty | a first start: the server makes the database |
 | holds `notebook.db` | the server opens it, unless a newer build has changed it or the notebook did not make it; then it does not start, and leaves it as it is |
-| holds anything else, but no `notebook.db` | it does not start: the database has gone, and has to be put back |
+| holds anything else, but no `notebook.db` | it does not start: the database has gone, and has to be put back from a backup, as below |
 | is not there | Docker does not start the container (`bind source path does not exist`) |
 | has a server running on it already | it does not start, and changes nothing (`a server is already running on the folder`); stop the other one first |
 
@@ -125,7 +125,26 @@ What is left to cron is then only the reason of a failure, which it mails if you
 - **Keep them as private as the database.** A backup holds everything the database does, not encrypted, the names of who was logged in included. Nobody can log in with what is in it. The command lets only the user in the container read it (and root), so copy it as root.
 - **Leave `unfinished.db` out of your copies.** That is a backup being made, or one that was cut off; the next backup removes it.
 
-There is no command yet to put a backup back ([#448](https://github.com/pvliesdonk/whatshisname/issues/448)).
+**Put a backup back with one command too**, while the server is stopped. The notebook is then as it was when the backup was made: what the group wrote after that is no longer in it. In the directory with your compose file, with the name of the backup you want:
+
+```sh
+docker compose stop notebook
+sudo ls data/backups
+docker compose run --rm notebook whatshisname restore notebook-2026-12-23T03-00-00.123456Z.db
+docker compose up --detach notebook
+```
+
+The command says what it put back and where the database it replaced is. When it refuses, it says why, beginning with `whatshisname:`, and the database is as it was.
+
+- **Everyone has to log in again**: a restore ends every login session.
+- **To undo it, do the same again** with the file the command named, in `backups`, whose name ends in `-before-restore.db`. That is the database as it was just before.
+- **Run it as it stands here**, not as root: the server could not open a database that belongs to root.
+- **A backup is only read**, so you can put the same one back twice. One that is damaged, or that a newer build made, is refused. One an older build made is brought up to date at the next start.
+- **The disk needs room** for the backup and for the database it replaces, both once more.
+- **A lost or damaged database is no obstacle.** What is left of a damaged one goes beside the new one, under a name with `-damaged`. When the command cannot read the present database for another reason, such as a failing disk, it stops; then move `notebook.db`, `notebook.db-wal` and `notebook.db-shm` to another folder yourself, together, and run it again.
+- **A backup from elsewhere**, as on a new machine, goes into `backups` first, for user 10001 to read: `sudo install -d -o 10001 -m 700 data/backups`, then `sudo install -o 10001 -m 600 <file> data/backups/`.
+
+Do not put a backup back by hand. If the old database's `notebook.db-wal` is still there, SQLite adds its changes to the backup, and you get a mix of the two without any error. Login sessions in the backup come back to life, also of those who have logged out since. And nothing tells the notebook that it went back in time, so once devices keep their place in its history, they would show the wrong things.
 
 ### The login
 
