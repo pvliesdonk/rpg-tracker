@@ -1,0 +1,283 @@
+# SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+# SPDX-License-Identifier: MIT
+"""Requests that Schemathesis makes up from the API's description, each answer held against it.
+
+Every operation of the description is asked, a new one without anything to add
+here, except for one that names something in its request: what it names has to
+be in ``tests/support/known_notebook.py`` and in ``_CONFIG``, or it fails for
+want of successes. What such a test can and cannot tell, and what Schemathesis
+reports wrongly: ``docs/design/reference/api-description-tests.md``.
+
+How often each operation gave which status is in the log:
+``uv run pytest tests/api/test_generated_requests.py --log-cli-level=INFO``.
+"""
+
+import json
+import logging
+from collections import Counter
+from typing import TYPE_CHECKING, Any, Final, cast
+
+import pytest
+import schemathesis
+from fastapi import FastAPI, Response
+from hypothesis import HealthCheck, settings
+from schemathesis.checks import CheckFunction, negative_data_rejection, positive_data_acceptance
+from schemathesis.config import SchemathesisConfig
+from schemathesis.errors import FailureGroup
+from schemathesis.python.asgi import ASGIClient
+
+from tests.fakes.oidc_provider import CLIENT_ID, CLIENT_SECRET, ISSUER
+from tests.support import known_notebook as known
+from tests.support.login import AS_DEVELOPER, NOTEBOOK_URL
+from whatshisname.api.app import CLIENT_DIR_VARIABLE, create_app
+from whatshisname.api.forgery import REQUEST_HEADER
+from whatshisname.api.login_sessions import DEFAULT_ABSOLUTE, DEFAULT_IDLE, LOGIN_SESSION_COOKIE
+from whatshisname.api.oidc import OidcLogin
+from whatshisname.storage.login_sessions import LoginSessions
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+    from pathlib import Path
+    from uuid import UUID
+
+    from schemathesis.python.asgi import ASGIApp
+
+    from whatshisname.storage.engines import Database
+
+type _Case = schemathesis.Case[Any]
+
+_LOG: Final = logging.getLogger(__name__)
+
+_CONFIG: Final = {
+    # Each operation derives its own from it, so the order of the tests does not matter.
+    "seed": 22,
+    "base-url": "http://testserver",
+    "headers": {REQUEST_HEADER: "tests"},
+    # Without it a failure is kept in .hypothesis/ and tried first in the next
+    # run, which then sends other requests than the one before.
+    "generation": {"database": "none"},
+    # A value that comes more often is drawn more often.
+    "dictionaries": {
+        "campaigns": {"values": [str(known.CAMPAIGN_ID)] * 9 + [str(known.OTHER_CAMPAIGN_ID)]},
+        "lists": {"values": [str(known.LIST_ID)] * 9 + [str(known.OTHER_LIST_ID)]},
+        "entities": {
+            "values": [str(known.CORRECTED_ENTITY_ID)] * 15
+            + [str(entity_id) for entity_id in known.ENTITY_IDS]
+        },
+        "used_request_ids": {"values": [str(known.USED_REQUEST_ID)]},
+        "positions": {
+            "values": [known.POSITION] * 4 + [known.EARLIER_POSITION, known.FOREIGN_POSITION]
+        },
+        "cursors": {
+            "values": [
+                way + position
+                for way in ("a", "b")
+                for position in (known.POSITION, known.EARLIER_POSITION, known.FOREIGN_POSITION)
+            ]
+        },
+    },
+    # Now and then a made-up value stays, for the 404s and the unreadable positions.
+    "parameters": {
+        "path.campaign_id": {"dictionary": "campaigns", "probability": 0.9},
+        "path.entity_id": {"dictionary": "entities", "probability": 0.9},
+        "body.list_id": {"dictionary": "lists", "probability": 0.9},
+        "body.request_id": {"dictionary": "used_request_ids", "probability": 0.05},
+        "body.based_on": {"dictionary": "positions", "probability": 0.9},
+        "query.after": {"dictionary": "positions", "probability": 0.9},
+        "query.cursor": {"dictionary": "cursors", "probability": 0.9},
+    },
+}
+
+_LEAST_SHARE_OF_SUCCESSES: Final = 0.05
+"""Below this the identifiers an operation needs are not known, or it never works.
+
+The lowest is the history of an entity, at one in seven.
+"""
+
+
+def _query_names(case: _Case) -> set[str]:
+    """The query parameters a request has, of which a made-up one may have none."""
+    return set(case.query) if isinstance(case.query, dict) else set()
+
+
+def _is_judged_by_the_description(_context: object, case: _Case) -> bool:
+    """Leave out the requests of which the description cannot say whether they fit.
+
+    Every check stays as strict as it is for the others.
+    """
+    if case.generation_mode == schemathesis.GenerationMode.POSITIVE and (
+        {"after", "cursor"} <= _query_names(case)
+    ):
+        # Not together: the description says so in words only, and the answer is a 422.
+        return False
+    title = case.body.get("title") if isinstance(case.body, dict) else None
+    # A title is not blank (\S). JSON Schema's regular expressions are JavaScript's,
+    # where U+FEFF is a space and U+0085 is none; in the server's it is the other way round.
+    return not (
+        isinstance(title, str)
+        and {"\u0085", "\ufeff"} & set(title)
+        and not title.replace("\ufeff", " ").strip()
+    )
+
+
+def _operations() -> dict[str, Any]:
+    """Each operation of the description by its id, as a description of its own.
+
+    Schemathesis tries the methods an address does not take only once per
+    address of a description. In one for all, the operation that happens to
+    run first would get those requests.
+    """
+    description = create_app(AS_DEVELOPER).openapi()
+    config = SchemathesisConfig.from_dict(_CONFIG)
+    found = {}
+    for operations in description["paths"].values():
+        for operation in operations.values():
+            name = operation["operationId"]
+            one = schemathesis.openapi.from_dict(description, config=config)
+            one.hooks.hook("filter_case")(_is_judged_by_the_description)
+            found[name] = one.include(operation_id=name)
+    return found
+
+
+def _is_no_text(body: object) -> bool:
+    """Whether a body cannot be read as JSON because its bytes are not text at all."""
+    if not isinstance(body, bytes):
+        return False
+    try:
+        json.loads(body)
+    except UnicodeDecodeError:
+        return True
+    except ValueError:
+        return False
+    return False
+
+
+def _lists_its_status(
+    _context: schemathesis.CheckContext, response: schemathesis.Response, case: _Case
+) -> None:
+    """Fail for a status the operation does not list.
+
+    Schemathesis's own check cannot: every operation has a ``default``
+    answer, which takes any status.
+    """
+    listed = case.operation.definition.raw["responses"]
+    not_its_own = {
+        # Another method than the operation's, which only a made-up request has.
+        405: case.method.upper() != case.operation.method.upper(),
+        # FastAPI's own (docs/design/errors.md), and only for this.
+        400: _is_no_text(response.request.body),
+        # not_a_server_error says so, with the traceback.
+        500: True,
+    }
+    status = response.status_code
+    if str(status) not in listed and not not_its_own.get(status):
+        message = f"{case.operation.label} answered {status}, and lists only {', '.join(listed)}"
+        raise AssertionError(message)
+
+
+def _checks_that_do_not_know(case: _Case, status: int) -> list[CheckFunction]:
+    """The checks that would take this answer for a mistake, though it is meant."""
+    reads_history = case.operation.path.endswith("/changes")
+    if status == 410 and reads_history and {"after", "cursor"} & _query_names(case):
+        # The position is unknown, which the description cannot tell of a text. It is
+        # also refused before another mistake in the request is looked at.
+        return [positive_data_acceptance, negative_data_rejection]
+    return []
+
+
+def _check_successes(statuses: Counter[int]) -> None:
+    """Fail when too few of the requests of an operation did what they asked."""
+    successes = sum(count for status, count in statuses.items() if 200 <= status < 300)
+    if successes < _LEAST_SHARE_OF_SUCCESSES * statuses.total():
+        message = f"too few requests did what they asked: {dict(sorted(statuses.items()))}"
+        raise AssertionError(message)
+
+
+class _Alice:
+    """Sends requests to the known notebook, as its page does while Alice is logged in."""
+
+    def __init__(self, app: ASGIClient, login_sessions: LoginSessions, user_id: UUID) -> None:
+        self._app = app
+        self._login_sessions = login_sessions
+        self._user_id = user_id
+        self._session_id = ""
+        self.statuses: Counter[int] = Counter()
+        self.last_one_fitted = True
+
+    def asks(self, case: _Case) -> None:
+        """Send a request, and hold the answer against the description."""
+        # Logged in again after a request that logged her out.
+        if self._login_sessions.find(self._session_id) is None:
+            self._session_id = self._login_sessions.begin(user_id=self._user_id, name="Alice")
+        self.last_one_fitted = False
+        response = case.call(session=self._app, cookies={LOGIN_SESSION_COOKIE: self._session_id})
+        self.statuses[response.status_code] += 1
+        case.validate_response(
+            response,
+            additional_checks=[_lists_its_status],
+            excluded_checks=_checks_that_do_not_know(case, response.status_code),
+        )
+        self.last_one_fitted = True
+
+
+@pytest.fixture
+def alice(
+    database: Database,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    request: pytest.FixtureRequest,
+) -> Iterator[_Alice]:
+    """Alice, whose requests for one operation have to succeed often enough to mean something."""
+    monkeypatch.delenv(CLIENT_DIR_VARIABLE, raising=False)
+    user_id = known.fill(database, tmp_path / "notebook.db")
+    login = OidcLogin(
+        issuer=ISSUER, client_id=CLIENT_ID, client_secret=CLIENT_SECRET, public_url=NOTEBOOK_URL
+    )
+    # With an exception as the 500 a client gets, a failure shows the request that led to it.
+    app = ASGIClient(cast("ASGIApp", create_app(login, database)), raise_app_exceptions=False)
+    login_sessions = LoginSessions(database, idle=DEFAULT_IDLE, absolute=DEFAULT_ABSOLUTE)
+    asking = _Alice(app, login_sessions, user_id)
+    yield asking
+    _LOG.info("%s: %s", request.node.name, dict(sorted(asking.statuses.items())))
+    # After an answer that does not fit, the requests stop early.
+    if asking.last_one_fitted:
+        _check_successes(asking.statuses)
+
+
+@pytest.mark.medium
+@schemathesis.pytest.parametrize(**_operations())
+@settings(
+    suppress_health_check=[
+        # One notebook for all requests of an operation, so that a write meets earlier ones.
+        HealthCheck.function_scoped_fixture,
+        # It measures time, so a slow machine would fail it.
+        HealthCheck.too_slow,
+    ]
+)
+def test_every_answer_is_one_the_description_has(case: _Case, alice: _Alice) -> None:
+    alice.asks(case)
+
+
+@pytest.mark.medium
+def test_a_status_the_operation_does_not_list_is_found() -> None:
+    app = FastAPI()
+
+    @app.get("/planted", responses={"default": {"description": "Any error"}})
+    async def planted() -> Response:
+        return Response("null", status_code=418, media_type="application/json")
+
+    operation = schemathesis.openapi.from_dict(app.openapi())["/planted"]["GET"]
+    case = operation.Case()
+    response = case.call(base_url="http://testserver", session=ASGIClient(cast("ASGIApp", app)))
+
+    # Schemathesis's own checks take the 418 for the default answer.
+    case.validate_response(response)
+    with pytest.raises(FailureGroup, match="answered 418, and lists only 200, default"):
+        case.validate_response(response, additional_checks=[_lists_its_status])
+
+
+@pytest.mark.small
+def test_an_operation_that_hardly_ever_succeeds_is_found() -> None:
+    _check_successes(Counter({200: 5, 404: 95}))
+    with pytest.raises(AssertionError, match="too few requests did what they asked"):
+        _check_successes(Counter({200: 4, 404: 96}))

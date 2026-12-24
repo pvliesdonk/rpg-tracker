@@ -47,9 +47,8 @@ not meet falls in four groups:
   contributors and review by a second person. All belong to the
   [Shared maintenance](https://github.com/pvliesdonk/whatshisname/milestone/12)
   milestone, and `GOVERNANCE.md` records them as known gaps.
-- **Not built yet:** hardening, the tests generated from the API
-  description (#22), run-time assertions in the software, and a quick
-  start for users. The notebook itself does not exist yet
+- **Not built yet:** hardening, run-time assertions in the software, and a
+  quick start for users. The notebook itself does not exist yet
   ([README](../../README.md), Status).
 - **Trade-offs:** TLS inside the server, where common practice would leave
   the project less safe (`docs/design/threat-model.md`, Trade-offs).
@@ -121,7 +120,7 @@ not meet falls in four groups:
 | `static_analysis_common_vulnerabilities` | SUGGESTED | Met | CodeQL for Python, TypeScript and workflows; Ruff's `S` rules |
 | `static_analysis_fixed` | MUST | Met | CodeQL reports its findings as code-scanning alerts on each pull request, and one of severity error or of high or critical security severity blocks the merge (`protect-main.json`), and a confirmed vulnerability is fixed within the targets of `SECURITY.md`; Scorecard's alerts there are practice checks, not vulnerabilities |
 | `static_analysis_often` | SUGGESTED | Met | Every pull request and every push to `main` |
-| `dynamic_analysis` | SUGGESTED | Not yet | The policy is set: every API endpoint gets tests generated from the API description, which send it generated input (`docs/design/threat-model.md`, T4). The tests arrive with #22, and this row becomes Met then |
+| `dynamic_analysis` | SUGGESTED | Met | Schemathesis sends every API operation generated input on every pull request (`tests/api/test_generated_requests.py`; `docs/design/testing.md`, Tests generated from the API's description) |
 | `dynamic_analysis_unsafe` | SUGGESTED | N/A | Python and TypeScript only; no memory-unsafe language |
 | `dynamic_analysis_enable_assertions` | SUGGESTED | Met | The test suites run with assertions enabled |
 | `dynamic_analysis_fixed` | MUST | N/A | No dynamic analysis has found a vulnerability |
@@ -211,5 +210,5 @@ not meet falls in four groups:
 | `hardened_site` | MUST | Met | Every project site is on GitHub, which serves HSTS, CSP, `X-Frame-Options` and `X-Content-Type-Options` (observed 16 December 2026; re-check before an application) |
 | `security_review` | MUST | Not yet | Scheduled before the first release; who performs it is an unknown of the First release milestone |
 | `hardening` | MUST | Not yet | As at silver |
-| `dynamic_analysis` | MUST | Not yet | As at passing |
+| `dynamic_analysis` | MUST | Met | As at passing |
 | `dynamic_analysis_enable_assertions` | SHOULD | Not yet | The software has few run-time assertions yet; domain rules raise on a broken precondition (`docs/design/threat-model.md`, Design rules) |
