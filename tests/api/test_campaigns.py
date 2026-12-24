@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""Tests of the routes that serve the campaigns and their lists.
+"""Tests of the routes that serve the campaigns, their lists and their members.
 
 That an unknown campaign is a 404 on every route is in
 ``test_conventions.py``.
@@ -15,7 +15,8 @@ from tests.support.database import rows
 from whatshisname.api.reads import position_text
 from whatshisname.storage.changes import record_change
 from whatshisname.storage.reading import read_notebook
-from whatshisname.storage.tables import CAMPAIGN, LIST
+from whatshisname.storage.tables import CAMPAIGN, LIST, MEMBER
+from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
     import httpx2
@@ -118,3 +119,41 @@ async def test_the_lists_are_the_campaigns_own_in_the_order_of_their_places(
     another = add_another_campaign(notebook, 3, 1, 2)
     answer = (await notebook_client.get(f"/api/campaigns/{another}/lists")).json()
     assert [each["name"] for each in answer["data"]] == ["List 1", "List 2", "List 3"]
+
+
+def add_member(database: Database, campaign_id: UUID, **fields: object) -> str:
+    """Add a member, and give their identifier as the API writes it."""
+    member_id = uuid7()
+    with record_change(database, user_id=None, campaign_id=campaign_id) as write:
+        write.add(MEMBER, {"id": member_id, "campaign_id": campaign_id, **fields})
+    return str(member_id)
+
+
+async def test_the_members_come_with_their_user_and_nothing_of_the_login_service(
+    notebook: Database, notebook_client: httpx2.AsyncClient, campaign_id: UUID
+) -> None:
+    user_id = find_or_add_user(notebook, issuer="https://login.example.org", subject="subject-a")
+    zoe = add_member(notebook, campaign_id, name="Zoë", user_id=user_id, archived=0)
+    anna = add_member(notebook, campaign_id, name="Anna", user_id=None, archived=1)
+    with read_notebook(notebook) as reading:
+        position = position_text(reading.position)
+
+    response = await notebook_client.get(f"/api/campaigns/{campaign_id}/members")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "position": position,
+        "data": [
+            {"id": zoe, "name": "Zoë", "user_id": str(user_id), "archived": False},
+            {"id": anna, "name": "Anna", "user_id": None, "archived": True},
+        ],
+    }
+
+
+async def test_the_members_are_the_campaigns_own(
+    notebook: Database, notebook_client: httpx2.AsyncClient, campaign_id: UUID
+) -> None:
+    another = add_another_campaign(notebook)
+    add_member(notebook, campaign_id, name="Anna", user_id=None, archived=0)
+    answer = (await notebook_client.get(f"/api/campaigns/{another}/members")).json()
+    assert answer["data"] == []

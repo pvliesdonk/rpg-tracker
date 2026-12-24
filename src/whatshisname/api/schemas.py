@@ -57,6 +57,18 @@ class List(BaseModel):
     archived: bool
 
 
+class Member(BaseModel):
+    """A member of a campaign's, one of the group.
+
+    ``user_id`` is the user they log in as, null for a member who never does.
+    """
+
+    id: UUID
+    name: str
+    user_id: UUID | None
+    archived: bool
+
+
 def _without_default(schema: dict[str, Any]) -> None:
     """Describe a member that is left out when it has no value, not sent as null."""
     del schema["default"]

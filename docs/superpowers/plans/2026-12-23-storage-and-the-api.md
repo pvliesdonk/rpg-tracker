@@ -224,7 +224,7 @@ Section 24 was one pull request until it was sized: with the setting, the develo
 
 ## 24b. feat(server): fill the roster from a temporary file
 
-Branch `feat/450-roster-file`, base `feat/450-roster-storage`. Refs [#450](https://github.com/pvliesdonk/whatshisname/issues/450).
+Branch `feat/450-roster-file`, base `feat/450-roster-storage`. Refs [#450](https://github.com/pvliesdonk/whatshisname/issues/450). Done: [#490](https://github.com/pvliesdonk/whatshisname/pull/490).
 
 The setting whose name says temporary; the developer's script passes a file of its own; `compose.yaml`, the README and the threat model.
 
@@ -235,6 +235,14 @@ The setting whose name says temporary; the developer's script passes a file of i
 Branch `feat/450-roster-api`, base `feat/450-roster-file`. Closes [#450](https://github.com/pvliesdonk/whatshisname/issues/450).
 
 The members, as a collection.
+
+What the parts below can rely on:
+
+- `whatshisname.storage.members` has what reads members. `find_members(connection, campaign_id)` gives all of them, the archived ones too. The member check (section 27) needs one member by campaign and user: put that function there, not in `temporary_roster.py`, which goes (#488).
+- A user has at most one member in a campaign; the table refuses a second. `UNIQUE (campaign_id, id)` is there for a foreign key that keeps what points at a member in that member's campaign.
+- Whether an archived member may write is in neither the ontology nor the API design. The roster file leaves an archived member archived. Section 27 asks before it chooses.
+- `make serve-api` has a user who is a member (`dev`). `create_app` alone, as most API tests use it, makes none: a test of a write adds one. The browser tests' user (`browser-test`) has none; when one of them writes, add an entry to `scripts/developer_roster.toml`.
+- `made_by.name` (section 29) is the member's `name`, found by `user_id`.
 
 ## 26. feat(storage): add an entity once, however often the save arrives
 

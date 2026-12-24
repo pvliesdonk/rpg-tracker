@@ -9,8 +9,9 @@ from fastapi import APIRouter, HTTPException, Path
 from starlette.status import HTTP_404_NOT_FOUND
 
 from whatshisname.api.reads import DatabaseDep, answer
-from whatshisname.api.schemas import Answer, Campaign, List
+from whatshisname.api.schemas import Answer, Campaign, List, Member
 from whatshisname.storage.campaigns import find_campaign, find_campaigns, find_lists
+from whatshisname.storage.members import find_members
 from whatshisname.storage.reading import read_notebook
 
 if TYPE_CHECKING:
@@ -62,6 +63,17 @@ def read_lists(campaign_id: CampaignId, database: DatabaseDep) -> Answer[list[Li
         existing_campaign(reading.connection, campaign_id)
         lists = [List.model_validate(each) for each in find_lists(reading.connection, campaign_id)]
         return answer(reading.position, lists)
+
+
+@campaign_router.get("/members")
+def read_members(campaign_id: CampaignId, database: DatabaseDep) -> Answer[list[Member]]:
+    """Give the campaign's members in the order they were added, the archived ones too."""
+    with read_notebook(database) as reading:
+        existing_campaign(reading.connection, campaign_id)
+        members = [
+            Member.model_validate(each) for each in find_members(reading.connection, campaign_id)
+        ]
+        return answer(reading.position, members)
 
 
 def existing_campaign(connection: Connection, campaign_id: UUID) -> RowMapping:
