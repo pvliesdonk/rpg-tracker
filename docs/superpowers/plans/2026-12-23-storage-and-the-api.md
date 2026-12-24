@@ -161,7 +161,7 @@ The login uses them, off the event loop; what a user sees when the database fail
 
 ## 21a. feat(server): refuse a second server on one data folder
 
-Branch `feat/448-folder-lock`, base `feat/279-login-sessions`. Refs [#448](https://github.com/pvliesdonk/whatshisname/issues/448).
+Branch `feat/448-folder-lock`, base `feat/279-login-sessions`. Refs [#448](https://github.com/pvliesdonk/whatshisname/issues/448). Done: [#482](https://github.com/pvliesdonk/whatshisname/pull/482).
 
 A lock (`flock`) on the data folder itself, for as long as the server runs. It holds between containers and between a container and its host, and leaves no file ([reference](../../design/reference/container-data-folder.md), A lock on the folder).
 
@@ -171,7 +171,7 @@ Section 21 was one pull request until it was sized: the lock is a behaviour of i
 
 Branch `feat/448-restore`, base `feat/448-folder-lock`. Closes [#448](https://github.com/pvliesdonk/whatshisname/issues/448).
 
-Refuses while the server runs, removes `-wal` and `-shm`, keeps the replaced database, writes a new generation, ends every login session.
+Refuses while the server runs, has SQLite empty and remove `-wal` and `-shm`, keeps the replaced database, writes a new generation, ends every login session.
 
 What it can rely on from section 19: a backup of a running server's database carries the marker, so the start after it writes a new generation by itself; a backup of a stopped server's, or one made before an upgrade, may not. So the restore writes one itself, whatever the marker says, through `open_for_the_disk`. A backup from before revision 0003 has no `generation` table: the start's upgrade makes it, with a new value. The marker cannot tell a running server from one that was killed.
 

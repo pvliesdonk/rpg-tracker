@@ -140,7 +140,8 @@ def open_for_the_disk(path: Path) -> Engine:
     """Open the database for a write that is on the disk once it is committed.
 
     A power loss undoes neither it nor any commit before it, of whichever
-    connection. Only ``whatshisname.storage.generation`` needs that: every
+    connection. Only ``whatshisname.storage.generation`` needs that, and
+    ``whatshisname.storage.restore`` for a database no server has yet: every
     other write goes through the writer, which does not wait for the disk.
 
     Args:

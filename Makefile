@@ -284,7 +284,7 @@ image-check: export WHATSHISNAME_OIDC_CLIENT_ID := image-check
 image-check: export WHATSHISNAME_OIDC_CLIENT_SECRET := image-check-not-a-secret
 image-check: export WHATSHISNAME_PUBLIC_URL := https://notebook.example.invalid
 image-check: export WHATSHISNAME_IMAGE = $(or $(IMAGE),whatshisname:local)
-image-check: ## Start the compose example on IMAGE (default: build it), check its SQLite, that it serves the API, sends a page opening to log in, serves its build past the login, keeps its database from one start to the next, backs it up while it runs, and does not start without its login or its data folder, and stop it (needs Docker)
+image-check: ## Start the compose example on IMAGE (default: build it), check its SQLite, that it serves the API, sends a page opening to log in, serves its build past the login, keeps its database from one start to the next, backs it up while it runs, puts the backup back only when it is stopped, and does not start without its login or its data folder, and stop it (needs Docker)
 	@# compose waits for the image's health check. The example publishes no
 	@# port, so the page is asked for from inside the container, as a
 	@# browser navigation: without a login it must be a 303 to log in, and
@@ -296,7 +296,9 @@ image-check: ## Start the compose example on IMAGE (default: build it), check it
 	@# makes the database, the second opens the same file, which its inode number
 	@# shows. The backup is made in the running container and opened there; the
 	@# check makes the folder of backups itself, so that what it leaves can be
-	@# removed without root. Then what must be refused: by Docker, a folder that is not there;
+	@# removed without root. Putting it back runs as the README says, in a
+	@# container of its own, which must notice the server in the other one; then
+	@# the server starts on what was put back. Then what must be refused: by Docker, a folder that is not there;
 	@# by the image, a forgotten one and a missing login; timeout, from the
 	@# image, ends a server that started after all.
 	@# --no-build and --pull never: the image checked is exactly the one named.
@@ -320,6 +322,12 @@ image-check: ## Start the compose example on IMAGE (default: build it), check it
 	[ "$$(ls -A "$$folder/backups")" = "$${backup##*/}" ] || fail 'the backup is not the one file it printed'; \
 	start; \
 	[ "$$(ls -i "$$folder/notebook.db")" = "$$first" ] || fail 'the second start did not keep the database'; \
+	restore() { docker compose run --rm --no-TTY --pull never notebook whatshisname restore "$${backup##*/}"; }; \
+	if restore; then fail 'a backup was put back under a running server'; fi; \
+	docker compose stop; \
+	restore || fail 'the backup was not put back'; \
+	[ "$$(ls -i "$$folder/notebook.db")" != "$$first" ] || fail 'the restore did not replace the database'; \
+	start; \
 	docker compose down; \
 	if WHATSHISNAME_DATA_FOLDER="$$folder/missing" docker compose up --no-build --pull never --detach --wait; \
 	then fail 'compose started without the data folder'; fi; \

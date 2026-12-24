@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: MIT
 """How the server is started, ``serve``, and the ``whatshisname`` command.
 
-The command is the one supported way to run the notebook, and ``whatshisname
-backup`` backs up its database; ``serve`` starts the server behind any login it
+The command is the one supported way to run the notebook; ``whatshisname
+backup`` backs up its database and ``whatshisname restore`` puts a backup back;
+``serve`` starts the server behind any login it
 is given. It runs uvicorn with proxy headers off,
 so the client address the application sees is the connection's own peer and
 nothing a request's ``X-Forwarded-For`` can claim. uvicorn's own command line
@@ -18,6 +19,7 @@ the ASGI root path, the way FastAPI documents it:
 import argparse
 import logging
 import os
+import re
 import sys
 from contextlib import closing
 from pathlib import Path
@@ -33,6 +35,7 @@ from whatshisname.storage.data_folder import (
     back_up_data_folder,
     open_data_folder,
 )
+from whatshisname.storage.restore import RestoreError, restore_backup
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
@@ -96,6 +99,21 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
             f"Back up the database in the folder {DATA_DIR_VARIABLE} names, also while the "
             "server runs, and print the file made. The status is not 0 when there is none."
         ),
+    )
+    restore = commands.add_parser(
+        "restore",
+        help="put a backup back in the place of the database, while the server is stopped",
+        description=(
+            f"Put a backup back in the place of the database in the folder {DATA_DIR_VARIABLE} "
+            "names, while the server is stopped. The database it replaces is kept, and everyone "
+            "has to log in again. The status is not 0 when nothing was put back."
+        ),
+    )
+    restore.add_argument(
+        "backup",
+        metavar="BACKUP",
+        type=Path,
+        help="the name of a file in the folder's own backups, or the path of one elsewhere",
     )
     return parser.parse_args(argv)
 
@@ -169,6 +187,34 @@ def _back_up(data_folder: Path) -> None:
     sys.stdout.write(f"{backup}\n")
 
 
+def _restore(data_folder: Path, backup: Path) -> None:
+    """Put a backup back and say what was done, or end the command with the reason."""
+    try:
+        restored = restore_backup(data_folder, backup)
+    except DataFolderError as error:
+        message = f"whatshisname: {DATA_DIR_VARIABLE}: {error}"
+        raise SystemExit(message) from error
+    except RestoreError as error:
+        message = f"whatshisname: {error}"
+        raise SystemExit(message) from error
+    if restored.replaced is None:
+        replaced = "There was no database to replace."
+    elif restored.is_damaged:
+        replaced = f"The database it replaced is damaged. What is left of it is {restored.replaced}"
+    else:
+        replaced = f"The database it replaced is kept as {restored.replaced}"
+    sys.stdout.write(
+        f"Put back {restored.backup}{_when_made(restored.backup)}\n{replaced}\n"
+        "Every login session has ended, so everyone has to log in again. Now start the server.\n"
+    )
+
+
+def _when_made(backup: Path) -> str:
+    """Tell when a backup was made, when its name still says so."""
+    moment = re.match(r"notebook-(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)-", backup.name)
+    return f", made on {moment[1]} at {moment[2]}:{moment[3]} UTC" if moment else ""
+
+
 def _log_to_standard_error() -> None:
     """Show the operator what the notebook logs, and no other package's log.
 
@@ -184,9 +230,9 @@ def _log_to_standard_error() -> None:
 
 
 def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.run) -> None:
-    """Start the server with the notebook's own login, or back up its database.
+    """Start the server with the notebook's own login, or back up or restore its database.
 
-    A backup needs the data folder's setting only. For a start, the login's
+    A backup or a restore needs the data folder's setting only. For a start, the login's
     settings are read from the environment first. Without them, with a root
     path uvicorn would mangle, or without a data folder it can use, the server
     does not start.
@@ -198,11 +244,14 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
     Raises:
         SystemExit: A setting of the login is missing or unusable, or the root
             path is unusable, or the data folder is missing or unusable; the
-            message names the setting. Or no backup could be made.
+            message names the setting. Or no backup could be made or put back.
     """
     arguments = _parse(argv)
     if arguments.command == "backup":
         _back_up(_load_data_folder(os.environ))
+        return
+    if arguments.command == "restore":
+        _restore(_load_data_folder(os.environ), arguments.backup)
         return
     try:
         login = load_oidc_login(os.environ)
