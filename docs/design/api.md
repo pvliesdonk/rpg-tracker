@@ -16,7 +16,7 @@ The client does not use them yet.
 - **An identifier is a UUID as text.** A client reads nothing from it.
 - **Names** are the ontology's words in `snake_case`: collections in the plural, fields as storage names them.
 - **A collection comes whole.** Two lists with the same `place` come in the order of their `id`.
-- **Every user who is logged in reads every campaign** ([threat model](threat-model.md), What users can and cannot expect). A member of a campaign is not built yet.
+- **Every user who is logged in reads every campaign** ([threat model](threat-model.md), What users can and cannot expect). The API does not show a campaign's members yet, and asks nobody for one.
 
 ## The envelope
 

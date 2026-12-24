@@ -203,7 +203,7 @@ Later sections: a route on that router (`_api_router`) needs nothing for it. A p
 
 ## 23b. feat(api): serve the campaign and its lists
 
-Branch `feat/449-campaign-api`, base `feat/449-query-parameters`. Closes [#449](https://github.com/pvliesdonk/whatshisname/issues/449).
+Branch `feat/449-campaign-api`, base `feat/449-query-parameters`. Closes [#449](https://github.com/pvliesdonk/whatshisname/issues/449). Done: [#487](https://github.com/pvliesdonk/whatshisname/pull/487).
 
 The envelope and the position; the checks of the API design's section 11 that apply to reads.
 
@@ -214,13 +214,21 @@ Later sections can rely on this ([API](../../design/api.md), A route that reads)
 - **In a test**, `notebook` is a database with the first campaign and `notebook_client` a client of an application with it (`tests/api/conftest.py`); both make the test medium.
 - **A position is only written so far**, by `position_text`. Section 28 is the first to read one back, for `based_on`, and puts that beside it. A text that is no position is best treated as an unknown one, as a position of another generation or with a number above the latest is: an update of the server may change the form.
 
-## 24. feat(server): fill the roster from a temporary file
+## 24a. feat(storage): keep a campaign's members
 
-Branch `feat/450-roster-file`, base `feat/449-campaign-api`. Refs [#450](https://github.com/pvliesdonk/whatshisname/issues/450).
+Branch `feat/450-roster-storage`, base `feat/449-campaign-api`. Refs [#450](https://github.com/pvliesdonk/whatshisname/issues/450).
 
-`member` and its versions; the setting whose name says temporary; the removal issue, blocked by #9; the developer's script passes a file of its own. Threat model.
+`member` and its versions; what reads the temporary file and brings the roster in step with it, in a module of its own that nothing calls yet; the issue for removing that, [#488](https://github.com/pvliesdonk/whatshisname/issues/488), blocked by #9.
 
-`NotebookSettings` in `api/serve.py` is what a start is told of the notebook itself; the file's path joins it. The campaign is there from section 22b on, before uvicorn runs.
+Section 24 was one pull request until it was sized: with the setting, the developer's script and `compose.yaml` it would have changed seven source files.
+
+## 24b. feat(server): fill the roster from a temporary file
+
+Branch `feat/450-roster-file`, base `feat/450-roster-storage`. Refs [#450](https://github.com/pvliesdonk/whatshisname/issues/450).
+
+The setting whose name says temporary; the developer's script passes a file of its own; `compose.yaml`, the README and the threat model.
+
+`NotebookSettings` in `api/serve.py` is what a start is told of the notebook itself; what the file says joins it. The roster is filled after `create_app` and before uvicorn runs: the campaign is there then, and so is the user of a developer's run, whom its login records as it is put in front.
 
 ## 25. feat(api): serve the campaign's roster
 

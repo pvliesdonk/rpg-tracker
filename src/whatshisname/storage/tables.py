@@ -160,6 +160,43 @@ LIST_VERSION: Final = Table(
 )
 """Each list as each change that touched it left it."""
 
+MEMBER: Final = Table(
+    "member",
+    METADATA,
+    identifier_column("id"),
+    identifier_column("campaign_id"),
+    Column("name", Text, nullable=False),
+    # Null for a member who never logs in.
+    identifier_column("user_id", nullable=True),
+    _yes_or_no("archived"),
+    PrimaryKeyConstraint("id"),
+    # What anything of a member's points at, so that it is in the member's campaign.
+    UniqueConstraint("campaign_id", "id"),
+    # A user has at most one member in a campaign. SQLite takes two nulls for
+    # different, so any number of members may have no user.
+    UniqueConstraint("campaign_id", "user_id"),
+    ForeignKeyConstraint(["campaign_id"], ["campaign.id"]),
+    ForeignKeyConstraint(["user_id"], ["user.id"]),
+    sqlite_strict=True,
+)
+"""Each campaign's members, who together are its roster."""
+
+MEMBER_VERSION: Final = Table(
+    "member_version",
+    METADATA,
+    identifier_column("id"),
+    identifier_column("campaign_id"),
+    Column("name", Text, nullable=False),
+    identifier_column("user_id", nullable=True),
+    _yes_or_no("archived"),
+    Column("change_number", Integer, nullable=False, index=True),
+    _yes_or_no("removed"),
+    PrimaryKeyConstraint("id", "change_number"),
+    ForeignKeyConstraint(["change_number", "campaign_id"], ["change.number", "change.campaign_id"]),
+    sqlite_strict=True,
+)
+"""Each member as each change that touched them left them."""
+
 GENERATION: Final = Table(
     "generation",
     METADATA,
