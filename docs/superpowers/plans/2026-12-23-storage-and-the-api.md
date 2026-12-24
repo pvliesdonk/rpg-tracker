@@ -259,7 +259,7 @@ What the sections above can rely on:
 
 ## 27a. feat(api): let only a member change something in a campaign
 
-Branch `feat/451-member-check`, base `feat/451-entity`. Refs [#451](https://github.com/pvliesdonk/whatshisname/issues/451).
+Branch `feat/451-member-check`, base `feat/451-entity`. Refs [#451](https://github.com/pvliesdonk/whatshisname/issues/451). Done: [#493](https://github.com/pvliesdonk/whatshisname/pull/493).
 
 Section 27 was one pull request until 24 December 2026, and is three for size: this check, the reads, and the first route that writes.
 

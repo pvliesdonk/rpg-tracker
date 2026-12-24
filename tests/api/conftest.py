@@ -9,12 +9,15 @@ import pytest
 
 from tests.fakes.clock import FakeClock, FakeWallClock
 from tests.fakes.oidc_provider import FakeOidcProvider
+from tests.support.database import rows
 from tests.support.login import AS_DEVELOPER
 from whatshisname.api.app import CLIENT_DIR_VARIABLE, create_app
 from whatshisname.storage.campaigns import make_first_campaign
+from whatshisname.storage.tables import CAMPAIGN
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
+    from uuid import UUID
 
     from whatshisname.storage.engines import Database
 
@@ -45,6 +48,14 @@ def notebook(database: Database) -> Database:
     """A database with the first campaign, The Salt Road, in it."""
     make_first_campaign(database, "The Salt Road")
     return database
+
+
+@pytest.fixture
+def campaign_id(notebook: Database) -> UUID:
+    """The identifier of the first campaign."""
+    [campaign] = rows(notebook, CAMPAIGN)
+    found: UUID = campaign["id"]
+    return found
 
 
 @pytest.fixture

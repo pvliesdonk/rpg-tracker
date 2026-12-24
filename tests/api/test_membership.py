@@ -16,13 +16,11 @@ from pydantic import BaseModel
 
 from scripts.developer_server import DEVELOPER_ISSUER
 from tests.support.campaigns import add_another_campaign, add_member
-from tests.support.database import rows
 from tests.support.login import AS_DEVELOPER
 from whatshisname.api.app import create_app
 from whatshisname.api.campaigns import campaign_router
 from whatshisname.api.forgery import REQUEST_HEADER
 from whatshisname.api.problems import NOT_A_MEMBER, PROBLEM_MEDIA_TYPE
-from whatshisname.storage.tables import CAMPAIGN
 from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
@@ -62,14 +60,6 @@ async def http(notebook: Database) -> AsyncIterator[httpx2.AsyncClient]:
         transport=transport, base_url="http://testserver", headers={REQUEST_HEADER: "tests"}
     ) as client:
         yield client
-
-
-@pytest.fixture
-def campaign_id(notebook: Database) -> UUID:
-    """The identifier of the first campaign."""
-    [campaign] = rows(notebook, CAMPAIGN)
-    found: UUID = campaign["id"]
-    return found
 
 
 def alice(database: Database) -> UUID:

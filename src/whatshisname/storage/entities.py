@@ -16,7 +16,9 @@ from whatshisname.storage.changes import RequestAlreadySavedError, record_change
 from whatshisname.storage.tables import ENTITY, ENTITY_VERSION, LIST
 
 if TYPE_CHECKING:
-    from sqlalchemy import Connection
+    from collections.abc import Sequence
+
+    from sqlalchemy import Connection, RowMapping
 
     from whatshisname.storage.changes import SentRequest
     from whatshisname.storage.engines import Database
@@ -112,6 +114,35 @@ def _check_list(connection: Connection, new: NewEntity) -> None:
     if found is None:
         message = "the campaign has no such list"
         raise NoSuchListError(message)
+
+
+def find_entities(connection: Connection, campaign_id: UUID) -> Sequence[RowMapping]:
+    """Find a campaign's entities, in every list.
+
+    Args:
+        connection: What to read with.
+        campaign_id: The campaign's identifier.
+
+    Returns:
+        The entities in the order they were added, which their identifiers have.
+    """
+    entities = select(ENTITY).where(ENTITY.c.campaign_id == campaign_id)
+    return connection.execute(entities.order_by(ENTITY.c.id)).mappings().all()
+
+
+def find_entity(connection: Connection, campaign_id: UUID, entity_id: UUID) -> RowMapping | None:
+    """Find one entity of a campaign.
+
+    Args:
+        connection: What to read with.
+        campaign_id: The campaign's identifier.
+        entity_id: The entity's.
+
+    Returns:
+        The entity, or None when the campaign has no such one.
+    """
+    entity = select(ENTITY).where(ENTITY.c.campaign_id == campaign_id, ENTITY.c.id == entity_id)
+    return connection.execute(entity).mappings().one_or_none()
 
 
 def find_entity_added_by(connection: Connection, change_number: int) -> UUID:

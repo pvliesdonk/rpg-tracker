@@ -14,7 +14,7 @@ from tests.support.campaigns import add_another_campaign, add_member
 from tests.support.database import rows
 from whatshisname.api.reads import position_text
 from whatshisname.storage.reading import read_notebook
-from whatshisname.storage.tables import CAMPAIGN, LIST
+from whatshisname.storage.tables import LIST
 from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
@@ -25,14 +25,6 @@ if TYPE_CHECKING:
     from whatshisname.storage.engines import Database
 
 pytestmark = [pytest.mark.medium, pytest.mark.anyio]
-
-
-@pytest.fixture
-def campaign_id(notebook: Database) -> UUID:
-    """The identifier of the first campaign."""
-    [campaign] = rows(notebook, CAMPAIGN)
-    found: UUID = campaign["id"]
-    return found
 
 
 @pytest.fixture
