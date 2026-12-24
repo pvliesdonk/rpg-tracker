@@ -28,7 +28,7 @@ They have `about:blank`:
 
 | Status | When |
 |---|---|
-| 404 | No such address under `/api`, whoever asks: a browser opening it gets the 404 too, never the client's page. Also logging out under a login that has no logout, with the `detail` "This login has no logout" ([Login](login.md), Logging out) |
+| 404 | No such address under `/api`, whoever asks: a browser opening it gets the 404 too, never the client's page. Or no such campaign, with the `detail` "There is no such campaign", on every route in one ([API](api.md), Resources). Also logging out under a login that has no logout, with the `detail` "This login has no logout" ([Login](login.md), Logging out) |
 | 405 | The address does not take this method; `Allow` names one it does |
 | 500 | The server failed. A login session that cannot be looked up, since the database cannot be read, is one: nobody knows then whether the login has ended |
 | 503 | Logging out failed, since the notebook cannot save anything right now; the user is still logged in, and the `detail` says so ([Login](login.md), Logging out) |

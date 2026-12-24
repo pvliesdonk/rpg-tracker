@@ -149,7 +149,8 @@ repository.
 - Does not cover: performance or throughput; migrations (Alembic); how SQLite
   enforces foreign keys, types values or searches text; backups; Python's
   free-threaded build beyond one warning; PostgreSQL.
-- Depended on by: `src/whatshisname/storage/engines.py`, `changes.py` and
+- Depended on by: `src/whatshisname/api/reads.py`,
+  `src/whatshisname/storage/engines.py`, `reading.py`, `changes.py` and
   `users.py` beside it, `src/whatshisname/api/oidc.py` (its login writes from
   a thread of the pool), and
   [`docs/design/storage.md`](../storage.md). Informed research issue #390 (how

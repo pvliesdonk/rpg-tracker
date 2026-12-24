@@ -3,6 +3,7 @@
 """Shapes of what the API sends and receives."""
 
 from typing import Any, Literal
+from uuid import UUID
 
 from pydantic import BaseModel, Field
 from pydantic.json_schema import SkipJsonSchema
@@ -25,6 +26,35 @@ class VersionInfo(BaseModel):
 
     name: str
     version: str
+
+
+class Answer[Data](BaseModel):
+    """What every read of the notebook's data answers (``docs/design/api.md``, The envelope)."""
+
+    # Pydantic leaves the docstring out of the description of Answer[...].
+    position: str = Field(
+        description="Up to which change the data is true: a text to keep and hand back, not to read"
+    )
+    data: Data
+
+
+class Campaign(BaseModel):
+    """A campaign of the group's."""
+
+    id: UUID
+    name: str
+    archived: bool
+    first_session_number: int
+
+
+class List(BaseModel):
+    """A list of a campaign's. The lists come in the order of their ``place``."""
+
+    id: UUID
+    name: str
+    place: int
+    has_checkbox: bool
+    archived: bool
 
 
 def _without_default(schema: dict[str, Any]) -> None:

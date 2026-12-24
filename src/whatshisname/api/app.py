@@ -17,6 +17,7 @@ from starlette.status import (
 )
 
 from whatshisname import __version__
+from whatshisname.api.campaigns import campaign_router, campaigns_router
 from whatshisname.api.client_files import CLIENT_DIR_VARIABLE, ClientCacheControl, client_router
 from whatshisname.api.forgery import SAFE_METHODS, RefuseForgedRequests
 from whatshisname.api.login import (
@@ -108,9 +109,10 @@ def create_app(login: Login, database: Database | None = None) -> FastAPI:
 
     Args:
         login: How the server learns who is asking.
-        database: The open database, where the login keeps users and login
-            sessions and which the application closes when it stops; ``None``
-            for an application that is only described or tested without one.
+        database: The open database, which the routes read, where the login
+            keeps users and login sessions, and which the application closes
+            when it stops; ``None`` for an application that is only described
+            or tested without one.
 
     Returns:
         A new application with every route registered.
@@ -131,6 +133,8 @@ def create_app(login: Login, database: Database | None = None) -> FastAPI:
         generate_unique_id_function=_operation_id,
         lifespan=_closing_at_the_stop(database) if database else None,
     )
+    # Where a route finds it (whatshisname.api.reads).
+    app.state.database = database
     answer_errors_as_problems(app)
 
     client_dir = os.environ.get(CLIENT_DIR_VARIABLE)
@@ -192,6 +196,8 @@ def _api_router(end_login_session: EndLoginSession) -> APIRouter:
         """
         return await end_login_session(request)
 
+    router.include_router(campaigns_router)
+    router.include_router(campaign_router)
     return router
 
 

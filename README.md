@@ -4,7 +4,7 @@ Whatshisname: a self-hosted, shared notebook for a tabletop roleplaying group, k
 
 ## Status
 
-Nothing is released, and there is no notebook to use yet. The repository holds the design, a clickable prototype, the roadmap, and a first slice of the server and of the client: one route, one page, and the checks every later change has to pass. The first milestone builds the repository's foundation: toolchains, tests and checks, before any feature.
+Nothing is released, and there is no notebook to use yet. The repository holds the design, a clickable prototype, the roadmap, and a first slice of the server and of the client: a few routes, one page, and the checks every later change has to pass. The first milestone builds the repository's foundation: toolchains, tests and checks, before any feature.
 
 ## Where to look
 

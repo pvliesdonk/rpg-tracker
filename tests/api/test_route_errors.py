@@ -30,8 +30,7 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
 
     from whatshisname.api.login import Login
-
-pytestmark = pytest.mark.small
+    from whatshisname.storage.engines import Database
 
 NOT_DESCRIBED: Final = {
     "/api/openapi.json": "it is the description",
@@ -107,11 +106,13 @@ async def _errors_that_differ(app: FastAPI) -> list[str]:
     return list(dict.fromkeys(found))
 
 
+@pytest.mark.medium
 @pytest.mark.anyio
-async def test_every_route_answers_the_errors_its_description_names() -> None:
-    assert await _errors_that_differ(create_app(HeaderLogin())) == []
+async def test_every_route_answers_the_errors_its_description_names(notebook: Database) -> None:
+    assert await _errors_that_differ(create_app(HeaderLogin(), notebook)) == []
 
 
+@pytest.mark.small
 @pytest.mark.parametrize(
     "login", [HeaderLogin(), WITHOUT_A_LOGIN_SESSION], ids=["another-login", "the-notebooks-own"]
 )
@@ -121,9 +122,10 @@ def test_every_route_is_described_or_named_with_a_reason(login: Login) -> None:
     assert missing - set(NOT_DESCRIBED) == set()
 
 
+@pytest.mark.medium
 @pytest.mark.anyio
-async def test_the_check_finds_the_routes_whose_errors_differ() -> None:
-    app = create_app(HeaderLogin())
+async def test_the_check_finds_the_routes_whose_errors_differ(notebook: Database) -> None:
+    app = create_app(HeaderLogin(), notebook)
     router = APIRouter(prefix="/api")
 
     @router.get("/described-as-json", responses={409: {"model": Health}})
