@@ -6,6 +6,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { standInForDialogs } from '../../../../tests/support/dialog.ts';
+import { mediaQueries } from '../../../../tests/support/media.ts';
 import {
 	arrive,
 	navigation,
@@ -40,16 +41,12 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 
 	// jsdom has no Web Animations, does not scroll and has no media queries: the
 	// main screen's tabs animate, ask for reduced motion, and scroll to the list
-	// of the entity in view; the page asks whether the window is 840 px wide, and is told no.
+	// of the entity in view; the page asks whether the window is 840 px wide, and a phone's is not.
 	beforeEach(() => {
 		resetNavigation('/sample/[[entity]]');
 		Element.prototype.animate = vi.fn();
 		Element.prototype.scrollTo = vi.fn();
-		vi.stubGlobal('matchMedia', () => ({
-			matches: false,
-			addEventListener: vi.fn(),
-			removeEventListener: vi.fn()
-		}));
+		vi.stubGlobal('matchMedia', mediaQueries());
 	});
 
 	afterEach(() => {

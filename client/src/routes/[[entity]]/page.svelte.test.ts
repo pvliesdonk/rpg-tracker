@@ -10,6 +10,7 @@ import type { Answer, User, VersionInfo } from '#lib/api/client.ts';
 import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { saltRoad, serving } from '../../../tests/support/campaign.ts';
+import { mediaQueries } from '../../../tests/support/media.ts';
 import { arrive, navigation, resetNavigation, state } from '../../../tests/support/navigation.ts';
 import { notLoggedIn } from '../../../tests/support/problems.ts';
 import Page from './+page.svelte';
@@ -53,11 +54,7 @@ describe('the page', { tags: ['medium'] }, () => {
 		Element.prototype.animate = vi.fn();
 		// Nor does it scroll, or have media queries: the window is a phone's.
 		Element.prototype.scrollTo = vi.fn();
-		vi.stubGlobal('matchMedia', () => ({
-			matches: false,
-			addEventListener: vi.fn(),
-			removeEventListener: vi.fn()
-		}));
+		vi.stubGlobal('matchMedia', mediaQueries());
 		vi.stubEnv('VITE_API_BASE_URL', 'http://api.test');
 		vi.stubGlobal('fetch', serving(saltRoad()));
 	});

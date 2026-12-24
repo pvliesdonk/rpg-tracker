@@ -19,7 +19,7 @@ type Arrived = (navigation: { from: Place | null; type: string; delta?: number }
 
 const arrivals: Arrived[] = [];
 
-/** What stands in for $app/navigation; `goto` keeps its calls and goes nowhere. */
+/** What stands in for $app/navigation; `goto` goes nowhere and keeps its calls, which Vitest clears before each test. */
 export const navigation = {
 	goto: vi.fn(() => Promise.resolve()),
 	afterNavigate(callback: Arrived): void {
@@ -38,6 +38,5 @@ export function arrive(...[navigation]: Parameters<Arrived>): void {
 /** Puts the router back as a test found it: on `route`, with no entity. */
 export function resetNavigation(route: string): void {
 	arrivals.length = 0;
-	navigation.goto.mockClear();
 	state.page = { route: { id: route }, params: {} };
 }

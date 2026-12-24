@@ -8,6 +8,7 @@ import { createRawSnippet } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Entity, List } from '#lib/api/client.ts';
 import { m } from '#lib/paraglide/messages.js';
+import { mediaQueries } from '../../../tests/support/media.ts';
 import {
 	arrive,
 	navigation,
@@ -47,17 +48,9 @@ const places: List = {
 };
 
 describe("the main screen and an entity's panel", { tags: ['medium'] }, () => {
-	// The window's width, as the media query reads it: a phone's unless a test says wider.
-	let windowWidth = 412;
-
 	beforeEach(() => {
 		resetNavigation(ROUTE);
-		windowWidth = 412;
-		vi.stubGlobal('matchMedia', (query: string) => ({
-			matches: query === '(min-width: 840px)' && windowWidth >= 840,
-			addEventListener: vi.fn(),
-			removeEventListener: vi.fn()
-		}));
+		vi.stubGlobal('matchMedia', mediaQueries());
 	});
 
 	afterEach(() => {
@@ -138,7 +131,7 @@ describe("the main screen and an entity's panel", { tags: ['medium'] }, () => {
 	});
 
 	it('puts the panel beside the main screen from 840 px, and leaves that in reach', () => {
-		windowWidth = 840;
+		vi.stubGlobal('matchMedia', mediaQueries({ width: 840 }));
 		show('inn');
 
 		expect(screen.getByRole('button', { name: 'The Bitter Cup in Places, beside' })).toBeTruthy();
@@ -147,14 +140,14 @@ describe("the main screen and an entity's panel", { tags: ['medium'] }, () => {
 	});
 
 	it('says what to do in the pane before an entity is chosen', () => {
-		windowWidth = 840;
+		vi.stubGlobal('matchMedia', mediaQueries({ width: 840 }));
 		show();
 
 		expect(screen.getByText(m.pane_choose())).toBeTruthy();
 	});
 
 	it('asks to choose nothing while there is no list to choose from', () => {
-		windowWidth = 840;
+		vi.stubGlobal('matchMedia', mediaQueries({ width: 840 }));
 		show(undefined, []);
 
 		expect(screen.queryByText(m.pane_choose())).toBeNull();

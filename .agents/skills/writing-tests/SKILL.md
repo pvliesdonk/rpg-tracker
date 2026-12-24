@@ -111,6 +111,7 @@ I/O.
   | timers and the date, in Vitest | fake timers, `vi.useFakeTimers()` and `vi.setSystemTime()`, installed before the code under test runs |
   | a dialog's `showModal()` and `close()`, which jsdom lacks | `standInForDialogs()` from `client/tests/support/dialog.ts` |
   | `window.visualViewport`, which jsdom lacks | `FakeVisualViewport` from `client/tests/support/viewport.ts` |
+  | `window.matchMedia`, which jsdom lacks | `mediaQueries()` from `client/tests/support/media.ts`, a phone's window without reduced motion unless told otherwise |
   | `$app/navigation` and `$app/state`, outside a started app | `navigation` and `state` from `client/tests/support/navigation.ts`, which says how a test file puts them in place with `vi.mock`; or a component that reads `page` takes the address or the parameters as props (`sveltekit-static-testing.md`, Routes, layouts and load functions outside the router) |
   | a server a browser test does not control | `page.route` with `route.fulfill` (`playwright-browser-tests.md`, What a browser test is for) |
 
