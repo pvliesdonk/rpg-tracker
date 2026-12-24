@@ -3,12 +3,13 @@
 """What tests read from the notebook's database, past what they test."""
 
 import sqlite3
-from contextlib import closing
+from contextlib import closing, contextmanager
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import select
+from sqlalchemy import event, select
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from pathlib import Path
 
     from sqlalchemy import Table
@@ -21,6 +22,19 @@ def rows(database: Database, table: Table) -> list[dict[str, Any]]:
     with database.reader.connect() as connection:
         found = connection.execute(select(table).order_by(*table.primary_key))
         return [dict(row) for row in found.mappings()]
+
+
+@contextmanager
+def statements(database: Database) -> Iterator[list[str]]:
+    """Every statement the reader sends within the block."""
+    sent: list[str] = []
+
+    def note(_connection: object, _cursor: object, statement: str, *_rest: object) -> None:
+        sent.append(statement)
+
+    event.listen(database.reader, "before_cursor_execute", note)
+    yield sent
+    event.remove(database.reader, "before_cursor_execute", note)
 
 
 def read_generation(path: Path) -> bytes:

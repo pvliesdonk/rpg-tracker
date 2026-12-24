@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""Tests of adding and correcting an entity, and of what the database holds of one.
+"""Tests of adding, correcting and finding entities, and of what the database holds of one.
 
 What a change keeps of a request, and when it is remembered, is in
 ``test_changes.py``.
@@ -12,6 +12,7 @@ import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from dataclasses import replace
+from datetime import UTC, datetime
 from threading import Barrier
 from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid7
@@ -19,7 +20,8 @@ from uuid import UUID, uuid7
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from tests.support.database import rows
+from tests.fakes.clock import FakeWallClock
+from tests.support.database import rows, statements
 from whatshisname.storage.campaigns import make_first_campaign
 from whatshisname.storage.changes import RequestIdReusedError, SentRequest, record_change
 from whatshisname.storage.engines import open_database
@@ -31,6 +33,7 @@ from whatshisname.storage.entities import (
     NoSuchListError,
     add_entity,
     correct_entity,
+    find_entities,
     find_entity_added_by,
 )
 from whatshisname.storage.reading import Position, read_notebook
@@ -420,3 +423,69 @@ def test_of_two_corrections_at_once_the_second_is_refused_with_the_first(
     other = "Aldrik" if entity["title"] == "Aldric" else "Aldric"
     assert answers == {entity["title"]: None, other: entity["title"]}
     assert len(rows(database, ENTITY_VERSION)) == 2
+
+
+def titles_in_order(database: Database, campaign_id: UUID) -> list[str]:
+    """The titles of a campaign's entities, in the order they are found."""
+    with database.reader.connect() as connection:
+        return [each["title"] for each in find_entities(connection, campaign_id)]
+
+
+def test_a_correction_moves_an_entity_to_the_top_unless_it_changes_nothing(
+    database: Database, quests: dict[str, Any], anna: UUID
+) -> None:
+    campaign_id = quests["campaign_id"]
+    added = {
+        title: add_entity(
+            database,
+            replace(stranger(quests), title=title),
+            user_id=anna,
+            request=a_request(),
+        ).entity_id
+        for title in ("Mira", "The Old Mill", "The brass key")
+    }
+    assert titles_in_order(database, campaign_id) == ["The brass key", "The Old Mill", "Mira"]
+
+    for title, summary in (("Mira", "Has the key"), ("The Old Mill", "Waits at the Old Mill")):
+        correction = EntityCorrection(
+            campaign_id, added[title], {"summary": summary}, position(database)
+        )
+        correct_entity(database, correction, user_id=anna)
+
+    # The second is the summary the mill had already.
+    assert titles_in_order(database, campaign_id) == ["Mira", "The brass key", "The Old Mill"]
+
+
+def test_a_clock_that_is_set_back_does_not_change_the_order(
+    database: Database, quests: dict[str, Any], anna: UUID
+) -> None:
+    mira, _mill = (
+        add_entity(
+            database, replace(stranger(quests), title=title), user_id=anna, request=a_request()
+        ).entity_id
+        for title in ("Mira", "The Old Mill")
+    )
+    long_ago = FakeWallClock(datetime(2020, 1, 1, tzinfo=UTC))
+
+    with record_change(
+        database, user_id=anna, campaign_id=quests["campaign_id"], clock=long_ago
+    ) as write:
+        write.change(ENTITY, {"id": mira, "summary": "Has the key"})
+
+    assert titles_in_order(database, quests["campaign_id"]) == ["Mira", "The Old Mill"]
+
+
+def test_more_entities_take_no_more_queries(
+    database: Database, quests: dict[str, Any], anna: UUID
+) -> None:
+    add_entity(database, stranger(quests), user_id=anna, request=a_request())
+    with statements(database) as for_one:
+        titles_in_order(database, quests["campaign_id"])
+    for _ in range(9):
+        add_entity(database, stranger(quests), user_id=anna, request=a_request())
+
+    with statements(database) as for_ten:
+        found = titles_in_order(database, quests["campaign_id"])
+
+    assert len(found) == 10
+    assert len(for_ten) == len(for_one)

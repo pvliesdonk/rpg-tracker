@@ -45,25 +45,32 @@ if TYPE_CHECKING:
 pytestmark = [pytest.mark.medium, pytest.mark.anyio]
 
 
-def write_down(database: Database, campaign_id: UUID, title: str, summary: str = "") -> UUID:
-    """Add an entity to the first list of a campaign, past the API."""
-    lists = [each for each in rows(database, LIST) if each["campaign_id"] == campaign_id]
+def write_down(
+    database: Database, campaign_id: UUID, title: str, summary: str = "", *, place: int = 1
+) -> UUID:
+    """Add an entity to the list at a place of a campaign, past the API."""
+    [its_list] = [
+        each["id"]
+        for each in rows(database, LIST)
+        if (each["campaign_id"], each["place"]) == (campaign_id, place)
+    ]
     added = add_entity(
         database,
-        NewEntity(campaign_id, lists[0]["id"], title, summary),
+        NewEntity(campaign_id, its_list, title, summary),
         user_id=find_or_add_user(database, issuer="https://login.example.org", subject="a"),
         request=SentRequest(uuid7(), bytes(32)),
     )
     return added.entity_id
 
 
-async def test_the_entities_come_whole_in_the_order_they_were_added(
+async def test_the_entities_of_every_list_come_whole_with_the_latest_change_first(
     notebook: Database, notebook_client: httpx2.AsyncClient, campaign_id: UUID
 ) -> None:
     stranger = write_down(notebook, campaign_id, "The hooded stranger", "Waits at the Old Mill")
-    mill = write_down(notebook, campaign_id, "The Old Mill")
+    mill = write_down(notebook, campaign_id, "The Old Mill", place=2)
+    key = write_down(notebook, campaign_id, "The brass key")
     write_down(notebook, add_another_campaign(notebook, 1), "Elsewhere")
-    quests = rows(notebook, LIST)[0]["id"]
+    first, second = (each["id"] for each in rows(notebook, LIST)[:2])
     with read_notebook(notebook) as reading:
         position = position_text(reading.position)
 
@@ -73,13 +80,14 @@ async def test_the_entities_come_whole_in_the_order_they_were_added(
     assert response.json() == {
         "position": position,
         "data": [
+            {"id": str(key), "list_id": str(first), "title": "The brass key", "summary": ""},
+            {"id": str(mill), "list_id": str(second), "title": "The Old Mill", "summary": ""},
             {
                 "id": str(stranger),
-                "list_id": str(quests),
+                "list_id": str(first),
                 "title": "The hooded stranger",
                 "summary": "Waits at the Old Mill",
             },
-            {"id": str(mill), "list_id": str(quests), "title": "The Old Mill", "summary": ""},
         ],
     }
 
@@ -87,8 +95,8 @@ async def test_the_entities_come_whole_in_the_order_they_were_added(
 async def test_one_entity_comes_as_it_does_among_the_others(
     notebook: Database, notebook_client: httpx2.AsyncClient, campaign_id: UUID
 ) -> None:
-    write_down(notebook, campaign_id, "The hooded stranger")
     mill = write_down(notebook, campaign_id, "The Old Mill")
+    write_down(notebook, campaign_id, "The hooded stranger")
     address = f"/api/campaigns/{campaign_id}/entities"
 
     every, one = await notebook_client.get(address), await notebook_client.get(f"{address}/{mill}")

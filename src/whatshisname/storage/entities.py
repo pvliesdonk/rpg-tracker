@@ -11,8 +11,9 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Literal
 from uuid import UUID, uuid7
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
+from whatshisname.domain.order import most_recently_changed_first
 from whatshisname.storage.changes import RequestAlreadySavedError, record_change
 from whatshisname.storage.history import fields_changed_since
 from whatshisname.storage.reading import read_position
@@ -223,10 +224,21 @@ def find_entities(connection: Connection, campaign_id: UUID) -> Sequence[RowMapp
         campaign_id: The campaign's identifier.
 
     Returns:
-        The entities in the order they were added, which their identifiers have.
+        The entities, the most recently changed first, each with the number of
+        its last change as ``last_change``.
     """
-    entities = select(ENTITY).where(ENTITY.c.campaign_id == campaign_id)
-    return connection.execute(entities.order_by(ENTITY.c.id)).mappings().all()
+    # What counts as a change of an entity is decided here: each of its versions.
+    last_change = (
+        select(func.max(ENTITY_VERSION.c.change_number))
+        .where(ENTITY_VERSION.c.id == ENTITY.c.id)
+        .scalar_subquery()
+    )
+    statement = select(ENTITY, last_change.label("last_change")).where(
+        ENTITY.c.campaign_id == campaign_id
+    )
+    found = {each["id"]: each for each in connection.execute(statement).mappings()}
+    order = most_recently_changed_first({key: each["last_change"] for key, each in found.items()})
+    return [found[key] for key in order]
 
 
 def find_entity(connection: Connection, campaign_id: UUID, entity_id: UUID) -> RowMapping | None:

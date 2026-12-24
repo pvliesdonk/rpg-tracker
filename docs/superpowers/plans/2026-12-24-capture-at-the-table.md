@@ -26,6 +26,9 @@ Branch `feat/502-entity-order`. Refs #502.
 
 The order the owner chose, as a rule of the server's domain. What counts as a change of an entity is worked out from the history, so that a later section adds its entries.
 
+- **For later sections:** the rule is `most_recently_changed_first` in `whatshisname.domain.order`, which takes the number of each entity's last change. `find_entities` in storage works that number out from the entity's versions; section 15 has it look at the entries of the entity's journal too.
+- **Of entities last touched by one change**, such as those of sections 18 and 33, the one added last comes first.
+
 ### 2. refactor(client): give the screens the API's shapes
 
 Branch `refactor/502-api-shapes`. Refs #502.

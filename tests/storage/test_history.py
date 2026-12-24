@@ -8,15 +8,13 @@ since a position, in ``test_entities.py``.
 
 from __future__ import annotations
 
-from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid7
 
 import pytest
-from sqlalchemy import event
 
 from tests.support.campaigns import add_another_campaign, add_member
-from tests.support.database import rows
+from tests.support.database import rows, statements
 from whatshisname.storage.campaigns import make_first_campaign
 from whatshisname.storage.changes import record_change
 from whatshisname.storage.history import Change, Stretch, read_changes
@@ -24,8 +22,6 @@ from whatshisname.storage.tables import CAMPAIGN, CHANGE, ENTITY, LIST, MEMBER
 from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
-
     from whatshisname.storage.engines import Database
 
 pytestmark = pytest.mark.medium
@@ -233,19 +229,6 @@ def test_no_history_of_a_campaign_shows_who_a_user_is_at_the_login_service(
     assert "Anna" in repr(changes)
     assert ISSUER not in repr(changes)
     assert "anna-at-the-login" not in repr(changes)
-
-
-@contextmanager
-def statements(database: Database) -> Iterator[list[str]]:
-    """Every statement the reader sends within the block."""
-    sent: list[str] = []
-
-    def note(_connection: object, _cursor: object, statement: str, *_rest: object) -> None:
-        sent.append(statement)
-
-    event.listen(database.reader, "before_cursor_execute", note)
-    yield sent
-    event.remove(database.reader, "before_cursor_execute", note)
 
 
 def test_more_changes_take_no_more_queries(database: Database, campaign_id: UUID) -> None:

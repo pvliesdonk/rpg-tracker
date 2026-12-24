@@ -180,7 +180,7 @@ export interface paths {
         };
         /**
          * Read Entities
-         * @description Give every entity of the campaign, in the order they were added.
+         * @description Give every entity of the campaign, whatever its list, the most recently changed first.
          */
         get: operations["read_entities"];
         put?: never;
