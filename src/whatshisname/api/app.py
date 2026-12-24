@@ -6,15 +6,20 @@ import os
 from typing import TYPE_CHECKING, Any, Final
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import Response
 from fastapi.routing import APIRoute
 from starlette.status import HTTP_204_NO_CONTENT, HTTP_404_NOT_FOUND
 
 from whatshisname import __version__
 from whatshisname.api.client_files import CLIENT_DIR_VARIABLE, ClientCacheControl, client_router
-from whatshisname.api.forgery import RefuseForgedRequests
-from whatshisname.api.login import API_DESCRIPTION_PATH, API_DOCS_PATH
-from whatshisname.api.problems import answer_errors_as_problems, describe_problems
+from whatshisname.api.forgery import SAFE_METHODS, RefuseForgedRequests
+from whatshisname.api.login import API_DESCRIPTION_PATH, API_DOCS_PATH, OPEN_PATHS
+from whatshisname.api.problems import (
+    answer_errors_as_problems,
+    describe_problems,
+    plain_problem,
+    problem_response,
+)
 from whatshisname.api.schemas import Health, User, VersionInfo
 
 if TYPE_CHECKING:
@@ -32,7 +37,9 @@ class _Application(FastAPI):
 
     def openapi(self) -> dict[str, Any]:
         """Describe the API, naming the problems it answers."""
-        return describe_problems(super().openapi())
+        return describe_problems(
+            super().openapi(), open_paths=OPEN_PATHS, safe_methods=SAFE_METHODS
+        )
 
 
 def _operation_id(route: APIRoute) -> str:
@@ -55,7 +62,7 @@ def create_app(login: Login) -> FastAPI:
     variable ``WHATSHISNAME_CLIENT_DIR`` names the client's build, FastAPI's
     ``frontend()`` answers every request outside /api from it, and
     ``ClientCacheControl`` says how long a browser may keep each answer.
-    An error the framework gives under /api is a problem
+    Every error under /api is a problem, the two refusals below included
     (``whatshisname.api.problems``).
     The login puts itself in front of everything: it names who is asking
     and refuses everyone it cannot name, except on the paths it leaves open
@@ -115,7 +122,7 @@ def create_app(login: Login) -> FastAPI:
     @app.post(
         "/api/logout",
         status_code=HTTP_204_NO_CONTENT,
-        responses={HTTP_404_NOT_FOUND: {"description": "This login has no logout"}},
+        responses={HTTP_404_NOT_FOUND: {"description": NO_LOGOUT}},
     )
     async def log_out(request: Request) -> Response:
         """Log the user out: end their login session in the notebook.
@@ -130,4 +137,4 @@ def create_app(login: Login) -> FastAPI:
 
 async def _no_log_out(_request: Request) -> Response:
     """Logging out under a login that has no logout: not possible."""
-    return JSONResponse({"detail": NO_LOGOUT}, status_code=HTTP_404_NOT_FOUND)
+    return problem_response(plain_problem(HTTP_404_NOT_FOUND, NO_LOGOUT))

@@ -37,133 +37,139 @@ Branch `refactor/442-no-login-without-check`, base `refactor/442-developer-scrip
 
 ## 5. feat(api)!: answer the framework's errors as problems
 
-Branch `feat/441-problems`, base `refactor/442-no-login-without-check`. Refs [#441](https://github.com/pvliesdonk/whatshisname/issues/441).
+Branch `feat/441-problems`, base `refactor/442-no-login-without-check`. Refs [#441](https://github.com/pvliesdonk/whatshisname/issues/441). Done: [#462](https://github.com/pvliesdonk/whatshisname/pull/462).
 
 RFC 9457 for 404, 405, 422 and 500 under `/api`; none repeats what was sent; an unknown address under `/api` is a 404 for a navigation too. The page of error types, `docs/design/errors.md`.
 
 ## 6. feat(api)!: answer every refusal of the login as a problem
 
-Branch `feat/441-refusals`, base `feat/441-problems`. Closes [#441](https://github.com/pvliesdonk/whatshisname/issues/441).
+Branch `feat/441-refusals`, base `feat/441-problems`. Refs [#441](https://github.com/pvliesdonk/whatshisname/issues/441).
 
-Not logged in, forged request, no logout; described on every route that can give them. The client tells an ended login by its type. The check that walks every route's errors.
+Not logged in, forged request, no logout; described on every route that can give them. The check that walks every route's errors, and the `/api` prefix check on the same walk. Five source files, at the limit, so the client follows in the next section; its page keeps working, since the statuses stay.
 
-What section 5 left ready, and found:
+## 7. feat(client): tell an ended login by its type
 
-- A refusal is a subclass of `Problem` (`schemas.py`) that fixes its `type`, answered with `problem_response` (`problems.py`), which needs no request and so works from a middleware. Each type gets a heading under Types in `docs/design/errors.md`, and its address joins the test that holds them.
-- `describe_problems` gives every operation a `default` problem whose `type` is only `about:blank`, so that a client can tell the listed types apart. An error with a type of its own must therefore be listed by its status: 401 on every operation behind the login, 403 on every one that may change something, and the logout's 404, which `create_app` declares without a body today.
-- The no-logout answer gets a type of its own or `about:blank`: the design's table of types does not list it.
-- The failure pages of `/api/login` and `/api/login/callback` stay pages; `errors.md` says why.
-- Pages that name today's shape: `login.md` (What is refused, Forged requests, Logging out), `errors.md` (Not yet a problem), `http-api-errors.md` (Where this project departs).
+Branch `feat/441-ended-login`, base `feat/441-refusals`. Closes [#441](https://github.com/pvliesdonk/whatshisname/issues/441).
 
-## 7. feat(storage): open the database in one place
+`client/src/lib/api/client.ts` takes a login for ended when the answer's `type` is `not-logged-in`, not on 401 alone. What section 6 left ready, and found:
 
-Branch `feat/443-engines`, base `feat/441-refusals`. Refs [#443](https://github.com/pvliesdonk/whatshisname/issues/443).
+- The type is in `schema.ts` as the constant of `NotLoggedIn`, listed as the 401 of every operation behind the login. An open one, `/api/health`, lists none.
+- A 401 from something else, such as a proxy in front, is today shown as an ended login, with a link to log in again. Authelia in front answers one to a request that asks for JSON ([reference](../../design/reference/authelia.md)). What the page says then is seen by a user: weigh it first, and ask if it is a major question.
+- Tests and browser tests answer a bare 401 in many places (`client.test.ts`, `page.test.ts`, `page.svelte.test.ts`, `layout.svelte.test.ts`, `e2e/page.spec.ts`, `e2e/quality-floor.spec.ts`). Change them through one helper that answers as the server does; do not loosen the check.
+- The page reads the logout's 404 by its status, which stays: that problem has no type of its own.
+- Pages that say "by its 401": `login.md` (Telling the client, What is refused, Without a login session), `architecture.md`, `threat-model.md` (its rule on redirects).
+
+## 8. feat(storage): open the database in one place
+
+Branch `feat/443-engines`, base `feat/441-ended-login`. Refs [#443](https://github.com/pvliesdonk/whatshisname/issues/443).
 
 SQLAlchemy Core: the engine factory, a read and a write engine, every pragma pinned by a test, the refusals of an old SQLite and of foreign keys that are off.
 
-## 8. feat(storage): make the database from its first revision
+## 9. feat(storage): make the database from its first revision
 
 Branch `feat/443-first-revision`, base `feat/443-engines`. Refs [#443](https://github.com/pvliesdonk/whatshisname/issues/443).
 
 Alembic as the storage design's section 7 sets it up; the first revision; a revision that fails leaves nothing behind; `alembic check`.
 
-## 9. feat(server)!: keep the database in a folder the operator names
+## 10. feat(server)!: keep the database in a folder the operator names
 
 Branch `feat/443-data-folder`, base `feat/443-first-revision`. Closes [#443](https://github.com/pvliesdonk/whatshisname/issues/443).
 
 The required setting and the four start-up cases; `compose.yaml`, README, the image check, the browser tests, the threat model.
 
-## 10. feat(server): back up the database with one command
+## 11. feat(server): back up the database with one command
 
 Branch `feat/444-backup`, base `feat/443-data-folder`. Closes [#444](https://github.com/pvliesdonk/whatshisname/issues/444).
 
 One step of the online backup API into `backups`, dated; never deletes one.
 
-## 11. feat(server): bring the database up to date at a start
+## 12. feat(server): bring the database up to date at a start
 
 Branch `feat/445-upgrade`, base `feat/444-backup`. Closes [#445](https://github.com/pvliesdonk/whatshisname/issues/445).
 
 A backup first; a failure leaves the database as it was and stops the start; a database from a newer server is refused. Tested with a revision made for the test.
 
-## 12. feat(storage): record every write as a change
+## 13. feat(storage): record every write as a change
 
 Branch `feat/446-write-path`, base `feat/445-upgrade`. Refs [#446](https://github.com/pvliesdonk/whatshisname/issues/446).
 
 `change`, `user` and `user_version`; the one write path; the check that a table and its versions have the same columns.
 
-## 13. feat(login): record a user's first login
+## 14. feat(login): record a user's first login
 
 Branch `feat/446-first-login`, base `feat/446-write-path`. Closes [#446](https://github.com/pvliesdonk/whatshisname/issues/446).
 
 The login makes the user, as a change in the notebook's own history; the developer's script brings an issuer and a subject of its own. Threat model.
 
-## 14. feat(storage): write a new generation after a stop that was not clean
+## 15. feat(storage): write a new generation after a stop that was not clean
 
 Branch `feat/447-generation`, base `feat/446-first-login`. Closes [#447](https://github.com/pvliesdonk/whatshisname/issues/447).
 
 `generation` and the running marker, written with `synchronous = FULL`; the observation that this makes earlier commits durable, in a reference page.
 
-## 15. feat(login): keep login sessions in the database
+## 16. feat(login): keep login sessions in the database
 
 Branch `feat/279-login-sessions`, base `feat/447-generation`. Closes [#279](https://github.com/pvliesdonk/whatshisname/issues/279).
 
 `login_session` with a hash of the id; not every request writes the last use. `login.md`, threat model.
 
-## 16. feat(server): put a backup back with one command
+## 17. feat(server): put a backup back with one command
 
 Branch `feat/448-restore`, base `feat/279-login-sessions`. Closes [#448](https://github.com/pvliesdonk/whatshisname/issues/448).
 
 Refuses while the server runs, removes `-wal` and `-shm`, keeps the replaced database, writes a new generation, ends every login session.
 
-## 17. feat(storage): make the campaign and its lists at the first start
+## 18. feat(storage): make the campaign and its lists at the first start
 
 Branch `feat/449-campaign`, base `feat/448-restore`. Refs [#449](https://github.com/pvliesdonk/whatshisname/issues/449).
 
 `campaign`, `list` and their versions; the setting for the name.
 
-## 18. feat(api): serve the campaign and its lists
+## 19. feat(api): serve the campaign and its lists
 
 Branch `feat/449-campaign-api`, base `feat/449-campaign`. Closes [#449](https://github.com/pvliesdonk/whatshisname/issues/449).
 
 The envelope and the position; the checks of the API design's section 11 that apply to reads.
 
-## 19. feat(server): fill the roster from a temporary file
+## 20. feat(server): fill the roster from a temporary file
 
 Branch `feat/450-roster-file`, base `feat/449-campaign-api`. Refs [#450](https://github.com/pvliesdonk/whatshisname/issues/450).
 
 `member` and its versions; the setting whose name says temporary; the removal issue, blocked by #9; the developer's script passes a file of its own. Threat model.
 
-## 20. feat(api): serve the campaign's roster
+## 21. feat(api): serve the campaign's roster
 
 Branch `feat/450-roster-api`, base `feat/450-roster-file`. Closes [#450](https://github.com/pvliesdonk/whatshisname/issues/450).
 
 The members, as a collection.
 
-## 21. feat(storage): add an entity once, however often the save arrives
+## 22. feat(storage): add an entity once, however often the save arrives
 
 Branch `feat/451-entity`, base `feat/450-roster-api`. Refs [#451](https://github.com/pvliesdonk/whatshisname/issues/451).
 
 `entity` and its versions; `request_id` and its fingerprint in the write path.
 
-## 22. feat(api): add an entity and read the campaign's entities
+## 23. feat(api): add an entity and read the campaign's entities
 
 Branch `feat/451-entity-api`, base `feat/451-entity`. Closes [#451](https://github.com/pvliesdonk/whatshisname/issues/451).
 
 The member check in one place; the checks of section 11 that apply to writes.
 
-## 23. feat(api): correct an entity's title or summary
+`describe_problems` gives every operation that may change something one 403, `ForgedRequest`, over any the route lists. With `not-a-member` the 403 has two types: describe both, as a union told apart by `type` ([reference](../../design/reference/http-api-errors.md), Describing the shape in OpenAPI), and let `tests/api/test_route_errors.py` read a union.
+
+## 24. feat(api): correct an entity's title or summary
 
 Branch `feat/452-correct-entity`, base `feat/451-entity-api`. Closes [#452](https://github.com/pvliesdonk/whatshisname/issues/452).
 
 `based_on`, refused per field; a repeat succeeds quietly.
 
-## 24. feat(api): read the campaign's history
+## 25. feat(api): read the campaign's history
 
 Branch `feat/453-history`, base `feat/452-correct-entity`. Closes [#453](https://github.com/pvliesdonk/whatshisname/issues/453).
 
 The changes of a campaign and of an entity in pages, and what came after a position; an unknown position is 410.
 
-## 25. test(api): generate requests from the API's description
+## 26. test(api): generate requests from the API's description
 
 Branch `test/22-generated-requests`, base `feat/453-history`. Closes [#22](https://github.com/pvliesdonk/whatshisname/issues/22).
 

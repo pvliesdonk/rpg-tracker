@@ -21,6 +21,7 @@ from whatshisname.api.app import CLIENT_DIR_VARIABLE, create_app
 from whatshisname.api.forgery import REQUEST_HEADER
 from whatshisname.api.login_sessions import LOGIN_SESSION_COOKIE
 from whatshisname.api.oidc import CALLBACK_PATH, LOGIN_COOKIE, LOGIN_PATH, OidcLogin
+from whatshisname.api.problems import NOT_LOGGED_IN
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -343,7 +344,7 @@ async def test_the_api_without_a_login_session_is_refused_never_redirected(
     answer = await browser.http.get("/api/me", headers=NAVIGATION)
 
     assert answer.status_code == 401
-    assert answer.json() == {"detail": "Not logged in"}
+    assert answer.json()["type"] == NOT_LOGGED_IN
 
 
 async def test_a_login_session_past_its_idle_time_is_refused(

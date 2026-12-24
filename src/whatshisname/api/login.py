@@ -16,10 +16,12 @@ from typing import TYPE_CHECKING, Final, Protocol
 # same function keeps this check in step with them (docs/design/reference/asgi-root-path.md).
 from starlette._utils import get_route_path
 from starlette.datastructures import Headers
-from starlette.responses import JSONResponse, PlainTextResponse, RedirectResponse, Response
+from starlette.responses import PlainTextResponse, RedirectResponse, Response
 from starlette.status import HTTP_303_SEE_OTHER, HTTP_401_UNAUTHORIZED, WS_1008_POLICY_VIOLATION
 
 from whatshisname.api.client_files import is_api_path
+from whatshisname.api.problems import NOT_LOGGED_IN, problem_response
+from whatshisname.api.schemas import NotLoggedIn
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -52,7 +54,7 @@ description and its page, which hold no campaign data (#266), and the two
 icons, of the tab and of an iPhone's home screen, which are public in the
 repository (#50, #296)."""
 
-NOT_LOGGED_IN: Final = "Not logged in"
+_REFUSED: Final = "Not logged in"
 
 _NO_STORE: Final = {"cache-control": "no-store"}
 """Keeps a refusal or a redirect to log in out of every cache."""
@@ -91,7 +93,7 @@ class Login(Protocol):
 class RequireLogin:
     """Refuses every request that ``AuthenticationMiddleware`` left anonymous.
 
-    Under /api the refusal is JSON, elsewhere plain text; both are 401, are
+    Under /api the refusal is a problem, elsewhere plain text; both are 401, are
     never kept by a cache and are never a redirect. A WebSocket is closed.
     Paths in ``open_paths`` and non-HTTP scopes (lifespan) pass. With a
     ``login_url``, a browser's navigation outside /api is sent there instead
@@ -156,8 +158,8 @@ def _is_navigation(scope: Scope) -> bool:
 
 
 def _refusal(path: str) -> Response:
-    """The answer to a request without a login."""
-    status, headers = HTTP_401_UNAUTHORIZED, _NO_STORE
+    """The answer to a request without a login: a problem under /api, plain text elsewhere."""
+    status = HTTP_401_UNAUTHORIZED
     if is_api_path(path):
-        return JSONResponse({"detail": NOT_LOGGED_IN}, status_code=status, headers=headers)
-    return PlainTextResponse(NOT_LOGGED_IN, status_code=status, headers=headers)
+        return problem_response(NotLoggedIn(type=NOT_LOGGED_IN, title=_REFUSED, status=status))
+    return PlainTextResponse(_REFUSED, status_code=status, headers=_NO_STORE)

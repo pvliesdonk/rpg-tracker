@@ -72,7 +72,7 @@ repeated here.
 
 - Covers: the `security` part of the generated OpenAPI, alternatives between schemes, `dependencies=` on the application and on routers compared with a Starlette middleware, dependency caching and order, walking the routes in a test, and a check that reads a path parameter.
 - Does not cover: token checking ([access tokens for programs](program-access-tokens.md)); Starlette's `AuthenticationMiddleware` ([its page](starlette-authentication.md)); the rest of the description ([FastAPI's OpenAPI](fastapi-openapi.md)).
-- Depended on by: no code yet. Informs the API design of issue #391.
+- Depended on by: `tests/api/test_app.py` and `tests/api/test_route_errors.py`, which walk the routes. Informs the API design of issue #391.
 
 Every observation was made on 22 December 2026 with small applications and
 `fastapi.testclient.TestClient` on the versions above.
@@ -126,7 +126,7 @@ Every observation was made on 22 December 2026 with small applications and
 
 - Since 0.137.0 `app.routes` is a tree: an included router is one entry, not its routes. The release notes call `router.routes` "an internal implementation detail". [source: fa-notes] (0.137.0, Specific Breaking Changes)
 - A test that loops over `app.routes` looking for `APIRoute` therefore passes while it sees nothing of the included routers: of three routes it found the one declared on the application. [observed: a router with a nested router]
-- `fastapi.routing.iter_route_contexts(app.routes)` gives every route with its full path, methods and effective `dependant`. [source: fa-notes] (0.137.2) [source: fa-routing-src] (L1984-1995) `dependant` is not a declared attribute of what it yields: it is passed through from a private object (`RouteContext.__getattr__`), so an upgrade could move it. [source: fa-routing-src] (L1679-1718) FastAPI builds the description with it. [source: fa-openapi-src] (L620)
+- `fastapi.routing.iter_route_contexts(app.routes)` gives every route with its full path, methods and effective `dependant`. [source: fa-notes] (0.137.2) [source: fa-routing-src] (L1984-1995) [pins: tests/api/test_app.py::test_the_prefix_check_sees_the_routes_of_an_included_router] `dependant` is not a declared attribute of what it yields: it is passed through from a private object (`RouteContext.__getattr__`), so an upgrade could move it. [source: fa-routing-src] (L1679-1718) FastAPI builds the description with it. [source: fa-openapi-src] (L620)
 - Walking `dependant.dependencies` recursively and comparing each `call` with the check told guarded routes from unguarded ones, for a check on the application, on a router above a nested router, and nowhere. [observed: three builds of one application]
 - Plain Starlette routes and mounts come out of the same walk without a `dependant`, so a test can refuse them or list them by name. `app.frontend()` does not come out at all. [observed: the same applications, and one with a frontend]
 - This proves the check is attached, not that it refuses. A request without credentials to each path and method would; path parameters need values for that. This is reasoning, not a sourced claim.
@@ -141,12 +141,14 @@ Every observation was made on 22 December 2026 with small applications and
 
 ## Where this project departs from the subject
 
-On 22 December 2026 nothing was built on this. The login was a middleware
-([the login](../login.md)), so the description had no `security`. The one
-test that walked the routes,
-`tests/api/test_app.py::test_every_route_is_under_the_api_prefix`, looped over
-`app.routes`; all routes were declared on the application, and it would not
-have seen those of an included router.
+The login is a middleware ([the login](../login.md)), so the description has no
+`security`; the 401 and 403 it gives are added to the description afterwards
+([Errors](../errors.md), In the API's description). Two tests walk the routes
+with `iter_route_contexts`: that every route is under `/api`
+(`tests/api/test_app.py`), and that every route's errors are those described
+(`tests/api/test_route_errors.py`), which asks each route instead of reading
+its `dependant`. Until 23 December 2026 the first looped over `app.routes` and
+would not have seen the routes of an included router.
 
 ## Not covered
 
