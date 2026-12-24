@@ -21,7 +21,7 @@ Branch `refactor/442-login-from-outside`, base `build/440-sqlite-from-uv`. Refs 
 
 ## 3. refactor(dev): start a developer's server from a script
 
-Branch `refactor/442-developer-script`, base `refactor/442-login-from-outside`. Refs [#442](https://github.com/pvliesdonk/whatshisname/issues/442).
+Branch `refactor/442-developer-script`, base `refactor/442-login-from-outside`. Refs [#442](https://github.com/pvliesdonk/whatshisname/issues/442). Done: [#460](https://github.com/pvliesdonk/whatshisname/pull/460).
 
 `scripts/developer_server.py`, outside the package and the image, starts the server under a fixed name on 127.0.0.1 only, through `whatshisname.api.serve.serve`, which the `whatshisname` command shares. `make serve-api` and the browser tests run it; `scripts/export_openapi.py` needs no name. The package keeps its developer's login until the next section.
 

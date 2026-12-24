@@ -14,10 +14,9 @@ from starlette.applications import Starlette
 from starlette.responses import PlainTextResponse
 from starlette.routing import Route
 
-from tests.support.login import NOTEBOOK_URL, WITHOUT_A_LOGIN_SESSION
+from tests.support.login import AS_DEVELOPER, NOTEBOOK_URL, WITHOUT_A_LOGIN_SESSION
 from whatshisname.api.app import create_app
 from whatshisname.api.forgery import REQUEST_HEADER, RefuseForgedRequests
-from whatshisname.api.login import DevLogin
 
 if TYPE_CHECKING:
     from starlette.requests import Request
@@ -112,7 +111,7 @@ async def test_a_websocket_passes_untouched() -> None:
 
 
 async def test_the_server_refuses_a_forged_request_after_the_login() -> None:
-    transport = httpx2.ASGITransport(app=create_app(DevLogin(name="Zoë")))
+    transport = httpx2.ASGITransport(app=create_app(AS_DEVELOPER))
     async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as http:
         forged = await http.post("/api/me")
         from_page = await http.post("/api/me", headers=FROM_PAGE)

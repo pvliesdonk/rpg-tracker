@@ -1,38 +1,32 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""Who is asking: what every login is and shares, and a developer's fixed name.
+"""Who is asking: what every login is and shares.
 
-The notebook's own login names a user from their login session
-(``whatshisname.api.oidc``); this module holds what it shares with a
-developer's run: ``Login``, what the application asks of one, ``RequireLogin``
-and the open paths; and ``DevLogin``. How the parts behave, and why:
+The one login of the package, the notebook's own, names a user from their
+login session (``whatshisname.api.oidc``). This module holds what any login is
+made from, one outside the package too: ``Login``, what the application asks
+of one, ``RequireLogin`` and the open paths. How the parts behave, and why:
 ``docs/design/login.md``. What the outside pieces do:
 ``docs/design/reference/starlette-authentication.md``.
 """
 
-from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Protocol
 
 # Private, and what Starlette's routing and FastAPI's frontend() match on; the
 # same function keeps this check in step with them (docs/design/reference/asgi-root-path.md).
 from starlette._utils import get_route_path
-from starlette.authentication import AuthCredentials, AuthenticationBackend, SimpleUser
 from starlette.datastructures import Headers
-from starlette.middleware.authentication import AuthenticationMiddleware
 from starlette.responses import JSONResponse, PlainTextResponse, RedirectResponse, Response
 from starlette.status import HTTP_303_SEE_OTHER, HTTP_401_UNAUTHORIZED, WS_1008_POLICY_VIOLATION
 
 from whatshisname.api.client_files import is_api_path
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Mapping
+    from collections.abc import Awaitable, Callable
 
     from fastapi import FastAPI
-    from starlette.requests import HTTPConnection, Request
+    from starlette.requests import Request
     from starlette.types import ASGIApp, Receive, Scope, Send
-
-DEV_USER_VARIABLE: Final = "WHATSHISNAME_DEV_USER"
-"""Names the one user every request is from, for a developer's run without a login service."""
 
 API_DESCRIPTION_PATH: Final = "/api/openapi.json"
 """Where FastAPI serves the API's description, which the client is generated from."""
@@ -92,44 +86,6 @@ class Login(Protocol):
             no logout.
         """
         ...
-
-
-@dataclass(frozen=True)
-class DevLogin:
-    """A developer's run without a login service: every request is from one user.
-
-    Attributes:
-        name: The user every request is from.
-    """
-
-    name: str
-
-    def put_in_front_of(self, app: FastAPI) -> None:
-        """Name every request as the one user; there is no logout.
-
-        Args:
-            app: The application.
-        """
-        app.add_middleware(RequireLogin, open_paths=OPEN_PATHS)
-        app.add_middleware(AuthenticationMiddleware, backend=FixedNameBackend(self))
-
-
-def load_dev_login(environ: Mapping[str, str]) -> DevLogin | None:
-    """Read a developer's fixed name, the switch for a run without a login service.
-
-    It may serve the client's build; the command then still listens on
-    loopback only
-    (``whatshisname.api.serve.check_listening_address``), which the image,
-    listening beyond it, never does.
-
-    Args:
-        environ: The environment, such as ``os.environ``.
-
-    Returns:
-        The fixed name, stripped, or ``None`` when the setting is unset or blank.
-    """
-    name = environ.get(DEV_USER_VARIABLE, "").strip()
-    return DevLogin(name=name) if name else None
 
 
 class RequireLogin:
@@ -205,29 +161,3 @@ def _refusal(path: str) -> Response:
     if is_api_path(path):
         return JSONResponse({"detail": NOT_LOGGED_IN}, status_code=status, headers=headers)
     return PlainTextResponse(NOT_LOGGED_IN, status_code=status, headers=headers)
-
-
-class FixedNameBackend(AuthenticationBackend):
-    """Names every request as one user: a developer's ``DevLogin``."""
-
-    def __init__(self, login: DevLogin) -> None:
-        """Keep the name.
-
-        Args:
-            login: The user every request is from.
-        """
-        self.login = login
-
-    async def authenticate(
-        self,
-        conn: HTTPConnection,  # noqa: ARG002 -- the backend interface passes it; the name ignores it
-    ) -> tuple[AuthCredentials, SimpleUser]:
-        """Name the user asking: always the same one.
-
-        Args:
-            conn: The request or WebSocket being answered; unused.
-
-        Returns:
-            The fixed user.
-        """
-        return AuthCredentials(["authenticated"]), SimpleUser(self.login.name)

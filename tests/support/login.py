@@ -8,8 +8,9 @@ from starlette.authentication import AuthCredentials, AuthenticationBackend, Sim
 from starlette.middleware.authentication import AuthenticationMiddleware
 from starlette.responses import JSONResponse, Response
 
+from scripts.developer_server import FixedNameLogin
 from tests.fakes.oidc_provider import CLIENT_ID, CLIENT_SECRET, ISSUER
-from whatshisname.api.login import OPEN_PATHS, DevLogin, RequireLogin
+from whatshisname.api.login import OPEN_PATHS, RequireLogin
 from whatshisname.api.oidc import OidcLogin
 
 if TYPE_CHECKING:
@@ -18,7 +19,7 @@ if TYPE_CHECKING:
 
     from whatshisname.api.login import EndLoginSession
 
-AS_DEVELOPER: Final = DevLogin(name="alice")
+AS_DEVELOPER: Final = FixedNameLogin(name="alice")
 """Every request is from alice, as in a developer's run."""
 
 NOTEBOOK_URL: Final = "https://notebook.example.org"

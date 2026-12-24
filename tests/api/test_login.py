@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""Tests of what the server refuses without a login, and of a developer's fixed name.
+"""Tests of what the server refuses without a login, and of a login from outside the package.
 
 ``RequireLogin`` is tested on its own, with the user the authentication
 layer would have left on the scope; its place in the server through
@@ -169,15 +169,7 @@ async def test_a_route_the_description_lists_is_still_refused_without_a_login() 
     assert refused.status_code == 401
 
 
-async def test_with_a_dev_login_every_request_is_the_fixed_name() -> None:
-    # No login service and no header: a developer's browser through the dev server.
-    transport = httpx2.ASGITransport(app=create_app(AS_DEVELOPER), client=("192.0.2.9", 1))
-    async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as http:
-        response = await http.get("/api/me")
-    assert response.json() == {"name": "alice"}
-
-
-async def test_logging_out_is_not_possible_with_a_dev_login() -> None:
+async def test_logging_out_is_not_possible_with_a_login_that_has_no_logout() -> None:
     transport = httpx2.ASGITransport(app=create_app(AS_DEVELOPER))
     async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as http:
         response = await http.post("/api/logout", headers={REQUEST_HEADER: "whatshisname"})

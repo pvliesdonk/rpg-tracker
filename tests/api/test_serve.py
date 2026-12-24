@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 import httpx2
 import pytest
 
+from whatshisname.api.app import CLIENT_DIR_VARIABLE
 from whatshisname.api.serve import ROOT_PATH_VARIABLE, main
 
 if TYPE_CHECKING:
@@ -15,15 +16,22 @@ if TYPE_CHECKING:
 pytestmark = pytest.mark.small
 
 
-def test_the_command_starts_uvicorn_with_proxy_headers_and_server_header_off(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+@pytest.fixture(autouse=True)
+def _login_settings_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Set a complete login, and keep the shell's other settings out of the server."""
+    monkeypatch.delenv(CLIENT_DIR_VARIABLE, raising=False)
+    monkeypatch.delenv(ROOT_PATH_VARIABLE, raising=False)
+    monkeypatch.setenv("WHATSHISNAME_OIDC_ISSUER", "https://login.example.org")
+    monkeypatch.setenv("WHATSHISNAME_OIDC_CLIENT_ID", "whatshisname")
+    monkeypatch.setenv("WHATSHISNAME_OIDC_CLIENT_SECRET", "s3cret")
+    monkeypatch.setenv("WHATSHISNAME_PUBLIC_URL", "https://dnd.example.org")
+
+
+def test_the_command_starts_uvicorn_with_proxy_headers_and_server_header_off() -> None:
     # With proxy headers on, a request from loopback could set the client
     # address and scheme the application sees
     # (docs/design/reference/uvicorn-proxy-headers.md).
     # Without the Server header, an answer names no server software.
-    monkeypatch.setenv("WHATSHISNAME_DEV_USER", "dev")
-    monkeypatch.delenv(ROOT_PATH_VARIABLE, raising=False)
     calls: list[dict[str, object]] = []
     main(["--port", "8790"], run=lambda _app, **kwargs: calls.append(kwargs))
     assert calls == [
@@ -37,10 +45,16 @@ def test_the_command_starts_uvicorn_with_proxy_headers_and_server_header_off(
     ]
 
 
+def test_the_command_listens_on_the_address_it_is_given() -> None:
+    # The image listens beyond loopback, where the operator's proxy reaches it.
+    hosts: list[object] = []
+    main(["--host", "0.0.0.0"], run=lambda _app, **kwargs: hosts.append(kwargs["host"]))  # noqa: S104 -- the address under test, not one the test listens on
+    assert hosts == ["0.0.0.0"]  # noqa: S104 -- as above
+
+
 def test_the_command_passes_the_root_path_to_uvicorn(monkeypatch: pytest.MonkeyPatch) -> None:
     # uvicorn puts it in front of every path, and FastAPI builds the docs
     # page and the OpenAPI servers from it (docs/design/reference/asgi-root-path.md).
-    monkeypatch.setenv("WHATSHISNAME_DEV_USER", "dev")
     monkeypatch.setenv(ROOT_PATH_VARIABLE, "/tracker")
     calls: list[dict[str, object]] = []
     main([], run=lambda _app, **kwargs: calls.append(kwargs))
@@ -53,7 +67,6 @@ def test_the_command_does_not_start_with_a_root_path_uvicorn_would_mangle(
 ) -> None:
     # Without a leading slash the paths uvicorn builds lose theirs; with a
     # trailing one they gain "//". uvicorn checks neither.
-    monkeypatch.setenv("WHATSHISNAME_DEV_USER", "dev")
     monkeypatch.setenv(ROOT_PATH_VARIABLE, value)
     calls: list[object] = []
     with pytest.raises(SystemExit, match=ROOT_PATH_VARIABLE):
@@ -63,64 +76,14 @@ def test_the_command_does_not_start_with_a_root_path_uvicorn_would_mangle(
 
 def test_the_command_does_not_start_without_a_login(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("WHATSHISNAME_OIDC_ISSUER", raising=False)
-    monkeypatch.delenv("WHATSHISNAME_DEV_USER", raising=False)
     calls: list[object] = []
-    with pytest.raises(SystemExit, match="no login is set"):
+    with pytest.raises(SystemExit, match="WHATSHISNAME_OIDC_ISSUER is not set"):
         main([], run=lambda app, **_kwargs: calls.append(app))
     assert calls == []
 
 
 @pytest.mark.anyio
-async def test_the_command_starts_with_a_dev_name(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.delenv("WHATSHISNAME_CLIENT_DIR", raising=False)
-    monkeypatch.delenv(ROOT_PATH_VARIABLE, raising=False)
-    monkeypatch.setenv("WHATSHISNAME_DEV_USER", "dev")
-    apps: list[FastAPI] = []
-    main([], run=lambda app, **_kwargs: apps.append(app))
-    assert len(apps) == 1
-    transport = httpx2.ASGITransport(app=apps[0])
-    async with httpx2.AsyncClient(transport=transport, base_url="http://test") as client:
-        assert (await client.get("/api/me")).json() == {"name": "dev"}
-
-
-@pytest.mark.parametrize("host", ["127.0.0.1", "127.0.0.2", "::1", "localhost"])
-def test_the_command_starts_with_a_dev_name_on_a_loopback_host(
-    monkeypatch: pytest.MonkeyPatch, host: str
-) -> None:
-    monkeypatch.delenv("WHATSHISNAME_CLIENT_DIR", raising=False)
-    monkeypatch.delenv(ROOT_PATH_VARIABLE, raising=False)
-    monkeypatch.setenv("WHATSHISNAME_DEV_USER", "dev")
-    hosts: list[object] = []
-    main(["--host", host], run=lambda _app, **kwargs: hosts.append(kwargs["host"]))
-    assert hosts == [host]
-
-
-@pytest.mark.parametrize("host", ["0.0.0.0", "::", "192.168.1.5", "notebook.example.org"])  # noqa: S104 -- the address under test, not one the test listens on
-def test_the_command_does_not_start_with_a_dev_name_beyond_loopback(
-    monkeypatch: pytest.MonkeyPatch, host: str
-) -> None:
-    # Anyone who can reach the server would be the developer's name (T13).
-    monkeypatch.delenv("WHATSHISNAME_CLIENT_DIR", raising=False)
-    monkeypatch.setenv("WHATSHISNAME_DEV_USER", "dev")
-    calls: list[object] = []
-    with pytest.raises(SystemExit, match=r"WHATSHISNAME_DEV_USER.*loopback"):
-        main(["--host", host], run=lambda app, **_kwargs: calls.append(app))
-    assert calls == []
-
-
-@pytest.mark.anyio
-async def test_the_command_starts_the_notebooks_own_login_when_its_issuer_is_set(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.delenv("WHATSHISNAME_DEV_USER", raising=False)
-    monkeypatch.delenv("WHATSHISNAME_CLIENT_DIR", raising=False)
-    monkeypatch.delenv(ROOT_PATH_VARIABLE, raising=False)
-    monkeypatch.setenv("WHATSHISNAME_OIDC_ISSUER", "https://login.example.org")
-    monkeypatch.setenv("WHATSHISNAME_OIDC_CLIENT_ID", "whatshisname")
-    monkeypatch.setenv("WHATSHISNAME_OIDC_CLIENT_SECRET", "s3cret")
-    monkeypatch.setenv("WHATSHISNAME_PUBLIC_URL", "https://dnd.example.org")
+async def test_the_command_starts_the_notebooks_own_login() -> None:
     apps: list[FastAPI] = []
     main([], run=lambda app, **_kwargs: apps.append(app))
     transport = httpx2.ASGITransport(app=apps[0])
@@ -129,12 +92,3 @@ async def test_the_command_starts_the_notebooks_own_login_when_its_issuer_is_set
     ) as client:
         answer = await client.get("/", headers={"sec-fetch-mode": "navigate"})
     assert answer.headers["location"] == "https://dnd.example.org/api/login"
-
-
-def test_the_command_does_not_start_with_two_logins(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("WHATSHISNAME_DEV_USER", "dev")
-    monkeypatch.setenv("WHATSHISNAME_OIDC_ISSUER", "https://login.example.org")
-    calls: list[object] = []
-    with pytest.raises(SystemExit, match="WHATSHISNAME_OIDC_ISSUER"):
-        main([], run=lambda app, **_kwargs: calls.append(app))
-    assert calls == []

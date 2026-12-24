@@ -240,19 +240,24 @@ login = 'https://notebook.example.invalid/api/login'
 assert (status, headers['location']) == (303, login), f'/ answered {status}, not a 303 to {login}'
 
 
-# Behind the login, the page is the image's own build: asked of the
-# application in the image, in process, with a developer's fixed name.
+# Past the login, the page is the image's own build: asked of the image's
+# application, in process, behind a login of this check's own that lets
+# every request through.
 import asyncio
 import os
 
 import httpx2
 
 from whatshisname.api.app import create_app
-from whatshisname.api.login import DevLogin
+
+
+class LetThrough:
+    def put_in_front_of(self, _app):
+        return None
 
 
 async def page():
-    transport = httpx2.ASGITransport(app=create_app(DevLogin(name='image-check')))
+    transport = httpx2.ASGITransport(app=create_app(LetThrough()))
     async with httpx2.AsyncClient(transport=transport, base_url='http://image-check') as http:
         return await http.get('/', headers={'Sec-Fetch-Mode': 'navigate'})
 
@@ -260,7 +265,7 @@ async def page():
 answer = asyncio.run(page())
 with open(os.path.join(os.environ['WHATSHISNAME_CLIENT_DIR'], 'index.html'), 'rb') as built:
     assert (answer.status_code, answer.content) == (200, built.read()), (
-        f'/ behind the login answered {answer.status_code}, not the build\'s index.html'
+        f'/ past the login answered {answer.status_code}, not the build\'s index.html'
     )
 endef
 export IMAGE_CHECK
@@ -278,20 +283,22 @@ image-check: export WHATSHISNAME_OIDC_CLIENT_ID := image-check
 image-check: export WHATSHISNAME_OIDC_CLIENT_SECRET := image-check-not-a-secret
 image-check: export WHATSHISNAME_PUBLIC_URL := https://notebook.example.invalid
 image-check: export WHATSHISNAME_IMAGE = $(or $(IMAGE),whatshisname:local)
-image-check: ## Start the compose example on IMAGE (default: build it), check its SQLite, that it serves the API, sends a page opening to log in, serves its build behind the login and refuses a fixed name, and stop it (needs Docker)
+image-check: ## Start the compose example on IMAGE (default: build it), check its SQLite, that it serves the API, sends a page opening to log in, serves its build past the login and does not start without the login's settings, and stop it (needs Docker)
 	@# compose waits for the image's health check. The example publishes no
 	@# port, so the page is asked for from inside the container, as a
 	@# browser navigation: without a login it must be a 303 to log in, and
-	@# behind the login the build's index.html. Then the image, started with
-	@# a developer's fixed name, must refuse it: it listens beyond loopback.
+	@# past the login the build's index.html. Then the image, started with
+	@# no settings, must name the one it misses and stop; timeout, from the
+	@# image, ends a server that started after all.
 	@# --no-build and --pull never: the image checked is exactly the one named.
 	$(if $(IMAGE),,$(MAKE) image)
 	docker compose up --no-build --pull never --detach --wait
 	@status=0; \
 	docker compose exec -T notebook python -c "$$IMAGE_CHECK" || status=1; \
 	docker compose down; \
-	if docker run --rm --network none -e WHATSHISNAME_DEV_USER=image-check "$$WHATSHISNAME_IMAGE" 2>&1 \
-		| grep -q 'loopback'; then :; else echo 'the image did not refuse a fixed name' >&2; status=1; fi; \
+	if docker run --rm --network none --entrypoint timeout "$$WHATSHISNAME_IMAGE" 30 whatshisname --host 0.0.0.0 2>&1 \
+		| grep -q 'WHATSHISNAME_OIDC_ISSUER is not set'; then :; \
+	else echo 'the image did not refuse to start without a login' >&2; status=1; fi; \
 	exit $$status
 
 .PHONY: secrets
