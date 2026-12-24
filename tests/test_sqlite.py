@@ -9,12 +9,14 @@ import sys
 
 import pytest
 
+from whatshisname.storage.engines import OLDEST_SQLITE
+
 
 @pytest.mark.small
 def test_python_carries_the_sqlite_the_storage_design_needs() -> None:
-    # The same release stands in the Makefile's IMAGE_CHECK, for the image.
-    assert sqlite3.sqlite_version_info >= (3, 55, 0), (
-        f"this Python carries SQLite {sqlite3.sqlite_version}, older than 3.55.0; "
+    oldest = ".".join(map(str, OLDEST_SQLITE))
+    assert sqlite3.sqlite_version_info >= OLDEST_SQLITE, (
+        f"this Python carries SQLite {sqlite3.sqlite_version}, older than {oldest}; "
         f"run `uv python upgrade {sys.version_info.major}.{sys.version_info.minor}` "
         "(README.md, Development)"
     )

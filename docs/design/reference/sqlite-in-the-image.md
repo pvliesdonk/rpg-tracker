@@ -203,7 +203,8 @@ the SQLite version, `PRAGMA compile_options`, the result of
   macOS, the SQLite features themselves (other pages of this bundle), and
   how `sqlite-vec` behaves once loaded.
 - Depended on by: `Dockerfile`, `[tool.uv]` in `pyproject.toml`,
-  `tests/test_sqlite.py`, the `image-check` target of the `Makefile`, and
+  `src/whatshisname/storage/engines.py`, `tests/test_sqlite.py`, the
+  `image-check` target of the `Makefile`, and
   `docs/design/architecture.md` § Image. Informed research issue #390; [container-image-ci](container-image-ci.md) covers the
   image's build, [renovate](renovate.md) the update bot.
 

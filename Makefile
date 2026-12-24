@@ -195,9 +195,10 @@ GITLEAKS_IMAGE := ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79
 # answers, a call without a login is refused, and a navigation to / is sent
 # to log in. That the client's build is there shows in the start itself:
 # the server does not start without it. Before that, two things the image's
-# Python must bring: the SQLite the storage design needs (the same release
-# as in tests/test_sqlite.py), and the certificate authorities by which a
-# login checks the login service, which debian:trixie-slim does not carry.
+# Python must bring: the SQLite the notebook's database needs (OLDEST_SQLITE
+# in src/whatshisname/storage/engines.py), and the certificate authorities by
+# which a login checks the login service, which debian:trixie-slim does not
+# carry.
 define IMAGE_CHECK
 import json
 import os
@@ -206,10 +207,10 @@ import ssl
 import urllib.error
 import urllib.request
 
+from whatshisname.storage.engines import check_sqlite_version
+
 print('SQLite', sqlite3.sqlite_version)
-assert sqlite3.sqlite_version_info >= (3, 55, 0), (
-    f'the image carries SQLite {sqlite3.sqlite_version}, older than 3.55.0'
-)
+check_sqlite_version()
 authorities = ssl.get_default_verify_paths()
 assert authorities.cafile or (authorities.capath and os.listdir(authorities.capath)), (
     'the image carries no certificate authorities where its Python looks for them'

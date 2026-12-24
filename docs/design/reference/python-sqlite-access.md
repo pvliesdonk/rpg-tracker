@@ -86,7 +86,7 @@ sources:
     resource: https://pypi.org/pypi/sqlalchemy/json
     accessed: 2026-12-21
   - id: sqlite-pragma
-    title: SQLite, "Pragma statements" (foreign_keys, journal_mode, busy_timeout)
+    title: SQLite, "Pragma statements" (foreign_keys, journal_mode, busy_timeout; query_only on 2026-12-23)
     resource: https://www.sqlite.org/pragma.html
     accessed: 2026-12-21
   - id: sqlite-fk
@@ -137,8 +137,10 @@ repository.
 - Does not cover: performance or throughput; migrations (Alembic); how SQLite
   enforces foreign keys, types values or searches text; backups; Python's
   free-threaded build beyond one warning; PostgreSQL.
-- Depended on by: no code yet. Informs research issue #390 (how the notebook
-  stores the domain model) and the write path of decisions 0006 and 0007.
+- Depended on by: `src/whatshisname/storage/engines.py` and
+  [`docs/design/storage.md`](../storage.md). Informed research issue #390 (how
+  the notebook stores the domain model) and informs the write path of
+  decisions 0006 and 0007.
 
 ## Claims
 
@@ -219,6 +221,7 @@ repository.
   by default and 300, 30000 for `timeout=0.3`, `30`. SQLAlchemy's
   `create_engine` passes no other default: 5000. [observed:
   `sa_autocommit_false.py`; Python 3.15.3, SQLite 3.46.1 and 3.55.0, SQLAlchemy 2.1.10]
+  [pins: tests/storage/test_engines.py::test_every_connection_carries_the_setting]
 - `sqlite3_busy_timeout()` "sets a busy handler that sleeps for a specified
   amount of time when a table is locked", sleeping repeatedly until the
   milliseconds given have accumulated, and then lets the statement return
@@ -260,10 +263,22 @@ repository.
   default or `autocommit=True` it reads back 1. A fresh connection that set
   nothing reads 0. [observed: `stdlib_tx.py`; Python 3.15.3 with SQLite
   3.46.1 and 3.55.0, Python 3.15.2 with SQLite 3.53.1]
+  [pins: tests/storage/test_engines.py::test_a_connection_whose_foreign_keys_stay_off_is_refused]
 - With `autocommit=False`, `PRAGMA journal_mode=WAL` raises
   `OperationalError: cannot change into wal mode from within a transaction`,
   and the file stays in `delete` mode. [observed: `sa_autocommit_false.py`
   1c; SQLAlchemy 2.1.10, Python 3.15.3, SQLite 3.46.1 and 3.55.0]
+- A SQLite built without foreign key support answers `PRAGMA foreign_keys`
+  with no row at all, instead of one holding 0 or 1. [source: sqlite-fk] (§2)
+- `PRAGMA query_only` "prevents data changes on database files when enabled":
+  "any attempt to CREATE, DELETE, DROP, INSERT, or UPDATE will result in an
+  SQLITE_READONLY error", while "You can still run a checkpoint or a COMMIT".
+  [source: sqlite-pragma] (`query_only`)
+- On such a connection `CREATE TABLE`, `CREATE TEMP TABLE` and `PRAGMA
+  user_version = 3` failed with `SQLITE_READONLY`, "attempt to write a readonly
+  database", and `PRAGMA wal_checkpoint(PASSIVE)` ran. [observed: the script
+  in #443's first pull request; SQLAlchemy 2.1.10, Python 3.15.3, SQLite 3.55.0]
+  [pins: tests/storage/test_engines.py::test_the_reader_refuses_a_write]
 
 ### SQLAlchemy 2.1: database transactions on the pysqlite dialect
 
@@ -296,6 +311,7 @@ repository.
   `insert`, `COMMIT`, so the ORM Session's autobegin goes through the hook
   before its first statement, reads included. [observed: `sa_writers.py`
   run E; SQLAlchemy 2.1.10, Python 3.15.3, SQLite 3.46.1 and 3.55.0]
+  [pins: tests/storage/test_engines.py::test_a_write_holds_off_other_writes_from_its_first_read]
 - Putting `BEGIN IMMEDIATE` in a `begin` hook on an engine with
   `connect_args={"autocommit": False}` fails with `cannot start a
   transaction within a transaction`. With `autocommit=False` and no hook, an
@@ -324,6 +340,12 @@ repository.
   `[0, 0, 0]`; the documented toggle recipe on that engine gave `[1, 1, 1]`.
   [observed: `sa_pool_fk.py`; SQLAlchemy 2.1.10, Python 3.15.3, SQLite
   3.46.1 and 3.55.0]
+  [pins: tests/storage/test_engines.py::test_every_connection_carries_the_setting]
+
+- When a `connect` listener raises, the pool closes the connection it had just
+  made. [observed: `_ConnectionRecord.__connect` in SQLAlchemy 2.1.10's
+  `pool/base.py`]
+  [pins: tests/storage/test_engines.py::test_a_connection_whose_foreign_keys_stay_off_is_refused]
 
 ### SQLAlchemy: pools for a file database
 
@@ -369,6 +391,7 @@ repository.
   with `SQLITE_BUSY` at `BEGIN IMMEDIATE` while another thread held a database write
   transaction. [observed: `sa_writers.py` run C, `sa_autocommit_false.py`
   run 2; SQLAlchemy 2.1.10, Python 3.15.3, SQLite 3.46.1 and 3.55.0]
+  [pins: tests/storage/test_engines.py::test_a_read_sees_one_state_and_neither_waits_for_a_write_nor_blocks_it]
 - Two threads each ran 300 ORM Session database transactions through the
   `BEGIN IMMEDIATE` hook in WAL mode, each inserting one row into a table
   and one row into an `AUTOINCREMENT` table: 600 rows numbered 1 to 600, no
@@ -454,7 +477,9 @@ repository.
 
 ## Where this project departs from the subject
 
-Nothing is built yet: the server has no database code.
+It does not: the engines use the second recipe under Enabling Non-Legacy
+SQLite Transactional Modes, with `BEGIN IMMEDIATE` for the writer and `BEGIN`
+for the reader ([Storage](../storage.md)).
 
 ## Not covered
 
@@ -468,5 +493,10 @@ Nothing is built yet: the server has no database code.
 - Alembic, and running a migration under the pragmas and `BEGIN` mode above.
 - SQLite's `synchronous` setting and WAL checkpoints.
 - Python's free-threaded build, beyond SQLAlchemy's warning.
-- A way to begin with `IMMEDIATE` outside the legacy mode was not found;
-  `autocommit=True` with a `begin` hook was not tried.
+- A way to begin with `IMMEDIATE` outside the legacy mode was not found.
+  With `autocommit=True` a `BEGIN IMMEDIATE` of one's own is accepted, but
+  `commit()` then does nothing and the database transaction stays open, so a
+  `begin` hook alone would never commit. [observed: the script in #443's
+  first pull request;
+  Python 3.15.3, SQLite 3.55.0] A hook that also sends `COMMIT` and `ROLLBACK`
+  was not tried.

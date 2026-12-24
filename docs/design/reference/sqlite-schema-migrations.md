@@ -121,7 +121,8 @@ research issue #390, not here.
   [database-commit-order.md](database-commit-order.md); how the earlier
   states of rows survive a schema migration is in
   [keeping-earlier-versions.md](keeping-earlier-versions.md).
-- Depended on by: no code yet. Informs research issue #390 and decision
+- Depended on by: `src/whatshisname/storage/engines.py`, on the engine
+  settings of the combined run; no migration yet. Informs research issue #390 and decision
   [0007](../../decisions/0007-sqlite.md).
 
 Observations ran on 21 December 2026, with scripts kept in the working notes on issue #390, not in the
