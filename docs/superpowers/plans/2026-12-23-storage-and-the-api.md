@@ -85,7 +85,7 @@ Branch `feat/443-first-start`, base `feat/443-declared-tables`. Refs [#443](http
 
 ## 12. feat(server): keep a database open while the server runs
 
-Branch `feat/443-server-database`, base `feat/443-first-start`. Refs [#443](https://github.com/pvliesdonk/whatshisname/issues/443).
+Branch `feat/443-server-database`, base `feat/443-first-start`. Refs [#443](https://github.com/pvliesdonk/whatshisname/issues/443). Done: [#469](https://github.com/pvliesdonk/whatshisname/pull/469).
 
 `serve` opens the folder it is given before uvicorn starts, so that a refusal ends the start with a message; the application's lifespan closes it, since a stop by SIGTERM runs nothing after `uvicorn.run`. That lifespan is also where #447 clears its marker. The developer's script gives a folder of its own that git ignores; the browser tests, a fresh one for each server and run. The `whatshisname` command gives the one `WHATSHISNAME_DATA_DIR` names and runs without a database when it is unset, as the image does until the next section. An application can always be built without a database, for the export of the description and for tests. The threat model gains the database.
 
@@ -99,7 +99,7 @@ Branch `feat/443-data-folder`, base `feat/443-server-database`. Closes [#443](ht
 
 Branch `feat/444-backup`, base `feat/443-data-folder`. Closes [#444](https://github.com/pvliesdonk/whatshisname/issues/444).
 
-One step of the online backup API into `backups`, dated; never deletes one.
+One step of the online backup API into `backups`, dated; never deletes one. The README's section The data folder is the place for how to make one and where it is.
 
 ## 15. feat(server): bring the database up to date at a start
 
