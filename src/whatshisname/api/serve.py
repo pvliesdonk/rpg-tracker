@@ -1,9 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""How the server is started: ``serve``, and the ``whatshisname`` command.
+"""How the server is started, ``serve``, and the ``whatshisname`` command.
 
-The command is the one supported way to run the notebook; ``serve`` starts the
-server behind any login it is given. It runs uvicorn with proxy headers off,
+The command is the one supported way to run the notebook, and ``whatshisname
+backup`` backs up its database; ``serve`` starts the server behind any login it
+is given. It runs uvicorn with proxy headers off,
 so the client address the application sees is the connection's own peer and
 nothing a request's ``X-Forwarded-For`` can claim. uvicorn's own command line
 would leave them on by default, trusting any request from loopback:
@@ -16,6 +17,7 @@ the ASGI root path, the way FastAPI documents it:
 
 import argparse
 import os
+import sys
 from contextlib import closing
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
@@ -25,7 +27,11 @@ import uvicorn
 from whatshisname.api.app import create_app
 from whatshisname.api.login import LoginSettingsError
 from whatshisname.api.oidc import load_oidc_login
-from whatshisname.storage.data_folder import DataFolderError, open_data_folder
+from whatshisname.storage.data_folder import (
+    DataFolderError,
+    back_up_data_folder,
+    open_data_folder,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping, Sequence
@@ -74,13 +80,35 @@ def load_root_path(environ: Mapping[str, str]) -> str:
 def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     """Read the command's arguments."""
     parser = argparse.ArgumentParser(
-        prog="whatshisname", description="Start the notebook's server."
+        prog="whatshisname",
+        description="Start the notebook's server, or do what COMMAND says instead.",
     )
     parser.add_argument("--host", default=DEFAULT_HOST, help="address to listen on (%(default)s)")
     parser.add_argument(
         "--port", type=int, default=DEFAULT_PORT, help="port to listen on (%(default)s)"
     )
+    commands = parser.add_subparsers(dest="command", metavar="COMMAND")
+    commands.add_parser(
+        "backup",
+        help="back up the database, also while the server runs, and print the file made",
+        description=(
+            f"Back up the database in the folder {DATA_DIR_VARIABLE} names, also while the "
+            "server runs, and print the file made. The status is not 0 when there is none."
+        ),
+    )
     return parser.parse_args(argv)
+
+
+def _load_data_folder(environ: Mapping[str, str]) -> Path:
+    """Read which folder holds the database, or end the command when nothing says."""
+    folder = environ.get(DATA_DIR_VARIABLE, "").strip()
+    if not folder:
+        message = (
+            f"whatshisname: {DATA_DIR_VARIABLE} is not set. It names the folder that holds "
+            "the notebook's database; README.md, The data folder, says how to make one"
+        )
+        raise SystemExit(message)
+    return Path(folder)
 
 
 def serve(
@@ -129,12 +157,23 @@ def serve(
         )
 
 
-def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.run) -> None:
-    """Start the server with the notebook's own login.
+def _back_up(data_folder: Path) -> None:
+    """Back up the database and print the file, or end the command with the reason."""
+    try:
+        backup = back_up_data_folder(data_folder)
+    except DataFolderError as error:
+        message = f"whatshisname: {DATA_DIR_VARIABLE}: {error}"
+        raise SystemExit(message) from error
+    sys.stdout.write(f"{backup}\n")
 
-    The login's settings are read from the environment first. Without them,
-    with a root path uvicorn would mangle, or without a data folder it can
-    use, the server does not start.
+
+def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.run) -> None:
+    """Start the server with the notebook's own login, or back up its database.
+
+    A backup needs the data folder's setting only. For a start, the login's
+    settings are read from the environment first. Without them, with a root
+    path uvicorn would mangle, or without a data folder it can use, the server
+    does not start.
 
     Args:
         argv: The command's arguments; the process's own when ``None``.
@@ -143,25 +182,22 @@ def main(argv: Sequence[str] | None = None, run: Callable[..., None] = uvicorn.r
     Raises:
         SystemExit: A setting of the login is missing or unusable, or the root
             path is unusable, or the data folder is missing or unusable; the
-            message names the setting.
+            message names the setting. Or no backup could be made.
     """
     arguments = _parse(argv)
+    if arguments.command == "backup":
+        _back_up(_load_data_folder(os.environ))
+        return
     try:
         login = load_oidc_login(os.environ)
     except LoginSettingsError as error:
         message = f"whatshisname: {error}"
         raise SystemExit(message) from error
-    folder = os.environ.get(DATA_DIR_VARIABLE, "").strip()
-    if not folder:
-        message = (
-            f"whatshisname: {DATA_DIR_VARIABLE} is not set. It names the folder that holds "
-            "the notebook's database; README.md, The data folder, says how to make one"
-        )
-        raise SystemExit(message)
+    folder = _load_data_folder(os.environ)
     try:
         serve(
             login,
-            data_folder=Path(folder),
+            data_folder=folder,
             host=arguments.host,
             port=arguments.port,
             run=run,

@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""Opens the database in the operator's folder, and tells a first start from a loss.
+"""Opens or backs up the operator's database, and tells a first start from a loss.
 
 The folder is all there is to go by: what a container sees there with and
 without a volume is in ``docs/design/reference/container-data-folder.md``, and
@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Final
 
 from sqlalchemy.exc import SQLAlchemyError, StatementError
 
+from whatshisname.storage.backups import DamagedCopyError, make_backup
 from whatshisname.storage.engines import UnusableSqliteError, open_database
 from whatshisname.storage.revisions import UnwrittenLogError, make_database, unfinished_files
 
@@ -64,6 +65,35 @@ def open_data_folder(folder: Path) -> Database:
         # SQLAlchemy's own text adds the statement and a link to its manual.
         reason = e.orig if isinstance(e, StatementError) else e
         message = f"the database {path} cannot be used: {reason}"
+        raise DataFolderError(message) from e
+
+
+def back_up_data_folder(folder: Path) -> Path:
+    """Back up the folder's database, whether or not a server has it open.
+
+    Args:
+        folder: The folder the operator named.
+
+    Returns:
+        The backup, a new file in the folder's own ``backups``.
+
+    Raises:
+        DataFolderError: The folder or its database is missing or cannot be
+            used, or no whole copy could be made.
+    """
+    _check_folder(folder)
+    path = folder / DATABASE_NAME
+    if not path.exists():
+        message = (
+            f"the folder {folder} has no database {DATABASE_NAME}, so there is nothing to back "
+            "up. The server makes one when it first starts; if there was one, it has gone"
+        )
+        raise DataFolderError(message)
+    _check_file(path)
+    try:
+        return make_backup(path)
+    except (OSError, sqlite3.Error, UnusableSqliteError, DamagedCopyError) as e:
+        message = f"no backup of the database {path} was made: {e}"
         raise DataFolderError(message) from e
 
 

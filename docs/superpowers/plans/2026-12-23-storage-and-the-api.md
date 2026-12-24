@@ -91,7 +91,7 @@ Branch `feat/443-server-database`, base `feat/443-first-start`. Refs [#443](http
 
 ## 13. feat(server)!: keep the database in a folder the operator names
 
-Branch `feat/443-data-folder`, base `feat/443-server-database`. Closes [#443](https://github.com/pvliesdonk/whatshisname/issues/443).
+Branch `feat/443-data-folder`, base `feat/443-server-database`. Closes [#443](https://github.com/pvliesdonk/whatshisname/issues/443). Done: [#470](https://github.com/pvliesdonk/whatshisname/pull/470).
 
 `WHATSHISNAME_DATA_DIR` becomes required: the `whatshisname` command refuses to start without it, and `serve` no longer takes `None`. The tests of the command set it already. The README also says that a network share may claim the write-ahead log SQLite needs without supporting it. `compose.yaml` with `create_host_path: false`, the README with what an operator does before updating, and the image check: a first start, a second one that finds the database, and a missing folder refused.
 
@@ -107,7 +107,7 @@ Branch `feat/445-upgrade`, base `feat/444-backup`. Closes [#445](https://github.
 
 A backup first; a failure leaves the database as it was and stops the start; a database from a newer server is refused. Tested with a revision made for the test.
 
-`apply_revisions` in `whatshisname.storage.revisions` applies what a database lacks and takes another folder of revisions for a test. It makes no backup and does not look for a newer database's revision.
+`apply_revisions` in `whatshisname.storage.revisions` applies what a database lacks and takes another folder of revisions for a test. It makes no backup and does not look for a newer database's revision. `make_backup(path, mark="before-upgrade")` in `whatshisname.storage.backups` makes one and says in its name why.
 
 ## 16. feat(storage): record every write as a change
 

@@ -124,6 +124,33 @@ def test_the_command_has_its_database_open_while_it_serves(tmp_path: Path) -> No
     assert [path.name for path in tmp_path.iterdir()] == ["notebook.db"]
 
 
+def test_the_backup_command_needs_no_login_and_prints_the_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    calls: list[object] = []
+    main([], run=lambda _app, **_kwargs: None)
+    monkeypatch.delenv("WHATSHISNAME_OIDC_ISSUER")
+
+    main(["backup"], run=lambda app, **_kwargs: calls.append(app))
+
+    (backup,) = (tmp_path / "backups").iterdir()
+    assert capsys.readouterr().out == f"{backup}\n"
+    assert calls == []
+
+
+def test_the_backup_command_fails_without_the_setting(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(DATA_DIR_VARIABLE)
+    with pytest.raises(SystemExit, match=rf"^whatshisname: {DATA_DIR_VARIABLE} is not set"):
+        main(["backup"])
+
+
+def test_the_backup_command_fails_with_the_reason(capsys: pytest.CaptureFixture[str]) -> None:
+    # A SystemExit with a text ends the process with status 1.
+    with pytest.raises(SystemExit, match=rf"^whatshisname: {DATA_DIR_VARIABLE}: .* no database"):
+        main(["backup"])
+    assert capsys.readouterr().out == ""
+
+
 @pytest.mark.anyio
 async def test_the_command_starts_the_notebooks_own_login() -> None:
     apps: list[FastAPI] = []

@@ -126,7 +126,7 @@ snapshot reads and `data_version`; this page refines its backup claims.
   BLOB I/O, and what one copy covers.
 - Does not cover: encryption of copies, off-site storage, retention,
   scheduling, PostgreSQL, the notebook's own export format.
-- Depended on by: no code yet. Informs research issue #390 and the Pictures
+- Depended on by: `src/whatshisname/storage/backups.py`. Informs research issue #390 and the Pictures
   feature (the domain model, section 10, "A picture in the database or in a
   file beside it").
 - Observations ran in the current image, `python:3.15-slim` with Debian's
@@ -202,6 +202,31 @@ snapshot reads and `data_version`; this page refines its backup claims.
   and `SQLITE_IOERR_*` are fatal. In WAL mode a destination whose page size
   differs from the source's gives `SQLITE_READONLY`. [source:
   sqlite-backup-api]
+
+### Observed for the backup command
+
+These runs were made on 23 December 2026 with uv's CPython 3.15.3 and SQLite
+3.55.0 on ext4, for issue #444. The scripts are in a comment there.
+
+- A backup-API copy of a WAL-mode database says in its header that it is one
+  too (bytes 18 and 19 are 2). The first statement read from it made a `-wal`
+  and a `-shm` beside it; in a folder that may not be written to it did not
+  open ("attempt to write a readonly database"), read-only or not. After
+  `PRAGMA journal_mode = DELETE` on the connection that made the copy, the
+  bytes were 1, nothing was made beside it, and it opened there both ways.
+  [observed: `copy_modes.py`, SQLite 3.55.0] [pins: tests/storage/test_backups.py::test_a_backup_of_an_open_database_is_one_file_that_opens_by_itself]
+- `PRAGMA quick_check` of a 2 GB copy just written, so partly in the
+  operating system's memory, took 2.0 and 2.2 s; making the copy took 31 and
+  38 s. [observed: `copy_modes.py`, SQLite 3.55.0]
+- A connection opened with `mode=ro` to a WAL-mode database nobody else had
+  open left a `-wal` and a `-shm` behind when it closed; one with `mode=rw`
+  removed them. [observed: `copy_modes.py`, SQLite 3.55.0] [pins: tests/storage/test_data_folder.py::test_a_backup_of_a_folder_is_made_beside_its_database]
+- While another connection kept the source locked, `Connection.backup` waited
+  its connection's busy timeout, called `progress` with `SQLITE_BUSY`, and
+  tried again, without end; an exception from `progress` ended it.
+  [observed: `copy_modes.py`, SQLite 3.55.0] [pins: tests/storage/test_backups.py::test_a_locked_database_ends_the_backup]
+- A process killed during the one step left part of the copy, with a
+  `-journal` beside it. [observed: `kill.py`, three runs, SQLite 3.55.0]
 
 ### Python's Connection.backup
 
@@ -448,7 +473,10 @@ snapshot reads and `data_version`; this page refines its backup claims.
 
 ## Where this project departs from the subject
 
-Nothing is built yet.
+A backup is one step of the backup API, as decision
+[0014](../../decisions/0014-backups-and-restores.md) chose. The copy is then
+switched to a rollback journal, so it is not quite bit for bit
+([Storage](../storage.md), Backups). Restoring is not built yet.
 
 ## Not covered
 

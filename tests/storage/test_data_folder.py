@@ -17,7 +17,12 @@ from typing import TYPE_CHECKING
 import pytest
 from sqlalchemy.exc import OperationalError
 
-from whatshisname.storage.data_folder import DATABASE_NAME, DataFolderError, open_data_folder
+from whatshisname.storage.data_folder import (
+    DATABASE_NAME,
+    DataFolderError,
+    back_up_data_folder,
+    open_data_folder,
+)
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -187,3 +192,49 @@ def test_a_start_killed_while_making_the_first_database_is_made_up_for(
     start_and_stop(folder)
 
     assert names(folder) == [DATABASE_NAME]
+
+
+def test_a_backup_of_a_folder_is_made_beside_its_database(folder: Path) -> None:
+    start_and_stop(folder)
+
+    backup = back_up_data_folder(folder)
+
+    assert backup.parent == folder / "backups"
+    # Nothing of SQLite's stays behind, with no server to clean it up.
+    assert names(folder) == ["backups", DATABASE_NAME]
+
+
+def test_a_missing_folder_is_not_backed_up_and_not_made(tmp_path: Path) -> None:
+    folder = tmp_path / "forgotten"
+
+    with pytest.raises(DataFolderError, match="no folder"):
+        back_up_data_folder(folder)
+
+    assert not folder.exists()
+
+
+def test_a_folder_without_a_database_is_not_backed_up_and_stays_a_first_start(
+    folder: Path,
+) -> None:
+    with pytest.raises(DataFolderError, match=r"has no database notebook\.db"):
+        back_up_data_folder(folder)
+
+    assert names(folder) == []
+
+
+def test_an_empty_database_file_is_not_backed_up(folder: Path) -> None:
+    (folder / DATABASE_NAME).touch()
+
+    with pytest.raises(DataFolderError, match="is an empty file"):
+        back_up_data_folder(folder)
+
+    assert names(folder) == [DATABASE_NAME]
+
+
+def test_a_backup_that_fails_says_why(folder: Path) -> None:
+    (folder / DATABASE_NAME).write_text("a shopping list, long enough to have a header" * 20)
+
+    with pytest.raises(DataFolderError, match=r"no backup .* was made: file is not a database"):
+        back_up_data_folder(folder)
+
+    assert names(folder / "backups") == []
