@@ -141,7 +141,8 @@ repository.
 - Does not cover: performance or throughput; migrations (Alembic); how SQLite
   enforces foreign keys, types values or searches text; backups; Python's
   free-threaded build beyond one warning; PostgreSQL.
-- Depended on by: `src/whatshisname/storage/engines.py` and
+- Depended on by: `src/whatshisname/storage/engines.py`, `changes.py` beside
+  it, and
   [`docs/design/storage.md`](../storage.md). Informed research issue #390 (how
   the notebook stores the domain model) and informs the write path of
   decisions 0006 and 0007.
@@ -362,6 +363,18 @@ repository.
   made. [observed: `_ConnectionRecord.__connect` in SQLAlchemy 2.1.10's
   `pool/base.py`]
   [pins: tests/storage/test_engines.py::test_a_connection_whose_foreign_keys_stay_off_is_refused]
+
+### SQLAlchemy: seeing every statement before it runs
+
+- `before_cursor_execute` is called with the SQL text about to be passed to the
+  driver; its `context` "may be `None`". [source: sa-events]
+- It is called for a Core statement, for `text()` and for `exec_driver_sql()`
+  alike, and an exception raised in it keeps the statement from running.
+  Options given to `execute(..., execution_options=...)` are in
+  `context.execution_options` for that statement. [observed: SQLAlchemy 2.1.10,
+  for #446] [pins:
+  tests/storage/test_changes.py::test_a_write_past_the_path_is_refused,
+  tests/storage/test_changes.py::test_a_string_sent_straight_to_the_driver_is_refused_too]
 
 ### SQLAlchemy: pools for a file database
 

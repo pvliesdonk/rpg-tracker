@@ -14,6 +14,8 @@ from typing import TYPE_CHECKING, Final
 
 from sqlalchemy import URL, create_engine, event
 
+from whatshisname.storage.changes import refuse_unrecorded_writes
+
 if TYPE_CHECKING:
     from pathlib import Path
 
@@ -43,7 +45,8 @@ class Database:
     Attributes:
         writer: Its database transactions begin with ``BEGIN IMMEDIATE``, so
             each waits for the write before it at its start and never fails
-            half-way on another's commit.
+            half-way on another's commit. What it writes to a declared table
+            goes through ``whatshisname.storage.changes.record_change``.
         reader: Its database transactions wait for no write, and each sees one
             state of the database from its first read on; SQLite refuses a
             write in them.
@@ -96,6 +99,7 @@ def open_database(path: Path) -> Database:
         writer=_make_engine(path, begin="BEGIN IMMEDIATE", read_only=False),
         reader=_make_engine(path, begin="BEGIN", read_only=True),
     )
+    refuse_unrecorded_writes(database.writer)
     try:
         # Connecting applies the settings, so a refusal comes now, not at the
         # first request.

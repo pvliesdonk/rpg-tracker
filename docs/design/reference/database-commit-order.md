@@ -67,7 +67,9 @@ database is SQLite: decision 0007 chose it, from research issue #310.
   numbers, how a process learns of another connection's commit, and when
   Python's `sqlite3` begins a transaction; PostgreSQL sequences and NOTIFY.
 - Does not cover: performance, the choice of database, schema migrations.
-- Depended on by: no code yet. Informs research issue #13's verdict and #310.
+- Depended on by: `src/whatshisname/storage/changes.py` and
+  [`docs/design/storage.md`](../storage.md), Writing. Informed research issues
+  #13 and #310.
 
 ## Claims
 
@@ -163,7 +165,8 @@ database is SQLite: decision 0007 chose it, from research issue #310.
 
 ## Where this project departs from the subject
 
-Nothing is built yet.
+It does not: SQLite numbers each change under its one write lock
+([Storage](../storage.md), Writing).
 
 ## Not covered
 

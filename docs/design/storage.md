@@ -2,7 +2,7 @@
 
 How the server keeps its data: one SQLite database (decision [0007](../decisions/0007-sqlite.md)), reached through SQLAlchemy Core, synchronously (decision [0011](../decisions/0011-database-access.md)). The [storage design](../superpowers/specs/2026-12-22-storage-design.md) is the plan for what is not built yet.
 
-Built today: finding the database in the operator's folder, making it at a first start, bringing it up to date, opening it, and backing it up. The server does this at its start ([Architecture](architecture.md), Server); a backup is also a command of its own. There are no tables, and no route uses the database yet.
+Built today: finding the database in the operator's folder, making it at a first start, bringing it up to date, opening it, backing it up, and the one way to write to it. The server does all but the last at its start ([Architecture](architecture.md), Server); a backup is also a command of its own. The tables are those of the history and of users (Writing, below). No route uses the database yet, so nothing writes to them.
 
 ## The data folder
 
@@ -43,7 +43,7 @@ Nothing notices a second server on the same folder, which decision [0003](../dec
 |---|---|---|
 | A database transaction begins with | `BEGIN IMMEDIATE` | `BEGIN` |
 | So it | waits for the write before it at its start, and cannot fail half-way because another one committed | waits for no write and holds none up, and sees one state of the database from its first read on |
-| Writing | allowed | refused by SQLite (`PRAGMA query_only`), so that a write sent through the wrong engine fails at once instead of skipping the wait |
+| Writing | allowed, to a declared table only through `record_change` (Writing, below) | refused by SQLite (`PRAGMA query_only`), so that a write sent through the wrong engine fails at once instead of skipping the wait |
 
 Every connection of both engines gets these settings when it is made, before any database transaction:
 
@@ -82,11 +82,58 @@ A file SQLite cannot open or make, as in a folder that is missing, is its own `s
 
 `tests/storage/test_backups.py` has each of these. Putting a backup back is [#448](https://github.com/pvliesdonk/whatshisname/issues/448).
 
+## Writing
+
+Every write is a change (the [ontology](ontology.md), Change; decisions [0006](../decisions/0006-one-change-log.md) and [0009](../decisions/0009-current-and-versions-tables.md)). `record_change` in `whatshisname.storage.changes` is the one way to write what the notebook records:
+
+```python
+with record_change(database, user_id=user_id, campaign_id=None) as write:
+    write.change(USER, {"id": user_id, "subject": "anna"})
+write.number  # the change's number, or None when nothing changed
+```
+
+The block is one database transaction, begun with `BEGIN IMMEDIATE`. In it a caller adds, changes and removes things in their current tables, and may read through `write.connection`. When the block ends:
+
+1. Each thing written is compared with what it was before the block. One that is the same is left out, so changing a thing and changing it back is no change.
+2. If anything differs, the change is recorded: its campaign, or none for the notebook's own history; its user, or none when the notebook itself made it; and the moment.
+3. Each thing that differs gets one version, with the change's number: the whole thing as the block left it, or, when it is gone, what it was before the block, with `removed` 1. A thing written twice still has one version.
+4. It is committed. When anything fails before that, nothing is written and no number is used.
+
+So a write that changes nothing records nothing, and a caller that finds nothing to do just leaves the block.
+
+- **The order of the numbers is the order of the commits.** SQLite gives the number, one past the largest, while the write holds every other one off. The clock is read then too, so moments follow the numbers unless the clock is set back; nothing may rely on them for an order.
+- **One write inside another does not work.** The inner one waits for the outer one until the busy timeout, and fails.
+- **Changing a thing that is not there is an error** (`LookupError`), since a write that names one has not looked. Removing one is not: it is already as asked.
+- **A write past this path is refused** with `UnrecordedWriteError`. The writer's engine reads the SQL of each statement, a string included, and refuses an insert, update or delete of a declared table that `record_change` did not send. That is a net under a mistake: it does not see a table named with its schema (`main.user`), or a connection opened some other way. The engine for revisions has no such check.
+
+### The tables of the history
+
+| Table | Holds |
+|---|---|
+| `change` | each change: `number`, `campaign_id` (null in the notebook's own history), `user_id` (null when the notebook made it), `moment` |
+| `user` | each user: `id`, `issuer`, `subject`; an issuer and subject at most once |
+| `user_version` | each user as each change left them: the same columns, `change_number` and `removed` |
+
+- **A change's user has to exist** (a foreign key). The row of the change goes in after the rows it touched, where decision 0009 and the storage design put it first: only then is it known whether anything changed. Nobody can see the order inside one database transaction, and a user may so make the change that adds them.
+- **A change's campaign has no foreign key.** The versions hold the pair from the other side: one in a campaign points at its change by number and campaign together, for which `change` declares the two unique, so no change can touch a campaign other than its own. A key to the campaign would add little to that, and it could not be declared before there is a campaign table: SQLite then refuses every write to `change`, one without a campaign too. Left to the caller of `record_change` is what no version shows: that a campaign it names exists, and that a change to a user, which carries no campaign, is recorded in the notebook's own history. A campaign's history would otherwise show that user's login identity to whoever reads it (decision [0018](../decisions/0018-shape-of-a-change.md)).
+- **`request_id` and `request_fingerprint`** of the storage design are added with the first write that carries them ([#451](https://github.com/pvliesdonk/whatshisname/issues/451)). They need no rebuild of the table.
+
+### Values
+
+`whatshisname.storage.values` declares the columns whose stored form is not Python's, so that no other code converts them (decision [0010](../decisions/0010-identifiers-and-moments.md)):
+
+| Declared with | In Python | In the database | Its CHECK refuses |
+|---|---|---|---|
+| `identifier_column` | `uuid.UUID`, a new one from `uuid.uuid7()` | the 16 bytes | any other length |
+| `moment_column` | `datetime` with a time zone; one without is refused | `2026-12-23T20:14:07.312Z`: UTC, cut off at the millisecond | any other form, and a day that does not exist |
+
+`tests/storage/test_changes.py` and `tests/storage/test_values.py` have each of these.
+
 ## Making the database
 
 `make_database(path)` in `whatshisname.storage.revisions` makes a new database by applying every revision in order, with Alembic. It refuses a file that is already there, makes the new one under another name (The data folder, above), and leaves no file when a revision fails or when SQLite could not write its write-ahead log back, which the rename would leave behind. `apply_revisions(path)` underneath it applies the revisions a database lacks, all in one database transaction. It makes no backup: `open_data_folder` does, before it calls this for a database that is there.
 
-The revisions and Alembic's environment are in `src/whatshisname/storage/migrations/` and ship in the package; there is no `alembic.ini`. Only `whatshisname.storage.revisions` runs them. The first revision makes no table: each table comes with the part that writes it.
+The revisions and Alembic's environment are in `src/whatshisname/storage/migrations/` and ship in the package; there is no `alembic.ini`. Only `whatshisname.storage.revisions` runs them. The first revision makes no table; each table comes with the part that needs it, from `0002`, which makes those of Writing, above.
 
 **What holds for a revision**
 
@@ -102,10 +149,10 @@ The revisions and Alembic's environment are in `src/whatshisname/storage/migrati
 
 ## Adding a table
 
-1. **Declare it** in `whatshisname.storage.tables`, on `METADATA` and with `sqlite_strict=True`. `METADATA` names its constraints and indexes; only a CHECK needs a word of its own (`name="id"` on `list` becomes `ck_list_id`).
+1. **Declare it** in `whatshisname.storage.tables`, on `METADATA` and with `sqlite_strict=True`. `METADATA` names its constraints and indexes; only a CHECK needs a word of its own (`name="id"` on `list` becomes `ck_list_id`). Its identifiers and moments are declared with `identifier_column` and `moment_column` (Values, above). Declare its versions table beside it: the same columns, then `change_number` and `removed`, the current table's primary key with `change_number` as its own, an index on `change_number`, and no foreign key but the one to its change. In a campaign, that key is `(change_number, campaign_id)` to `change (number, campaign_id)`; for the campaign itself, `(change_number, id)`. A table whose current state is no part of the history, such as one for login sessions, has no versions; `record_change` guards every declared table, so the first such table also brings the exception to that.
 2. **Write the revision** that makes it. A revision never imports the declared tables, which go on changing after it; it spells out what it makes. Nor can it do what SQLite does only outside a database transaction, such as `VACUUM` or a change of `foreign_keys` or `journal_mode`: it always runs in one. Alembic's `op.create_table` names constraints by the same convention; plain SQL has to spell the names.
 3. **Run the tests.** `tests/storage/test_tables.py` then holds that:
-   - every declared table keeps every rule in `RULES` (`tests/storage/table_checks.py`). Today two: it is STRICT, and every constraint has a name. A rule for all tables is added there. Most CHECKs without a name do not get that far, since `METADATA` refuses them when they are declared;
+   - every declared table keeps every rule in `RULES` (`tests/storage/table_checks.py`). Today three: it is STRICT, every constraint has a name, and it has a versions table made as step 1 says, with the same columns. A table without versions is named in `WITHOUT_VERSIONS` there, so that none goes without by oversight. The rule cannot tell which table belongs to a campaign, so it does not see that a versions table's key to its change leaves the campaign out. A rule for all tables is added there. Most CHECKs without a name do not get that far, since `METADATA` refuses them when they are declared;
    - the database the revisions make has the declared tables, no fewer and no more, and each is alike in columns and their order, types, defaults, keys, constraints and their names, the text of each CHECK, and indexes with their conditions. A column added later is therefore declared last.
 
 The comparison is the one behind `alembic check`, called from the test. Alembic does not see all of this, STRICT, a primary key and a CHECK among it ([reference](reference/sqlite-schema-migrations.md), Alembic), so the test reads the rest from SQLite itself. Neither sees whether an index is descending or a column generated; the storage design uses neither. The text of a CHECK and an index's condition are compared as written, apart from spaces: write them the same in both places. The one table outside all this is `alembic_version`, Alembic's own, which is not STRICT.

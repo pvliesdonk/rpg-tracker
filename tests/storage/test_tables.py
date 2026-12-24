@@ -2,20 +2,21 @@
 # SPDX-License-Identifier: MIT
 """Hold the declared tables to the rules, and the database to the declared tables.
 
-There is no declared table yet, so every check is also shown to pass and to
-fail on tables of its own, in the shapes the storage design uses.
+Every check is also shown to fail, on tables of its own, in the shapes the
+storage design uses.
 """
 
 from __future__ import annotations
 
 from contextlib import closing
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Column,
+    ForeignKey,
     ForeignKeyConstraint,
     Index,
     Integer,
@@ -35,7 +36,10 @@ from whatshisname.storage.revisions import make_database
 from whatshisname.storage.tables import METADATA
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from pathlib import Path
+
+    from sqlalchemy.schema import SchemaItem
 
 EXAMPLE = MetaData(naming_convention=METADATA.naming_convention)
 Table(
@@ -116,16 +120,11 @@ def test_the_revisions_make_the_declared_tables(tmp_path: Path) -> None:
 
 
 @pytest.mark.small
-def test_the_example_keeps_the_rules() -> None:
-    assert broken_rules(EXAMPLE) == []
-
-
-@pytest.mark.small
 def test_a_table_that_is_not_strict_is_found() -> None:
     metadata = MetaData(naming_convention=METADATA.naming_convention)
     Table("shelf", metadata, Column("id", Integer, primary_key=True))
 
-    assert broken_rules(metadata) == ["shelf is not STRICT"]
+    assert "shelf is not STRICT" in broken_rules(metadata)
 
 
 @pytest.mark.small
@@ -141,7 +140,93 @@ def test_a_check_that_comes_with_a_type_is_found() -> None:
     metadata = MetaData(naming_convention=METADATA.naming_convention)
     Table("shelf", metadata, Column("a", Boolean(create_constraint=True)), sqlite_strict=True)
 
-    assert broken_rules(metadata) == ["shelf has a CheckConstraint without a name"]
+    assert "shelf has a CheckConstraint without a name" in broken_rules(metadata)
+
+
+def shelf_and_versions(*versions: SchemaItem) -> MetaData:
+    """Declare a table and its versions table, the second as the test says."""
+    metadata = MetaData(naming_convention=METADATA.naming_convention)
+    Table("change", metadata, Column("number", Integer, primary_key=True), sqlite_strict=True)
+    Table(
+        "shelf",
+        metadata,
+        Column("id", LargeBinary, primary_key=True),
+        Column("name", Text, nullable=False),
+        sqlite_strict=True,
+    )
+    Table("shelf_version", metadata, *versions, sqlite_strict=True)
+    return metadata
+
+
+VERSION_COLUMNS: dict[str, Callable[[], SchemaItem]] = {
+    "id": lambda: Column("id", LargeBinary, primary_key=True),
+    "name": lambda: Column("name", Text, nullable=False),
+    "change_number": lambda: Column(
+        "change_number", Integer, ForeignKey("change.number"), primary_key=True, index=True
+    ),
+    "removed": lambda: Column("removed", Integer, nullable=False),
+}
+
+
+@pytest.mark.small
+def test_a_table_and_versions_that_match_keep_the_rules() -> None:
+    assert broken_rules(shelf_and_versions(*(make() for make in VERSION_COLUMNS.values()))) == []
+
+
+@pytest.mark.small
+@pytest.mark.parametrize(
+    ("column", "instead", "found"),
+    [
+        pytest.param("name", None, "has the columns", id="a column missing"),
+        pytest.param(
+            "name", Column("name", LargeBinary, nullable=False), "has the columns", id="its type"
+        ),
+        pytest.param("name", Column("name", Text), "has the columns", id="takes null"),
+        pytest.param("removed", None, "without removed", id="does not say what was removed"),
+        pytest.param(
+            "id", Column("id", LargeBinary, nullable=False), "primary key", id="its primary key"
+        ),
+        pytest.param(
+            "change_number",
+            Column("change_number", Integer, primary_key=True, index=True),
+            "something else than its change",
+            id="no key to its change",
+        ),
+        pytest.param(
+            "id",
+            Column("id", LargeBinary, ForeignKey("shelf.id"), primary_key=True),
+            "something else than its change",
+            id="a key to what may be gone",
+        ),
+        pytest.param(
+            "change_number",
+            Column("change_number", Integer, ForeignKey("change.number"), primary_key=True),
+            "without an index",
+            id="no index",
+        ),
+    ],
+)
+def test_versions_that_depart_are_found(
+    column: str, instead: Column[Any] | None, found: str
+) -> None:
+    columns = {name: make() for name, make in VERSION_COLUMNS.items()}
+    if instead is None:
+        del columns[column]
+    else:
+        columns[column] = instead
+
+    (problem,) = broken_rules(shelf_and_versions(*columns.values()))
+
+    assert problem.startswith("shelf ")
+    assert found in problem
+
+
+@pytest.mark.small
+def test_a_table_without_versions_is_found() -> None:
+    metadata = MetaData(naming_convention=METADATA.naming_convention)
+    Table("shelf", metadata, Column("id", Integer, primary_key=True), sqlite_strict=True)
+
+    assert broken_rules(metadata) == ["shelf has no versions table"]
 
 
 @pytest.mark.small
