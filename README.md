@@ -56,7 +56,7 @@ To bring a newer build into use, from the directory with your compose file:
 docker compose up --detach --pull always
 ```
 
-To go back, set `WHATSHISNAME_IMAGE` to an earlier `ghcr.io/pvliesdonk/whatshisname:sha-<commit>` and run the same command. `edge` follows `main`: there are no releases or version tags yet ([#11](https://github.com/pvliesdonk/whatshisname/milestone/11)).
+To go back, set `WHATSHISNAME_IMAGE` to an earlier `ghcr.io/pvliesdonk/whatshisname:sha-<commit>` and run the same command. That works until a newer build has changed the layout of the database: an earlier one then refuses it and changes nothing. The container restarts over and over, and `docker compose logs notebook` says that `a newer version of the server has changed it`. Go forward again, to the build you came from or a later one; the way back past such a change is a backup from before it ([The data folder](#the-data-folder)). `edge` follows `main`: there are no releases or version tags yet ([#11](https://github.com/pvliesdonk/whatshisname/milestone/11)).
 
 To build and check the image from a checkout instead:
 
@@ -87,7 +87,7 @@ At the start, the server goes by what is in the folder:
 | The folder | What happens |
 |---|---|
 | is empty | a first start: the server makes the database |
-| holds `notebook.db` | the server opens it |
+| holds `notebook.db` | the server opens it, unless a newer build has changed it or the notebook did not make it; then it does not start, and leaves it as it is |
 | holds anything else, but no `notebook.db` | it does not start: the database has gone, and has to be put back |
 | is not there | Docker does not start the container (`bind source path does not exist`) |
 

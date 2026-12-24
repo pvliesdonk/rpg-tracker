@@ -97,19 +97,29 @@ Branch `feat/443-data-folder`, base `feat/443-server-database`. Closes [#443](ht
 
 ## 14. feat(server): back up the database with one command
 
-Branch `feat/444-backup`, base `feat/443-data-folder`. Closes [#444](https://github.com/pvliesdonk/whatshisname/issues/444).
+Branch `feat/444-backup`, base `feat/443-data-folder`. Closes [#444](https://github.com/pvliesdonk/whatshisname/issues/444). Done: [#471](https://github.com/pvliesdonk/whatshisname/pull/471).
 
 One step of the online backup API into `backups`, dated; never deletes one. The README's section The data folder is the place for how to make one and where it is.
 
-## 15. feat(server): bring the database up to date at a start
+## 15. feat(server): refuse a database a newer server has changed
 
-Branch `feat/445-upgrade`, base `feat/444-backup`. Closes [#445](https://github.com/pvliesdonk/whatshisname/issues/445).
+Branch `feat/445-newer-database`, base `feat/444-backup`. Refs [#445](https://github.com/pvliesdonk/whatshisname/issues/445).
 
-A backup first; a failure leaves the database as it was and stops the start; a database from a newer server is refused. Tested with a revision made for the test.
+Recognised by a revision this server does not know, before anything is written. With the upgrade it would be six source files.
 
-`apply_revisions` in `whatshisname.storage.revisions` applies what a database lacks and takes another folder of revisions for a test. It makes no backup and does not look for a newer database's revision. `make_backup(path, mark="before-upgrade")` in `whatshisname.storage.backups` makes one and says in its name why.
+## 16. feat(server): bring the database up to date at a start
 
-## 16. feat(storage): record every write as a change
+Branch `feat/445-upgrade`, base `feat/445-newer-database`. Closes [#445](https://github.com/pvliesdonk/whatshisname/issues/445).
+
+A backup first; a failure leaves the database as it was and stops the start. Tested with a revision made for the test.
+
+- **All revisions that are due become one database transaction**, so that "as it was" holds for the whole upgrade: `transactional_ddl=True` in `migrations/env.py`. Tried on SQLite 3.55.0 with Alembic 1.20.1 and the notebook's own engine: one `BEGIN IMMEDIATE` and one `COMMIT` around two revisions, and when the second raised or orphaned a row, the file was byte for byte as before. `test_a_failure_keeps_the_revisions_before_it` and what `storage.md` says of a failure then turn round.
+- **A start that keeps failing must not fill the disk.** Compose's `restart` starts the server again and again, and each start would make a backup that nothing deletes. So a start uses the newest backup made before an upgrade again when it still equals the database byte for byte, apart from the header fields the switch to a rollback journal changes.
+- The log has to reach the operator: `open_data_folder` runs before uvicorn sets up logging, and Python drops what is below a warning until then.
+
+`apply_revisions` in `whatshisname.storage.revisions` applies what a database lacks and takes another folder of revisions for a test. It makes no backup. `make_backup(path, mark="before-upgrade")` in `whatshisname.storage.backups` makes one and says in its name why.
+
+## 17. feat(storage): record every write as a change
 
 Branch `feat/446-write-path`, base `feat/445-upgrade`. Refs [#446](https://github.com/pvliesdonk/whatshisname/issues/446).
 
@@ -117,25 +127,25 @@ Branch `feat/446-write-path`, base `feat/445-upgrade`. Refs [#446](https://githu
 
 That check is one more rule in `RULES` (`tests/storage/table_checks.py`): a function that takes a declared table and says what is wrong with it. A table's `metadata` leads to its versions table.
 
-## 17. feat(login): record a user's first login
+## 18. feat(login): record a user's first login
 
 Branch `feat/446-first-login`, base `feat/446-write-path`. Closes [#446](https://github.com/pvliesdonk/whatshisname/issues/446).
 
 The login makes the user, as a change in the notebook's own history; the developer's script brings an issuer and a subject of its own. Threat model.
 
-## 18. feat(storage): write a new generation after a stop that was not clean
+## 19. feat(storage): write a new generation after a stop that was not clean
 
 Branch `feat/447-generation`, base `feat/446-first-login`. Closes [#447](https://github.com/pvliesdonk/whatshisname/issues/447).
 
 `generation` and the running marker, written with `synchronous = FULL`; the observation that this makes earlier commits durable, in a reference page.
 
-## 19. feat(login): keep login sessions in the database
+## 20. feat(login): keep login sessions in the database
 
 Branch `feat/279-login-sessions`, base `feat/447-generation`. Closes [#279](https://github.com/pvliesdonk/whatshisname/issues/279).
 
 `login_session` with a hash of the id; not every request writes the last use. `login.md`, threat model.
 
-## 20. feat(server): put a backup back with one command
+## 21. feat(server): put a backup back with one command
 
 Branch `feat/448-restore`, base `feat/279-login-sessions`. Closes [#448](https://github.com/pvliesdonk/whatshisname/issues/448).
 
@@ -143,37 +153,37 @@ Refuses while the server runs, removes `-wal` and `-shm`, keeps the replaced dat
 
 An idea for noticing a running server, neither built nor tried: the server holds a lock on a file in the data folder (`fcntl.flock`) for as long as it runs, and the restore refuses when it cannot take it. The system drops the lock when the process ends, however it ends, so a killed server leaves nothing to clear. The same lock would refuse a second server on the folder, which decision 0003 rules out and nothing notices today. To find out first: whether it holds between two containers bound to the same folder, and that the file does not make an empty folder look otherwise to `open_data_folder`.
 
-## 21. feat(storage): make the campaign and its lists at the first start
+## 22. feat(storage): make the campaign and its lists at the first start
 
 Branch `feat/449-campaign`, base `feat/448-restore`. Refs [#449](https://github.com/pvliesdonk/whatshisname/issues/449).
 
 `campaign`, `list` and their versions; the setting for the name.
 
-## 22. feat(api): serve the campaign and its lists
+## 23. feat(api): serve the campaign and its lists
 
 Branch `feat/449-campaign-api`, base `feat/449-campaign`. Closes [#449](https://github.com/pvliesdonk/whatshisname/issues/449).
 
 The envelope and the position; the checks of the API design's section 11 that apply to reads.
 
-## 23. feat(server): fill the roster from a temporary file
+## 24. feat(server): fill the roster from a temporary file
 
 Branch `feat/450-roster-file`, base `feat/449-campaign-api`. Refs [#450](https://github.com/pvliesdonk/whatshisname/issues/450).
 
 `member` and its versions; the setting whose name says temporary; the removal issue, blocked by #9; the developer's script passes a file of its own. Threat model.
 
-## 24. feat(api): serve the campaign's roster
+## 25. feat(api): serve the campaign's roster
 
 Branch `feat/450-roster-api`, base `feat/450-roster-file`. Closes [#450](https://github.com/pvliesdonk/whatshisname/issues/450).
 
 The members, as a collection.
 
-## 25. feat(storage): add an entity once, however often the save arrives
+## 26. feat(storage): add an entity once, however often the save arrives
 
 Branch `feat/451-entity`, base `feat/450-roster-api`. Refs [#451](https://github.com/pvliesdonk/whatshisname/issues/451).
 
 `entity` and its versions; `request_id` and its fingerprint in the write path.
 
-## 26. feat(api): add an entity and read the campaign's entities
+## 27. feat(api): add an entity and read the campaign's entities
 
 Branch `feat/451-entity-api`, base `feat/451-entity`. Closes [#451](https://github.com/pvliesdonk/whatshisname/issues/451).
 
@@ -181,19 +191,19 @@ The member check in one place; the checks of the API design's section 11 that ap
 
 `describe_problems` gives every operation that may change something one 403, `ForgedRequest`, over any the route lists. With `not-a-member` the 403 has two types: describe both, as a union told apart by `type` ([reference](../../design/reference/http-api-errors.md), Describing the shape in OpenAPI), and let `tests/api/test_route_errors.py` read a union.
 
-## 27. feat(api): correct an entity's title or summary
+## 28. feat(api): correct an entity's title or summary
 
 Branch `feat/452-correct-entity`, base `feat/451-entity-api`. Closes [#452](https://github.com/pvliesdonk/whatshisname/issues/452).
 
 `based_on`, refused per field; a repeat succeeds quietly.
 
-## 28. feat(api): read the campaign's history
+## 29. feat(api): read the campaign's history
 
 Branch `feat/453-history`, base `feat/452-correct-entity`. Closes [#453](https://github.com/pvliesdonk/whatshisname/issues/453).
 
 The changes of a campaign and of an entity in pages, and what came after a position; an unknown position is 410.
 
-## 29. test(api): generate requests from the API's description
+## 30. test(api): generate requests from the API's description
 
 Branch `test/22-generated-requests`, base `feat/453-history`. Closes [#22](https://github.com/pvliesdonk/whatshisname/issues/22).
 

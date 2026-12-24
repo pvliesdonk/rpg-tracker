@@ -1,19 +1,21 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""Makes the database by applying its revisions, the one way its tables change.
+"""Makes the database by applying its revisions, and tells one it does not know.
 
 What a revision must be is in ``docs/design/storage.md``; how Alembic behaves
 on SQLite, in ``docs/design/reference/sqlite-schema-migrations.md``.
 """
 
 import os
+from contextlib import closing
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
 from alembic import command
 from alembic.config import Config
+from alembic.script import ScriptDirectory
 
-from whatshisname.storage.engines import open_for_revisions
+from whatshisname.storage.engines import open_for_revisions, open_unchanged
 
 if TYPE_CHECKING:
     from alembic.runtime.migration import MigrationContext
@@ -30,6 +32,42 @@ class OrphanedRowsError(Exception):
 
 class UnwrittenLogError(Exception):
     """SQLite did not write its write-ahead log back into a new database."""
+
+
+class UnknownRevisionError(Exception):
+    """The database is at a revision this server does not have, or at none."""
+
+
+def refuse_unknown_revision(path: Path) -> None:
+    """Refuse a database whose tables this server cannot know, changing nothing.
+
+    A revision is never removed, so one that is not here came with a newer
+    server.
+
+    Args:
+        path: The database file.
+
+    Raises:
+        UnknownRevisionError: The database is at a revision that is not one of
+            the notebook's own, or the notebook did not make it.
+        sqlite3.Error: SQLite cannot read the database.
+    """
+    with closing(open_unchanged(path)) as connection:
+        tables = connection.execute("SELECT name FROM sqlite_schema").fetchall()
+        noted = ("alembic_version",) in tables and connection.execute(
+            "SELECT version_num FROM alembic_version"
+        ).fetchone()
+    if not noted:
+        message = "it does not say which revision it is at, so the notebook did not make it"
+        raise UnknownRevisionError(message)
+    (revision,) = noted
+    script = ScriptDirectory.from_config(_alembic_config(NOTEBOOK_REVISIONS))
+    if revision not in {known.revision for known in script.walk_revisions()}:
+        message = (
+            f"a newer version of the server has changed it (to revision {revision}, which this "
+            "one does not know). Run that newer version, or put back a backup from before it"
+        )
+        raise UnknownRevisionError(message)
 
 
 def unfinished_files(path: Path) -> tuple[Path, ...]:
@@ -123,10 +161,7 @@ def apply_revisions(
     Raises:
         OrphanedRowsError: A revision left rows that point at nothing.
     """
-    config = Config()
-    config.set_main_option("script_location", str(_ENVIRONMENT))
-    config.set_main_option("version_locations", str(revisions))
-    config.set_main_option("path_separator", "newline")
+    config = _alembic_config(revisions)
     engine = open_for_revisions(path)
     try:
         with engine.connect() as connection:
@@ -134,6 +169,15 @@ def apply_revisions(
             command.upgrade(config, up_to)
     finally:
         engine.dispose()
+
+
+def _alembic_config(revisions: Path) -> Config:
+    """Tell Alembic where its environment and a folder of revisions are."""
+    config = Config()
+    config.set_main_option("script_location", str(_ENVIRONMENT))
+    config.set_main_option("version_locations", str(revisions))
+    config.set_main_option("path_separator", "newline")
+    return config
 
 
 def refuse_orphans(ctx: MigrationContext, *_: object, **_step: object) -> None:
