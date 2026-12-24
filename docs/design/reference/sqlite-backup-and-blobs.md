@@ -215,6 +215,14 @@ These runs were made on 23 December 2026 with uv's CPython 3.15.3 and SQLite
   `PRAGMA journal_mode = DELETE` on the connection that made the copy, the
   bytes were 1, nothing was made beside it, and it opened there both ways.
   [observed: `copy_modes.py`, SQLite 3.55.0] [pins: tests/storage/test_backups.py::test_a_backup_of_an_open_database_is_one_file_that_opens_by_itself]
+- After that switch, the copy differed from the database only in its header:
+  in bytes 18 and 19 (the journal mode) and 40 to 43 (the schema cookie,
+  which was 1 in every copy and the number of layout changes in the
+  database); once the database's own journal mode had changed too, also in
+  24 to 27 (the file change counter) and 92 to 95 (the counter for which
+  the SQLite version at 96 is valid). What the fields are: [source:
+  sqlite-fileformat] (§1.3). [observed: `differ.py`, in the body of #445's
+  second pull request, SQLite 3.55.0] [pins: tests/storage/test_data_folder.py::test_a_start_that_keeps_failing_makes_one_backup]
 - `PRAGMA quick_check` of a 2 GB copy just written, so partly in the
   operating system's memory, took 2.0 and 2.2 s; making the copy took 31 and
   38 s. [observed: `copy_modes.py`, SQLite 3.55.0]

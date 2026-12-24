@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""Makes the database by applying its revisions, and tells one it does not know.
+"""Makes the database and brings it up to date, by applying its revisions.
 
 What a revision must be is in ``docs/design/storage.md``; how Alembic behaves
 on SQLite, in ``docs/design/reference/sqlite-schema-migrations.md``.
@@ -38,18 +38,22 @@ class UnknownRevisionError(Exception):
     """The database is at a revision this server does not have, or at none."""
 
 
-def refuse_unknown_revision(path: Path) -> None:
-    """Refuse a database whose tables this server cannot know, changing nothing.
+def compare_revisions(path: Path, revisions: Path = NOTEBOOK_REVISIONS) -> tuple[str, str]:
+    """Read which revision a database is at, changing nothing, and which is the last.
 
     A revision is never removed, so one that is not here came with a newer
     server.
 
     Args:
         path: The database file.
+        revisions: The folder of revisions; the notebook's own, but in tests.
+
+    Returns:
+        The database's revision, and the last one in the folder.
 
     Raises:
-        UnknownRevisionError: The database is at a revision that is not one of
-            the notebook's own, or the notebook did not make it.
+        UnknownRevisionError: The database is at a revision that is not in the
+            folder, or the notebook did not make it.
         sqlite3.Error: SQLite cannot read the database.
     """
     with closing(open_unchanged(path)) as connection:
@@ -61,13 +65,16 @@ def refuse_unknown_revision(path: Path) -> None:
         message = "it does not say which revision it is at, so the notebook did not make it"
         raise UnknownRevisionError(message)
     (revision,) = noted
-    script = ScriptDirectory.from_config(_alembic_config(NOTEBOOK_REVISIONS))
-    if revision not in {known.revision for known in script.walk_revisions()}:
+    scripts = ScriptDirectory.from_config(_alembic_config(revisions))
+    # From the last to the first.
+    known = [script.revision for script in scripts.walk_revisions()]
+    if revision not in known:
         message = (
             f"a newer version of the server has changed it (to revision {revision}, which this "
             "one does not know). Run that newer version, or put back a backup from before it"
         )
         raise UnknownRevisionError(message)
+    return revision, known[0]
 
 
 def unfinished_files(path: Path) -> tuple[Path, ...]:
@@ -147,11 +154,11 @@ def put_on_disk(path: Path) -> None:
 def apply_revisions(
     path: Path, revisions: Path = NOTEBOOK_REVISIONS, *, up_to: str = "head"
 ) -> None:
-    """Apply the revisions a database lacks, each in one database transaction.
+    """Apply the revisions a database lacks, all in one database transaction.
 
-    A revision that fails leaves the database as the one before it did, and
-    ends the run. This makes no backup first, and SQLite makes the file when
-    there is none: to make a database, call ``make_database``.
+    When one fails, none is applied: the database is as it was. This makes no
+    backup first, and SQLite makes the file when there is none: to make a
+    database, call ``make_database``.
 
     Args:
         path: The database file.
@@ -184,8 +191,8 @@ def refuse_orphans(ctx: MigrationContext, *_: object, **_step: object) -> None:
     """Fail the revision just applied when a row points at nothing.
 
     Foreign keys are off while revisions run, so this is what holds them.
-    Alembic calls it inside the revision's database transaction, which
-    raising rolls back.
+    Alembic calls it inside the run's database transaction, which raising
+    rolls back, with the revisions before this one.
 
     Args:
         ctx: Alembic's context, with the connection the revision ran on.

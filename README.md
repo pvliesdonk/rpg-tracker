@@ -56,7 +56,13 @@ To bring a newer build into use, from the directory with your compose file:
 docker compose up --detach --pull always
 ```
 
-To go back, set `WHATSHISNAME_IMAGE` to an earlier `ghcr.io/pvliesdonk/whatshisname:sha-<commit>` and run the same command. That works until a newer build has changed the layout of the database: an earlier one then refuses it and changes nothing. The container restarts over and over, and `docker compose logs notebook` says that `a newer version of the server has changed it`. Go forward again, to the build you came from or a later one; the way back past such a change is a backup from before it ([The data folder](#the-data-folder)). `edge` follows `main`: there are no releases or version tags yet ([#11](https://github.com/pvliesdonk/whatshisname/milestone/11)).
+A newer build may need another layout of the database. The server then changes it when it starts, after making a backup in `backups` whose name ends in `-before-upgrade.db`. `docker compose logs notebook` tells what it does and where the backup is.
+
+- **A large database takes a while**, since it is copied and checked first, and the page does not open until it is done. After about a minute Docker calls the container `unhealthy`. Compose leaves it running, so leave it too. If you have a tool that restarts unhealthy containers, turn it off for the update.
+- **The disk needs room** for the backup and for what the change writes.
+- **When it fails, the database is as it was** and the server does not start; the log says why. The container then starts over and over, and tries again each time. It makes no new backup while the database stays the same. To go on playing, go back to the build you came from.
+
+To go back, set `WHATSHISNAME_IMAGE` to an earlier `ghcr.io/pvliesdonk/whatshisname:sha-<commit>` and run the same command. That works until a newer build has changed the layout of the database: an earlier one then refuses it and changes nothing. The container restarts over and over, and `docker compose logs notebook` says that `a newer version of the server has changed it`. Go forward again, to the build you came from or a later one; the way back past such a change is the backup from before it ([The data folder](#the-data-folder)). `edge` follows `main`: there are no releases or version tags yet ([#11](https://github.com/pvliesdonk/whatshisname/milestone/11)).
 
 To build and check the image from a checkout instead:
 
@@ -101,7 +107,7 @@ docker compose exec -T notebook whatshisname backup
 
 It makes a complete copy in `backups`, a folder beside the database that it makes itself, and prints the copy's name as the container sees it, such as `/data/backups/notebook-2026-12-23T03-00-00.123456Z.db`. The time in the name is UTC, so the names sort by age. When it cannot make a complete copy, it says why, beginning with `whatshisname:`, and ends with a status other than 0.
 
-The notebook makes no backups by itself, so have your machine run the command. With cron, every night at three, under an account that may run Docker:
+By itself the notebook makes a backup only before it changes the layout of the database, so have your machine run the command. With cron, every night at three, under an account that may run Docker:
 
 ```
 0 3 * * * cd /srv/notebook && docker compose exec -T notebook whatshisname backup >/dev/null

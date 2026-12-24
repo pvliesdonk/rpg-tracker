@@ -1,25 +1,33 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""Opens or backs up the operator's database, and tells a first start from a loss.
+"""Opens the operator's database, brings it up to date first, or backs it up.
 
-The folder is all there is to go by: what a container sees there with and
-without a volume is in ``docs/design/reference/container-data-folder.md``, and
-what each case means in ``docs/design/storage.md``, The data folder.
+It also tells a first start from a loss. The folder is all there is to go by:
+what a container sees there with and without a volume is in
+``docs/design/reference/container-data-folder.md``, and what each case means in
+``docs/design/storage.md``, The data folder.
 """
 
+import logging
 import os
 import sqlite3
 from typing import TYPE_CHECKING, Final
 
 from sqlalchemy.exc import SQLAlchemyError, StatementError
 
-from whatshisname.storage.backups import DamagedCopyError, make_backup
+from whatshisname.storage.backups import (
+    DamagedCopyError,
+    find_unchanged_backup,
+    make_backup,
+)
 from whatshisname.storage.engines import UnusableSqliteError, open_database
 from whatshisname.storage.revisions import (
+    NOTEBOOK_REVISIONS,
     UnknownRevisionError,
     UnwrittenLogError,
+    apply_revisions,
+    compare_revisions,
     make_database,
-    refuse_unknown_revision,
     unfinished_files,
 )
 
@@ -31,7 +39,12 @@ if TYPE_CHECKING:
 DATABASE_NAME: Final = "notebook.db"
 """The database's file in the data folder."""
 
+BEFORE_UPGRADE: Final = "before-upgrade"
+"""What marks a backup made before the database was brought up to date."""
+
 _NAMES_SHOWN: Final = 5
+
+_LOG: Final = logging.getLogger(__name__)
 
 
 class DataFolderError(Exception):
@@ -41,8 +54,10 @@ class DataFolderError(Exception):
     """
 
 
-def open_data_folder(folder: Path) -> Database:
+def open_data_folder(folder: Path, revisions: Path = NOTEBOOK_REVISIONS) -> Database:
     """Open the folder's database, making it when the folder is empty.
+
+    A database an older server left is backed up and brought up to date first.
 
     The folder itself is never made, and a folder that holds anything but the
     database is refused: a new, empty database there would hide that the
@@ -50,6 +65,7 @@ def open_data_folder(folder: Path) -> Database:
 
     Args:
         folder: The folder the operator named.
+        revisions: The folder of revisions; the notebook's own, but in tests.
 
     Returns:
         The open database; the caller closes it.
@@ -57,7 +73,8 @@ def open_data_folder(folder: Path) -> Database:
     Raises:
         DataFolderError: The folder is missing or cannot be written to, its
             database has gone or was changed by a newer server, or SQLite
-            cannot make, open or keep one there.
+            cannot make, open or keep one there. Or it could not be backed up
+            or brought up to date, and is as it was.
     """
     _check_folder(folder)
     path = folder / DATABASE_NAME
@@ -65,10 +82,10 @@ def open_data_folder(folder: Path) -> Database:
         if path.exists():
             _check_file(path)
             # Before the first connection that sets anything on it.
-            refuse_unknown_revision(path)
+            _bring_up_to_date(path, revisions)
         else:
             _check_first_start(folder)
-            make_database(path)
+            make_database(path, revisions)
         return open_database(path)
     except (
         OSError,
@@ -78,10 +95,45 @@ def open_data_folder(folder: Path) -> Database:
         UnknownRevisionError,
         UnwrittenLogError,
     ) as e:
-        # SQLAlchemy's own text adds the statement and a link to its manual.
-        reason = e.orig if isinstance(e, StatementError) else e
-        message = f"the database {path} cannot be used: {reason}"
+        message = f"the database {path} cannot be used: {_reason(e)}"
         raise DataFolderError(message) from e
+
+
+def _bring_up_to_date(path: Path, revisions: Path) -> None:
+    """Apply the revisions the database lacks, if any, with a backup made first."""
+    revision, last = compare_revisions(path, revisions)
+    if revision == last:
+        return
+    _LOG.info(
+        "the database is at revision %s and this server needs %s. Backing it up first, "
+        "once any other backup is done",
+        revision,
+        last,
+    )
+    try:
+        # A server that is started again and again after a failure would
+        # otherwise fill the disk with backups of the same database.
+        backup = find_unchanged_backup(path, mark=BEFORE_UPGRADE) or make_backup(
+            path, mark=BEFORE_UPGRADE
+        )
+    except (OSError, sqlite3.Error, DamagedCopyError) as e:
+        message = f"the database {path} was not brought up to date, for want of a backup: {e}"
+        raise DataFolderError(message) from e
+    _LOG.info("the backup is %s. Bringing the database up to date", backup)
+    try:
+        apply_revisions(path, revisions)
+    except Exception as e:
+        message = (
+            f"the database {path} could not be brought from revision {revision} to {last}, and is "
+            f"as it was: {type(e).__name__}: {_reason(e)}. The backup made first is {backup}"
+        )
+        raise DataFolderError(message) from e
+    _LOG.info("the database is at revision %s now", last)
+
+
+def _reason(error: Exception) -> object:
+    """Say what went wrong without the statement and the link SQLAlchemy adds."""
+    return error.orig if isinstance(error, StatementError) else error
 
 
 def back_up_data_folder(folder: Path) -> Path:
