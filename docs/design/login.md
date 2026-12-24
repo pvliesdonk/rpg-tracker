@@ -16,7 +16,7 @@ The package also had a developer's fixed name, switched on by `WHATSHISNAME_DEV_
 
 Starlette's `AuthenticationMiddleware` runs first, with one backend ([reference](reference/starlette-authentication.md)): `LoginSessionBackend` under the notebook's own login, which names the user whose live login session the request's cookie holds (Login sessions, below), or, in a developer's run, one that names everyone the same (`FixedNameLogin`). A request it names nobody for stays anonymous.
 
-The user it names is `request.user`, a `LoggedInUser`: `user_id`, the user's identifier in the database, by which the server records who did something and finds the member they have in a campaign, and `display_name`, the name shown. The API shows the identifier to that user (Telling the client, below), and to every user with the member who is linked to it and with the changes that user made ([API](api.md)). An application built without a database is only described, for the export of the API's description, or tested. Under the notebook's own login nobody can log in to it: the login's page says that nothing can be saved. A login from outside the package may still name users there; their identifiers are new ones that name no user, never empty, since a change without a user is one the notebook itself made ([Storage](storage.md), Writing).
+The user it names is `request.user`, a `LoggedInUser`: `user_id`, the user's identifier in the database, by which the server records who did something and finds the member they have in a campaign, and `display_name`, the name shown. The API shows the identifier to that user (Telling the client, below), and to every user with the member who is linked to it and with the changes that user made ([API](api.md)). **Every login records in the database whom it lets in**, one from outside the package too, with `find_or_add_user` (The user behind a login, below): the `Login` protocol asks it, since `/api/me` and every change need that record. A login that names a user it did not record is broken, and `/api/me` answers its request with a 500. An application built without a database is only described, for the export of the API's description, or tested. Under the notebook's own login nobody can log in to it: the login's page says that nothing can be saved. A login that asks no login service, such as that of a developer's run, still names a user in such an application, whom it can record nowhere; the identifier is then a new one that names no user, never empty, since a change without a user is one the notebook itself made ([Storage](storage.md), Writing).
 
 The `whatshisname` command and the developer's script both start the server through `whatshisname.api.serve.serve`, which runs uvicorn with proxy headers off, so no request can set the client address the application sees ([reference](reference/uvicorn-proxy-headers.md)). Nothing reads the client address; the notebook's own address comes from `WHATSHISNAME_PUBLIC_URL`, never from the request.
 
@@ -26,13 +26,13 @@ The `whatshisname` command and the developer's script both start the server thro
 
 | Field | Holds |
 |---|---|
-| `id` | The user's identifier in the database, the `user_id` of the member they have in a campaign ([API](api.md), Resources) |
+| `id` | The user's own identifier in the database, whether or not they have a member in a campaign. A member who is linked to them has it as `user_id` ([API](api.md), Resources) |
 | `name` | The `display_name` the backend set: under the notebook's own login, the name its login session holds; in a developer's run, the fixed name |
 | `subject` | What the login service knows them by, exactly as it was recorded at their first login: what the operator puts in the roster file ([Storage](storage.md), Temporary: the roster from a file). In a developer's run, the fixed name |
 
-- **Every user has a subject**, since every login records whom it lets in. The route reads it from the database, so an application without one cannot answer it.
+- **`subject` is never left out or null**, since every login records whom it lets in (Who is asking, above). The route reads it from the database, so an application without one cannot answer it.
 - **The subject goes to that user only.** No other answer has it ([API](api.md), What holds the conventions), and it is not on `request.user`, so no other route or log entry comes by it unasked.
-- **The answer has `Cache-Control: no-store`**, so that no cache keeps it for whoever uses the browser next. The client has no service worker.
+- **The answer has `Cache-Control: no-store`**, so that no cache keeps it for whoever uses the browser next. So does every error the route gives, as every problem does ([Errors](errors.md)), and none says who the user is. The client has no service worker.
 
 The page shows "Logged in as" and the name in the top bar's menu ([#243](https://github.com/pvliesdonk/whatshisname/issues/243); architecture, Client).
 

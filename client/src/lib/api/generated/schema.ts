@@ -700,11 +700,12 @@ export interface components {
         };
         /**
          * User
-         * @description The user asking.
+         * @description The user asking, whether or not they have a member in a campaign.
          *
-         *     ``id`` is the ``user_id`` of the member they have in a campaign. ``name``
-         *     is what the login calls them. ``subject`` is what the login service knows
-         *     them by, and is given to that user only.
+         *     ``id`` is the user's own identifier, never a member's: a member who is
+         *     linked to this user has it as their ``user_id``. ``name`` is what the login
+         *     calls the user. ``subject`` is what the login service knows them by, and
+         *     is given to that user only.
          */
         User: {
             /**
