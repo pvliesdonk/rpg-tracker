@@ -18,9 +18,9 @@ SPDX-License-Identifier: MIT
 	 * rows are the entities in it, in the order they are given. Choosing a tab
 	 * scrolls to its list; a swipe chooses the tab of the list it brings. It
 	 * opens on the first list, and fills the height it is given. ＋ in its
-	 * bottom trailing corner asks to add an entity. Each row links to its
-	 * entity's panel; the row of the entity in view is marked, and its list
-	 * comes into view.
+	 * bottom trailing corner asks to add an entity, if the caller can. Each row
+	 * links to its entity's panel, if the caller has one; the row of the entity
+	 * in view is marked, and its list comes into view.
 	 */
 	let {
 		lists,
@@ -39,12 +39,15 @@ SPDX-License-Identifier: MIT
 		entities: readonly Entity[];
 		/** By an entity's id, the number of its latest session; none where there is none to show. */
 		latestSessions?: Readonly<Record<string, number>>;
-		/** The address of an entity's panel, given the entity's id. */
-		href: (entity: string) => string;
+		/** The address of an entity's panel, given the entity's id; without it no row is a link. */
+		href?: (entity: string) => string;
 		/** The id of the entity whose panel is in view, if any. */
-		current: string | undefined;
-		/** Called when ＋ is chosen, to add an entity, with the id of the list in view. */
-		onadd: (list: string) => void;
+		current?: string | undefined;
+		/**
+		 * Called when ＋ is chosen, to add an entity, with the id of the list in
+		 * view; without it there is no ＋.
+		 */
+		onadd?: (list: string) => void;
 	} = $props();
 
 	/** A list's rows: the entities in it. A filter keeps the order; nothing here sorts. */
@@ -124,7 +127,7 @@ SPDX-License-Identifier: MIT
 </script>
 
 {#if selected}
-	<div class="main-screen">
+	<div class={{ 'main-screen': true, 'with-add': onadd !== undefined }}>
 		<!-- VariableTabs moves its indicator by script, which the theme's
 		     reduced-motion rule does not reach. -->
 		<div {@attach stillUnderReducedMotion}>
@@ -146,28 +149,34 @@ SPDX-License-Identifier: MIT
 				</section>
 			{/each}
 		</div>
-		<div class="add">
-			<FAB
-				color="primary-container"
-				icon={iconAdd}
-				aria-label={m.add_entity()}
-				onclick={() => {
-					onadd(selected.id);
-				}}
-			/>
-		</div>
+		{#if onadd}
+			<div class="add">
+				<FAB
+					color="primary-container"
+					icon={iconAdd}
+					aria-label={m.add_entity()}
+					onclick={() => {
+						onadd(selected.id);
+					}}
+				/>
+			</div>
+		{/if}
 	</div>
 {/if}
 
 <style>
 	.main-screen {
-		/* ＋'s height (Material's FAB, 3.5rem) and its margin, twice: below it and above the last row. */
-		--add-clearance: 3.5rem + 2rem;
+		--add-clearance: 0rem;
 		position: relative;
 		display: flex;
 		flex-direction: column;
 		flex: 1;
 		min-height: 0;
+	}
+
+	/* ＋'s height (Material's FAB, 3.5rem) and its margin, twice: below it and above the last row. */
+	.with-add {
+		--add-clearance: 3.5rem + 2rem;
 	}
 
 	/* The lists side by side, one in view; a swipe snaps to the next. */

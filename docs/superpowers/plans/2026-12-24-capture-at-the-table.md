@@ -31,12 +31,12 @@ The order the owner chose, as a rule of the server's domain. What counts as a ch
 
 ### 2. refactor(client): give the screens the API's shapes
 
-Branch `refactor/502-api-shapes`. Refs #502.
+Branch `refactor/502-api-shapes`. Refs #502. Done: [#521](https://github.com/pvliesdonk/whatshisname/pull/521).
 
 The main screen, the list and the panel's title and summary take the generated types; the sample is brought into those shapes. No behaviour changes.
 
 - **For later sections:** `List` and `Entity` come from `client/src/lib/api/client.ts`. `MainScreen` takes the lists and all entities, and filters each list's rows itself, by `list_id`.
-- **Leaving archived lists out is still to do, in section 3:** the page that reads the campaign does it once, before it hands the lists to the main screen and the sheet. `MainScreen` shows every list it is given, and an entity in a list it is not given has no row.
+- **Leaving archived lists out** is section 3's: `CampaignReader` does it once, before the lists reach the main screen and the sheet. `MainScreen` shows every list it is given, and an entity in a list it is not given has no row.
 - **An entity's latest session is an optional input beside it** (`latestSessions`, by the entity's id), until section 15 serves it. The panel takes the journal's entries beside the entity too.
 
 ### 3. feat(client): open the notebook on the campaign
@@ -44,6 +44,12 @@ The main screen, the list and the panel's title and summary take the generated t
 Branch `feat/502-open-campaign`. Refs #502.
 
 The start page shows the campaign's lists and entities in place of the example coins, keeps the menu, and says when the campaign cannot be read, with a way to try again.
+
+- **For later sections:** `CampaignReader` (`client/src/lib/campaign.svelte.ts`) holds what was read. `read()` reads everything again and keeps the old content until the new is there, or if it fails; the page then shows nothing of that failure, which section 5 decides. Two reads at once are not put in order: today only Try again starts a second, once the first has ended.
+- **Positions:** the lists and the entities each keep the `position` of their own read, for `based_on`.
+- **`href` and `onadd` of `MainScreen` are optional:** without them a row is text and there is no ＋. Section 4 gives `href` and can make it required again; section 7 needs the screen without ＋.
+- **On a tablet** the list takes the whole width until section 4 puts the panel beside it.
+- **Browser tests:** `client/e2e/campaign.ts` gives the real campaign and its lists, and answers the read of the entities with a test's own. The tests' user has no member and cannot add any, and every test shares one database, so an entity really added in section 8 shows in the others: look for it by a title of its own. For Vitest, `client/tests/support/campaign.ts` stands in for the server.
 
 ### 4. feat(client): open an entity from its row
 

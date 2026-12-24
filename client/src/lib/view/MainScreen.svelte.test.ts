@@ -149,6 +149,13 @@ describe('the main screen', { tags: ['medium'] }, () => {
 		expect(screen.queryByRole('button', { name: m.add_entity() })).toBeNull();
 	});
 
+	it('shows no ＋ when the caller cannot add an entity', () => {
+		render(MainScreen, { href, lists, entities, current: undefined });
+
+		expect(screen.getByText('Find the ferryman')).toBeTruthy();
+		expect(screen.queryByRole('button', { name: m.add_entity() })).toBeNull();
+	});
+
 	it('asks to add an entity to the list in view when ＋ is chosen', async () => {
 		const onadd = vi.fn();
 		render(MainScreen, { href, lists, entities, onadd, current: undefined });

@@ -1,0 +1,44 @@
+// SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+// SPDX-License-Identifier: MIT
+
+// The campaign on the front page, for the browser tests. The campaign and its
+// lists are the real server's; its entities can be given by the test, because
+// the user the tests run as has no member and so adds none, and because every
+// test shares one database, in which an entity one adds shows in the others.
+
+import type { APIRequestContext, Page } from '@playwright/test';
+import type { components } from '#lib/api/generated/schema.ts';
+
+type Schemas = components['schemas'];
+
+/** The campaign the server made at its start, with its lists in order. */
+export interface ServedCampaign {
+	id: string;
+	name: string;
+	/** Never empty: the server makes the first campaign with its lists. */
+	lists: [Schemas['List'], ...Schemas['List'][]];
+}
+
+/** Asks the server for its campaign and the lists in it. */
+export async function servedCampaign(request: APIRequestContext): Promise<ServedCampaign> {
+	const campaigns = (await (
+		await request.get('/api/campaigns')
+	).json()) as Schemas['Answer_list_Campaign__'];
+	const campaign = campaigns.data[0];
+	if (!campaign) throw new Error('the server has no campaign');
+	const lists = (await (
+		await request.get(`/api/campaigns/${campaign.id}/lists`)
+	).json()) as Schemas['Answer_list_List__'];
+	const [first, ...rest] = lists.data;
+	if (!first) throw new Error('the campaign has no lists');
+	return { id: campaign.id, name: campaign.name, lists: [first, ...rest] };
+}
+
+/** Answers this page's read of the campaign's entities with these, in this order. */
+export async function giveEntities(
+	page: Page,
+	entities: readonly Schemas['Entity'][]
+): Promise<void> {
+	const json: Schemas['Answer_list_Entity__'] = { position: 'a-position', data: [...entities] };
+	await page.route('**/api/campaigns/*/entities', (route) => route.fulfill({ json }));
+}

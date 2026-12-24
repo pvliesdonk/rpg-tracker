@@ -4,11 +4,51 @@
 import { m } from '#lib/paraglide/messages.js';
 import { expect, test, type Page } from '@playwright/test';
 import { NOT_LOGGED_IN } from '../tests/support/problems.ts';
+import { giveEntities, servedCampaign } from './campaign.ts';
 
 /** Opens the top bar's menu, which holds who is logged in, the version and Log out. */
 async function openMenu(page: Page): Promise<void> {
 	await page.getByRole('button', { name: m.menu() }).click();
 }
+
+test(
+	"the notebook opens on the campaign's first list, under the campaign's name",
+	{ tag: '@large' },
+	async ({ page, request }) => {
+		const campaign = await servedCampaign(request);
+
+		await page.goto('/');
+
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText(campaign.name);
+		await expect(page.getByRole('radio')).toHaveCount(campaign.lists.length);
+		await expect(page.getByRole('radio', { name: campaign.lists[0].name })).toBeChecked();
+	}
+);
+
+test(
+	'a list longer than the window scrolls inside it, under the bar and the tabs',
+	{ tag: '@large' },
+	async ({ page, request }) => {
+		const [first] = (await servedCampaign(request)).lists;
+		await giveEntities(
+			page,
+			Array.from({ length: 30 }, (_, index) => ({
+				id: `entity-${String(index)}`,
+				list_id: first.id,
+				title: `Entity ${String(index)}`,
+				summary: 'Somebody said so.'
+			}))
+		);
+		await page.goto('/');
+
+		const last = page.getByText('Entity 29', { exact: true });
+		await last.scrollIntoViewIfNeeded();
+
+		await expect(last).toBeInViewport();
+		await expect(page.getByRole('heading', { level: 1 })).toBeInViewport();
+		expect(await page.evaluate(() => window.scrollY)).toBe(0);
+	}
+);
 
 test(
 	"the page shows the server's version and who is logged in, no wider than the phone",
@@ -105,14 +145,17 @@ test(
 		await openMenu(page);
 
 		await expect(page.getByRole('status')).toHaveText(m.server_unreachable());
-		await expect(page.getByRole('alert')).toHaveCount(0);
+		const alert = page.getByRole('alert');
+		await expect(alert).toContainText(m.campaign_not_read());
+		await expect(alert).not.toContainText(m.login_ended());
 	}
 );
 
 test(
 	'after logging in again the page goes back to the place it kept',
 	{ tag: '@large' },
-	async ({ page }) => {
+	async ({ page, request }) => {
+		const campaign = await servedCampaign(request);
 		await page.goto('/');
 		// Started, so that this load's own start cannot take the place first.
 		await openMenu(page);
@@ -126,7 +169,7 @@ test(
 		await page.reload();
 
 		await expect(page).toHaveURL(/#\/\?kept=1$/);
-		await expect(page.getByRole('heading', { level: 1 })).toHaveText(m.app_title());
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText(campaign.name);
 		// Forgotten once used; SvelteKit keeps entries of its own beside it.
 		expect(
 			await page.evaluate(() => sessionStorage.getItem('whatshisname.place-before-login'))

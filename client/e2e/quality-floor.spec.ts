@@ -8,6 +8,7 @@
 import { m } from '#lib/paraglide/messages.js';
 import { expect, test, type Page } from '@playwright/test';
 import { NOT_LOGGED_IN } from '../tests/support/problems.ts';
+import { giveEntities, servedCampaign } from './campaign.ts';
 import {
 	accessibilityProblems,
 	focusWithoutRing,
@@ -48,18 +49,46 @@ async function chooseList(page: Page, name: string): Promise<void> {
 	await settled(page);
 }
 
+/** Opens the front page on the campaign, with two entities in its first list. */
+async function openCampaign(page: Page): Promise<void> {
+	const [first] = (await servedCampaign(page.request)).lists;
+	await giveEntities(page, [
+		{
+			id: 'hooded-stranger',
+			list_id: first.id,
+			title: 'The hooded stranger',
+			summary: 'Tall, grey cloak, pays in old coins.'
+		},
+		{ id: 'old-mill', list_id: first.id, title: 'The Old Mill', summary: '' }
+	]);
+	await page.goto('/');
+	await expect(page.getByRole('list', { name: first.name })).toBeVisible();
+	await settled(page);
+}
+
 const STATES: State[] = [
+	{ name: "the campaign's first list", reach: openCampaign },
 	{
-		name: "today's page",
+		name: 'the campaign being read',
 		reach: async (page) => {
+			// Never answered.
+			await page.route('**/api/campaigns', () => undefined);
 			await page.goto('/');
-			await expect(page.getByRole('button', { name: m.menu() })).toBeVisible();
+			await expect(page.getByText(m.campaign_reading())).toBeVisible();
+		}
+	},
+	{
+		name: 'the alert that the campaign could not be read',
+		reach: async (page) => {
+			await page.route('**/api/campaigns', (route) => route.abort('connectionrefused'));
+			await page.goto('/');
+			await expect(page.getByRole('button', { name: m.campaign_try_again() })).toBeVisible();
 		}
 	},
 	{
 		name: 'the open menu',
 		reach: async (page) => {
-			await page.goto('/');
+			await openCampaign(page);
 			await openMenu(page);
 			await expect(page.getByRole('status')).not.toBeEmpty();
 		}
@@ -67,7 +96,7 @@ const STATES: State[] = [
 	{
 		name: 'the alert that logging out is not possible',
 		reach: async (page) => {
-			await page.goto('/');
+			await openCampaign(page);
 			await openMenu(page);
 			// The developer's fixed name has no logout (playwright.config.ts).
 			await page.getByRole('button', { name: m.log_out() }).click();
@@ -213,7 +242,7 @@ const STATES: State[] = [
 		reach: async (page) => {
 			// What the server answers once a login has ended.
 			await page.route('**/api/me', (route) => route.fulfill(NOT_LOGGED_IN));
-			await page.goto('/');
+			await openCampaign(page);
 			await expect(page.getByRole('link', { name: m.login_again() })).toBeVisible();
 		}
 	},
@@ -222,7 +251,7 @@ const STATES: State[] = [
 		reach: async (page) => {
 			// What the notebook's own login answers; the browser tests run the developer's fixed name.
 			await page.route('**/api/logout', (route) => route.fulfill({ status: 204 }));
-			await page.goto('/');
+			await openCampaign(page);
 			await openMenu(page);
 			await page.getByRole('button', { name: m.log_out() }).click();
 			await expect(page.getByRole('alert')).toContainText(m.logged_out());
@@ -255,6 +284,7 @@ for (const { name, reach } of STATES) {
 
 // The tablet layout, from 840 px: the list beside the entity (#341).
 const TABLET_STATES: State[] = [
+	{ name: "a tablet with the campaign's first list", reach: openCampaign },
 	{
 		name: 'a tablet before an entity is chosen',
 		reach: async (page) => {

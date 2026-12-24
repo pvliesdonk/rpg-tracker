@@ -4,15 +4,42 @@ SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
 	import { Button } from 'm3-svelte';
+	import { onMount } from 'svelte';
+	import MainScreen from '#lib/view/MainScreen.svelte';
 	import TopBar from '#lib/view/TopBar.svelte';
-	import { createApi, logOut } from '#lib/api/client.ts';
+	import { createApi, logOut, type Failure } from '#lib/api/client.ts';
+	import { CampaignReader } from '#lib/campaign.svelte.ts';
 	import { apiBaseUrl } from '#lib/config.ts';
-	import { purseTotals } from '#lib/domain/purse.ts';
 	import { endLogin, endLoginByLoggingOut, login } from '#lib/login.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+
+	// Read here and not in the load function, so that the page can read it again
+	// while it goes on showing what it has.
+	const reader = new CampaignReader(createApi({ baseUrl: apiBaseUrl(), onLoginEnded: endLogin }));
+	onMount(() => {
+		void reader.read();
+	});
+
+	// Someone who logs out leaves nothing of the campaign on the screen. A login
+	// that ends on its own does: what was being read stays, under the layout's notice.
+	const content = $derived(login.loggedOut ? undefined : reader.content);
+
+	/** What to say of a call that failed; nothing of an ended login, which the layout says. */
+	function whyFailed(failure: Failure): string | undefined {
+		switch (failure.reason) {
+			case 'login-ended':
+				return undefined;
+			case 'status':
+				return m.server_error({ status: failure.status });
+			case 'unreadable':
+				return m.server_unreadable();
+			case 'unreachable':
+				return m.server_unreachable();
+		}
+	}
 
 	/** What went wrong with logging out, said on the page once the menu has closed. */
 	let logOutProblem: string | undefined = $state();
@@ -31,82 +58,103 @@ SPDX-License-Identifier: MIT
 		// Any other failure leaves open whether the login session has ended.
 		else if (answer.reason !== 'login-ended') logOutProblem = m.log_out_failed();
 	}
-
-	// A fixed example: the page has no purse of its own yet (#8).
-	const totals = purseTotals([
-		{ gp: 12, sp: 5 },
-		{ gp: -3, cp: 40 }
-	]);
 </script>
 
-<TopBar title={m.app_title()} menuLabel={m.menu()}>
-	{#snippet menu(menuId)}
-		<!-- Announced when it fills in while the menu is open, without a second
-		     status beside the version's; a closed menu is out of the
-		     accessibility tree (docs/design/reference/popover-menu.md). -->
-		<p class="line type-body-medium" aria-live="polite">
+<div class="screen">
+	<TopBar title={content?.campaign.name ?? m.app_title()} menuLabel={m.menu()}>
+		{#snippet menu(menuId)}
+			<!-- Announced when it fills in while the menu is open, without a second
+			     status beside the version's; a closed menu is out of the
+			     accessibility tree (docs/design/reference/popover-menu.md). -->
+			<p class="line type-body-medium" aria-live="polite">
+				{#await data.me then answer}
+					<!-- The name is the load's answer: once a later call finds the login
+					     ended, the page no longer claims anyone is logged in. -->
+					{#if login.ended}
+						<!-- The layout says the login has ended. -->
+					{:else if answer.ok}
+						{m.me_logged_in(answer.value)}
+					{:else if answer.reason !== 'login-ended'}
+						{m.me_unknown()}
+					{/if}
+				{/await}
+			</p>
+			<p class="line type-body-medium" role="status">
+				{#await data.version}
+					{m.server_asking()}
+				{:then answer}
+					{#if answer.ok}
+						{m.server_version(answer.value)}
+					{:else}
+						{whyFailed(answer)}
+					{/if}
+				{/await}
+			</p>
 			{#await data.me then answer}
-				<!-- The name is the load's answer: once a later call finds the login
-				     ended, the page no longer claims anyone is logged in. -->
-				{#if login.ended}
-					<!-- The layout says the login has ended. -->
-				{:else if answer.ok}
-					{m.me_logged_in(answer.value)}
-				{:else if answer.reason !== 'login-ended'}
-					{m.me_unknown()}
+				{#if answer.ok && !login.ended}
+					<!-- Closes the menu as it logs out, so what follows shows on the page;
+					     the div keeps the button at the start, as a menu's items are. -->
+					<div class="action">
+						<Button
+							variant="text"
+							onclick={onLogOut}
+							popovertarget={menuId}
+							popovertargetaction="hide"
+						>
+							{m.log_out()}
+						</Button>
+					</div>
 				{/if}
 			{/await}
-		</p>
-		<p class="line type-body-medium" role="status">
-			{#await data.version}
-				{m.server_asking()}
-			{:then answer}
-				{#if answer.ok}
-					{m.server_version(answer.value)}
-				{:else if answer.reason === 'login-ended'}
-					<!-- The layout says the login has ended. -->
-				{:else if answer.reason === 'status'}
-					{m.server_error({ status: answer.status })}
-				{:else if answer.reason === 'unreadable'}
-					{m.server_unreadable()}
-				{:else}
-					{m.server_unreachable()}
-				{/if}
-			{/await}
-		</p>
-		{#await data.me then answer}
-			{#if answer.ok && !login.ended}
-				<!-- Closes the menu as it logs out, so what follows shows on the page;
-				     the div keeps the button at the start, as a menu's items are. -->
-				<div class="action">
-					<Button
-						variant="text"
-						onclick={onLogOut}
-						popovertarget={menuId}
-						popovertargetaction="hide"
-					>
-						{m.log_out()}
-					</Button>
-				</div>
-			{/if}
-		{/await}
-	{/snippet}
-</TopBar>
+		{/snippet}
+	</TopBar>
 
-<main>
-	{#if logOutProblem}
-		<p role="alert">{logOutProblem}</p>
-	{/if}
-	<ul>
-		{#each Object.entries(totals) as [coinKind, amount] (coinKind)}
-			<li>{m.purse_total({ amount, coinKind })}</li>
-		{/each}
-	</ul>
-</main>
+	<main>
+		{#if logOutProblem}
+			<p class="notice" role="alert">{logOutProblem}</p>
+		{/if}
+		<!-- Kept while it is empty, so that a new read is announced when Try again starts one. -->
+		<div aria-live="polite">
+			{#if !content && !reader.failure && !login.ended}
+				<p class="notice">{m.campaign_reading()}</p>
+			{/if}
+		</div>
+		{#if content}
+			<!-- No ＋ and no row to open: adding an entity and its panel come later in
+			     Capture at the table (#503, #502). -->
+			<MainScreen lists={content.lists.data} entities={content.entities.data} />
+		{:else if reader.failure && !login.ended}
+			<div class="notice" role="alert">
+				<p>{m.campaign_not_read()} {whyFailed(reader.failure)}</p>
+				<Button onclick={() => reader.read()}>{m.campaign_try_again()}</Button>
+			</div>
+		{/if}
+	</main>
+</div>
 
 <style>
+	/* The screen fills the window, and its lists scroll inside it. */
+	.screen {
+		display: flex;
+		flex-direction: column;
+		height: 100dvh;
+	}
+
 	main {
-		padding-inline: 1rem;
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-height: 0;
+	}
+
+	/* What the page says in place of the lists, or above them. */
+	.notice {
+		margin: 0;
+		padding: 1rem;
+	}
+
+	.notice p {
+		margin-block: 0 1rem;
 	}
 
 	.action {
