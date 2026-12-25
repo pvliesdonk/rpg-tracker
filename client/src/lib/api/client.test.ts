@@ -9,7 +9,13 @@ import {
 	savedBefore,
 	sessionMovedOn
 } from '../../../tests/support/problems.ts';
-import { afterTwoSessions, POSITIONS, saltRoad, serving } from '../../../tests/support/campaign.ts';
+import {
+	afterTwoSessions,
+	entry,
+	POSITIONS,
+	saltRoad,
+	serving
+} from '../../../tests/support/campaign.ts';
 import {
 	SAVE_TIMEOUT,
 	type EntityToAdd,
@@ -20,6 +26,7 @@ import {
 	readCampaigns,
 	readCurrentUser,
 	readEntities,
+	readEntity,
 	readLists,
 	readMembers,
 	readSessions,
@@ -129,7 +136,8 @@ describe('readCurrentUser', { tags: ['small'] }, () => {
 describe('the reads of a campaign', { tags: ['small'] }, () => {
 	// Their failures are told apart as readVersion's are: all go through one helper.
 	it('give what the server has, whole and in its order, with its position', async () => {
-		const notebook = afterTwoSessions();
+		const journal = [entry(1, 'Closed.'), entry(2, 'Open again.')];
+		const notebook = { ...afterTwoSessions(), journals: { inn: journal } };
 		const api = createApi({ baseUrl: BASE, fetch: serving(notebook) });
 
 		const answers = [
@@ -137,7 +145,8 @@ describe('the reads of a campaign', { tags: ['small'] }, () => {
 			await readLists(api, 'salt-road'),
 			await readEntities(api, 'salt-road'),
 			await readMembers(api, 'salt-road'),
-			await readSessions(api, 'salt-road')
+			await readSessions(api, 'salt-road'),
+			await readEntity(api, 'salt-road', 'inn')
 		];
 
 		expect(answers).toEqual([
@@ -145,7 +154,11 @@ describe('the reads of a campaign', { tags: ['small'] }, () => {
 			{ ok: true, value: { position: POSITIONS.lists, data: notebook.lists } },
 			{ ok: true, value: { position: POSITIONS.entities, data: notebook.entities } },
 			{ ok: true, value: { position: POSITIONS.members, data: notebook.members } },
-			{ ok: true, value: { position: POSITIONS.sessions, data: notebook.sessions } }
+			{ ok: true, value: { position: POSITIONS.sessions, data: notebook.sessions } },
+			{
+				ok: true,
+				value: { position: POSITIONS.entity, data: { ...notebook.entities[0], journal } }
+			}
 		]);
 	});
 });

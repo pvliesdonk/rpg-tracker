@@ -5,10 +5,12 @@ import { randomUUID } from 'node:crypto';
 import { m } from '#lib/paraglide/messages.js';
 import type { components } from '#lib/api/generated/schema.ts';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { entry } from '../tests/support/campaign.ts';
 import { NOT_LOGGED_IN } from '../tests/support/problems.ts';
 import {
 	answerStart,
 	giveEntities,
+	giveJournal,
 	giveLists,
 	giveMatches,
 	giveMembers,
@@ -261,20 +263,101 @@ test(
 	}
 );
 
-/** Gives the campaign's first list one entity, and answers with that list. */
-async function giveOldMill(page: Page) {
+/** Gives the campaign's first list one entity, with these entries in its journal, and answers with that list. */
+async function giveOldMill(page: Page, journal: ReturnType<typeof entry>[] = []) {
 	const [first] = (await servedCampaign(page.request)).lists;
-	await giveEntities(page, [
-		{
-			id: 'old-mill',
-			list_id: first.id,
-			title: 'The Old Mill',
-			summary: 'Empty since the flood.',
-			latest_session_number: null
-		}
-	]);
+	const mill = {
+		id: 'old-mill',
+		list_id: first.id,
+		title: 'The Old Mill',
+		summary: 'Empty since the flood.',
+		latest_session_number: null
+	};
+	await giveEntities(page, [mill]);
+	await giveJournal(page, mill, journal);
 	return first;
 }
+
+for (const width of [412, 1280])
+	test(
+		`an entry keeps its lines and paragraphs and widens nothing, also at 200 % text, at ${String(width)} px`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize({ width, height: 800 });
+			await giveOldMill(page, [
+				entry(1, 'One line.\nThe next.\n\nA paragraph of its own.', ['Zoë']),
+				entry(2, 'x'.repeat(300), ['y'.repeat(200), null])
+			]);
+			await page.goto('/#/old-mill');
+			const panel = page.getByRole('article', { name: 'The Old Mill' });
+			const lines = panel.getByText('One line.');
+			await expect(lines).toBeVisible();
+			await expect(panel.getByText('A paragraph of its own.')).toHaveCount(1);
+
+			for (const size of ['100%', '200%']) {
+				await page.evaluate((text) => {
+					document.documentElement.style.fontSize = text;
+				}, size);
+				// Two lines of body large, 1.5rem each.
+				const rem = size === '200%' ? 32 : 16;
+				await expect.poll(async () => (await lines.boundingBox())?.height).toBe(2 * 1.5 * rem);
+				expect(await panel.evaluate((each) => each.scrollWidth - each.clientWidth)).toBe(0);
+				// Against the emulated viewport: a phone widens its layout to fit the content.
+				expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+					width
+				);
+			}
+		}
+	);
+
+test(
+	'an entry another user wrote shows when the user returns, with the journal scrolled where it was',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const journal = Array.from({ length: 20 }, (_, at) =>
+			entry(at + 1, `The wheel turned ${String(at + 1)} times.`)
+		);
+		await giveOldMill(page, journal);
+		await page.goto('/#/old-mill');
+		const panel = page.getByRole('article', { name: 'The Old Mill' });
+		await expect(panel.getByText('The wheel turned 20 times.')).toBeVisible();
+		await panel.evaluate((each) => {
+			each.scrollTop = 300;
+		});
+
+		await giveOldMill(page, [...journal, entry(21, 'The wheel stopped.')]);
+		await returnToPage(page);
+
+		await expect(panel.getByText('The wheel stopped.')).toBeVisible();
+		expect(await panel.evaluate((each) => each.scrollTop)).toBe(300);
+	}
+);
+
+test(
+	'beside the list a long journal scrolls by the keyboard, though it holds no control',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await giveOldMill(
+			page,
+			Array.from({ length: 20 }, (_, at) => entry(at + 1, 'The wheel turned.'))
+		);
+		await page.goto('/#/old-mill');
+		const panel = page.getByRole('article', { name: 'The Old Mill' });
+		await expect(panel.getByRole('heading', { level: 3 })).toHaveCount(20);
+		// Given focus as it opened, it shows no ring; reached with Tab, it does.
+		await expect(panel).toBeFocused();
+		await expect(panel).toHaveCSS('outline-style', 'none');
+		await page.getByRole('button', { name: m.add_entity() }).focus();
+
+		await page.keyboard.press('Tab');
+		await expect(panel).toBeFocused();
+		await expect(panel).toHaveCSS('outline-style', 'solid');
+		await page.keyboard.press('End');
+
+		await expect.poll(() => panel.evaluate((each) => each.scrollTop)).toBeGreaterThan(0);
+	}
+);
 
 // How Back and the browser's history go together is sample.spec.ts's, on the same component.
 test(

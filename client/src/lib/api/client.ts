@@ -16,6 +16,8 @@ export type User = components['schemas']['User'];
 export type Campaign = components['schemas']['Campaign'];
 export type List = components['schemas']['List'];
 export type Entity = components['schemas']['Entity'];
+export type EntityWithJournal = components['schemas']['EntityWithJournal'];
+export type Entry = components['schemas']['Entry'];
 export type Member = components['schemas']['Member'];
 export type Session = components['schemas']['Session'];
 export type EntityToAdd = components['schemas']['EntityToAdd'];
@@ -213,6 +215,19 @@ export function readEntities(api: Api, campaign: string): Promise<Answer<Read<En
 	return answerOf(
 		api.GET('/api/campaigns/{campaign_id}/entities', {
 			params: { path: { campaign_id: campaign } }
+		})
+	);
+}
+
+/** Ask the server for one entity with its journal, whose entries come in the order of their sessions. */
+export function readEntity(
+	api: Api,
+	campaign: string,
+	entity: string
+): Promise<Answer<Read<EntityWithJournal>>> {
+	return answerOf(
+		api.GET('/api/campaigns/{campaign_id}/entities/{entity_id}', {
+			params: { path: { campaign_id: campaign, entity_id: entity } }
 		})
 	);
 }

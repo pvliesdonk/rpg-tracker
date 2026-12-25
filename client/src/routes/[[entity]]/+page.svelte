@@ -4,7 +4,7 @@ SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
 	import { Button } from 'm3-svelte';
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { onNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import EntityPanel from '#lib/view/EntityPanel.svelte';
@@ -15,6 +15,7 @@ SPDX-License-Identifier: MIT
 	import SessionSheet from '#lib/view/SessionSheet.svelte';
 	import TopBar from '#lib/view/TopBar.svelte';
 	import { dateOn } from '#lib/view/dates.ts';
+	import { entryView } from '#lib/view/entry.ts';
 	import {
 		createApi,
 		logOut,
@@ -28,6 +29,7 @@ SPDX-License-Identifier: MIT
 	import { apiBaseUrl } from '#lib/config.ts';
 	import { endLogin, endLoginByLoggingOut, login, onShownAgain } from '#lib/login.svelte.ts';
 	import { UnsavedEntity } from '#lib/new-entity.svelte.ts';
+	import { JournalReader } from '#lib/journal.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { SessionStart, sessionsNow, type LatestFromStart } from '#lib/session-start.svelte.ts';
 	import { TitleMatches } from '#lib/title-matches.svelte.ts';
@@ -48,10 +50,12 @@ SPDX-License-Identifier: MIT
 	 */
 	let now = $state.raw(new Date());
 
-	/** Read the campaign, unless the login has ended: then a read could only fail. */
+	/** Read the campaign and the open journal, unless the login has ended: then a read could only fail. */
 	function read(): void {
 		now = new Date();
-		if (!login.ended) void reader.read();
+		if (login.ended) return;
+		void reader.read();
+		void journal?.read();
 	}
 
 	// What others wrote shows when the notebook opens, when the user returns to
@@ -77,6 +81,23 @@ SPDX-License-Identifier: MIT
 	// Someone who logs out leaves nothing of the campaign on the screen. A login
 	// that ends on its own does: what was being read stays, under the layout's notice.
 	const content = $derived(login.loggedOut ? undefined : reader.content);
+
+	const campaignId = $derived(content?.campaign.id);
+	/** The entity the address names, once the campaign as it was read has it. */
+	const openEntity = $derived(content?.entities.data.find(({ id }) => id === params.entity)?.id);
+	/** The journal of the open entity, one of its own for each. */
+	const journal = $derived(
+		campaignId === undefined || openEntity === undefined
+			? undefined
+			: new JournalReader(api, campaignId, openEntity)
+	);
+	const entries = $derived(journal?.entries?.map(entryView));
+
+	// A journal is read as its entity opens, and by read() from then on.
+	$effect(() => {
+		const opened = journal;
+		if (opened && !untrack(() => login.ended)) void opened.read();
+	});
 
 	/** What a start's answer said of the latest session, until the campaign is read again. */
 	let latestFromStart: LatestFromStart | undefined = $state.raw();
@@ -169,9 +190,11 @@ SPDX-License-Identifier: MIT
 	let openPanel: { takeFocus: () => void } | undefined = $state();
 
 	// New content can take away what has keyboard focus (a row, the panel, Try
-	// again), or move it, which loses its focus too.
+	// again), or move it, which loses its focus too. So can a journal, and a
+	// failure of the campaign's read, which takes the journal's Try again away.
+	const shownNow = $derived({ content, entries, behind: reader.failed });
 	$effect.pre(() => {
-		if (!content) return;
+		if (!shownNow.content) return;
 		const focused = document.activeElement;
 		if (!focused || focused === document.body) return;
 		void tick().then(() => {
@@ -234,7 +257,6 @@ SPDX-License-Identifier: MIT
 	}
 
 	const matches = new TitleMatches(api);
-	const campaignId = $derived(content?.campaign.id);
 
 	// The server is asked as the title in the open sheet changes, also when ＋ brings
 	// it back. Not while it is saved or after that failed, when what to do about
@@ -301,6 +323,26 @@ SPDX-License-Identifier: MIT
 	<!-- Not disabled while it reads: that would take its focus, and choosing it
 	     again starts over when the answer does not come. -->
 	<Button variant={content ? 'text' : 'filled'} onclick={read}>{m.campaign_try_again()}</Button>
+{/snippet}
+
+{#snippet aboutJournal()}
+	{#if login.ended}
+		<!-- The layout says why, over the journal as it was read, if it was. -->
+		{#if !entries}<p class="about-journal">{m.journal_not_read()}</p>{/if}
+	{:else if !entries || (journal?.failed && !reader.failed)}
+		<!-- When the campaign could not be read again either, the line above everything
+		     says so of both. -->
+		<p class="about-journal">
+			{#if journal?.failure}
+				{entries ? m.campaign_behind() : m.journal_not_read()} {whyFailed(journal.failure)}
+			{:else}
+				{m.journal_reading()}
+			{/if}
+		</p>
+		{#if journal?.failed}
+			<div class="journal-again">{@render tryAgain()}</div>
+		{/if}
+	{/if}
 {/snippet}
 
 <!-- Above the main screen and the panel, which covers it on a phone. Kept while
@@ -443,8 +485,16 @@ SPDX-License-Identifier: MIT
 		beside: boolean,
 		onback: () => void
 	)}
-		<!-- No journal, no Edit and no More: each comes with what it does (#507, #509, #513). -->
-		<EntityPanel bind:this={openPanel} {entity} {listName} {beside} {onback} />
+		<!-- No field, no Edit, no More and no Correct: each comes with what it does (#507, #509, #511, #513). -->
+		<EntityPanel
+			bind:this={openPanel}
+			{entity}
+			{entries}
+			{aboutJournal}
+			{listName}
+			{beside}
+			{onback}
+		/>
 	{/snippet}
 </MainAndPanel>
 
@@ -539,6 +589,19 @@ SPDX-License-Identifier: MIT
 
 	.again {
 		padding: 0 1rem 1rem;
+	}
+
+	/* In the panel, whose inset this takes: as its own line on a journal without entries. */
+	.about-journal {
+		overflow-wrap: anywhere;
+		margin: 0;
+		padding: 0.75rem var(--panel-inset, 1rem);
+		color: var(--m3c-on-surface-variant);
+	}
+
+	/* Try again about under that line's text, with room for its focus ring at a phone's edge. */
+	.journal-again {
+		padding-inline: calc(var(--panel-inset, 1rem) - 0.75rem);
 	}
 
 	.action {

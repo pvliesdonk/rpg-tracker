@@ -7,7 +7,7 @@ SPDX-License-Identifier: MIT
 	import iconEdit from '@ktibow/iconset-material-symbols/edit-outline';
 	import iconMore from '@ktibow/iconset-material-symbols/more-vert';
 	import { Button, Icon } from 'm3-svelte';
-	import { onMount } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
 	import type { Entity } from '#lib/api/client.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import EntryBar from './EntryBar.svelte';
@@ -19,16 +19,18 @@ SPDX-License-Identifier: MIT
 	 * list from 840 px (the look's design page, section 9): a bar with Back, Edit
 	 * and More, Back only full screen; the name of the entity's list, its title
 	 * and its summary; then its journal's entries in session order, each with its
-	 * session, who wrote it, its text and Correct. A mention in the text shows in the accent. At its
-	 * foot, a bar adds to tonight's entry, when the campaign has a session for it
-	 * or asks which session it is.
+	 * session, who wrote it, its text and Correct. A mention in the text shows in
+	 * the accent. At its foot, a bar adds to tonight's entry, when the campaign has
+	 * a session for it or asks which session it is.
 	 *
-	 * What its caller cannot do yet it does not offer: without the entries there
-	 * is no journal, and without a control's callback no such control.
+	 * What its caller cannot do yet it does not offer: without the entries and
+	 * without a word on them there is no journal, and without a control's
+	 * callback no such control.
 	 */
 	let {
 		entity,
 		entries,
+		aboutJournal,
 		listName,
 		session,
 		asks,
@@ -41,8 +43,10 @@ SPDX-License-Identifier: MIT
 	}: {
 		/** The entity, for its title and its summary. */
 		entity: Entity;
-		/** Its journal's entries, in session order; without them the panel says nothing of a journal. */
-		entries?: readonly EntryView[];
+		/** Its journal's entries, in session order; none given while they are not known. */
+		entries?: readonly EntryView[] | undefined;
+		/** What to say over the entries, or in their place, of reading them; it is announced when it changes. */
+		aboutJournal?: Snippet;
 		/** The name of the list the entity is in. */
 		listName: string;
 		/** The number of the session a new entry goes into, if the campaign has one. */
@@ -68,20 +72,29 @@ SPDX-License-Identifier: MIT
 	const adds = $derived(onanswer !== undefined && (session !== undefined || asks !== undefined));
 
 	let panel: HTMLElement | undefined;
+	/** Whether the panel was given its focus, and nobody went to it with a keyboard. */
+	let given = $state(false);
 
 	/** Gives keyboard focus to the panel itself, as when it opens, without scrolling it. */
 	export function takeFocus(): void {
 		panel?.focus({ preventScroll: true });
+		given = document.activeElement === panel;
 	}
 	onMount(takeFocus);
 </script>
 
 <!-- The panel takes focus when it opens, so a screen reader starts at its
-     title and Tab at Back; it is no control, so it takes no ring. -->
+     title and Tab at Back; it is no control, so it takes no ring then. Beside the
+     list Tab reaches it too, and then it has one: it may hold no control at all,
+     and a keyboard could then not scroll a long journal. -->
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <article
-	class={{ panel: true, 'with-bar': adds, beside }}
+	class={{ panel: true, 'with-bar': adds, beside, given }}
 	aria-labelledby={titleId}
-	tabindex="-1"
+	tabindex={beside ? 0 : -1}
+	onblur={() => {
+		given = false;
+	}}
 	bind:this={panel}
 >
 	{#if !beside || onedit !== undefined || onmore !== undefined}
@@ -118,14 +131,18 @@ SPDX-License-Identifier: MIT
 		{/if}
 	</div>
 
-	{#if entries}
+	{#if entries ?? aboutJournal}
 		<section class="journal" aria-label={m.panel_journal()}>
 			<h2 class="type-title-small">{m.panel_journal()}</h2>
-			{#each entries as entry (entry.session)}
+			<!-- Kept while it is empty, so that what it says is announced. -->
+			<div aria-live="polite">{@render aboutJournal?.()}</div>
+			{#each entries ?? [] as entry (entry.session)}
 				<div class="entry">
 					<h3 class="type-title-small">
 						{m.entry_session({ number: entry.session })}
-						<span class="writers">· {entry.writtenBy.join(', ')}</span>
+						{#if entry.writtenBy.length > 0}
+							<span class="writers">· {entry.writtenBy.join(', ')}</span>
+						{/if}
 					</h3>
 					{#each paragraphs(entry.parts) as paragraph, index (index)}
 						<p class="type-body-large">
@@ -150,9 +167,10 @@ SPDX-License-Identifier: MIT
 						</div>
 					{/if}
 				</div>
-			{:else}
-				<p class="empty type-body-large">{m.panel_no_entries()}</p>
 			{/each}
+			{#if entries?.length === 0}
+				<p class="empty type-body-large">{m.panel_no_entries()}</p>
+			{/if}
 		</section>
 	{/if}
 	{#if adds && onanswer}
@@ -175,7 +193,7 @@ SPDX-License-Identifier: MIT
 	}
 
 	/* No ring: the panel takes focus as it opens, for a screen reader, and is no
-	   control. Beside the list, m3-svelte's focus animation would ring the pane. */
+	   control. m3-svelte's focus animation would ring it. */
 	.panel:focus {
 		outline: none;
 		animation: none;
@@ -192,6 +210,12 @@ SPDX-License-Identifier: MIT
 		margin: 0 1.5rem 1.5rem 0;
 		border-radius: 1.5rem;
 		background-color: var(--m3c-surface-container-low);
+	}
+
+	/* Reached with Tab: a ring inside the pane's edge, as on the list beside it. */
+	.beside:focus-visible:not(.given) {
+		outline: 3px solid var(--m3c-secondary);
+		outline-offset: -3px;
 	}
 
 	/* With the bar, the panel is a column the bar ends: at the window's foot
@@ -263,7 +287,9 @@ SPDX-License-Identifier: MIT
 		color: var(--m3c-on-surface-variant);
 	}
 
+	/* A word too long for the window breaks, in a writer's name too. */
 	.entry {
+		overflow-wrap: anywhere;
 		display: flex;
 		flex-direction: column;
 		gap: 0.25rem;
@@ -274,11 +300,10 @@ SPDX-License-Identifier: MIT
 		font-weight: normal;
 	}
 
-	/* A line break the writer typed stays; a word too long for the window breaks. */
+	/* A line break the writer typed stays. */
 	.entry p {
 		margin: 0;
 		white-space: pre-line;
-		overflow-wrap: anywhere;
 	}
 
 	/* A mention shows in the accent: the tint behind, its text on it (design page, section 6). */

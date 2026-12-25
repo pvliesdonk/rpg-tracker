@@ -4,6 +4,7 @@
 // @vitest-environment jsdom
 
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
+import { createRawSnippet } from 'svelte';
 import { describe, expect, it, vi } from 'vitest';
 import type { Entity } from '#lib/api/client.ts';
 import { m } from '#lib/paraglide/messages.js';
@@ -65,6 +66,40 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 
 		expect(within(article).getAllByText(markup)).toHaveLength(2);
 		expect(article.querySelector('img')).toBeNull();
+	});
+
+	it("shows markup in an entry's text and in a writer's name as text", () => {
+		const markup = '<img src="x" onerror="alert(1)">';
+		const article = panel({
+			entries: [{ session: 2, writtenBy: [markup], parts: [{ text: markup }] }]
+		});
+
+		expect(within(article).getByText(markup, { selector: 'p' })).toBeTruthy();
+		expect(within(article).getByText(`· ${markup}`)).toBeTruthy();
+		expect(article.querySelector('img')).toBeNull();
+	});
+
+	it('names the session alone when the server names no writer', () => {
+		panel({ entries: [{ session: 2, writtenBy: [], parts: [{ text: 'Closed.' }] }] });
+
+		expect(screen.getByRole('heading', { level: 3 }).textContent.trim()).toBe(
+			m.entry_session({ number: 2 })
+		);
+	});
+
+	it('says what its caller has to say of the journal, politely, and not that there are no entries', () => {
+		render(EntityPanel, {
+			entity: stranger,
+			aboutJournal: createRawSnippet(() => ({ render: () => '<p>On its way</p>' })),
+			listName: 'People & things',
+			beside: false,
+			onback: vi.fn()
+		});
+
+		const journal = within(screen.getByRole('region', { name: m.panel_journal() }));
+		const said = journal.getByText('On its way');
+		expect(said.closest('[aria-live]')?.getAttribute('aria-live')).toBe('polite');
+		expect(journal.queryByText(m.panel_no_entries())).toBeNull();
 	});
 
 	it('shows no summary when the group wrote none', () => {

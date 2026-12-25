@@ -37,7 +37,7 @@ The main screen, the list and the panel's title and summary take the generated t
 
 - **For later sections:** `List` and `Entity` come from `client/src/lib/api/client.ts`. `MainScreen` takes the lists and all entities, and filters each list's rows itself, by `list_id`.
 - **Leaving archived lists out** is section 3's: `CampaignReader` does it once, before the lists reach the main screen and the sheet. `MainScreen` shows every list it is given, and an entity in a list it is not given has no row.
-- **An entity's latest session is an optional input beside it** (`latestSessions`, by the entity's id), until section 19 shows the one the API gives since section 15b. The panel takes the journal's entries beside the entity too.
+- **An entity's latest session is an optional input beside it** (`latestSessions`, by the entity's id), until section 19b shows the one the API gives since section 15b. The panel takes the journal's entries beside the entity too.
 
 ### 3. feat(client): open the notebook on the campaign
 
@@ -146,7 +146,7 @@ Branch `feat/503-matches`. Closes #503. Done: [#532](https://github.com/pvliesdo
 Shows the matches under the title; following one closes the sheet and opens the entity. How it behaves: [The look](../../design/look.md), The sheet.
 
 - **For section 21:** a tap on a match only opens it, and the title stays for ＋. The capture flow (section 2) has the tap turn the sheet into writing on that entity, with the canvas's "Write on it". `NewEntitySheet` takes the matches and the address of each (`matches`). The height of their list takes off what the rest of the sheet needs (section 18b), which a first entry makes taller.
-- **For section 19:** the canvas gives each match its latest session, which also tells two of the same title in one list apart. The API gives it since section 15b.
+- **For section 19b:** the canvas gives each match its latest session, which also tells two of the same title in one list apart. The API gives it since section 15b.
 - **For section 35:** `TitleMatches` (`client/src/lib/title-matches.svelte.ts`) decides when to ask and which answer counts, apart from the sheet, so the popup can use one of its own.
 - **`reader.reading`** says that a read is under way, so what the page lacks may still come. The page reads as it leaves for an entity's address (`onNavigate`), before it is there.
 - **In tests** `serving()` answers the matches by a simple rule, and `giveMatches` in `client/e2e/campaign.ts` gives a browser test its own. A browser test that types a title on the front page without it gets those of the database all tests share.
@@ -297,7 +297,7 @@ The latest session with an entry in the entity's journal, or none, on each entit
 - **`latest_session_number`** is the number alone, or null: a row and a match show no more of the session (agent's call).
 - **Beside section 15c:** `with_latest_sessions` in `whatshisname.api.entities` adds the number to what it gives, for the campaign's entities and the matches alike, by the entries there are now. So an entry that was emptied (section 30) no longer counts for the latest session, while it still counts for the last change.
 - **For sections 16 to 18:** a write that answers with one entity has the number from its journal (`_with_journal`), and needs nothing for it.
-- **For section 19:** the client's fixtures have the field, mostly null, and nothing shows it yet. In the sample each entity has it beside `latestSessions`, held equal by a test; the map and the input of that name on `MainScreen` and `EntityList` can go.
+- **For section 19b:** the client's fixtures have the field, mostly null, and nothing shows it yet. In the sample each entity has it beside `latestSessions`, held equal by a test; the map and the input of that name on `MainScreen` and `EntityList` can go.
 
 ### 15c. feat(api): count a change to an entry as a change to its entity
 
@@ -344,7 +344,7 @@ An entity can carry its `first_entry`, a `TextForSession` as section 17 made it;
 
 ### 18b. fix(client): fit the sheet above a phone's keyboard
 
-Branch `fix/548-sheet-above-keyboard`. Closes [#548](https://github.com/pvliesdonk/whatshisname/issues/548), a bug the owner found on a phone while the stack was built. With less than 30rem on screen the sheet fills it all, and in Chromium the keyboard shrinks the page itself. How: [The look](../../design/look.md), The sheet.
+Branch `fix/548-sheet-above-keyboard`. Closes [#548](https://github.com/pvliesdonk/whatshisname/issues/548), a bug the owner found on a phone while the stack was built. Done: [#552](https://github.com/pvliesdonk/whatshisname/pull/552). With less than 30rem on screen the sheet fills it all, and in Chromium the keyboard shrinks the page itself. How: [The look](../../design/look.md), The sheet.
 
 - **For section 21:** a first entry takes room the sheet above a keyboard has no more of: at 334 CSS px the title, one match and a bit, the list and the buttons fill it. What does not fit scrolls under Cancel and Add. The list of matches takes off 20rem for the rest of the sheet, 16.5rem where it is tight (`NewEntitySheet.svelte`), and the sheet turns tight under 30rem (`Sheet.svelte`); all three count the rest of the sheet as it is now.
 - **For whoever tests on a phone:** only a phone shows whether the strip of page under the sheet is gone.
@@ -353,7 +353,22 @@ Branch `fix/548-sheet-above-keyboard`. Closes [#548](https://github.com/pvliesdo
 
 Branch `feat/507-show-journal`. Refs #507.
 
-Also each entity's latest session, `latest_session_number` (section 15b), in its row and at each match in the sheet, where section 9b left it out.
+Section 19 was split in two before it was coded: the journal in the panel, and the latest session in the rows and the matches (19b).
+
+The entries of the open entity, read from the API. How it behaves: [The look](../../design/look.md), The panel.
+
+- **For later sections:** `JournalReader` (`client/src/lib/journal.svelte.ts`) holds one entity's entries, in the API's shape; the front page makes one for each entity it opens (`journal`), and its `read()` reads that again with the campaign.
+- **For section 20:** `read()` after a save brings the new text. The answer of the write has the whole journal too; taking it from there needs a method on the reader, that also outdates a read under way.
+- **For section 31:** the panel gets an entry through `entryView` (`client/src/lib/view/entry.ts`), without its `id` and without the position of its read. Correct needs both.
+- **For section 32:** `entryView` makes the text one part and takes the blanks off its ends. Mentions make it several, and then only the first and the last part have an end of the text.
+- **On a tablet the pane is a stop for Tab**, so that a long journal scrolls by the keyboard also for a user without a member, who never gets a control in it.
+- **In tests** `entry()` in `client/tests/support/campaign.ts` makes one, `journals` of its notebook holds them, and `giveJournal` in `client/e2e/campaign.ts` gives a browser test its own; after `giveEntities` each entity has an empty one.
+
+### 19b. feat(client): show each entity's latest session
+
+Branch `feat/507-latest-session`. Refs #507.
+
+`latest_session_number` (section 15b) in each entity's row and at each match in the sheet, where section 9b left it out. The input `latestSessions` of `MainScreen` and `EntityList`, and the sample's map of that name, go.
 
 ### 20. feat(client): add to an entity's journal from its panel
 
