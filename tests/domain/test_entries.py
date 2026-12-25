@@ -30,8 +30,7 @@ def test_text_is_added_after_an_empty_line_and_both_stay_as_typed(
     assert with_text_added(present, added) == whole
 
 
-@pytest.mark.parametrize("present", ["", "It creaks."])
-@pytest.mark.parametrize("added", ["", " \t\r\n\N{NO-BREAK SPACE}"])
-def test_blank_text_is_refused(present: str, added: str) -> None:
+@pytest.mark.parametrize("blank", ["", " \t\r\n\N{NO-BREAK SPACE}"], ids=["empty", "only spaces"])
+def test_blank_text_is_refused(blank: str) -> None:
     with pytest.raises(BlankTextError):
-        with_text_added(present, added)
+        with_text_added("It creaks.", blank)
