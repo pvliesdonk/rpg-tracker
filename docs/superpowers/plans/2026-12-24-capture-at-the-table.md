@@ -145,7 +145,7 @@ Branch `feat/503-matches`. Closes #503. Done: [#532](https://github.com/pvliesdo
 
 Shows the matches under the title; following one closes the sheet and opens the entity. How it behaves: [The look](../../design/look.md), The sheet.
 
-- **For section 21:** a tap on a match only opens it, and the title stays for ＋. The capture flow (section 2) has the tap turn the sheet into writing on that entity, with the canvas's "Write on it". `NewEntitySheet` takes the matches and the address of each (`matches`). The height of their list takes off 24.5rem for the rest of the sheet, which a first entry makes taller.
+- **For section 21:** a tap on a match only opens it, and the title stays for ＋. The capture flow (section 2) has the tap turn the sheet into writing on that entity, with the canvas's "Write on it". `NewEntitySheet` takes the matches and the address of each (`matches`). The height of their list takes off what the rest of the sheet needs (section 18b), which a first entry makes taller.
 - **For section 19:** the canvas gives each match its latest session, which also tells two of the same title in one list apart. The API gives it since section 15b.
 - **For section 35:** `TitleMatches` (`client/src/lib/title-matches.svelte.ts`) decides when to ask and which answer counts, apart from the sheet, so the popup can use one of its own.
 - **`reader.reading`** says that a read is under way, so what the page lacks may still come. The page reads as it leaves for an entity's address (`onNavigate`), before it is there.
@@ -335,12 +335,19 @@ One change for both: a text names its session by `session_id`, or carries a `sta
 
 ### 18. feat(api): add an entity with its first entry
 
-Branch `feat/506-first-entry`. Closes #506.
+Branch `feat/506-first-entry`. Closes #506. Done: [#551](https://github.com/pvliesdonk/whatshisname/pull/551).
 
 An entity can carry its `first_entry`, a `TextForSession` as section 17 made it; entity, entry and session are one change. How it answers: [API](../../design/api.md), An entity with its first entry; how it is written: [Storage](../../design/storage.md), Adding text to an entry.
 
 - **For section 21:** `first_entry` is left out when there is none; null is refused. The answer has `session` and `session_started` as that of a text has, with `session` null for an entity without a first entry. `addEntity` in `client.ts` still gives back a `Read`, and `refusalToAdd` does not know what a first entry adds: the 409 `session-moved-on`, and a 404 for a session there is not, which it would take for an unknown list. Only the `detail` tells those two apart. `serving()` in `client/tests/support/campaign.ts` does not look at a first entry yet.
 - **For section 33:** `_adding` in `whatshisname.api.entities` turns each refusal of a write that adds into its answer, for both routes. `find_entity_written_by` still finds one entity for each of today's changes.
+
+### 18b. fix(client): fit the sheet above a phone's keyboard
+
+Branch `fix/548-sheet-above-keyboard`. Closes [#548](https://github.com/pvliesdonk/whatshisname/issues/548), a bug the owner found on a phone while the stack was built. With less than 30rem on screen the sheet fills it all, and in Chromium the keyboard shrinks the page itself. How: [The look](../../design/look.md), The sheet.
+
+- **For section 21:** a first entry takes room the sheet above a keyboard has no more of: at 334 CSS px the title, one match and a bit, the list and the buttons fill it. What does not fit scrolls under Cancel and Add. The list of matches takes off 20rem for the rest of the sheet, 16.5rem where it is tight (`NewEntitySheet.svelte`), and the sheet turns tight under 30rem (`Sheet.svelte`); all three count the rest of the sheet as it is now.
+- **For whoever tests on a phone:** only a phone shows whether the strip of page under the sheet is gone.
 
 ### 19. feat(client): show an entity's journal
 

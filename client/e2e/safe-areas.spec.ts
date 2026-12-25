@@ -52,6 +52,20 @@ test('the page asks to cover the whole screen', { tag: '@large' }, async ({ page
 });
 
 test(
+	'the page asks for a keyboard that shrinks the page itself in Chromium only',
+	{ tag: '@large' },
+	async ({ page, browserName }) => {
+		await page.goto('/');
+		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+		const asks = /(^|, )interactive-widget=resizes-content(,|$)/;
+		const viewport = page.locator('meta[name="viewport"]');
+		if (browserName === 'chromium') await expect(viewport).toHaveAttribute('content', asks);
+		else await expect(viewport).not.toHaveAttribute('content', asks);
+	}
+);
+
+test(
 	'the top bar and its menu sit below the status bar',
 	{ tag: '@large' },
 	async ({ page, browserName }) => {
@@ -163,6 +177,24 @@ test(
 		await devtools.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2 });
 		await page.waitForFunction(() => window.visualViewport?.scale === 2);
 		await expect.poll(sheetPaddingBottom).toBe('24px');
+	}
+);
+
+test(
+	'the sheet that fills the screen above a keyboard keeps clear of the status bar',
+	{ tag: '@large' },
+	async ({ page, browserName }) => {
+		// Skipped in WebKit, which has no DevTools protocol in Playwright: see CHROMIUM_ONLY.
+		test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
+		await page.setViewportSize({ width: 411, height: 334 });
+		await page.goto('/#/sample');
+		await withSafeAreas(page, PORTRAIT);
+		await page.getByRole('button', { name: m.add_entity() }).click();
+		const sheet = page.getByRole('dialog', { name: m.sheet_heading() });
+		await expect.poll(async () => (await sheet.boundingBox())?.y).toBe(0);
+
+		const heading = await sheet.getByRole('heading').boundingBox();
+		expect(heading?.y).toBeGreaterThanOrEqual(PORTRAIT.top);
 	}
 );
 

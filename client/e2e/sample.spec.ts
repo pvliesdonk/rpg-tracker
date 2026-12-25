@@ -569,6 +569,24 @@ test.describe('the session sheet on a phone west of Greenwich, in British Englis
 });
 
 test(
+	'with little height left the session sheet, which has no field, leaves the page behind it in sight',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.setViewportSize({ width: 411, height: 334 });
+		await page.goto('/#/sample');
+		await page.getByRole('button', { name: m.session_name({ number: 3 }) }).click();
+		const sheet = page.getByRole('dialog', { name: m.session_name({ number: 3 }) });
+
+		// At the window's bottom once it has risen, below the margin of 4.5rem.
+		const edges = async () => {
+			const { y, height } = (await sheet.boundingBox()) ?? { y: 0, height: 0 };
+			return { bottom: y + height, belowMargin: y >= 72 };
+		};
+		await expect.poll(edges).toEqual({ bottom: 334, belowMargin: true });
+	}
+);
+
+test(
 	'Start on the session sheet asks once, and starting closes it back to the session button',
 	{ tag: '@large' },
 	async ({ page }) => {

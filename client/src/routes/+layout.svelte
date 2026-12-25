@@ -11,9 +11,14 @@ SPDX-License-Identifier: MIT
 	import { apiBaseUrl } from '#lib/config.ts';
 	import { endLogin, keepPlace, login, onShownAgain, takePlace } from '#lib/login.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
+	import { letKeyboardResizePage } from '#lib/view/visible.ts';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
+
+	onMount(() => {
+		letKeyboardResizePage(document, navigator);
+	});
 
 	// Ask who is logged in whenever the page is shown again, so that a page
 	// left open says its login has ended without waiting for its next call.

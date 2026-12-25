@@ -237,17 +237,22 @@ SPDX-License-Identifier: MIT
 	}
 
 	.titled p:has(+ ul) {
-		margin-block: 0.75rem 0.25rem;
+		margin-block: calc(0.75rem - min(0.5rem, var(--sheet-tight))) 0.25rem;
 	}
 
-	/* What the rest of the sheet leaves of the part of the window on screen, which
-	   a keyboard halves, but one row and a half at least and three and a half at
-	   most: half a row says that there are more, which scroll in here. */
+	/* What the rest of the sheet, 20rem, leaves of the height it may have, but one
+	   row and a half at least and three and a half at most: half a row says that
+	   there are more, which scroll in here. Where the sheet is tight the rest takes
+	   16.5rem, and a row and a bit is the least. */
 	ul {
 		display: flex;
 		flex-direction: column;
 		gap: 0.25rem;
-		max-height: clamp(5.5rem, var(--visible-height, 100vh) - 24.5rem, 13rem);
+		max-height: clamp(
+			5.5rem - min(1.25rem, var(--sheet-tight)),
+			var(--sheet-room) - 20rem + min(3.5rem, var(--sheet-tight)),
+			13rem
+		);
 		margin: 0;
 		padding: 0;
 		overflow-y: auto;
@@ -278,18 +283,24 @@ SPDX-License-Identifier: MIT
 		color: var(--m3c-on-surface-variant);
 	}
 
-	/* Add stays in reach at the foot of the sheet when what is above scrolls. */
+	/* Add stays in reach at the foot of the sheet when what is above scrolls, and
+	   where the sheet is higher than what it holds. */
 	.actions {
+		/* No more than the gap above it, so that its ground covers nothing at rest. */
+		--head: calc(0.75rem - min(0.25rem, var(--sheet-tight)));
 		--foot: max(0.75rem, env(safe-area-inset-bottom) - var(--visible-bottom, 0px));
 
 		position: sticky;
 		bottom: 0;
 		display: flex;
+		flex-grow: 1;
+		flex-wrap: wrap;
+		align-content: end;
 		align-items: center;
 		justify-content: flex-end;
 		gap: 0.5rem;
-		margin-block: -0.75rem calc(-1 * var(--foot));
-		padding-block: 0.75rem var(--foot);
+		margin-block: calc(-1 * var(--head)) calc(-1 * var(--foot) - min(0.75rem, var(--sheet-tight)));
+		padding-block: var(--head) var(--foot);
 		background-color: var(--m3c-surface-container-low);
 	}
 
