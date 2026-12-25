@@ -5,6 +5,8 @@
 	"campaign_reading": "Reading the campaign…",
 	"campaign_not_read": "The campaign could not be read.",
 	"campaign_try_again": "Try again",
+	"entity_not_there": "There is no entity to show at this address.",
+	"entity_page_title": "{title} · {app}",
 	"server_asking": "Asking the server which version it runs…",
 	"server_version": "Server: {name} {version}",
 	"server_unreachable": "The server did not answer.",

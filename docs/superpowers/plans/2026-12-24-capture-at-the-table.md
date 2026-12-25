@@ -41,7 +41,7 @@ The main screen, the list and the panel's title and summary take the generated t
 
 ### 3. feat(client): open the notebook on the campaign
 
-Branch `feat/502-open-campaign`. Refs #502.
+Branch `feat/502-open-campaign`. Refs #502. Done: [#524](https://github.com/pvliesdonk/whatshisname/pull/524).
 
 The start page shows the campaign's lists and entities in place of the example coins, keeps the menu, and says when the campaign cannot be read, with a way to try again.
 
@@ -56,6 +56,14 @@ The start page shows the campaign's lists and entities in place of the example c
 Branch `feat/502-entity-panel`. Refs #502.
 
 The panel over the list on a phone and beside it on a tablet, with an address of its own. No journal, and no control that does nothing.
+
+- **For later sections:** `MainAndPanel` (`client/src/lib/view/`) lays out the main screen and the panel, finds the entity the address names, and holds Back, the history and the document's title. The front page and the sample share it.
+- **The address** is `#/<an entity's id>`, `resolve('/[[entity]]', { entity })`. A route added later with a name of its own goes before it.
+- **`EntityPanel` offers what it is given:** the journal with `entries` (section 19), the bar with `onanswer` and a session or a question (20), Edit with `onedit` (26), More with `onmore` (29), Correct with `oncorrect` (31), which is not told the entry yet.
+- **For section 5:** the open panel follows new content in place, with its focus. When the entity itself is gone, or its list, the panel closes and the page says "There is no entity to show at this address."; focus is then nowhere.
+- **`href` of `MainScreen` is always given now**, so it can be required again, and `EntityList`'s row without a link can go.
+- **The pane says "to see its journal"**, the owner's words, which come true in section 19.
+- **The page has the window's height from the layout**, under what that says of an ended login.
 
 ### 5. feat(client): read the campaign again when the user returns
 
@@ -247,4 +255,4 @@ Whether the tint lines up in Safari on an iPhone is for the owner to try; showin
 
 Branch `refactor/502-remove-sample`. Refs #502.
 
-Every screen runs on the campaign, so the sample, its data and its page go.
+Every screen runs on the campaign, so the sample, its data and its page go. Most browser tests of Back, the history and the tablet layout run on the sample (`client/e2e/sample.spec.ts`), though the notebook's own page shares that code: move them to `client/e2e/page.spec.ts` first.

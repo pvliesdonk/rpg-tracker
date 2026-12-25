@@ -7,6 +7,7 @@ import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Entity, List } from '#lib/api/client.ts';
 import { m } from '#lib/paraglide/messages.js';
+import { mediaQueries } from '../../../tests/support/media.ts';
 import MainScreen from './MainScreen.svelte';
 
 const lists: List[] = [
@@ -31,7 +32,7 @@ describe('the main screen', { tags: ['medium'] }, () => {
 	beforeEach(() => {
 		Element.prototype.animate = vi.fn();
 		Element.prototype.scrollTo = vi.fn();
-		vi.stubGlobal('matchMedia', () => ({ matches: false }));
+		vi.stubGlobal('matchMedia', mediaQueries());
 	});
 	afterEach(() => {
 		// @ts-expect-error -- jsdom's Element has no animate of its own; the stub goes with the test.

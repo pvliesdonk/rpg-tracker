@@ -151,25 +151,74 @@ test(
 	}
 );
 
+/** Gives the campaign's first list one entity, and answers with that list. */
+async function giveOldMill(page: Page) {
+	const [first] = (await servedCampaign(page.request)).lists;
+	await giveEntities(page, [
+		{ id: 'old-mill', list_id: first.id, title: 'The Old Mill', summary: 'Empty since the flood.' }
+	]);
+	return first;
+}
+
+// How Back and the browser's history go together is sample.spec.ts's, on the same component.
 test(
-	'after logging in again the page goes back to the place it kept',
+	"a row opens its entity's panel at an address of its own, which a reload keeps, and Back leads to the lists",
 	{ tag: '@large' },
-	async ({ page, request }) => {
-		const campaign = await servedCampaign(request);
-		await page.goto('/');
-		// Started, so that this load's own start cannot take the place first.
-		await openMenu(page);
-		await expect(page.getByText(m.me_logged_in({ name: 'browser-test' }))).toBeVisible();
-		// What the "Log in again" link keeps before the page leaves; the only
-		// route there is, with a query to tell the place from the front page.
-		await page.evaluate(() => {
-			sessionStorage.setItem('whatshisname.place-before-login', '#/?kept=1');
+	async ({ page }) => {
+		const list = await giveOldMill(page);
+		let asked = 0;
+		page.on('request', (request) => {
+			if (request.url().endsWith('/api/me')) asked += 1;
 		});
+		await page.goto('/');
+
+		await page.getByRole('link', { name: /^The Old Mill/ }).click();
+
+		const panel = page.getByRole('article', { name: 'The Old Mill' });
+		await expect(panel).toBeFocused();
+		expect(new URL(page.url()).hash).toBe('#/old-mill');
+		await expect(page).toHaveTitle('The Old Mill · Whatshisname');
+		// The page stayed: its own load did not ask again.
+		expect(asked).toBe(1);
 
 		await page.reload();
+		await expect(panel).toBeVisible();
+		await expect(page).toHaveTitle('The Old Mill · Whatshisname');
 
-		await expect(page).toHaveURL(/#\/\?kept=1$/);
-		await expect(page.getByRole('heading', { level: 1 })).toHaveText(campaign.name);
+		await panel.getByRole('button', { name: m.panel_back({ list: list.name }) }).click();
+		await expect(panel).toBeHidden();
+		expect(new URL(page.url()).hash).toBe('#/');
+		await expect(page).toHaveTitle('Whatshisname');
+		await expect(page.getByRole('link', { name: /^The Old Mill/ })).toBeFocused();
+	}
+);
+
+test(
+	'a login that ends while a panel is open is said above it, and logging in again leads back to the panel',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await giveOldMill(page);
+		await page.goto('/#/old-mill');
+		const panel = page.getByRole('article', { name: 'The Old Mill' });
+		await expect(panel).toBeVisible();
+		await page.route('**/api/me', (route) => route.fulfill(NOT_LOGGED_IN));
+		await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+		const again = page.getByRole('link', { name: m.login_again() });
+		await expect(again).toBeVisible();
+		// The panel gives way to the notice, and still ends at the window's foot.
+		const notice = await page.getByRole('alert').boundingBox();
+		const below = await panel.boundingBox();
+		if (!notice || !below) throw new Error('the notice or the panel has no box');
+		expect(below.y).toBeCloseTo(notice.y + notice.height, 0);
+		expect(below.y + below.height).toBeCloseTo(page.viewportSize()?.height ?? 0, 0);
+		await page.unroute('**/api/me');
+
+		// A click a panel over the link would catch; the page then loads afresh at the front page.
+		await again.click();
+
+		await expect(page).toHaveURL(/#\/old-mill$/);
+		await expect(panel).toBeVisible();
+		await expect(again).toHaveCount(0);
 		// Forgotten once used; SvelteKit keeps entries of its own beside it.
 		expect(
 			await page.evaluate(() => sessionStorage.getItem('whatshisname.place-before-login'))

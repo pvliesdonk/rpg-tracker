@@ -66,8 +66,26 @@ async function openCampaign(page: Page): Promise<void> {
 	await settled(page);
 }
 
+/** Opens the front page on the campaign, with one of its entities chosen. */
+async function openEntity(page: Page): Promise<void> {
+	await openCampaign(page);
+	await page.getByRole('link', { name: /^The hooded stranger/ }).click();
+	await expect(page.getByRole('article', { name: 'The hooded stranger' })).toBeVisible();
+	await expect(page.locator('.active-ripple')).toHaveCount(0);
+	await settled(page);
+}
+
 const STATES: State[] = [
 	{ name: "the campaign's first list", reach: openCampaign },
+	{ name: "the panel of one of the campaign's entities", reach: openEntity },
+	{
+		name: 'an address with no entity to show',
+		reach: async (page) => {
+			await page.goto('/#/nobody');
+			await expect(page.getByText(m.entity_not_there())).toBeVisible();
+			await settled(page);
+		}
+	},
 	{
 		name: 'the campaign being read',
 		reach: async (page) => {
@@ -300,7 +318,11 @@ for (const { name, reach } of STATES) {
 
 // The tablet layout, from 840 px: the list beside the entity (#341).
 const TABLET_STATES: State[] = [
-	{ name: "a tablet with the campaign's first list", reach: openCampaign },
+	{
+		name: "a tablet with the campaign's first list, before an entity is chosen",
+		reach: openCampaign
+	},
+	{ name: "a tablet with one of the campaign's entities chosen", reach: openEntity },
 	{
 		name: 'a tablet before an entity is chosen',
 		reach: async (page) => {

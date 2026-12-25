@@ -42,6 +42,7 @@ function panel({
 		session: 13,
 		asks: undefined,
 		onanswer: vi.fn(),
+		oncorrect: vi.fn(),
 		beside: false,
 		onback
 	});
@@ -55,6 +56,14 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 		expect(within(article).getByText('People & things')).toBeTruthy();
 		expect(within(article).getByRole('heading', { level: 1 }).textContent).toBe(stranger.title);
 		expect(within(article).getByText(stranger.summary)).toBeTruthy();
+	});
+
+	it('shows markup in a title or a summary as text', () => {
+		const markup = '<img src="x" onerror="alert(1)">';
+		const article = panel({ entity: { ...stranger, title: markup, summary: markup } });
+
+		expect(within(article).getAllByText(markup)).toHaveLength(2);
+		expect(article.querySelector('img')).toBeNull();
 	});
 
 	it('shows no summary when the group wrote none', () => {
@@ -154,6 +163,8 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 			session: 13,
 			asks: undefined,
 			onanswer: vi.fn(),
+			onedit: vi.fn(),
+			onmore: vi.fn(),
 			beside: true,
 			onback: vi.fn()
 		});
@@ -176,15 +187,41 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 		expect(onback).toHaveBeenCalledOnce();
 	});
 
-	it('does nothing yet on Edit, More and Correct', async () => {
-		const onback = vi.fn();
-		panel({ onback });
+	it('says so when Edit, More or Correct is chosen', async () => {
+		const chosen: string[] = [];
+		render(EntityPanel, {
+			entity: stranger,
+			entries: journal,
+			listName: 'People & things',
+			beside: false,
+			onback: vi.fn(),
+			onedit: () => chosen.push('edit'),
+			onmore: () => chosen.push('more'),
+			oncorrect: () => chosen.push('correct')
+		});
 
 		for (const name of [m.panel_edit(), m.panel_more(), m.entry_correct_session({ number: 2 })]) {
 			await fireEvent.click(screen.getByRole('button', { name }));
 		}
 
-		expect(onback).not.toHaveBeenCalled();
-		expect(screen.getByRole('article', { name: stranger.title })).toBeTruthy();
+		expect(chosen).toEqual(['edit', 'more', 'correct']);
+	});
+
+	it.each([
+		['on a phone', false, [m.panel_back({ list: 'People & things' })]],
+		['beside the list', true, []]
+	])('offers and says nothing of what its caller does not give, %s', (_, beside, buttons) => {
+		render(EntityPanel, {
+			entity: stranger,
+			listName: 'People & things',
+			beside,
+			onback: vi.fn()
+		});
+
+		const offered = screen.queryAllByRole('button');
+		expect(offered.map((button) => button.getAttribute('aria-label'))).toEqual(buttons);
+		expect(screen.queryByRole('textbox')).toBeNull();
+		expect(screen.getAllByRole('heading')).toHaveLength(1);
+		expect(screen.queryByText(m.panel_no_entries())).toBeNull();
 	});
 });

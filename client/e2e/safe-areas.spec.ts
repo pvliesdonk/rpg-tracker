@@ -72,7 +72,7 @@ test(
 );
 
 test(
-	"an entity's panel over the window keeps clear of the status bar and of a notch, and ＋ of the notch once",
+	"an entity's panel over the main screen keeps clear of the status bar and of a notch, and ＋ of the notch once",
 	{ tag: '@large' },
 	async ({ page, browserName }) => {
 		// Skipped in WebKit, which has no DevTools protocol in Playwright: see CHROMIUM_ONLY.

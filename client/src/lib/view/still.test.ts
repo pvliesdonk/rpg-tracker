@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { REDUCED_MOTION, stillUnderReducedMotion } from './still.ts';
+import { mediaQueries } from '../../../tests/support/media.ts';
+import { stillUnderReducedMotion } from './still.ts';
 
 /** An element with one animation in its subtree, standing in for the browser's; it plays to an end unless told otherwise. */
 function animated(endTime = 350, playbackRate = 1) {
@@ -21,10 +22,8 @@ function animated(endTime = 350, playbackRate = 1) {
 }
 
 /** A device that asks for reduced motion, or does not. */
-function deviceAsks(reduced: boolean) {
-	vi.stubGlobal('matchMedia', (query: string) => ({
-		matches: reduced && query === REDUCED_MOTION
-	}));
+function deviceAsks(reducedMotion: boolean) {
+	vi.stubGlobal('matchMedia', mediaQueries({ reducedMotion }));
 }
 
 describe('stillUnderReducedMotion', { tags: ['small'] }, () => {

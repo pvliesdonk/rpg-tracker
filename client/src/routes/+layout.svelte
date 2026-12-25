@@ -36,23 +36,35 @@ SPDX-License-Identifier: MIT
 	<title>{m.app_title()}</title>
 </svelte:head>
 
-{#if login.ended}
-	<div role="alert">
-		<p>{login.loggedOut ? m.logged_out() : m.login_ended()}</p>
-		<!-- A full page load, not the client's router: the server sends a
-		     navigation without a login on to the login service. -->
-		<!-- In the capture phase: m3-svelte's link Button takes no onclick. It
-		     only keeps the place before the page loads afresh. -->
-		<Button
-			href="./"
-			data-sveltekit-reload
-			onclickcapture={() => {
-				keepPlace(sessionStorage, location.hash);
-			}}
-		>
-			{m.login_again()}
-		</Button>
-	</div>
-{/if}
+<div class="window">
+	{#if login.ended}
+		<div role="alert">
+			<p>{login.loggedOut ? m.logged_out() : m.login_ended()}</p>
+			<!-- A full page load, not the client's router: the server sends a
+			     navigation without a login on to the login service. -->
+			<!-- In the capture phase: m3-svelte's link Button takes no onclick. It
+			     only keeps the place before the page loads afresh. -->
+			<Button
+				href="./"
+				data-sveltekit-reload
+				onclickcapture={() => {
+					keepPlace(sessionStorage, location.hash);
+				}}
+			>
+				{m.login_again()}
+			</Button>
+		</div>
+	{/if}
 
-{@render children()}
+	{@render children()}
+</div>
+
+<style>
+	/* The window's height, shared by what is said here and the page, which
+	   takes the rest and scrolls inside it. */
+	.window {
+		display: flex;
+		flex-direction: column;
+		height: 100dvh;
+	}
+</style>

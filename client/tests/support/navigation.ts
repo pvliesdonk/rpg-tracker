@@ -1,0 +1,42 @@
+// SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+// SPDX-License-Identifier: MIT
+
+// SvelteKit's router, for a component outside a started app. A test puts it in
+// place itself, since vi.mock works only in the file that calls it:
+//
+//     vi.mock('$app/navigation', async () => (await import('.../navigation.ts')).navigation);
+//     vi.mock('$app/state', async () => (await import('.../navigation.ts')).state);
+
+import { vi } from 'vitest';
+
+/** A place in the app: its route, and the entity its address names, if any. */
+export interface Place {
+	route: { id: string };
+	params: { entity?: string };
+}
+
+type Arrived = (navigation: { from: Place | null; type: string; delta?: number }) => void;
+
+const arrivals: Arrived[] = [];
+
+/** What stands in for $app/navigation; `goto` goes nowhere and keeps its calls, which Vitest clears before each test. */
+export const navigation = {
+	goto: vi.fn(() => Promise.resolve()),
+	afterNavigate(callback: Arrived): void {
+		arrivals.push(callback);
+	}
+};
+
+/** What stands in for $app/state: a test sets the place the page is at. */
+export const state: { page: Place } = { page: { route: { id: '' }, params: {} } };
+
+/** Ends a navigation to the present place, as SvelteKit tells the components on it. */
+export function arrive(...[navigation]: Parameters<Arrived>): void {
+	for (const callback of arrivals) callback(navigation);
+}
+
+/** Puts the router back as a test found it: on `route`, with no entity. */
+export function resetNavigation(route: string): void {
+	arrivals.length = 0;
+	state.page = { route: { id: route }, params: {} };
+}
