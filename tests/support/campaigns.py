@@ -5,8 +5,9 @@
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid7
 
+from tests.support.database import rows
 from whatshisname.storage.changes import record_change, wall_clock
-from whatshisname.storage.tables import CAMPAIGN, LIST, MEMBER, SESSION
+from whatshisname.storage.tables import CAMPAIGN, ENTITY, ENTRY, LIST, MEMBER, SESSION
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -71,3 +72,44 @@ def add_session(
             },
         )
     return session_id
+
+
+def add_entity_in(database: Database, campaign_id: UUID) -> UUID:
+    """Add an entity to the first list of a campaign that has one."""
+    entity_id = uuid7()
+    list_id = next(
+        each["id"] for each in rows(database, LIST) if each["campaign_id"] == campaign_id
+    )
+    with record_change(database, user_id=None, campaign_id=campaign_id) as write:
+        write.add(
+            ENTITY,
+            {
+                "id": entity_id,
+                "campaign_id": campaign_id,
+                "list_id": list_id,
+                "title": "The Old Mill",
+                "summary": "",
+                "parent_id": None,
+                "deleted": 0,
+            },
+        )
+    return entity_id
+
+
+def add_entry(
+    database: Database, campaign_id: UUID, *, entity_id: UUID | None, session_id: UUID, text: str
+) -> UUID:
+    """Add an entry for this session to the entity's journal, or without one to the campaign's."""
+    entry_id = uuid7()
+    with record_change(database, user_id=None, campaign_id=campaign_id) as write:
+        write.add(
+            ENTRY,
+            {
+                "id": entry_id,
+                "campaign_id": campaign_id,
+                "entity_id": entity_id,
+                "session_id": session_id,
+                "text": text,
+            },
+        )
+    return entry_id

@@ -14,7 +14,7 @@ from uuid import UUID, uuid7
 import pytest
 
 from tests.fakes.clock import FakeWallClock
-from tests.support.campaigns import add_another_campaign, add_member, add_session
+from tests.support.campaigns import add_another_campaign, add_entry, add_member, add_session
 from tests.support.database import rows
 from whatshisname.api.changes import CHANGES_ON_A_PAGE
 from whatshisname.api.entities import NO_SUCH_ENTITY
@@ -170,6 +170,33 @@ async def test_a_session_has_its_date_and_no_number(
             "removed": False,
             "changed": ["date", "title", "place"],
             "value": {"date": "2026-12-03", "title": None, "place": 1},
+        }
+    ]
+
+
+@pytest.mark.medium
+@pytest.mark.anyio
+async def test_an_entry_has_its_entity_its_session_and_its_whole_text(
+    notebook: Database, notebook_client: httpx2.AsyncClient, campaign_id: UUID, stranger: UUID
+) -> None:
+    session_id = add_session(notebook, campaign_id, on=date(2026, 12, 3))
+    entry_id = add_entry(
+        notebook, campaign_id, entity_id=stranger, session_id=session_id, text="Asked for Aldric."
+    )
+
+    response = await notebook_client.get(f"/api/campaigns/{campaign_id}/changes")
+
+    assert response.json()["data"][0]["things"] == [
+        {
+            "kind": "entry",
+            "id": str(entry_id),
+            "removed": False,
+            "changed": ["entity_id", "session_id", "text"],
+            "value": {
+                "entity_id": str(stranger),
+                "session_id": str(session_id),
+                "text": "Asked for Aldric.",
+            },
         }
     ]
 
