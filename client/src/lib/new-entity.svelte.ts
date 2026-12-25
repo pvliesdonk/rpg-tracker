@@ -1,9 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// An entity that is being added and is not saved yet, with its first entry. It
-// is kept apart from the sheet it is typed in, which goes from the page when it
-// closes.
+// An entity that is being added and is not saved yet, with its first entry, or
+// the text for an entity that is there already, which the user chose to write on
+// instead. It is kept apart from the sheet it is typed in, which goes from the
+// page when it closes.
 
 import {
 	addEntity,
@@ -14,6 +15,7 @@ import {
 	type Session,
 	type SessionOfText
 } from '#lib/api/client.ts';
+import { UnsavedText } from '#lib/journal.svelte.ts';
 
 /** Why an entity is not saved: its save failed, or the user has yet to say which session its first entry goes into. */
 export type EntityProblem = AddEntityFailure | { reason: 'which-session' };
@@ -25,6 +27,12 @@ export interface SavedEntity {
 	readonly session: Session | null;
 	/** Whether that session was to be started and had been already. */
 	readonly wasThere: boolean;
+}
+
+/** An entity that is in the notebook already, and what is typed to add to its journal. */
+export interface WritingOn {
+	readonly entity: Entity;
+	readonly text: UnsavedText;
 }
 
 /** After these what was sent last is not saved, and is out of date, so it is not sent again as it was. */
@@ -46,6 +54,8 @@ export class UnsavedEntity {
 	saving: boolean = $state(false);
 	/** Why the last save failed; none before one, while one is under way and after one that did not. */
 	problem: EntityProblem | undefined = $state.raw();
+	/** The entity to write on in place of adding this one, once the user chose one that matches. */
+	writingOn: WritingOn | undefined = $state.raw();
 
 	/**
 	 * What the server recognises a repeat by, so that a second try after a lost
@@ -72,6 +82,49 @@ export class UnsavedEntity {
 	 */
 	get sentFor(): SessionOfText | undefined {
 		return this.#repeats ? this.#sent?.first_entry : undefined;
+	}
+
+	/** What a save sends now: the text for the entity that is written on, or else this entity. */
+	get toSave(): UnsavedText | this {
+		return this.writingOn?.text ?? this;
+	}
+
+	/** Whether something is typed for a journal, of this entity or of the one that is written on. */
+	get hasText(): boolean {
+		return this.writingOn ? this.writingOn.text.text.trim() !== '' : this.hasEntry;
+	}
+
+	/**
+	 * Whether the user can still choose to write on an entity that is there
+	 * already. Not once a save was tried, until that is settled: this entity may
+	 * have been added after all, and its first entry would then be on both.
+	 */
+	get canWriteOn(): boolean {
+		return !this.writingOn && !this.saving && !this.problem && !this.#sent;
+	}
+
+	/** Write on an entity that is there already, with the first entry typed so far as the text for it. */
+	writeOn(entity: Entity): void {
+		if (!this.canWriteOn) return;
+		const text = new UnsavedText();
+		text.text = this.entry;
+		this.writingOn = { entity, text };
+	}
+
+	/**
+	 * Whether the user can go back to adding this entity. Not while the text is on
+	 * its way to the other one or may have arrived there: it would then be on both.
+	 */
+	get canAddInstead(): boolean {
+		const text = this.writingOn?.text;
+		return text !== undefined && !text.saving && !text.mayHaveArrived;
+	}
+
+	/** Go back to adding this entity, with the title and the list as they were and the text as its first entry. */
+	addInstead(): void {
+		if (!this.writingOn || !this.canAddInstead) return;
+		this.entry = this.writingOn.text.text;
+		this.writingOn = undefined;
 	}
 
 	/** Whether what is typed is what was sent before. */

@@ -534,9 +534,9 @@ test(
 	}
 );
 
-// This test and the one of an entity's first entry write in a journal on the real server, in an
-// entity of their own and in the session there is: they start none, which could have another
-// test's start refused.
+// This test, the one of an entity's first entry and the one of a text written on a match write
+// in a journal on the real server, in an entity of their own and in the session there is: they
+// start none, which could have another test's start refused.
 test(
 	"a text written in an entity's panel is in the notebook, in the session the bar names",
 	{ tag: '@large' },
@@ -875,13 +875,14 @@ test(
 	}
 );
 
-// The server's own matching, of an entity added after the page read the campaign, and
-// where a browser puts focus when a dialog closes as a panel opens.
+// On the real server, in the session there is (see the text written in a panel): its own
+// matching, of an entity added after the page read the campaign.
 test(
-	'a tap on a match closes the sheet and opens its panel, which takes focus, also of an entity added a moment ago',
+	'a text written on a match in the sheet is in the journal of that entity, and adds no entity',
 	{ tag: '@large' },
 	async ({ page }) => {
 		const { id, lists } = await servedCampaign(page.request);
+		await haveSession(page.request, id);
 		await page.goto('/');
 		await expect(page.getByRole('button', { name: m.add_entity() })).toBeVisible();
 		// A title of its own: the entity stays in the database every test shares.
@@ -895,43 +896,90 @@ test(
 		await page.getByRole('button', { name: m.add_entity() }).click();
 		const sheet = page.getByRole('dialog', { name: m.sheet_heading() });
 		await sheet.getByRole('textbox', { name: m.sheet_title() }).fill(`stranger ${code}`);
+		await sheet.getByRole('button', { name: title }).click();
+		const writing = page.getByRole('dialog', { name: m.sheet_heading_write_on({ title }) });
+		const field = writing.getByRole('textbox', { name: m.bar_label() });
+		await expect(field).toBeFocused();
+		await expect(field).toHaveAccessibleDescription(m.sheet_heading_write_on({ title }));
+		await page.keyboard.type('Empty.');
+		const still = writing.getByRole('button', { name: /^Add to session \d+$/ });
+		const add = writing.getByRole('button', { name: m.sheet_add(), exact: true });
+		await expect(still.or(page.getByText(/^Goes into/))).toBeVisible();
+		if (await still.isVisible()) await still.click();
 
-		await sheet.getByRole('link', { name: title }).click();
+		await add.click();
 
-		const panel = page.getByRole('article', { name: title });
-		await expect(panel).toBeFocused();
-		await expect(sheet).toHaveCount(0);
+		const [said = ''] = m.text_added({ title, number: 0 }).split('0');
+		await expect(page.getByText(said)).toBeVisible();
+		await expect(writing).toHaveCount(0);
+		await expect(page.getByRole('button', { name: m.add_entity() })).toBeFocused();
+		const row = page.getByRole('link', { name: title });
+		await expect(row).toHaveCount(1);
+		await row.click();
+		await expect(page.getByRole('article', { name: title }).getByText('Empty.')).toBeVisible();
+		const matching = (await (
+			await page.request.get(`/api/campaigns/${id}/title_matches?typed=${code}`)
+		).json()) as { data: unknown[] };
+		expect(matching.data).toHaveLength(1);
 	}
 );
 
 test(
-	'a tap on the match whose panel is open beside the list closes the sheet and gives the panel focus',
+	'the row of the entity whose panel is open beside the list gives the panel focus',
 	{ tag: '@large' },
 	async ({ page }) => {
 		await page.setViewportSize({ width: 1280, height: 800 });
-		const list = await giveOldMill(page);
-		await giveMatches(page, [
-			{
-				id: 'old-mill',
-				list_id: list.id,
-				title: 'The Old Mill',
-				summary: '',
-				latest_session_number: null
-			}
-		]);
+		await giveOldMill(page);
 		await page.goto('/#/old-mill');
 		const panel = page.getByRole('article', { name: 'The Old Mill' });
 		await expect(panel).toBeVisible();
-		await page.getByRole('button', { name: m.add_entity() }).click();
-		const sheet = page.getByRole('dialog', { name: m.sheet_heading() });
-		await sheet.getByRole('textbox', { name: m.sheet_title() }).fill('old');
 
-		await sheet.getByRole('link', { name: /The Old Mill/ }).click();
+		await page.getByRole('link', { name: /The Old Mill/ }).click();
 
-		await expect(sheet).toHaveCount(0);
 		await expect(panel).toBeFocused();
 	}
 );
+
+for (const { width, height } of WINDOWS)
+	test(
+		`the sheet turned into writing on an entity keeps the text in sight above Add, asking and not saved too, at ${String(width)} × ${String(height)}`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize({ width, height });
+			await giveSessions(page, [latestSession(20)]);
+			const [list] = (await servedCampaign(page.request)).lists;
+			const title = 'Kraghenvorsteldunnemarkerwaldenstein, the ferryman nobody has seen';
+			await giveMatches(page, [
+				{ id: 'ferryman', list_id: list.id, title, summary: '', latest_session_number: 12 }
+			]);
+			await answerText(page, (route) => route.abort('connectionrefused'));
+			await typeEntity(page, 'the ferryman');
+			await page.getByRole('dialog').getByRole('button', { name: title }).click();
+			const sheet = page.getByRole('dialog', { name: m.sheet_heading_write_on({ title }) });
+			const field = sheet.getByRole('textbox', { name: m.bar_label() });
+			const add = sheet.getByRole('button', { name: m.sheet_add(), exact: true });
+			const allClear = async (...controls: Locator[]) =>
+				(await Promise.all(controls.map((each) => isClear(each, height)))).every(Boolean);
+			const tooWide = () => sheet.evaluate((each) => each.scrollWidth - each.clientWidth);
+			await expect.poll(() => allClear(field, add)).toBe(true);
+			expect(await tooWide()).toBe(0);
+			await page.keyboard.type('Seen at the Old Mill again.');
+
+			await giveSessions(page, [{ ...latestSession(20), asks_from: '2026-12-06T00:00:00.000Z' }]);
+			await returnToPage(page);
+			const still = sheet.getByRole('button', { name: m.session_add({ number: 20 }) });
+			await expect.poll(() => allClear(field, still, add)).toBe(true);
+			await still.click();
+			await expect(field).toBeFocused();
+
+			await add.click();
+			const alert = sheet.getByRole('alert');
+			await expect
+				.poll(() => allClear(alert, sheet.getByRole('button', { name: m.sheet_retry() })))
+				.toBe(true);
+			expect(await tooWide()).toBe(0);
+		}
+	);
 
 /** As many as the server gives at most. */
 const TWENTY = Array.from({ length: 20 }, (_, at) => `The hooded stranger ${String(at)}`);
@@ -945,7 +993,7 @@ test(
 		test.skip(browserName !== 'chromium', "asks Chromium's DevTools protocol");
 		await giveTwentyMatches(page);
 		const sheet = await typeEntity(page, 'The hooded str');
-		await expect(sheet.getByRole('link')).toHaveCount(TWENTY.length);
+		await expect(sheet.getByRole('listitem')).toHaveCount(TWENTY.length);
 
 		// Page scale 2 halves the visual viewport, as a phone's keyboard does
 		// (docs/design/reference/on-screen-keyboard.md).
@@ -965,7 +1013,7 @@ test(
 		await expect.poll(() => onScreen(title)).toBe(true);
 		await expect.poll(() => onScreen(add)).toBe(true);
 
-		const last = sheet.getByRole('link', { name: 'The hooded stranger 19' });
+		const last = sheet.getByRole('button', { name: 'The hooded stranger 19' });
 		await last.focus();
 		await expect.poll(() => onScreen(last)).toBe(true);
 		// Not under Add, which stays where it is.
@@ -1049,11 +1097,11 @@ for (const [what, leaveOnScreen] of Object.entries(KEYBOARD_SHRINKS)) {
 			}
 
 			await title.fill('The hooded str');
-			await expect(sheet.getByRole('link')).toHaveCount(TWENTY.length);
+			await expect(sheet.getByRole('listitem')).toHaveCount(TWENTY.length);
 			await expect.poll(() => allInSight(334)).toBe(true);
 			// Of the matches one whole row at least.
 			const matches = await sheet.getByRole('list').boundingBox();
-			const first = await sheet.getByRole('link').first().boundingBox();
+			const first = await sheet.getByRole('listitem').first().boundingBox();
 			expect(matches?.height).toBeGreaterThanOrEqual(first?.height ?? Infinity);
 		}
 	);
@@ -1084,7 +1132,7 @@ for (const { width, height } of WINDOWS)
 			await page.keyboard.type('Waiting at the Old Mill again.');
 
 			typed.resolve(undefined);
-			await expect(sheet.getByRole('link')).toHaveCount(TWENTY.length);
+			await expect(sheet.getByRole('listitem')).toHaveCount(TWENTY.length);
 			await expect.poll(() => allClear(field, add)).toBe(true);
 
 			await giveSessions(page, [{ ...latestSession(20), asks_from: '2026-12-06T00:00:00.000Z' }]);
@@ -1185,7 +1233,7 @@ test(
 		await page.setViewportSize({ width: 411, height: 800 });
 		await giveTwentyMatches(page);
 		const sheet = await typeEntity(page, 'The hooded str');
-		await expect(sheet.getByRole('link')).toHaveCount(TWENTY.length);
+		await expect(sheet.getByRole('listitem')).toHaveCount(TWENTY.length);
 
 		await expect.poll(async () => (await sheet.getByRole('list').boundingBox())?.height).toBe(208);
 		// At the window's bottom once it has risen, below at least the margin of 4.5rem.
@@ -1223,7 +1271,7 @@ test(
 						const range = document.createRange();
 						const text = [...row.querySelectorAll('span')]
 							.flatMap((part) => [...part.childNodes])
-							.find((node) => node.textContent?.includes(session));
+							.find((node) => node instanceof Text && node.data.includes(session));
 						if (!text) return [`${row.textContent}: no session`];
 						range.selectNodeContents(text);
 						const lines = new Set([...range.getClientRects()].map(({ top }) => Math.round(top)));
@@ -1239,7 +1287,7 @@ test(
 
 		const sheet = await typeEntity(page, 'a');
 		const rows = page.locator('section ul').locator('a');
-		const matches = sheet.getByRole('list').locator('a');
+		const matches = sheet.getByRole('list').getByRole('button');
 		await expect(matches).toHaveCount(2);
 		await expect(rows).toHaveCount(2);
 		for (const size of ['100%', '200%']) {

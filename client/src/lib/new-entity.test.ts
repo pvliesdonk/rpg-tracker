@@ -2,7 +2,12 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it, vi } from 'vitest';
-import { noSuchSession, savedBefore, sessionMovedOn } from '../../tests/support/problems.ts';
+import {
+	noSuchEntity,
+	noSuchSession,
+	savedBefore,
+	sessionMovedOn
+} from '../../tests/support/problems.ts';
 import { createApi, type EntityToAdd } from './api/client.ts';
 import { UnsavedEntity } from './new-entity.svelte.ts';
 
@@ -229,6 +234,89 @@ describe('an entity that is not saved yet', { tags: ['small'] }, () => {
 
 			expect(session).toHaveBeenCalledTimes(2);
 			expect(sent[1]?.request_id).toBe(sent[0]?.request_id);
+		});
+	});
+
+	describe('when an entity that is there already is written on instead', () => {
+		const inn = {
+			id: 'inn',
+			list_id: 'places',
+			title: 'The Bitter Cup',
+			summary: '',
+			latest_session_number: null
+		};
+		/** An entity typed with a first entry, turned into writing on the inn. */
+		function onInn() {
+			const entity = oldMill();
+			entity.entry = 'Empty.';
+			entity.writeOn(inn);
+			const text = entity.writingOn?.text;
+			if (!text) throw new Error('it did not turn');
+			return { entity, text };
+		}
+
+		it('has the first entry as the text, and takes the text back as the first entry', () => {
+			const { entity, text } = onInn();
+			expect(entity.writingOn?.entity).toBe(inn);
+			expect(entity.toSave).toBe(text);
+			expect(text.text).toBe('Empty.');
+			text.text = 'Empty again.';
+
+			entity.addInstead();
+
+			expect(entity.toSave).toBe(entity);
+			expect([entity.title, entity.list, entity.entry]).toEqual([
+				'The Old Mill',
+				'places',
+				'Empty again.'
+			]);
+		});
+
+		it('does not turn while it is being added itself, nor after that failed', async () => {
+			const answer = Promise.withResolvers<Response>();
+			const { api } = answeringInTurn(() => answer.promise);
+			const entity = oldMill();
+			const saving = entity.save(api, 'salt-road', inSession13);
+			entity.writeOn(inn);
+			expect(entity.writingOn).toBeUndefined();
+
+			answer.reject(new TypeError('connection lost'));
+			await saving;
+			entity.writeOn(inn);
+
+			expect(entity.canWriteOn).toBe(false);
+			expect(entity.writingOn).toBeUndefined();
+		});
+
+		it('does not turn either once the user has said the session of a changed text, while the first try may have arrived', async () => {
+			const { api } = answeringInTurn(lost);
+			const entity = oldMill();
+			await entity.save(api, 'salt-road', inSession13);
+			entity.entry = 'Empty.';
+			await entity.save(api, 'salt-road', () => Promise.resolve(undefined));
+			// As the page does with the answer.
+			entity.problem = undefined;
+
+			entity.writeOn(inn);
+
+			expect(entity.writingOn).toBeUndefined();
+		});
+
+		it.each([
+			['a lost answer', lost, false],
+			['the entity being gone', () => noSuchEntity(), true],
+			['its session being gone', () => noSuchSession(), true]
+		])('after %s goes back only if the text cannot be in that journal', async (_, answer, goes) => {
+			const { api } = answeringInTurn(answer);
+			const { entity, text } = onInn();
+			const saving = text.save(api, 'salt-road', 'inn', inSession13);
+			entity.addInstead();
+			expect(entity.writingOn).toBeDefined();
+			await saving;
+
+			entity.addInstead();
+
+			expect(entity.writingOn === undefined).toBe(goes);
 		});
 	});
 });

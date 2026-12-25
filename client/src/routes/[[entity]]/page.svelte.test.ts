@@ -2050,23 +2050,24 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 		).toBeNull();
 	});
 
+	/** The words of each entity the sheet offers to write on. */
 	const matches = () =>
 		within(screen.getByRole('dialog'))
-			.queryAllByRole('link')
-			.map((link) => link.getAttribute('href'));
+			.queryAllByRole('listitem')
+			.map((row) => row.textContent);
 
-	/** The page with the sheet open on 'cup', once it shows the inn, which matches. */
-	async function typeCup() {
-		const page = renderWith(answered);
+	/** The page, at its lists or an entity's address, with the sheet open on 'cup', once it shows the inn, which matches. */
+	async function typeCup(entity?: string) {
+		const page = entity === undefined ? renderWith(answered) : renderAt(entity);
 		await tapPlus();
 		await fireEvent.input(title(), { target: { value: 'cup' } });
 		await vi.waitFor(() => {
-			expect(matches()).toEqual(['#/inn']);
+			expect(matches()).toEqual([expect.stringContaining('The Bitter Cup')]);
 		});
 		return page;
 	}
 
-	it('shows what matches the title, closes the sheet when a match is followed, and keeps the title for ＋', async () => {
+	it('closes the sheet when the browser goes to an entity, and keeps the title for ＋, with what matches it', async () => {
 		vi.stubGlobal('fetch', serving(saltRoad()));
 		const { rerender } = await typeCup();
 
@@ -2080,11 +2081,247 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 		await tapPlus();
 		expect(title()).toHaveProperty('value', 'cup');
 		await vi.waitFor(() => {
-			expect(matches()).toEqual(['#/inn']);
+			expect(matches()).toEqual([expect.stringContaining('The Bitter Cup')]);
 		});
 	});
 
-	it('says that it reads, and not that there is no entity, until a read has looked for one just added', async () => {
+	describe('writing on an entity that matches', () => {
+		beforeEach(() => {
+			vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+			vi.setSystemTime(new Date('2026-12-23T20:00:00Z'));
+		});
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		const turned = () =>
+			screen.queryByRole<HTMLDialogElement>('dialog', {
+				name: m.sheet_heading_write_on({ title: 'The Bitter Cup' })
+			});
+		const inSheet = () => within(turned() as HTMLElement);
+		const field = () =>
+			inSheet().getByRole<HTMLTextAreaElement>('textbox', { name: m.bar_label() });
+		const pressIn = (name: string) => fireEvent.click(inSheet().getByRole('button', { name }));
+		const alert = async () =>
+			(await inSheet().findByRole('alert')).textContent.replace(/\s+/g, ' ').trim();
+		const wroteIn = (number: number) => m.text_added({ title: 'The Bitter Cup', number });
+		const notSaved = m.sheet_text_not_saved({ title: 'The Bitter Cup' });
+
+		/**
+		 * The page of a server that holds `notebook`, whose sheet was turned into writing
+		 * on the inn, with a text; `answer` comes in place of the server's to a save.
+		 * Gives the address and the body of each save.
+		 */
+		async function write(
+			notebook: Notebook,
+			answer: () => Response | undefined = () => undefined,
+			entity?: string
+		) {
+			const sent: { to: string | undefined; body: Record<string, unknown> }[] = [];
+			const server = serving(notebook);
+			vi.stubGlobal('fetch', async (request: Request) => {
+				if (request.method !== 'POST') return server(request);
+				const body = (await request.clone().json()) as Record<string, unknown>;
+				sent.push({ to: request.url.split('/salt-road/')[1], body });
+				return answer() ?? server(request);
+			});
+			await typeCup(entity);
+			await pressMatch();
+			await fireEvent.input(field(), { target: { value: 'Dark by nine.' } });
+			return sent;
+		}
+		const pressMatch = () =>
+			fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /Cup/ }));
+		const unavailable = () => new Response(null, { status: 503 });
+		/** Answers the first save with this, and leaves the later ones to the server. */
+		function onlyFirst(answer: () => Response): () => Response | undefined {
+			let first = true;
+			return () => {
+				if (!first) return undefined;
+				first = false;
+				return answer();
+			};
+		}
+		/** What Esc, or a tap beside the sheet, comes down to. */
+		async function closeSheet(): Promise<void> {
+			turned()?.close();
+			await vi.waitFor(() => {
+				expect(screen.queryByRole('dialog')).toBeNull();
+			});
+		}
+
+		it('adds the text to its journal and no entity, says where it went, and starts afresh on ＋', async () => {
+			const notebook = withJournal();
+			const sent = await write(notebook);
+			expect(inSheet().getByText(m.sheet_session({ number: 2 }))).toBeTruthy();
+
+			await pressIn(m.sheet_add());
+
+			const said = await screen.findByText(wroteIn(2));
+			expect(said.closest('[aria-live]')?.getAttribute('aria-live')).toBe('polite');
+			expect(turned()).toBeNull();
+			expect(sent).toMatchObject([
+				{ to: 'entities/inn/journal/append', body: { text: 'Dark by nine.', session_id: 'second' } }
+			]);
+			expect(notebook.entities).toHaveLength(3);
+			const row = await screen.findByRole('link', { name: /The Bitter Cup/, hidden: true });
+			await vi.waitFor(() => {
+				expect(row.textContent).toContain(m.row_latest_session({ number: 2 }));
+			});
+			await tapPlus();
+			expect(title()).toHaveProperty('value', '');
+			expect(screen.queryByText(wroteIn(2))).toBeNull();
+		});
+
+		it("shows the text in its open panel's journal, and leaves the text typed in that panel alone", async () => {
+			const sent = await write(withJournal(), undefined, 'inn');
+			await closeSheet();
+			const panel = within(screen.getByRole('article', { name: 'The Bitter Cup' }));
+			const bar = () => panel.getByRole<HTMLTextAreaElement>('textbox', { name: m.bar_label() });
+			await fireEvent.input(bar(), { target: { value: 'Its roof leaks.' } });
+			await tapPlus();
+
+			await pressIn(m.sheet_add());
+
+			expect(await panel.findByText(/Dark by nine\./)).toBeTruthy();
+			expect(bar().value).toBe('Its roof leaks.');
+			expect(sent).toHaveLength(1);
+		});
+
+		it('says so when another user started that session while the text was on its way', async () => {
+			vi.setSystemTime(new Date(2026, 11, 30, 20, 0));
+			const notebook = withJournal();
+			const sent = await write(notebook, () => {
+				addSession(notebook, '2026-12-30');
+				return undefined;
+			});
+			expect(inSheet().getByRole('button', { name: m.sheet_add() })).toHaveProperty(
+				'disabled',
+				true
+			);
+			await pressIn(m.session_start({ number: 3 }));
+
+			await pressIn(m.sheet_add());
+
+			expect(
+				await screen.findByText(m.text_added_was_there({ title: 'The Bitter Cup', number: 3 }))
+			).toBeTruthy();
+			expect(sent).toMatchObject([{ body: { start: { follows: 'second' } } }]);
+		});
+
+		it('asks in a sheet that stays open past the moment, and sends nothing before the answer', async () => {
+			const sent = await write(withJournal());
+			vi.setSystemTime(new Date('2026-12-24T15:30:00Z'));
+
+			await pressIn(m.sheet_add());
+
+			expect(await alert()).toBe(`${m.sheet_not_saved()} ${m.not_saved_which_session()}`);
+			await pressIn(m.session_add({ number: 2 }));
+			expect(inSheet().queryByRole('alert')).toBeNull();
+			expect(sent).toEqual([]);
+		});
+
+		it('says once that it is not saved, keeps it for ＋ with its entity, and sends the same on Retry a while later', async () => {
+			const sent = await write(withJournal(), onlyFirst(unavailable));
+			await pressIn(m.sheet_add());
+			expect(await alert()).toBe(`${m.sheet_not_saved()} ${m.server_error({ status: 503 })}`);
+			// It may have arrived: as a first entry it would then be in the notebook twice.
+			expect(inSheet().getByRole('button', { name: m.sheet_add_instead() })).toHaveProperty(
+				'disabled',
+				true
+			);
+			await closeSheet();
+			expect(screen.getByText(notSaved)).toBeTruthy();
+			expect(screen.queryByText(m.text_not_saved({ title: 'The Bitter Cup' }))).toBeNull();
+			expect(screen.queryByText(m.entity_not_saved({ title: 'cup' }))).toBeNull();
+
+			vi.setSystemTime(new Date(2026, 11, 30, 20, 0));
+			await tapPlus();
+
+			expect(screen.queryByText(notSaved)).toBeNull();
+			expect(field().value).toBe('Dark by nine.');
+			expect(inSheet().getByText(m.sheet_session({ number: 2 }))).toBeTruthy();
+			await pressIn(m.sheet_retry());
+			expect(await screen.findByText(wroteIn(2))).toBeTruthy();
+			expect(sent[1]).toEqual(sent[0]);
+		});
+
+		it('says that the entity is gone, and lets the text go into a new one', async () => {
+			const sent = await write(withJournal(), onlyFirst(noSuchEntity));
+			await pressIn(m.sheet_add());
+			expect(await alert()).toBe(
+				`${m.sheet_not_saved()} ${m.not_saved_match_gone({ title: 'The Bitter Cup' })}`
+			);
+
+			await pressIn(m.sheet_add_instead());
+			await press(m.sheet_add());
+
+			await screen.findByText(m.entity_added({ title: 'cup', list: 'Quests' }), { exact: false });
+			expect(sent[1]).toMatchObject({
+				to: 'entities',
+				body: { title: 'cup', first_entry: { text: 'Dark by nine.' } }
+			});
+		});
+
+		it('names the journal that an earlier try did arrive in', async () => {
+			const notebook = withJournal();
+			const inn = notebook.entities.find(({ id }) => id === 'inn');
+			if (!inn) throw new Error('there is no inn');
+			await write(notebook, () => savedBefore({ ...inn, journal: [entry(2, 'Dark.')] }));
+
+			await pressIn(m.sheet_add());
+
+			expect(await alert()).toBe(
+				`${m.sheet_not_saved()} ${m.not_saved_match_before({ title: 'The Bitter Cup' })}`
+			);
+			expect(field().value).toBe('Dark by nine.');
+		});
+
+		it.each([
+			['after the text was saved', () => undefined, () => screen.findByText(wroteIn(2))],
+			['while the sheet says that it is not saved', unavailable, alert],
+			[
+				'while the page says that it is not saved',
+				unavailable,
+				async () => {
+					await alert();
+					await closeSheet();
+				}
+			]
+		])('takes the entity off the screen when the user logs out %s', async (_, answer, settled) => {
+			await write(withJournal(), answer);
+			await pressIn(m.sheet_add());
+			await settled();
+			expect(document.body.textContent).toContain('The Bitter Cup');
+
+			login.ended = true;
+			login.loggedOut = true;
+			flushSync();
+
+			expect(document.body.textContent).not.toContain('The Bitter Cup');
+			expect(screen.queryByRole('dialog')).toBeNull();
+		});
+
+		it('throws the text and the title away on Cancel, and shows what a save that seemed to fail added', async () => {
+			const notebook = withJournal();
+			await write(notebook, unavailable);
+			await pressIn(m.sheet_add());
+			await alert();
+			notebook.entities = notebook.entities.map((each) => ({ ...each, latest_session_number: 2 }));
+
+			await pressIn(m.sheet_cancel());
+
+			const row = await screen.findByRole('link', { name: /The Bitter Cup/, hidden: true });
+			await vi.waitFor(() => {
+				expect(row.textContent).toContain(m.row_latest_session({ number: 2 }));
+			});
+			expect(screen.queryByText(notSaved)).toBeNull();
+			await tapPlus();
+			expect(title()).toHaveProperty('value', '');
+		});
+	});
+
+	it('says that it reads, and not that there is no entity, until a read has looked for one another user added', async () => {
 		const notebook = saltRoad();
 		const held = Promise.withResolvers<undefined>();
 		const server = serving(notebook);
@@ -2094,7 +2331,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			return server(request);
 		});
 		const { rerender } = renderWith(answered);
-		await tapPlus();
+		await screen.findByText('Find the ferryman');
 		notebook.entities = [
 			{
 				id: 'cupboard',
@@ -2105,10 +2342,6 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			},
 			...notebook.entities
 		];
-		await fireEvent.input(title(), { target: { value: 'cupb' } });
-		await vi.waitFor(() => {
-			expect(matches()).toEqual(['#/cupboard']);
-		});
 		holds = true;
 
 		leaveFor('cupboard');

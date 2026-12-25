@@ -397,7 +397,27 @@ async function openMatches(page: Page): Promise<void> {
 	await page.getByRole('button', { name: m.add_entity() }).click();
 	const sheet = page.getByRole('dialog', { name: m.sheet_heading() });
 	await sheet.getByRole('textbox', { name: m.sheet_title() }).fill('The hooded str');
-	await expect(sheet.getByRole('link')).toHaveCount(6);
+	await expect(sheet.getByRole('listitem')).toHaveCount(6);
+	await atRest(page);
+}
+
+/** Turns the sheet into writing on the last of the six, with this text. */
+async function writeOnMatch(page: Page, text: string): Promise<void> {
+	await openMatches(page);
+	await page.getByRole('dialog').getByRole('listitem').last().getByRole('button').click();
+	const sheet = page.getByRole('dialog', {
+		name: m.sheet_heading_write_on({ title: 'The hooded stranger' })
+	});
+	await sheet.getByRole('textbox', { name: m.bar_label() }).fill(text);
+	await atRest(page);
+}
+
+/** Has the text written on a match fail to be saved. */
+async function failToWriteOnMatch(page: Page): Promise<void> {
+	await answerText(page, (route) => route.abort('connectionrefused'));
+	await writeOnMatch(page, FIRST_ENTRY);
+	await page.getByRole('button', { name: m.sheet_add(), exact: true }).click();
+	await expect(page.getByRole('button', { name: m.sheet_retry() })).toBeVisible();
 	await atRest(page);
 }
 
@@ -452,8 +472,50 @@ const FIRST_ENTRIES: State[] = [
 	}
 ];
 
+/** What writing on an entity that matches shows. */
+const WRITINGS_ON_MATCH: State[] = [
+	{
+		name: 'the sheet turned into writing on an entity, with no text yet',
+		reach: (page) => writeOnMatch(page, '')
+	},
+	{
+		name: 'the sheet writing on an entity, asking which session the text goes into',
+		reach: async (page) => {
+			await writeOnMatch(page, FIRST_ENTRY);
+			await giveSessions(page, [{ ...latestSession(3), asks_from: '2026-12-06T00:00:00.000Z' }]);
+			await returnToPage(page);
+			await expect(page.getByRole('button', { name: m.session_add({ number: 3 }) })).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with a text for an entity that was not saved',
+		reach: failToWriteOnMatch
+	}
+];
+
 const STATES: State[] = [
 	...STARTS,
+	...WRITINGS_ON_MATCH,
+	...WRITINGS_ON_MATCH.slice(0, 2).map(({ name, reach }) => ({
+		name: `${name}, above an on-screen keyboard`,
+		reach: async (page: Page) => {
+			// What a keyboard left of the page on the owner's phone (#548).
+			await page.setViewportSize({ width: 411, height: 334 });
+			await reach(page);
+		}
+	})),
+	{
+		name: 'the main screen saying that a text written in the sheet is not saved',
+		reach: async (page) => {
+			await failToWriteOnMatch(page);
+			await page.keyboard.press('Escape');
+			await expect(
+				page.getByText(m.sheet_text_not_saved({ title: 'The hooded stranger' }))
+			).toBeVisible();
+			await atRest(page);
+		}
+	},
 	...FIRST_ENTRIES,
 	...FIRST_ENTRIES.slice(0, 2).map(({ name, reach }) => ({
 		name: `${name}, above an on-screen keyboard`,

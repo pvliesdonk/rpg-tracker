@@ -3,9 +3,10 @@
 
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Entity, List } from '#lib/api/client.ts';
+import type { UnsavedText } from '#lib/journal.svelte.ts';
 import { UnsavedEntity } from '#lib/new-entity.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { standInForDialogs } from '../../../tests/support/dialog.ts';
@@ -214,11 +215,12 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 
 	/** The sheet with what matches the title, which `show` changes as a new answer does. */
 	async function matchingSheet(entities: Entity[]) {
-		const href = (entity: string) => `#/${entity}`;
 		const props = (each: Entity[]) => ({
 			lists,
 			list: 'places',
-			matches: { entities: each, href },
+			matches: each,
+			session: 13,
+			onanswer: vi.fn(),
 			onclose: vi.fn()
 		});
 		const { rerender } = render(NewEntitySheet, props(entities));
@@ -242,29 +244,26 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 		summary: '',
 		latest_session_number: 12
 	};
+	/** The buttons of the entities that match. */
 	const matches = () =>
-		screen
-			.queryAllByRole('link')
-			.map((link) => [
-				link.getAttribute('href'),
-				...[...link.children].map((part) => part.textContent.replace(/\s+/g, ' ').trim())
-			]);
+		screen.queryAllByRole('listitem').map((row) => within(row).getByRole('button'));
+	const words = () => matches().map((match) => match.textContent.replace(/\s+/g, ' ').trim());
 
-	it('links to the entities that match in the order given, each with its list and its latest session if it has one, and still adds', async () => {
+	it('offers to write on the entities that match in the order given, each with its list and its latest session if it has one, and still adds', async () => {
 		await matchingSheet([stranger, inn]);
 
 		expect(screen.getByRole('list', { name: m.sheet_matches() })).toBeTruthy();
-		expect(matches()).toEqual([
-			['#/stranger', 'The hooded stranger', 'Quests'],
-			['#/inn', 'The hooded stranger', `Places · ${m.row_latest_session({ number: 12 })}`]
+		expect(words()).toEqual([
+			`The hooded stranger Quests ${m.sheet_write_on()}`,
+			`The hooded stranger Places · ${m.row_latest_session({ number: 12 })} ${m.sheet_write_on()}`
 		]);
 		expect(screen.getByRole('button', { name: m.sheet_add() })).toHaveProperty('disabled', false);
 	});
 
-	it('leaves out a match in a list it is not given, whose panel could not be opened', async () => {
+	it('leaves out a match in a list it is not given, which no screen shows', async () => {
 		await matchingSheet([{ ...stranger, list_id: 'rumours' }, inn]);
 
-		expect(matches().map(([href]) => href)).toEqual(['#/inn']);
+		expect(words()).toEqual([expect.stringContaining('Places')]);
 	});
 
 	it('announces that there are matches as the first come, and nothing as they change', async () => {
@@ -285,7 +284,7 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 
 	it('keeps the focus of a match that moves, and gives that of one that goes to the title', async () => {
 		const { show } = await matchingSheet([stranger, inn]);
-		const [first] = screen.getAllByRole('link');
+		const [first] = matches();
 		first?.focus();
 
 		await show([inn, stranger]);
@@ -297,6 +296,103 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 		await vi.waitFor(() => {
 			expect(document.activeElement).toBe(screen.getByRole('textbox', { name: m.sheet_title() }));
 		});
+	});
+
+	const titleField = () => screen.getByRole('textbox', { name: m.sheet_title() });
+	const textField = () => screen.getByRole('textbox', { name: m.bar_label() });
+	const turned = (title: string) =>
+		screen.queryByRole('dialog', { name: m.sheet_heading_write_on({ title }) });
+
+	it('turns into writing on the match that is tapped, with the first entry as its text, and says so where focus goes', async () => {
+		await matchingSheet([inn]);
+		await fireEvent.input(screen.getByRole('textbox', { name: m.sheet_first_entry() }), {
+			target: { value: 'Waiting at the ferry.' }
+		});
+		const match = screen.getByRole('button', { name: /The hooded stranger/ });
+		match.focus();
+
+		await fireEvent.click(match);
+
+		expect(turned('The hooded stranger')).toBeTruthy();
+		expect(screen.queryByRole('textbox', { name: m.sheet_title() })).toBeNull();
+		expect(textField()).toHaveProperty('value', 'Waiting at the ferry.');
+		await vi.waitFor(() => {
+			expect(document.activeElement).toBe(textField());
+		});
+		const described = textField().getAttribute('aria-describedby') ?? '';
+		expect(document.getElementById(described)?.textContent).toBe(
+			m.sheet_heading_write_on({ title: 'The hooded stranger' })
+		);
+		expect(screen.getByText(m.sheet_session({ number: 13 }))).toBeTruthy();
+	});
+
+	it('turns back into adding an entity, with the title, the list and the text typed since, and focus on the title', async () => {
+		await matchingSheet([stranger]);
+		await fireEvent.click(screen.getByRole('button', { name: /The hooded stranger/ }));
+		await fireEvent.input(textField(), { target: { value: 'Someone else.' } });
+		const back = screen.getByRole('button', { name: m.sheet_add_instead() });
+		back.focus();
+
+		await fireEvent.click(back);
+
+		expect(screen.getByRole('dialog', { name: m.sheet_heading() })).toBeTruthy();
+		expect(titleField()).toHaveProperty('value', 'The hooded str');
+		expect(screen.getByRole('combobox')).toHaveProperty('value', 'places');
+		expect(screen.getByRole('textbox', { name: m.sheet_first_entry() })).toHaveProperty(
+			'value',
+			'Someone else.'
+		);
+		await vi.waitFor(() => {
+			expect(document.activeElement).toBe(titleField());
+		});
+	});
+
+	/** The sheet turned into writing on the stranger, whose caller keeps the text. */
+	function writingSheet(
+		change: (text: UnsavedText) => void = () => undefined,
+		more: { session?: number; asks?: { latest: SessionView; next: number }; notSaved?: string } = {}
+	) {
+		const unsaved = new UnsavedEntity('places');
+		unsaved.title = 'The hooded str';
+		unsaved.writeOn(stranger);
+		const text = unsaved.writingOn?.text;
+		if (!text) throw new Error('the sheet did not turn');
+		change(text);
+		const props = { onanswer: vi.fn(), onsave: vi.fn(), oncancel: vi.fn(), onclose: vi.fn() };
+		render(NewEntitySheet, { lists, list: 'places', unsaved, ...more, ...props });
+		return { text, ...props };
+	}
+
+	it('adds to an entity only once there is a text, and asks its caller to save it', async () => {
+		const { onsave, onclose } = writingSheet(undefined, { session: 13 });
+		const add = screen.getByRole('button', { name: m.sheet_add() });
+		expect(add).toHaveProperty('disabled', true);
+		await fireEvent.input(textField(), { target: { value: '  ' } });
+		expect(add).toHaveProperty('disabled', true);
+
+		await fireEvent.input(textField(), { target: { value: 'At the ferry.' } });
+		await fireEvent.click(add);
+
+		expect(onsave).toHaveBeenCalledOnce();
+		expect(onclose).not.toHaveBeenCalled();
+	});
+
+	it('holds what is being added to an entity: no change, no Cancel, no way back', async () => {
+		const { oncancel, onclose } = writingSheet(
+			(text) => {
+				text.text = 'At the ferry.';
+				text.saving = true;
+			},
+			{ session: 13 }
+		);
+
+		expect(screen.getByRole('status').textContent.trim()).toBe(m.sheet_saving());
+		expect(textField()).toHaveProperty('readOnly', true);
+		for (const name of [m.sheet_cancel(), m.sheet_add_instead()])
+			expect(screen.getByRole('button', { name })).toHaveProperty('disabled', true);
+		await fireEvent.keyDown(document.body, { key: 'Escape' });
+		expect(oncancel).not.toHaveBeenCalled();
+		expect(onclose).not.toHaveBeenCalled();
 	});
 
 	// A while after session 3 started: a first entry asks whether it is still session 3.
@@ -324,6 +420,21 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 		});
 
 		expect(add).toHaveProperty('disabled', true);
+	});
+
+	it('waits for the answer with a text for an entity too, and gives that focus', async () => {
+		const { onanswer } = writingSheet(
+			(text) => {
+				text.text = 'At the ferry.';
+			},
+			{ asks }
+		);
+		expect(screen.getByRole('button', { name: m.sheet_add() })).toHaveProperty('disabled', true);
+
+		await fireEvent.click(screen.getByRole('button', { name: m.session_add({ number: 3 }) }));
+
+		expect(onanswer).toHaveBeenCalledExactlyOnceWith(3);
+		expect(document.activeElement).toBe(textField());
 	});
 
 	it('says the answer, and gives the first entry focus in place of the button that went', async () => {

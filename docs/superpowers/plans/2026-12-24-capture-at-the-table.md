@@ -143,9 +143,9 @@ The matching the owner agreed, which the popup of section 35 uses too. How it be
 
 Branch `feat/503-matches`. Closes #503. Done: [#532](https://github.com/pvliesdonk/whatshisname/pull/532).
 
-Shows the matches under the title; following one closes the sheet and opens the entity. How it behaves: [The look](../../design/look.md), The sheet.
+Shows the matches under the title; a tap on one closed the sheet and opened the entity until section 21b, which turns the sheet into writing on it. How it behaves: [The look](../../design/look.md), The sheet.
 
-- **For section 21:** a tap on a match only opens it, and the title stays for ＋. The capture flow (section 2) has the tap turn the sheet into writing on that entity, with the canvas's "Write on it". `NewEntitySheet` takes the matches and the address of each (`matches`). The height of their list takes off what the rest of the sheet needs (section 18b), which a first entry makes taller.
+- **For section 21:** the height of the matches' list takes off what the rest of the sheet needs (section 18b), which a first entry makes taller.
 - **For section 19b:** the canvas gives each match its latest session, which also tells two of the same title in one list apart. The API gives it since section 15b.
 - **For section 35:** `TitleMatches` (`client/src/lib/title-matches.svelte.ts`) decides when to ask and which answer counts, apart from the sheet, so the popup can use one of its own.
 - **`reader.reading`** says that a read is under way, so what the page lacks may still come. The page reads as it leaves for an entity's address (`onNavigate`), before it is there.
@@ -400,9 +400,9 @@ The answer "add to this session" outlasts a reload, for at most 20 hours from th
 
 ### 21. feat(client): write a first entry while adding an entity
 
-Branch `feat/507-first-entry`. Refs #507.
+Branch `feat/507-first-entry`. Refs #507. Done: [#559](https://github.com/pvliesdonk/whatshisname/pull/559).
 
-The sheet on the front page takes a first entry, saves it with the entity in one request, and says which session it went into. The match that turns the sheet into writing on an entity is section 21b: a second behaviour, with questions of its own. How it works: [The look](../../design/look.md), The sheet and Asking a while later.
+The sheet on the front page takes a first entry, saves it with the entity in one request, and says which session it went into. The match that turns the sheet into writing on an entity is section 21b: a second behaviour. How it works: [The look](../../design/look.md), The sheet and Asking a while later.
 
 - **`UnsavedEntity`** (`src/lib/new-entity.svelte.ts`) has the first entry, `entry`, beside the title and the list. `save` takes `sessionOfText` of the page and asks it only when there is a first entry. `sentFor` is the session a next try sends again. `addEntity` (`src/lib/api/client.ts`) gives the entity, its session and whether that was started.
 - **`learnFrom` and `showWrittenIn`** in the front page serve both a text and an entity: what a refusal tells the page, and the session a save went into.
@@ -416,11 +416,16 @@ The sheet on the front page takes a first entry, saves it with the entity in one
 
 Branch `feat/507-write-on-match`. Closes #507.
 
-The capture flow (section 2) has a tap on a match turn the sheet into writing on that entity, and the canvas has "Write on it" at the end of a match's row. Today a tap opens the entity's panel, and the sheet keeps what was typed for ＋.
+A tap on a match turns the sheet into writing on that entity, as the owner decided (capture flow, section 2, "Agreed with all" on #311): the sheet stays open, and no panel opens. The whole row is the target, with the canvas's "Write on it" at its end. How it works: [The look](../../design/look.md), The sheet, Writing on an entity that matches.
 
-- **To settle first, by the owner:** whether "Write on it" keeps the sheet open on that entity or opens its panel with the text carried into its bar; whether the row itself then still opens the panel; and what becomes of the title, the list and the first entry typed so far. The last goes with the open question on [#532](https://github.com/pvliesdonk/whatshisname/pull/532), whether following a match clears the title: decide them together.
-- **The text is another request then.** It goes to the entity's journal by `addText`. A `request_id` that has already tried to add an entity cannot add a text, so it takes a new one, and an earlier try to add the entity may have arrived.
-- **A row has room for little more** on the narrowest phone, where the session already takes a line of its own after a long list name.
+- **To confirm by the owner:** the title, the list and the text are kept until the text is saved, with "New entity instead" to go back, and all go then. This also answers the question on [#532](https://github.com/pvliesdonk/whatshisname/pull/532), whether following a match clears the title.
+- **`UnsavedEntity`** has `writingOn`, the entity and an `UnsavedText` of its own, once the sheet has turned (`writeOn`, `addInstead`). `toSave` is what a save sends: that text, or the entity itself. `canWriteOn` and `canAddInstead` keep the same text from going to two places after a try that may have arrived.
+- **`SheetEntry.svelte`** is the foot of both sheets: the field, the session or the question, the failure, Cancel and the button that saves. What a later section changes about a text in the sheet goes there. The sheet's texts are not in the page's `sentTexts`, which has those of the panels.
+- **For section 23:** a turned sheet has more to keep: the entity it writes on, its text, and that text's `request_id` and what was sent, beside the title and the list to go back to. An entity can have two texts at once, one in its panel and one in the sheet.
+- **For section 24:** the page says a failed text of the sheet in a line of its own, which sends the user to ＋, and one of a panel in another, which sends them to the panel.
+- **For section 25:** an earlier try that arrived is said in the sheet in words only, as in the panel; the refusal has the journal (`saved`), so both texts can be shown. ＋ brings a turned sheet back turned.
+- **For section 33:** a text written on a match goes through `addText`, as the panel's does.
+- **For section 35:** `@` in the sheet has to work in both fields of `SheetEntry`: the first entry and the text for a match.
 
 ## Text that is not saved yet (#508)
 

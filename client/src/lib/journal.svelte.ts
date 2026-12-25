@@ -100,6 +100,16 @@ export class UnsavedText {
 		return this.#sent?.text === this.text;
 	}
 
+	/** Which session a next try goes into when it sends again what was sent before; `undefined` for any other try. */
+	get sentFor(): SessionOfText | undefined {
+		return this.repeats ? this.#sent : undefined;
+	}
+
+	/** Whether a try that seemed to fail may have arrived, so that the text may be in the journal already. */
+	get mayHaveArrived(): boolean {
+		return this.#sent !== undefined && this.problem?.reason !== 'no-such-entity';
+	}
+
 	/**
 	 * Save it. A failure is kept in `problem`, and what is typed stays. Once it is
 	 * saved, only what was typed since is left. While one save is under way,
