@@ -10,6 +10,8 @@ import {
 	giveLists,
 	giveMatches,
 	giveMembers,
+	giveSessions,
+	latestSession,
 	returnToPage,
 	servedCampaign,
 	servedUser,
@@ -58,6 +60,29 @@ test(
 		await expect(last).toBeInViewport();
 		await expect(page.getByRole('heading', { level: 1 })).toBeInViewport();
 		expect(await page.evaluate(() => window.scrollY)).toBe(0);
+	}
+);
+
+test(
+	'the session sheet stays open over a read that brings a later session, and Esc leads back to its button',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await giveSessions(page, [latestSession(99)]);
+		await page.goto('/');
+		await page.getByRole('button', { name: m.session_name({ number: 99 }) }).click();
+		await expect(page.getByRole('dialog', { name: m.session_name({ number: 99 }) })).toBeVisible();
+
+		await giveSessions(page, [latestSession(100)]);
+		await returnToPage(page);
+
+		const sheet = page.getByRole('dialog', { name: m.session_name({ number: 100 }) });
+		await expect(sheet).toBeVisible();
+		expect(await sheet.evaluate((element) => element.matches(':modal'))).toBe(true);
+		await page.keyboard.press('Escape');
+		await expect(sheet).toBeHidden();
+		await expect(page.getByRole('button', { name: m.session_name({ number: 100 }) })).toBeFocused();
+		// The name, the session and the menu fit beside each other.
+		await expect(page.getByRole('button', { name: m.menu() })).toBeInViewport({ ratio: 1 });
 	}
 );
 

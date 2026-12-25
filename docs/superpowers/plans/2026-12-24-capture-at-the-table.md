@@ -153,7 +153,7 @@ Shows the matches under the title; following one closes the sheet and opens the 
 
 ## Sessions (#504, #505)
 
-Section 10 was split in two before it was coded, being past the size limit: a table is in the history by itself, so its kind in the API comes with it.
+Section 10 was split in two before it was coded, being past the size limit: a table is in the history by itself, so its kind in the API comes with it. So was section 13: showing the latest session and starting the next are two behaviours.
 
 ### 10a. feat(storage): keep a campaign's sessions
 
@@ -206,7 +206,7 @@ With each session's number and date, and the moment from which a new entry asks.
 
 ### 12. feat(api): start a session
 
-Branch `feat/504-start-session`. Closes #504.
+Branch `feat/504-start-session`. Closes #504. Done: [#538](https://github.com/pvliesdonk/whatshisname/pull/538).
 
 `POST /sessions/start` with `follows`, and the refusal `session-moved-on`. How it answers: [API](../../design/api.md), Starting a session.
 
@@ -214,9 +214,32 @@ Branch `feat/504-start-session`. Closes #504.
 - **Also for section 13:** a repeat after no answer or a 503 sends the same start again.
 - **For section 17:** `SessionToStart` in `whatshisname.api.schemas` is the shape of a start, and `CalendarDate` that of a date a client sends. Here only the status says that the session was there already; a write of text answers 201 for the text it added, so it has to say that another way. `SessionMovedOn` is the refusal, made by `_refusal_of_a_start` in `whatshisname.api.sessions`.
 
-### 13. feat(client): show the latest session and start the next
+### 13a. feat(client): show the latest session
+
+Branch `feat/505-show-session`. Refs #505.
+
+The session button in the front page's bar and the sheet it opens, without a Start. How it behaves: [The look](../../design/look.md), The session sheet.
+
+- **For later sections:** `reader.content.latestSession` is the latest session, in the API's shape, and `undefined` while there is none. `takesEntries(latest, now)` (`client/src/lib/campaign.svelte.ts`) says whether a new entry goes into it without a question at that moment, which sections 20 and 21 ask as the text is saved or shown.
+- **`now` in the front page** is the moment of opening the session sheet or of the last call of `read()`, also one that reads nothing because the login has ended. A field that stays open longer (20) has to look at the clock itself.
+- **`types.ts` keeps `entrySession` and `askSession`** for the sample only; the front page uses neither.
+- **In tests** `afterTwoSessions()` in `client/tests/support/campaign.ts` is the campaign in session 2, and `saltRoad()` has none. `giveSessions` and `latestSession` in `client/e2e/campaign.ts` give a browser test its session; the quality floor's front page is in session 3. A test that needs a bar without a session has to give none itself, once section 13b starts sessions in the database all tests share.
+- **What the capture flow asks and no section has yet:** a phone that learns of a session it did not start "says so" (section 3). Here the button and the sheet show it, in silence, since #505 asks that the phone shows it (agent's call, open to the owner).
+
+### 13b. feat(client): start the next session
 
 Branch `feat/505-session-sheet`. Closes #505.
+
+Start on the front page's sheet, saved after its one confirmation, and what a member sees while the campaign has no session. Expected in `client.ts`, `SessionSheet.svelte`, `TopBar.svelte`, the front page, and a small module that holds the start, as `UnsavedEntity` holds an entity: five files.
+
+- **The call** sends `follows`, the latest session's `id` or null, always, and `date` from `dateOn(new Date())`; it gives up after `SAVE_TIMEOUT`. `answerOf` in `client.ts` drops the status, and 200 has to be told from 201: the screen does not say that this phone started a session that was there already.
+- **On `session-moved-on`** the sheet shows the latest session of the refusal, or that there is none, and starts nothing by itself. After no answer or a 503 the same start can be sent again. While it saves, the sheet is `held` (section 8a).
+- **What is confirmed is what is sent.** A read can bring a later session, and with it another number, while the question shows: today the heading and the button would then change under the user's finger. Keep `follows` and the number of the moment Start was chosen, or go back to the session.
+- **After a start** the campaign is read again, for the session and its `next_session_number`. The number is read just before the sessions, so it can be behind by one session until the next read (section 11): never offer "Start session 4" beside session 4.
+- **Only a member** gets Start: leave out `onstart` for everyone else.
+- **No session yet:** the canvas and the pages leave open what the bar shows. For a member the session button's place holds "Start session 1", with the campaign's `next_session_number`, which opens the same sheet on its question; for a user without a member nothing (agent's call, open to the owner). Check that the member can still be going while the sheet is open.
+- **Whether the sheet is open** is `sessionSheet` in the front page, which is there only while `hasSessionButton` holds and starts closed whenever that comes to hold. Now that is whether there is a session. With "Start session 1" in the bar it has to become whether the bar has either button: otherwise there is nothing to open on while the campaign has no session.
+- **Browser tests** answer the start themselves, except one that starts a real session: every test shares the database, and nothing removes a session. Quality floor: the question, saving, not saved, moved on, and the bar without a session.
 
 ## Journals and entries (#506, #507)
 

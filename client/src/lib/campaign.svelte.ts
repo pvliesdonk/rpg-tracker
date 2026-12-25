@@ -10,6 +10,7 @@ import {
 	readEntities,
 	readLists,
 	readMembers,
+	readSessions,
 	type Answer,
 	type Api,
 	type Campaign,
@@ -18,6 +19,7 @@ import {
 	type List,
 	type Member,
 	type Read,
+	type Session,
 	type User
 } from '#lib/api/client.ts';
 
@@ -28,6 +30,8 @@ export interface CampaignContent {
 	readonly lists: Read<readonly List[]>;
 	/** The entities of all lists together, most recently changed first. */
 	readonly entities: Read<readonly Entity[]>;
+	/** The last in the campaign's order of sessions; none while the campaign has no session. */
+	readonly latestSession: Session | undefined;
 	/** Who the server took this page's user for. */
 	readonly user: User;
 	/**
@@ -37,6 +41,18 @@ export interface CampaignContent {
 	 * campaign). While there is no content yet, it is not known.
 	 */
 	readonly member: Member | undefined;
+}
+
+/**
+ * Whether a new entry goes into the campaign's latest session without a
+ * question. The server says from which moment it asks (docs/design/api.md,
+ * Resources: `asks_from`); whether that has come is for the phone's clock.
+ *
+ * @param latest - The campaign's latest session.
+ * @param now - The moment of the entry.
+ */
+export function takesEntries(latest: Session, now: Date): boolean {
+	return latest.asks_from !== null && now.getTime() < Date.parse(latest.asks_from);
 }
 
 /** Reads the notebook's campaign, and holds what the last read gave. */
@@ -87,14 +103,16 @@ async function readContent(api: Api): Promise<Answer<CampaignContent>> {
 	if (!campaign) return { ok: false, reason: 'unreadable' };
 	// The user is read each time too: another tab can have logged in as someone
 	// else, and an answer that failed once comes with the next read.
-	const [lists, entities, user, members] = await Promise.all([
+	const [lists, entities, sessions, user, members] = await Promise.all([
 		readLists(api, campaign.id),
 		readEntities(api, campaign.id),
+		readSessions(api, campaign.id),
 		readCurrentUser(api),
 		readMembers(api, campaign.id)
 	]);
 	if (!lists.ok) return lists;
 	if (!entities.ok) return entities;
+	if (!sessions.ok) return sessions;
 	if (!user.ok) return user;
 	if (!members.ok) return members;
 	const { position, data } = lists.value;
@@ -104,6 +122,13 @@ async function readContent(api: Api): Promise<Answer<CampaignContent>> {
 	);
 	return {
 		ok: true,
-		value: { campaign, lists: inUse, entities: entities.value, user: user.value, member }
+		value: {
+			campaign,
+			lists: inUse,
+			entities: entities.value,
+			latestSession: sessions.value.data.at(-1),
+			user: user.value,
+			member
+		}
 	};
 }

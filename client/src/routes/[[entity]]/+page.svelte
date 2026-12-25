@@ -12,7 +12,9 @@ SPDX-License-Identifier: MIT
 	import MainScreen from '#lib/view/MainScreen.svelte';
 	import NewEntitySheet from '#lib/view/NewEntitySheet.svelte';
 	import NotInRoster from '#lib/view/NotInRoster.svelte';
+	import SessionSheet from '#lib/view/SessionSheet.svelte';
 	import TopBar from '#lib/view/TopBar.svelte';
+	import { dateOn } from '#lib/view/dates.ts';
 	import {
 		createApi,
 		logOut,
@@ -20,7 +22,7 @@ SPDX-License-Identifier: MIT
 		type Entity,
 		type Failure
 	} from '#lib/api/client.ts';
-	import { CampaignReader } from '#lib/campaign.svelte.ts';
+	import { CampaignReader, takesEntries } from '#lib/campaign.svelte.ts';
 	import { apiBaseUrl } from '#lib/config.ts';
 	import { endLogin, endLoginByLoggingOut, login, onShownAgain } from '#lib/login.svelte.ts';
 	import { UnsavedEntity } from '#lib/new-entity.svelte.ts';
@@ -37,8 +39,15 @@ SPDX-License-Identifier: MIT
 	const api = createApi({ baseUrl: apiBaseUrl(), onLoginEnded: endLogin });
 	const reader = new CampaignReader(api);
 
+	/**
+	 * The moment what the session sheet says is true at: when it was opened, or
+	 * when the user returned to it, which can be days later.
+	 */
+	let now = $state.raw(new Date());
+
 	/** Read the campaign, unless the login has ended: then a read could only fail. */
 	function read(): void {
+		now = new Date();
 		if (!login.ended) void reader.read();
 	}
 
@@ -65,6 +74,27 @@ SPDX-License-Identifier: MIT
 	// Someone who logs out leaves nothing of the campaign on the screen. A login
 	// that ends on its own does: what was being read stays, under the layout's notice.
 	const content = $derived(login.loggedOut ? undefined : reader.content);
+
+	const latestSession = $derived(content?.latestSession);
+	const hasSessionButton = $derived(latestSession !== undefined);
+	/**
+	 * Whether the session sheet is open, which there is only while the bar has its
+	 * button. A button that comes back starts closed, so a sheet that went with it
+	 * does not open by itself later.
+	 */
+	const sessionSheet = $derived.by(() => {
+		const sheet = $state({ open: false });
+		return hasSessionButton ? sheet : undefined;
+	});
+
+	function openSession(): void {
+		now = new Date();
+		if (sessionSheet) sessionSheet.open = true;
+	}
+
+	function closeSession(): void {
+		if (sessionSheet) sessionSheet.open = false;
+	}
 
 	let mainElement: HTMLElement | undefined = $state();
 	/** The main screen, for giving a row focus again. */
@@ -232,7 +262,12 @@ SPDX-License-Identifier: MIT
 	onleft={(entity: string) => mainScreen?.focusRow(entity)}
 >
 	{#snippet top()}
-		<TopBar title={content?.campaign.name ?? m.app_title()} menuLabel={m.menu()}>
+		<!-- No session button while the campaign has no session. -->
+		<TopBar
+			title={content?.campaign.name ?? m.app_title()}
+			session={latestSession && { number: latestSession.number, onopen: openSession }}
+			menuLabel={m.menu()}
+		>
 			{#snippet menu(menuId)}
 				<!-- Announced when it fills in while the menu is open, without a second
 				     status beside the version's; a closed menu is out of the
@@ -339,6 +374,17 @@ SPDX-License-Identifier: MIT
 		<EntityPanel bind:this={openPanel} {entity} {listName} {beside} {onback} />
 	{/snippet}
 </MainAndPanel>
+
+{#if sessionSheet?.open && content && latestSession}
+	<!-- No Start: that comes with what it does (#505). -->
+	<SessionSheet
+		session={latestSession}
+		next={content.campaign.next_session_number}
+		today={dateOn(now)}
+		takesEntries={takesEntries(latestSession, now)}
+		onclose={closeSession}
+	/>
+{/if}
 
 {#if inSheet && content}
 	{const entity = $derived(inSheet)}

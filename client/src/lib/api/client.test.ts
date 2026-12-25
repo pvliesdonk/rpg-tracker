@@ -8,7 +8,7 @@ import {
 	notLoggedIn,
 	savedBefore
 } from '../../../tests/support/problems.ts';
-import { POSITIONS, saltRoad, serving } from '../../../tests/support/campaign.ts';
+import { afterTwoSessions, POSITIONS, saltRoad, serving } from '../../../tests/support/campaign.ts';
 import {
 	SAVE_TIMEOUT,
 	type EntityToAdd,
@@ -21,6 +21,7 @@ import {
 	readEntities,
 	readLists,
 	readMembers,
+	readSessions,
 	readTitleMatches,
 	readVersion
 } from './client.ts';
@@ -125,21 +126,23 @@ describe('readCurrentUser', { tags: ['small'] }, () => {
 describe('the reads of a campaign', { tags: ['small'] }, () => {
 	// Their failures are told apart as readVersion's are: all go through one helper.
 	it('give what the server has, whole and in its order, with its position', async () => {
-		const notebook = saltRoad();
+		const notebook = afterTwoSessions();
 		const api = createApi({ baseUrl: BASE, fetch: serving(notebook) });
 
 		const answers = [
 			await readCampaigns(api),
 			await readLists(api, 'salt-road'),
 			await readEntities(api, 'salt-road'),
-			await readMembers(api, 'salt-road')
+			await readMembers(api, 'salt-road'),
+			await readSessions(api, 'salt-road')
 		];
 
 		expect(answers).toEqual([
 			{ ok: true, value: { position: POSITIONS.campaigns, data: notebook.campaigns } },
 			{ ok: true, value: { position: POSITIONS.lists, data: notebook.lists } },
 			{ ok: true, value: { position: POSITIONS.entities, data: notebook.entities } },
-			{ ok: true, value: { position: POSITIONS.members, data: notebook.members } }
+			{ ok: true, value: { position: POSITIONS.members, data: notebook.members } },
+			{ ok: true, value: { position: POSITIONS.sessions, data: notebook.sessions } }
 		]);
 	});
 });

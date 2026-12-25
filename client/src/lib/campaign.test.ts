@@ -2,9 +2,15 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
-import { POSITIONS, saltRoad, serving, type Notebook } from '../../tests/support/campaign.ts';
-import { createApi } from './api/client.ts';
-import { CampaignReader } from './campaign.svelte.ts';
+import {
+	afterTwoSessions,
+	POSITIONS,
+	saltRoad,
+	serving,
+	type Notebook
+} from '../../tests/support/campaign.ts';
+import { createApi, type Session } from './api/client.ts';
+import { CampaignReader, takesEntries } from './campaign.svelte.ts';
 
 function readerOf(fetch: (request: Request) => Promise<Response>): CampaignReader {
 	return new CampaignReader(createApi({ baseUrl: 'http://api.test', fetch }));
@@ -44,6 +50,18 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 		expect(reader.content?.member?.name).toBe('Zoë');
 	});
 
+	it("gives the campaign's latest session, and none while it has none", async () => {
+		let notebook = saltRoad();
+		const reader = readerOf((request) => serving(notebook)(request));
+		await reader.read();
+		expect(reader.content?.latestSession).toBeUndefined();
+		notebook = afterTwoSessions();
+
+		await reader.read();
+
+		expect(reader.content?.latestSession?.number).toBe(2);
+	});
+
 	it.each<[string, Notebook['members']]>([
 		['the roster is empty', []],
 		[
@@ -72,6 +90,7 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 		'/api/campaigns/salt-road/lists',
 		'/api/campaigns/salt-road/entities',
 		'/api/campaigns/salt-road/members',
+		'/api/campaigns/salt-road/sessions',
 		'/api/me'
 	])('says why when %s cannot be read, and gives nothing', async (refused) => {
 		const reader = readerOf(
@@ -166,5 +185,26 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 
 		expect(reader.content?.campaign.name).toBe('The Salt Road');
 		expect(reader.failure).toMatchObject({ reason: 'status', status: 503 });
+	});
+});
+
+describe('takesEntries', { tags: ['small'] }, () => {
+	const latest: Session = {
+		id: 'second',
+		number: 2,
+		date: '2026-12-23',
+		title: null,
+		asks_from: '2026-12-24T15:30:00.000Z'
+	};
+
+	it.each([
+		['until the moment from which a new entry asks', '2026-12-24T15:29:59.999Z', true],
+		['and no longer at that moment', '2026-12-24T15:30:00.000Z', false]
+	])('says that new entries go into the latest session %s', (_, now, takes) => {
+		expect(takesEntries(latest, new Date(now))).toBe(takes);
+	});
+
+	it('claims nothing of a session the server gives no such moment for', () => {
+		expect(takesEntries({ ...latest, asks_from: null }, new Date(0))).toBe(false);
 	});
 });

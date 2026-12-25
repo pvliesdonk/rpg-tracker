@@ -12,11 +12,12 @@ SPDX-License-Identifier: MIT
 	/**
 	 * The sheet that the top bar's session button opens (capture flow, section
 	 * 3): the latest session's number, its title if it has one, and its date,
-	 * with "today" beside the phone's today, whether new entries go into it, and
-	 * one action, "Start session N+1". Start asks once, in the same sheet, since
-	 * a session started by mistake cannot be removed; confirming calls onstart
-	 * and closes the sheet, and saves nothing yet. It calls onclose when it
-	 * closes: by Close, the confirmed Start, Esc or a tap on the scrim.
+	 * with "today" beside the phone's today, whether new entries go into it, and,
+	 * if the caller can start one, one action, "Start session N+1". Start asks
+	 * once, in the same sheet, since a session started by mistake cannot be
+	 * removed; confirming calls onstart and closes the sheet, and saves nothing
+	 * yet. It calls onclose when it closes: by Close, the confirmed Start, Esc or
+	 * a tap on the scrim.
 	 */
 	let {
 		session,
@@ -34,8 +35,8 @@ SPDX-License-Identifier: MIT
 		today: string;
 		/** Whether a new entry goes into this session, as the server says. */
 		takesEntries: boolean;
-		/** Called when the start is confirmed, before the sheet closes. */
-		onstart: () => void;
+		/** Called when the start is confirmed, before the sheet closes; without it there is no Start. */
+		onstart?: () => void;
 		/** Called once the sheet has closed, whichever way. */
 		onclose: () => void;
 	} = $props();
@@ -74,7 +75,7 @@ SPDX-License-Identifier: MIT
 				<Button
 					variant="filled"
 					onclick={() => {
-						onstart();
+						onstart?.();
 						close();
 					}}
 				>
@@ -93,15 +94,17 @@ SPDX-License-Identifier: MIT
 			{/if}
 			<div class="actions">
 				<Button variant="text" onclick={close}>{m.session_close()}</Button>
-				<Button
-					variant="tonal"
-					{@attach cancelled ? focus : undefined}
-					onclick={() => {
-						confirming = true;
-					}}
-				>
-					{m.session_start({ number: next })}
-				</Button>
+				{#if onstart}
+					<Button
+						variant="tonal"
+						{@attach cancelled ? focus : undefined}
+						onclick={() => {
+							confirming = true;
+						}}
+					>
+						{m.session_start({ number: next })}
+					</Button>
+				{/if}
 			</div>
 		{/if}
 	{/snippet}

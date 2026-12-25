@@ -60,9 +60,10 @@ describe('the session sheet', { tags: ['medium'] }, () => {
 		expect(screen.getByText('Fog over the ferry')).toBeTruthy();
 	});
 
-	it('shows no title for a session whose title is empty', () => {
+	// A title is empty or, as the API gives one that was never set, null.
+	it.each([[''], [null]])('shows no title for a session whose title is %j', (title) => {
 		const { container } = render(SessionSheet, {
-			session: { ...third, title: '' },
+			session: { ...third, title },
 			next: 4,
 			today: '2026-12-21',
 			takesEntries: false,
@@ -93,6 +94,20 @@ describe('the session sheet', { tags: ['medium'] }, () => {
 
 		expect(dialog.hasAttribute('open')).toBe(false);
 		expect(onclose).toHaveBeenCalledOnce();
+	});
+
+	it('offers no Start when its caller can start none', () => {
+		render(SessionSheet, {
+			session: third,
+			next: 4,
+			today: '2026-12-21',
+			takesEntries: true,
+			onclose: vi.fn()
+		});
+
+		expect(screen.getAllByRole('button').map((each) => each.textContent.trim())).toEqual([
+			m.session_close()
+		]);
 	});
 
 	it('asks once before it starts the next session, with Cancel focused', async () => {

@@ -9,7 +9,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Answer, User, VersionInfo } from '#lib/api/client.ts';
 import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
-import { saltRoad, serving, type Notebook } from '../../../tests/support/campaign.ts';
+import { shownDate } from '#lib/view/dates.ts';
+import {
+	afterTwoSessions,
+	saltRoad,
+	serving,
+	type Notebook
+} from '../../../tests/support/campaign.ts';
 import { mediaQueries } from '../../../tests/support/media.ts';
 import {
 	arrive,
@@ -651,6 +657,133 @@ describe('the page', { tags: ['medium'] }, () => {
 		});
 		expect(login.loggedOut).toBe(false);
 		expect(screen.queryByRole('alert')).toBeNull();
+	});
+
+	describe('the latest session', () => {
+		let takeAway: () => void;
+		beforeEach(() => {
+			takeAway = standInForDialogs();
+			vi.useFakeTimers({ toFake: ['Date'] });
+		});
+		afterEach(() => {
+			cleanup();
+			takeAway();
+			vi.useRealTimers();
+		});
+
+		/** Opens the latest session's sheet at a moment, and gives what the server holds. */
+		async function openSession(at: string | Date): Promise<Notebook> {
+			const notebook = afterTwoSessions();
+			vi.stubGlobal('fetch', serving(notebook));
+			vi.setSystemTime(at);
+			renderWith(answered);
+			await fireEvent.click(
+				await screen.findByRole('button', { name: m.session_name({ number: 2 }) })
+			);
+			return notebook;
+		}
+
+		it("names the campaign's latest session on the bar, whose button opens its sheet", async () => {
+			await openSession('2026-12-24T15:29:00.000Z');
+
+			const sheet = within(screen.getByRole('dialog', { name: m.session_name({ number: 2 }) }));
+			expect(sheet.getByText('Fog over the ferry')).toBeTruthy();
+			expect(sheet.getByText(shownDate('2026-12-23'))).toBeTruthy();
+			expect(sheet.getByText(m.session_takes_entries())).toBeTruthy();
+			// Nothing here starts a session yet.
+			expect(sheet.getAllByRole('button').map((each) => each.textContent.trim())).toEqual([
+				m.session_close()
+			]);
+
+			await fireEvent.click(sheet.getByRole('button', { name: m.session_close() }));
+			expect(screen.queryByRole('dialog')).toBeNull();
+		});
+
+		it('has no session button while the campaign has no session', async () => {
+			renderWith(answered);
+
+			await screen.findByText('Find the ferryman');
+			expect(screen.queryByRole('button', { name: /^Session/ })).toBeNull();
+		});
+
+		it('shows the session to a user without a member too', async () => {
+			vi.stubGlobal('fetch', serving({ ...afterTwoSessions(), members: [] }));
+			renderWith(answered);
+
+			expect(
+				await screen.findByRole('button', { name: m.session_name({ number: 2 }) })
+			).toBeTruthy();
+		});
+
+		it('no longer says in an open sheet what stopped being true while the user was away', async () => {
+			// Local time, as the phone's date is.
+			await openSession(new Date(2026, 11, 23, 20, 0));
+			const today = m.session_date_today({ date: shownDate('2026-12-23') });
+			expect(screen.getByText(today)).toBeTruthy();
+			vi.setSystemTime(new Date(2026, 11, 26, 20, 0));
+
+			returnToThePage();
+			flushSync();
+
+			expect(screen.queryByText(today)).toBeNull();
+			expect(screen.getByText(shownDate('2026-12-23'))).toBeTruthy();
+			expect(screen.queryByText(m.session_takes_entries())).toBeNull();
+		});
+
+		it('shows a session another user started at its next read, in the open sheet too', async () => {
+			const notebook = await openSession('2026-12-30T20:00:00.000Z');
+			notebook.sessions = [
+				...notebook.sessions,
+				{
+					id: 'third',
+					number: 3,
+					date: '2026-12-30',
+					title: null,
+					asks_from: '2026-12-31T15:00:00.000Z'
+				}
+			];
+
+			returnToThePage();
+
+			const sheet = within(
+				await screen.findByRole('dialog', { name: m.session_name({ number: 3 }) })
+			);
+			expect(sheet.getByText(m.session_takes_entries())).toBeTruthy();
+			// The dialog hides the page from the accessibility tree in a browser, not in jsdom.
+			expect(screen.getByRole('button', { name: m.session_name({ number: 3 }) })).toBeTruthy();
+		});
+
+		it('closes the sheet for good when a read finds no session, and gives its focus to the lists', async () => {
+			const notebook = await openSession('2026-12-24T12:00:00.000Z');
+			const { sessions } = notebook;
+			screen.getByRole('button', { name: m.session_close() }).focus();
+			// As after a backup was put back.
+			notebook.sessions = [];
+
+			returnToThePage();
+
+			await vi.waitFor(() => {
+				expect(screen.queryByRole('dialog')).toBeNull();
+			});
+			await vi.waitFor(() => {
+				expect(document.activeElement).toBe(screen.getByRole('main'));
+			});
+			notebook.sessions = sessions;
+			returnToThePage();
+			await screen.findByRole('button', { name: m.session_name({ number: 2 }) });
+			expect(screen.queryByRole('dialog')).toBeNull();
+		});
+
+		it('takes the session off the screen when the user logs out', async () => {
+			await openSession('2026-12-24T12:00:00.000Z');
+
+			login.ended = true;
+			login.loggedOut = true;
+			flushSync();
+
+			expect(screen.queryByRole('dialog')).toBeNull();
+			expect(screen.queryByRole('button', { name: /^Session/ })).toBeNull();
+		});
 	});
 });
 
