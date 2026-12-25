@@ -122,6 +122,11 @@ export async function answerStart(page: Page, answer: (route: Route) => unknown)
 	await page.route('**/api/campaigns/*/sessions/start', answer);
 }
 
+/** Has `answer` decide what becomes of the texts this page adds to a journal, so that none reaches the server. */
+export async function answerText(page: Page, answer: (route: Route) => unknown): Promise<void> {
+	await page.route('**/api/campaigns/*/entities/*/journal/append', answer);
+}
+
 /** A latest session on 5 December 2026, which new entries go into for as long as these tests last. */
 export function latestSession(number: number): Schemas['Session'] {
 	return {
@@ -131,6 +136,18 @@ export function latestSession(number: number): Schemas['Session'] {
 		title: 'Fog over the ferry',
 		asks_from: '2999-12-31T00:00:00.000Z'
 	};
+}
+
+/**
+ * Sees to it that the real server's campaign has a session, the first if need be. A refusal means
+ * that it has several. A test that then starts one on the latest it reads is never refused: that
+ * takes two starts in between, and each engine makes one.
+ */
+export async function haveSession(request: APIRequestContext, campaign: string): Promise<void> {
+	await request.post(`/api/campaigns/${campaign}/sessions/start`, {
+		headers: { 'X-Requested-With': 'whatshisname' },
+		data: { follows: null, date: '2026-12-05' }
+	});
 }
 
 /** Who the server takes this page's user for. */

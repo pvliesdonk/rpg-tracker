@@ -3,13 +3,13 @@
 
 // A server that has a campaign, for tests that read one: a stand-in for the
 // routes under /api/campaigns and for /api/me (docs/design/api.md). It adds every
-// entity it is asked to, and knows no request again; it starts a session as the
-// server does. Its answers have the
+// entity and text it is asked to, and knows no request again; it starts a session
+// as the server does. Its answers have the
 // generated types, so one that no longer matches the API's description fails
 // the type check.
 
 import type { components } from '#lib/api/generated/schema.ts';
-import { sessionMovedOn } from './problems.ts';
+import { noSuchEntity, noSuchSession, sessionMovedOn } from './problems.ts';
 
 type Schemas = components['schemas'];
 
@@ -176,17 +176,67 @@ export function addSession(notebook: Notebook, date: string): Schemas['Session']
 	return session;
 }
 
-/** Starts the session that follows the one named, or finds it, or refuses (docs/design/api.md, Starting a session). */
-async function start(request: Request, notebook: Notebook): Promise<Response> {
-	const { follows, date } = (await request.json()) as Schemas['SessionToStart'];
+/** The session a start means, made when there is none, or `undefined` when nobody can tell (docs/design/api.md, Starting a session). */
+function meant(
+	{ follows, date }: Schemas['SessionToStart'],
+	notebook: Notebook
+): { session: Schemas['Session']; started: boolean } | undefined {
 	const at = notebook.sessions.findIndex(({ id }) => id === follows);
 	const since = notebook.sessions.slice(at + 1);
 	const [found] = since;
-	if ((follows !== null && at < 0) || since.length > 1)
-		return sessionMovedOn(notebook.sessions.at(-1) ?? null);
-	const data = found ?? addSession(notebook, date);
-	const body: Schemas['Answer_Session_'] = { position: 'position-8', data };
-	return Response.json(body, { status: found ? 200 : 201 });
+	if ((follows !== null && at < 0) || since.length > 1) return undefined;
+	return { session: found ?? addSession(notebook, date), started: !found };
+}
+
+/** Starts the session that follows the one named, or finds it, or refuses. */
+async function start(request: Request, notebook: Notebook): Promise<Response> {
+	const means = meant((await request.json()) as Schemas['SessionToStart'], notebook);
+	if (!means) return sessionMovedOn(notebook.sessions.at(-1) ?? null);
+	const body: Schemas['Answer_Session_'] = { position: 'position-8', data: means.session };
+	return Response.json(body, { status: means.started ? 201 : 200 });
+}
+
+/** An entity's journal with text added to its entry for a session, by Zoë. */
+function withText(
+	journal: readonly Schemas['Entry'][],
+	{ id, number }: Schemas['Session'],
+	text: string
+): Schemas['Entry'][] {
+	const before = journal.find(({ session_number }) => session_number === number);
+	const written = entry(number, before ? `${before.text}\n\n${text}` : text, ['Zoë']);
+	return [...journal.filter((each) => each !== before), { ...written, session_id: id }].toSorted(
+		(one, other) => one.session_number - other.session_number
+	);
+}
+
+/** The session a text names, or `undefined` when the campaign does not have it. */
+function named(id: string | undefined, { sessions }: Notebook): ReturnType<typeof meant> {
+	const session = sessions.find((each) => each.id === id);
+	return session && { session, started: false };
+}
+
+/** Adds text to an entity's journal, for its session or a start of it, or refuses (docs/design/api.md, Adding text to a journal). */
+async function append(id: string, request: Request, notebook: Notebook): Promise<Response> {
+	const sent = (await request.json()) as Schemas['TextToAdd'];
+	const entity = notebook.entities.find((each) => each.id === id);
+	if (!entity) return noSuchEntity();
+	const means = sent.start ? meant(sent.start, notebook) : named(sent.session_id, notebook);
+	if (!means)
+		return sent.start ? sessionMovedOn(notebook.sessions.at(-1) ?? null) : noSuchSession();
+	const journal = withText(notebook.journals[id] ?? [], means.session, sent.text);
+	const changed = {
+		...entity,
+		latest_session_number: journal.at(-1)?.session_number ?? null
+	};
+	notebook.journals[id] = journal;
+	notebook.entities = [changed, ...notebook.entities.filter((each) => each !== entity)];
+	const body: Schemas['AnswerWithSession'] = {
+		position: 'position-10',
+		data: { ...changed, journal },
+		session: means.session,
+		session_started: means.started
+	};
+	return Response.json(body, { status: 201 });
 }
 
 /** The answer to a read of one of a campaign's parts, or `undefined` for one it does not have. */
@@ -260,10 +310,22 @@ function answerTo({ pathname: path, searchParams }: URL, notebook: Notebook): Re
 	return entity === undefined ? partOf(part, searchParams, notebook) : entityOf(entity, notebook);
 }
 
+/** What a write is answered with, or `undefined` for an address that takes none. */
+async function write(
+	path: string,
+	request: Request,
+	notebook: Notebook
+): Promise<Response | undefined> {
+	const about = /\/entities\/([^/]+)\/journal\/append$/.exec(path)?.[1];
+	if (about !== undefined) return append(about, request, notebook);
+	if (path.endsWith('/entities')) return add(request, notebook);
+	return path.endsWith('/sessions/start') ? start(request, notebook) : undefined;
+}
+
 /**
  * A `fetch` answered by a server that holds `notebook`, read at each request. An
- * entity it is asked to add, or a session to start, goes into `notebook`, for the
- * reads after it.
+ * entity or a text it is asked to add, or a session to start, goes into `notebook`,
+ * for the reads after it.
  *
  * @param notebook - What the server holds; a test may change it between requests.
  * @param instead - What answers a request first, for a refusal or another route.
@@ -277,10 +339,8 @@ export function serving(
 		const path = url.pathname;
 		const first = instead(path, request);
 		if (first) return first;
-		if (request.method === 'POST' && path.endsWith('/entities')) return add(request, notebook);
-		if (request.method === 'POST' && path.endsWith('/sessions/start'))
-			return start(request, notebook);
-		const response = request.method === 'GET' ? answerTo(url, notebook) : undefined;
-		return response ?? new Response(null, { status: 404 });
+		const reads = request.method === 'GET' ? answerTo(url, notebook) : undefined;
+		const writes = request.method === 'POST' ? await write(path, request, notebook) : undefined;
+		return reads ?? writes ?? new Response(null, { status: 404 });
 	};
 }

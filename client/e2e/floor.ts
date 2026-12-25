@@ -88,7 +88,8 @@ export async function smallFields(page: Page): Promise<string[]> {
 /**
  * Keeps a timer of a second or more from ever ending, from the page's next load, so that what the
  * page shows for a time stays for the checks, which could outlast it. That holds every such
- * setTimeout, of which the client has one, the highlight of an entity just added; m3-svelte's
+ * setTimeout, of which the client has two, the highlight of an entity just added and how long a
+ * text waits for a read before it starts a session, which ends with the read too; m3-svelte's
  * ripple ends in less, and giving up a save is no setTimeout but AbortSignal.timeout. Not
  * Playwright's clock: axe
  * never ends while that is paused (docs/design/reference/quality-floor-checks.md, Where this

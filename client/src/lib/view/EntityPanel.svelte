@@ -9,6 +9,7 @@ SPDX-License-Identifier: MIT
 	import { Button, Icon } from 'm3-svelte';
 	import { onMount, type Snippet } from 'svelte';
 	import type { Entity } from '#lib/api/client.ts';
+	import type { UnsavedText } from '#lib/journal.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import EntryBar from './EntryBar.svelte';
 	import { paragraphs } from './entry.ts';
@@ -20,8 +21,7 @@ SPDX-License-Identifier: MIT
 	 * and More, Back only full screen; the name of the entity's list, its title
 	 * and its summary; then its journal's entries in session order, each with its
 	 * session, who wrote it, its text and Correct. A mention in the text shows in
-	 * the accent. At its foot, a bar adds to tonight's entry, when the campaign has
-	 * a session for it or asks which session it is.
+	 * the accent. At its foot, a bar adds to tonight's entry.
 	 *
 	 * What its caller cannot do yet it does not offer: without the entries and
 	 * without a word on them there is no journal, and without a control's
@@ -32,9 +32,12 @@ SPDX-License-Identifier: MIT
 		entries,
 		aboutJournal,
 		listName,
+		text,
+		notSaved,
 		session,
 		asks,
 		onanswer,
+		onsave,
 		onedit,
 		onmore,
 		oncorrect,
@@ -49,12 +52,18 @@ SPDX-License-Identifier: MIT
 		aboutJournal?: Snippet;
 		/** The name of the list the entity is in. */
 		listName: string;
-		/** The number of the session a new entry goes into, if the campaign has one. */
+		/** What is typed in the bar, which the caller saves and keeps; without it, it goes with the panel. */
+		text?: UnsavedText | undefined;
+		/** Why the last save of it failed, in the user's words, if it did. */
+		notSaved?: string | undefined;
+		/** The number of the session a new entry goes into, while that is known. */
 		session?: number | undefined;
 		/** The latest session and the next one's number, when a new entry asks which it goes into. */
 		asks?: { latest: SessionView; next: number } | undefined;
 		/** Called with the session new entries go into once the question is answered; without it there is no bar. */
-		onanswer?: (session: number) => void;
+		onanswer?: ((session: number) => void) | undefined;
+		/** Called to save what is typed in the bar; without it, sending clears it. */
+		onsave?: (() => void) | undefined;
 		/** Called when Edit is chosen. */
 		onedit?: () => void;
 		/** Called when More is chosen. */
@@ -69,8 +78,6 @@ SPDX-License-Identifier: MIT
 
 	const titleId = $props.id();
 
-	const adds = $derived(onanswer !== undefined && (session !== undefined || asks !== undefined));
-
 	let panel: HTMLElement | undefined;
 	/** Whether the panel was given its focus, and nobody went to it with a keyboard. */
 	let given = $state(false);
@@ -81,6 +88,11 @@ SPDX-License-Identifier: MIT
 		given = document.activeElement === panel;
 	}
 	onMount(takeFocus);
+
+	/** Scrolls to the end of the journal, where the latest session's entry is, as once text was added to it. */
+	export function showEnd(): void {
+		panel?.scrollTo({ top: panel.scrollHeight });
+	}
 </script>
 
 <!-- The panel takes focus when it opens, so a screen reader starts at its
@@ -89,7 +101,7 @@ SPDX-License-Identifier: MIT
      and a keyboard could then not scroll a long journal. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 <article
-	class={{ panel: true, 'with-bar': adds, beside, given }}
+	class={{ panel: true, 'with-bar': onanswer !== undefined, beside, given }}
 	aria-labelledby={titleId}
 	tabindex={beside ? 0 : -1}
 	onblur={() => {
@@ -173,8 +185,8 @@ SPDX-License-Identifier: MIT
 			{/if}
 		</section>
 	{/if}
-	{#if adds && onanswer}
-		<EntryBar {session} {asks} {onanswer} />
+	{#if onanswer}
+		<EntryBar {text} {notSaved} {session} {asks} {onanswer} {onsave} />
 	{/if}
 </article>
 

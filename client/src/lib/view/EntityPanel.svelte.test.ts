@@ -154,14 +154,12 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 		).toBe(m.bar_placeholder({ number: 13 }));
 	});
 
-	it('has no bar when the campaign has no session for a new entry', () => {
+	it('has no bar for a caller that adds nothing', () => {
 		render(EntityPanel, {
 			entity: stranger,
 			entries: journal,
 			listName: 'People & things',
-			session: undefined,
-			asks: undefined,
-			onanswer: vi.fn(),
+			session: 13,
 			beside: false,
 			onback: vi.fn()
 		});

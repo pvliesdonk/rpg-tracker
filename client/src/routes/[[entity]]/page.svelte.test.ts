@@ -28,10 +28,13 @@ import {
 } from '../../../tests/support/navigation.ts';
 import { standInForDialogs } from '../../../tests/support/dialog.ts';
 import {
+	noSuchEntity,
 	noSuchList,
+	noSuchSession,
 	notAMember,
 	notLoggedIn,
-	savedBefore
+	savedBefore,
+	sessionMovedOn
 } from '../../../tests/support/problems.ts';
 import Page from './+page.svelte';
 
@@ -242,8 +245,8 @@ describe('the page', { tags: ['medium'] }, () => {
 		expect(screen.queryByText(m.not_in_roster())).toBeNull();
 	});
 
-	it('offers nothing in the panel that it cannot do yet', async () => {
-		vi.stubGlobal('fetch', serving(withJournal()));
+	it('offers nothing in the panel that it cannot do yet, nor writing to a user without a member', async () => {
+		vi.stubGlobal('fetch', serving({ ...withJournal(), members: [] }));
 		renderAt('inn');
 
 		const panel = within(await screen.findByRole('article'));
@@ -1302,6 +1305,391 @@ describe('starting a session on the page', { tags: ['medium'] }, () => {
 		expect(screen.queryByRole('dialog')).toBeNull();
 		expect(screen.queryByText(m.session_start_failed({ number: 3 }))).toBeNull();
 		expect(sent).toHaveLength(1);
+	});
+});
+
+describe("adding to an entity's journal on the page", { tags: ['medium'] }, () => {
+	beforeEach(() => {
+		setUp();
+		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+		duringSession2();
+	});
+	afterEach(() => {
+		cleanup();
+		vi.useRealTimers();
+		tearDown();
+	});
+
+	/** A new entry goes into session 2 without a question. */
+	const duringSession2 = () => vi.setSystemTime(new Date('2026-12-23T20:00:00Z'));
+	/** A new entry asks. */
+	const aWeekLater = () => vi.setSystemTime(new Date(2026, 11, 30, 20, 0));
+
+	const field = () => screen.findByRole<HTMLTextAreaElement>('textbox', { name: m.bar_label() });
+	const type = async (text: string) => fireEvent.input(await field(), { target: { value: text } });
+	const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+	const write = async (text: string) => {
+		await type(text);
+		await press(m.bar_send());
+	};
+	const journal = () => within(screen.getByRole('region', { name: m.panel_journal() }));
+	const state = () => within(screen.getByRole('article')).getByRole('status').textContent.trim();
+	const alert = () =>
+		within(screen.getByRole('article')).getByRole('alert').textContent.replace(/\s+/g, ' ').trim();
+	const asksFor = (number: number) =>
+		screen.findByRole('button', { name: m.session_add({ number }) });
+
+	/**
+	 * The page at the inn's address, of a server that holds `notebook`; `answer`
+	 * comes in place of the `server`'s to a text. Gives the texts the server is sent.
+	 */
+	function open(
+		notebook: Notebook,
+		answer: () => Response | undefined | Promise<Response | undefined> = () => undefined,
+		server = serving(notebook)
+	) {
+		const sent: Record<string, unknown>[] = [];
+		vi.stubGlobal('fetch', async (request: Request) => {
+			if (request.method === 'POST') {
+				sent.push((await request.clone().json()) as Record<string, unknown>);
+				const instead = await answer();
+				if (instead) return instead;
+			}
+			return server(request);
+		});
+		return { ...renderAt('inn'), sent };
+	}
+
+	it("adds to tonight's entry, shows it at once, and goes on in the empty field", async () => {
+		const { sent } = open(withJournal());
+		expect((await field()).placeholder).toBe(m.bar_placeholder({ number: 2 }));
+
+		await write('Dark\nby nine.');
+
+		expect(await journal().findByText(/Dark\s+by nine\./)).toBeTruthy();
+		expect(journal().getByText('Open again.')).toBeTruthy();
+		expect(sent).toMatchObject([{ text: 'Dark\nby nine.', session_id: 'second' }]);
+		expect(sent[0]).not.toHaveProperty('start');
+		expect((await field()).value).toBe('');
+		expect(document.activeElement).toBe(await field());
+		expect(state()).toBe(m.bar_added({ number: 2 }));
+		// Its row, once the campaign was read again.
+		const row = await screen.findByRole('link', { name: /The Bitter Cup/, hidden: true });
+		await vi.waitFor(() => {
+			expect(row.textContent).toContain(m.row_latest_session({ number: 2 }));
+		});
+	});
+
+	it('shows what was added, and the session it started, also when nothing can be read after it', async () => {
+		const notebook = saltRoad();
+		let down = false;
+		const server = serving(notebook);
+		vi.stubGlobal('fetch', async (request: Request) => {
+			if (down && request.method === 'GET') return new Response(null, { status: 503 });
+			const response = await server(request);
+			if (request.method === 'POST') down = true;
+			return response;
+		});
+		renderAt('inn');
+
+		await write('Dark by nine.');
+
+		await screen.findByText(m.campaign_behind(), { exact: false });
+		expect(journal().getByText('Dark by nine.')).toBeTruthy();
+		expect(screen.getByRole('button', { name: m.session_name({ number: 1 }) })).toBeTruthy();
+	});
+
+	it('starts the first session with the first text, without asking', async () => {
+		const { sent } = open(saltRoad());
+		expect((await field()).placeholder).toBe(m.bar_placeholder({ number: 1 }));
+
+		await write('Closed.');
+
+		expect(await screen.findByRole('button', { name: m.session_name({ number: 1 }) })).toBeTruthy();
+		expect(sent).toMatchObject([{ text: 'Closed.', start: { follows: null, date: '2026-12-23' } }]);
+		expect(sent[0]).not.toHaveProperty('session_id');
+		expect(state()).toBe(m.bar_added({ number: 1 }));
+	});
+
+	describe('a while after the latest session', () => {
+		beforeEach(aWeekLater);
+
+		it('asks, and adds to that session once told to, in every panel and for 20 hours', async () => {
+			const { sent, rerender } = open(withJournal());
+			await type('Dark by nine.');
+			expect(screen.getByRole<HTMLButtonElement>('button', { name: m.bar_send() }).disabled).toBe(
+				true
+			);
+
+			await press(m.session_add({ number: 2 }));
+			await press(m.bar_send());
+
+			await vi.waitFor(() => {
+				expect(state()).toBe(m.bar_added({ number: 2 }));
+			});
+			expect(sent).toMatchObject([{ session_id: 'second' }]);
+			leaveFor('ferryman');
+			await rerender({ params: { entity: 'ferryman' } });
+			expect((await field()).placeholder).toBe(m.bar_placeholder({ number: 2 }));
+			expect(screen.queryByRole('button', { name: m.session_add({ number: 2 }) })).toBeNull();
+			vi.setSystemTime(new Date(2026, 11, 31, 16, 0));
+			vi.advanceTimersByTime(60_000);
+			expect(await asksFor(2)).toBeTruthy();
+		});
+
+		it('starts the next session with the text once told to', async () => {
+			const { sent } = open(withJournal());
+			await type('Dark by nine.');
+
+			await press(m.session_start({ number: 3 }));
+			expect((await field()).placeholder).toBe(m.bar_placeholder({ number: 3 }));
+			await press(m.bar_send());
+
+			expect(
+				await screen.findByRole('button', { name: m.session_name({ number: 3 }) })
+			).toBeTruthy();
+			expect(sent).toMatchObject([{ start: { follows: 'second', date: '2026-12-30' } }]);
+			expect(state()).toBe(m.bar_added({ number: 3 }));
+		});
+
+		it('adds to the session another user started since the campaign was read', async () => {
+			const notebook = withJournal();
+			const { sent } = open(notebook);
+			await type('Dark by nine.');
+			await press(m.session_start({ number: 3 }));
+			addSession(notebook, '2026-12-30');
+
+			await press(m.bar_send());
+
+			await vi.waitFor(() => {
+				expect(sent).toMatchObject([{ session_id: 'started-3' }]);
+			});
+			expect(sent[0]).not.toHaveProperty('start');
+		});
+
+		it('sends the text all the same when the campaign is not read again within five seconds', async () => {
+			const notebook = withJournal();
+			let silent = false;
+			const server = serving(notebook);
+			const { sent } = open(notebook, undefined, (request) =>
+				silent && request.method === 'GET' ? new Promise(() => undefined) : server(request)
+			);
+			await type('Dark by nine.');
+			await press(m.session_start({ number: 3 }));
+			silent = true;
+			vi.useFakeTimers({ now: new Date(), toFake: ['Date', 'setTimeout', 'setInterval'] });
+
+			await press(m.bar_send());
+			await vi.advanceTimersByTimeAsync(4999);
+			expect(sent).toEqual([]);
+			await vi.advanceTimersByTimeAsync(1);
+
+			expect(sent).toMatchObject([{ start: { follows: 'second' } }]);
+		});
+
+		it('says so when another user started that session while the text was on its way', async () => {
+			const notebook = withJournal();
+			open(notebook, () => {
+				addSession(notebook, '2026-12-30');
+				return undefined;
+			});
+			await type('Dark by nine.');
+			await press(m.session_start({ number: 3 }));
+
+			await press(m.bar_send());
+
+			await vi.waitFor(() => {
+				expect(state()).toBe(m.bar_added_was_there({ number: 3 }));
+			});
+		});
+
+		it('does not ask about a text it sends again, which has its session', async () => {
+			duringSession2();
+			let first = true;
+			const { sent } = open(withJournal(), () => {
+				if (!first) return undefined;
+				first = false;
+				return new Response(null, { status: 503 });
+			});
+			await write('Dark by nine.');
+			await within(screen.getByRole('article')).findByRole('alert');
+
+			aWeekLater();
+			vi.advanceTimersByTime(60_000);
+			flushSync();
+			expect(screen.queryByRole('button', { name: m.session_add({ number: 2 }) })).toBeNull();
+			await press(m.sheet_retry());
+
+			expect(await asksFor(2)).toBeTruthy();
+			expect(sent[1]).toEqual(sent[0]);
+		});
+
+		it('has the session sheet follow the answer', async () => {
+			const takeAway = standInForDialogs();
+			open(withJournal());
+			await fireEvent.click(await asksFor(2));
+
+			await press(m.session_name({ number: 2 }));
+
+			expect(screen.getByText(m.session_takes_entries())).toBeTruthy();
+			cleanup();
+			takeAway();
+		});
+	});
+
+	it('asks in a panel that stays open past the moment, and sends nothing before the answer', async () => {
+		const { sent } = open(withJournal());
+		await type('Dark by nine.');
+		vi.setSystemTime(new Date('2026-12-24T15:30:00Z'));
+
+		await press(m.bar_send());
+
+		expect(await asksFor(2)).toBeTruthy();
+		expect(alert()).toBe(`${m.sheet_not_saved()} ${m.not_saved_which_session()}`);
+		expect((await field()).value).toBe('Dark by nine.');
+		await press(m.session_add({ number: 2 }));
+		expect(within(screen.getByRole('article')).queryByRole('alert')).toBeNull();
+		expect(sent).toEqual([]);
+	});
+
+	it.each([
+		['the server did not answer', () => Promise.reject(new TypeError()), m.server_unreachable()],
+		[
+			'the server cannot save',
+			() => new Response(null, { status: 503 }),
+			m.server_error({ status: 503 })
+		],
+		['the entity is gone', noSuchEntity, m.not_saved_no_entity()],
+		['the login has ended', notLoggedIn, m.not_saved_login_ended()]
+	])('keeps the text and says why when %s, and sends the same again', async (_, refusal, why) => {
+		let first = true;
+		const { sent } = open(withJournal(), () => {
+			if (!first) return undefined;
+			first = false;
+			return refusal();
+		});
+
+		await write('Dark by nine.');
+
+		await vi.waitFor(() => {
+			expect(alert()).toBe(`${m.sheet_not_saved()} ${why}`);
+		});
+		expect((await field()).value).toBe('Dark by nine.');
+		await press(m.sheet_retry());
+		await vi.waitFor(() => {
+			expect(state()).toBe(m.bar_added({ number: 2 }));
+		});
+		expect(sent[1]).toEqual(sent[0]);
+		expect(within(screen.getByRole('article')).queryByRole('alert')).toBeNull();
+	});
+
+	it.each([
+		['the campaign has moved on', true],
+		['its session is gone', false]
+	])('names the session it goes into now when %s', async (_, moved) => {
+		const notebook = withJournal();
+		let first = true;
+		const { sent } = open(notebook, () => {
+			if (!first) return undefined;
+			first = false;
+			const latest = addSession(notebook, '2026-12-23');
+			return moved ? sessionMovedOn(latest) : noSuchSession();
+		});
+
+		await write('Dark by nine.');
+
+		await vi.waitFor(() => {
+			expect(alert()).toBe(`${m.sheet_not_saved()} ${m.not_saved_moved_on({ number: 3 })}`);
+		});
+		await press(m.bar_send());
+		await vi.waitFor(() => {
+			expect(state()).toBe(m.bar_added({ number: 3 }));
+		});
+		expect(sent[1]).toMatchObject({ session_id: 'started-3', request_id: sent[0]?.['request_id'] });
+	});
+
+	it('shows in the journal what an earlier try had saved, and keeps what is typed now', async () => {
+		const notebook = withJournal();
+		const inn = notebook.entities[0];
+		if (!inn) throw new Error('the campaign has no inn');
+		const written = [entry(2, 'Dark by nine.')];
+		open(notebook, () => {
+			notebook.journals['inn'] = written;
+			return savedBefore({ ...inn, journal: written });
+		});
+
+		await write('Dark by ten.');
+
+		expect(await journal().findByText('Dark by nine.')).toBeTruthy();
+		expect(alert()).toBe(`${m.sheet_not_saved()} ${m.not_saved_text_before()}`);
+		expect((await field()).value).toBe('Dark by ten.');
+	});
+
+	it('keeps the text in sight of a user who turns out to have no member', async () => {
+		const notebook = withJournal();
+		open(notebook, () => {
+			notebook.members = [];
+			return notAMember();
+		});
+
+		await write('Dark by nine.');
+
+		expect(await screen.findByText(m.not_in_roster())).toBeTruthy();
+		expect(alert()).toBe(`${m.sheet_not_saved()} ${m.not_saved_not_in_roster()}`);
+		expect((await field()).value).toBe('Dark by nine.');
+	});
+
+	it('says on the lists that a text left while it was saved is not, and brings it back', async () => {
+		const answer = Promise.withResolvers<Response>();
+		const { rerender } = open(withJournal(), () => answer.promise);
+		await write('Dark by nine.');
+		// Not Retry yet: nothing failed.
+		expect(screen.getByRole('button', { name: m.bar_send() })).toBeTruthy();
+		leaveFor();
+		await rerender({ params: {} });
+		const said = m.text_not_saved({ title: 'The Bitter Cup' });
+		expect(screen.queryByText(said)).toBeNull();
+
+		answer.reject(new TypeError('connection lost'));
+
+		expect(await screen.findByText(said)).toBeTruthy();
+		leaveFor('inn');
+		await rerender({ params: { entity: 'inn' } });
+		expect((await field()).value).toBe('Dark by nine.');
+		expect(alert()).toBe(`${m.sheet_not_saved()} ${m.server_unreachable()}`);
+		expect(screen.queryByText(said)).toBeNull();
+	});
+
+	it("shows an answer that comes late for an entity the user has left in no other's panel", async () => {
+		const answer = Promise.withResolvers<undefined>();
+		const notebook = withJournal();
+		// The ferryman's own journal cannot be read: once read, it would hide the inn's.
+		const server = serving(notebook, (path) =>
+			path.endsWith('/ferryman') ? new Response(null, { status: 503 }) : undefined
+		);
+		const { rerender } = open(notebook, () => answer.promise, server);
+		await write('Dark by nine.');
+		leaveFor('ferryman');
+		await rerender({ params: { entity: 'ferryman' } });
+		await within(screen.getByRole('article', { name: 'Find the ferryman' })).findByText(
+			m.journal_not_read(),
+			{ exact: false }
+		);
+
+		answer.resolve(undefined);
+
+		// Read again once it was saved, which moves the inn's row.
+		const row = await screen.findByRole('link', { name: /The Bitter Cup/, hidden: true });
+		await vi.waitFor(() => {
+			expect(row.textContent).toContain(m.row_latest_session({ number: 2 }));
+		});
+		expect(screen.queryByText('Dark by nine.')).toBeNull();
+		expect(state()).toBe('');
+		// Back at the inn the bar starts afresh.
+		leaveFor('inn');
+		await rerender({ params: { entity: 'inn' } });
+		expect(await journal().findByText('Dark by nine.')).toBeTruthy();
+		expect(state()).toBe('');
 	});
 });
 

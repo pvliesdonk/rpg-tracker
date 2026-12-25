@@ -24,7 +24,7 @@ export const NOT_LOGGED_IN = {
 	body: JSON.stringify(notLoggedInProblem)
 };
 
-/** What the server answers to an entity whose `request_id` came before with other content, which added `saved`. */
+/** What the server answers to an entity or a text whose `request_id` came before with other content, which was about `saved`. */
 export function savedBefore(saved: components['schemas']['EntityWithJournal']): Response {
 	const problem: components['schemas']['RequestIdReused_EntityWithJournal_'] = {
 		type: 'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#request-id-reused',
@@ -58,15 +58,29 @@ export function sessionMovedOn(latest: components['schemas']['Session'] | null):
 	return Response.json(problem, { status: problem.status });
 }
 
-/** What the server answers to an entity for a list the campaign does not have. */
-export function noSuchList(): Response {
+function notThere(detail: string): Response {
 	const problem: components['schemas']['PlainProblem'] = {
 		type: 'about:blank',
 		title: 'Not Found',
 		status: 404,
-		detail: 'There is no such list in this campaign'
+		detail
 	};
 	return Response.json(problem, { status: problem.status });
+}
+
+/** What the server answers to an entity for a list the campaign does not have. */
+export function noSuchList(): Response {
+	return notThere('There is no such list in this campaign');
+}
+
+/** What the server answers to a text about an entity the campaign does not have. */
+export function noSuchEntity(): Response {
+	return notThere('There is no such entity in this campaign');
+}
+
+/** What the server answers to a text for a session the campaign does not have. */
+export function noSuchSession(): Response {
+	return notThere('There is no such session in this campaign');
 }
 
 /** The same answer as a `Response`, a new one each time, since a body is read once. */
