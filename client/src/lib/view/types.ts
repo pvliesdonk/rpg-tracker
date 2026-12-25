@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// The shapes the screens take as input for what the API does not serve yet: the
-// sessions and the journals' entries. A list and an entity come in the API's own
+// The shapes the screens take as input for what the client does not read from the
+// API yet: the sessions and the journals' entries. A list and an entity come in the API's own
 // types (#lib/api/client.ts). What all of these carry that is worked out, such
 // as a session's number or who wrote an entry, the server works out; the client
 // works out nothing from them, so a second interface built beside this one can

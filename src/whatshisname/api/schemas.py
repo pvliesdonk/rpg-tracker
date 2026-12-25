@@ -110,6 +110,23 @@ Moment = Annotated[datetime, PlainSerializer(moment_text, when_used="json")]
 """A moment, in UTC and to the millisecond: ``2026-12-23T20:14:07.312Z``."""
 
 
+class Session(BaseModel):
+    """A session of a campaign's. The sessions come in their order, the latest last.
+
+    ``number`` is its place in that order, counted from the campaign's
+    ``first_session_number``. ``title`` is null for one without a title.
+    ``asks_from`` is the moment from which a new entry asks whether it still
+    goes into this session, that moment included; null on every session but
+    the latest.
+    """
+
+    id: UUID
+    number: int
+    date: date
+    title: str | None
+    asks_from: Moment | None
+
+
 class CampaignValue(BaseModel):
     """What was recorded of a campaign."""
 

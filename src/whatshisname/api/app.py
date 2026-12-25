@@ -37,6 +37,7 @@ from whatshisname.api.problems import (
 )
 from whatshisname.api.reads import DatabaseDep
 from whatshisname.api.schemas import Health, User, VersionInfo
+from whatshisname.api.sessions import sessions_router
 from whatshisname.api.title_matches import title_matches_router
 from whatshisname.storage.reading import read_notebook
 from whatshisname.storage.users import find_subject
@@ -60,6 +61,7 @@ __all__ = ["CLIENT_DIR_VARIABLE", "create_app"]
 campaign_router.include_router(entities_router)
 campaign_router.include_router(changes_router)
 campaign_router.include_router(title_matches_router)
+campaign_router.include_router(sessions_router)
 
 
 class _Application(FastAPI):
