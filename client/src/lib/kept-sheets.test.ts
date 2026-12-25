@@ -327,6 +327,21 @@ describe('KeptSheets', { tags: ['small'] }, () => {
 		});
 	});
 
+	it('sends the same request for an entity that is emptied after a lost answer and typed again', async () => {
+		const page = loaded();
+		const { api, sent } = server('user-zoe', lost, answered);
+		const sheet = typeMill(page);
+		await save(sheet, { api, sent });
+		sheet.title = '';
+		sheet.entry = '';
+		expect(sessionStorage).toHaveLength(0);
+
+		// As when ＋ opens the sheet again.
+		await save(typeMill(page), { api, sent });
+
+		expect(sent[1]).toEqual(sent[0]);
+	});
+
 	it('lets a text go elsewhere after a reload too once its entity is gone', async () => {
 		await save(writeOnInn(loaded()), server('user-zoe', noSuchEntity));
 
@@ -364,6 +379,15 @@ describe('KeptSheets', { tags: ['small'] }, () => {
 	});
 
 	describe('with another tab', () => {
+		/** Expects a sheet to hold what the browser keeps, ready to be saved. */
+		function expectAsKept(sheet: UnsavedEntity): void {
+			const all = ({ title, entry, writingOn, toSave }: UnsavedEntity) => [
+				[title, entry, writingOn?.entity.id, writingOn?.text.text],
+				[toSave.saving, toSave.problem, toSave.mayHaveArrived]
+			];
+			expect(all(sheet)).toEqual(all(sheetOf(loaded())));
+		}
+
 		/** Two tabs, where the first hears of what the second does to the sheet. */
 		function tabs() {
 			const [here, there] = [loaded(), loaded()];
@@ -437,6 +461,109 @@ describe('KeptSheets', { tags: ['small'] }, () => {
 			const left = here.waitingFor('user-zoe');
 			expect(left?.writingOn?.text.text ?? left?.entry).toMatch(/And dark\.$/);
 		});
+
+		describe.each([
+			['an entity', typeMill],
+			['a text for another entity', writeOnInn]
+		])('that acts between Add and the sending of %s', (_, type) => {
+			const acts: [string, (there: KeptSheets) => unknown][] = [
+				[
+					'threw it away',
+					(there) => {
+						sheetOf(there).discard();
+					}
+				],
+				['saved it', (there) => save(sheetOf(there), server('user-zoe', answered))],
+				[
+					'began a next one',
+					(there) => {
+						sheetOf(there).discard();
+						there.letGoOf('user-zoe');
+						sheetOf(there).title = 'The Ferry';
+					}
+				],
+				[
+					'turned it',
+					(there) => {
+						const other = sheetOf(there);
+						if (other.writingOn) other.addInstead();
+						else other.writeOn(ferry);
+					}
+				]
+			];
+
+			it.each(acts)(
+				'has nothing sent, and what is there shown, when it %s as the session was asked',
+				async (__, act) => {
+					for (const session of [{ session_id: 'third' }, undefined]) {
+						const { here, there, hear } = tabs();
+						const sheet = type(here);
+						const { toSave } = sheet;
+						const { api, sent } = server('user-zoe');
+						const asked = async () => {
+							await act(there);
+							hear();
+							return session;
+						};
+
+						const saved = sheet.writingOn
+							? await sheet.saveText(api, 'salt-road', asked)
+							: await sheet.save(api, 'salt-road', asked);
+
+						expect([saved, sent]).toEqual([undefined, []]);
+						expect([toSave.saving, toSave.problem]).toEqual([false, undefined]);
+						expectAsKept(sheet);
+						sessionStorage.clear();
+					}
+				}
+			);
+
+			it.each(acts)(
+				'has nothing sent, and what is there shown, when it %s as the server was asked who is logged in',
+				async (__, act) => {
+					const { here, there, hear } = tabs();
+					const sheet = type(here);
+					const { toSave } = sheet;
+					const sent: string[] = [];
+					const api = createApi({
+						baseUrl: 'http://api.test',
+						fetch: async ({ url }) => {
+							sent.push(new URL(url).pathname);
+							await act(there);
+							// Of anything but that it is gone this tab has not heard yet.
+							if (sessionStorage.length === 0) hear();
+							return Response.json({ id: 'user-zoe', name: 'Zoë', subject: 'subject' });
+						}
+					});
+
+					expect(await save(sheet, { api, sent: [] })).toBeUndefined();
+
+					expect(sent).toEqual(['/api/me']);
+					expect([toSave.saving, toSave.problem]).toEqual([false, undefined]);
+					expectAsKept(sheet);
+				}
+			);
+		});
+
+		it.each([
+			['an entity', typeMill],
+			['a text for another entity', writeOnInn]
+		])(
+			'sends %s all the same when it was saved there and someone types here, as the same request',
+			async (_, type) => {
+				const { here, there, window, hear } = tabs();
+				const sheet = type(here);
+				window.focused = true;
+				const first = server('user-zoe', answered);
+				await save(sheetOf(there), first);
+				hear();
+				const second = server('user-zoe', answered);
+
+				expect(await save(sheet, second)).toBeDefined();
+
+				expect(second.sent).toEqual(first.sent);
+			}
+		);
 
 		it('is saved, and says so, when another tab saved the same and dropped it here meanwhile', async () => {
 			const { here, there, hear } = tabs();

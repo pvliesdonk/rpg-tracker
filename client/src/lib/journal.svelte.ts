@@ -251,16 +251,17 @@ export class UnsavedText {
 		this.problem = undefined;
 		this.added = undefined;
 		this.#unsent = undefined;
+		const id = this.#requestId;
 		const request = await this.#request(sessionOfText);
 		if (!request) {
 			this.saving = false;
-			this.problem = { reason: 'which-session' };
+			if (id === this.#requestId) this.problem = { reason: 'which-session' };
 			return undefined;
 		}
 		const answer = await this.#send(api, campaign, entity, request);
 		this.saving = false;
 		this.#catchUp();
-		if (!answer.ok) {
+		if (!answer?.ok) {
 			this.#fail(answer, request);
 			return undefined;
 		}
@@ -279,8 +280,7 @@ export class UnsavedText {
 			return refused;
 		}
 		this.#catchUp();
-		this.#keepSent(request);
-		return addText(api, campaign, entity, request);
+		return this.#keepSent(request) ? addText(api, campaign, entity, request) : undefined;
 	}
 
 	/**
@@ -292,12 +292,12 @@ export class UnsavedText {
 		if (news) this.take(news);
 	}
 
-	/** Keeps a request before it goes, so that a page loaded before the answer sends the same again. */
-	#keepSent(request: TextToAdd): void {
-		// Another tab can have saved it meanwhile, and gone on to a next text.
-		if (request.request_id !== this.#requestId) return;
+	/** Keeps a request before it goes, so that a page loaded before the answer sends the same again. Gives false, and it is not to go, when another tab saved it or threw it away. */
+	#keepSent(request: TextToAdd): boolean {
+		if (request.request_id !== this.#requestId) return false;
 		this.#sent = request;
 		this.#keep();
+		return true;
 	}
 
 	/** Takes what was saved from the field, unless another tab has gone on to a next text already. */
@@ -324,9 +324,9 @@ export class UnsavedText {
 		return session && { ...asked, ...session };
 	}
 
-	#fail(problem: TextProblem, request: TextToAdd): void {
+	#fail(problem: TextProblem | undefined, request: TextToAdd): void {
+		if (!problem || request.request_id !== this.#requestId) return;
 		this.problem = problem;
-		if (request.request_id !== this.#requestId) return;
 		// The value belongs to what was saved then. The user is told so, and a save
 		// they still ask for is of another text.
 		if (problem.reason === 'saved-before') {

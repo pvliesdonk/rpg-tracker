@@ -202,7 +202,8 @@ export class UnsavedEntity {
 		this.#arrived = typed.arrived;
 		this.#typedAt = typed.typedAt;
 		this.kept = true;
-		if (isSame && (this.saving || this.#writing)) this.#takeWhileSaving(typed);
+		if (isSame && (this.saving || this.#writing) && this.toSave.mayHaveArrived)
+			this.#takeOnItsWay(typed);
 		else {
 			this.#entry = typed.entry;
 			this.#turnTo(typed.writingOn);
@@ -247,11 +248,10 @@ export class UnsavedEntity {
 	}
 
 	/**
-	 * What is being saved stays what it is, the entity or the text for another one,
-	 * whatever another tab made of it meanwhile: only its words follow. The same
-	 * text could go to two places otherwise.
+	 * What was sent stays what it is, whatever another tab made of it meanwhile: only
+	 * its words follow. The same text could go to two places otherwise.
 	 */
-	#takeWhileSaving({ entry, writingOn }: EntityAsTyped): void {
+	#takeOnItsWay({ entry, writingOn }: EntityAsTyped): void {
 		const words = writingOn?.text.text ?? entry;
 		if (!this.#writingOn) this.#entry = words;
 		else if (writingOn?.entity.id === this.#writingOn.entity.id) this.#takeText(writingOn.text);
@@ -263,6 +263,7 @@ export class UnsavedEntity {
 		if (writingOn && writingOn.entity.id === this.#writingOn?.entity.id)
 			this.#takeText(writingOn.text);
 		else {
+			this.#writingOn?.text.drop(); // So that a save of it that has not left yet sends nothing.
 			this.#text = writingOn?.text;
 			this.#writingOn = writingOn && {
 				entity: writingOn.entity,
@@ -319,9 +320,8 @@ export class UnsavedEntity {
 	}
 
 	/**
-	 * Before a save: whether another tab has made something else of what is typed here,
-	 * such as a text for another entity, or a next one. That is taken up then, to be
-	 * looked at: saved as it was here, the same text could go to two places.
+	 * Before a save: whether another tab has made something else of it, such as a text for
+	 * another entity. That is taken up then: the same text could go to two places otherwise.
 	 */
 	#isElsewhere(): boolean {
 		const there = this.kept === false ? undefined : this.#keeper?.peek();
@@ -409,11 +409,10 @@ export class UnsavedEntity {
 	}
 
 	/**
-	 * Save it. A failure is kept in `problem`, and the same text can then be
-	 * saved again. While one save is under way, another does nothing. What is kept for
-	 * a user goes only as theirs, so the server is asked first who is logged in, as for
-	 * an `UnsavedText`. Nothing is sent either when another tab has made something else
-	 * of it, which then shows here.
+	 * Save it. A failure is kept in `problem`, and the same text can then be saved again.
+	 * While one save is under way, another does nothing. The server is asked first who is
+	 * logged in, as for an `UnsavedText`. Nothing is sent either when another tab has made
+	 * something else of it, also while this one asked, which then shows here.
 	 *
 	 * @param sessionOfText - Which session the first entry goes into, asked only when
 	 *     there is one and this repeats no request; `undefined` when the user has
@@ -428,16 +427,17 @@ export class UnsavedEntity {
 		if (this.saving || this.#isElsewhere()) return undefined;
 		this.saving = true;
 		this.problem = undefined;
+		const id = this.#requestId;
 		const request = await this.#request(sessionOfText);
 		if (!request) {
 			this.saving = false;
-			this.problem = { reason: 'which-session' };
+			if (this.#stillAdds(id)) this.problem = { reason: 'which-session' };
 			return undefined;
 		}
 		const answer = await this.#send(api, campaign, request);
 		this.#catchUp();
 		this.saving = false;
-		if (!answer.ok) {
+		if (!answer?.ok) {
 			this.#fail(answer, request);
 			return undefined;
 		}
@@ -454,7 +454,7 @@ export class UnsavedEntity {
 	 *
 	 * @param sessionOfText - As for `save`.
 	 * @returns The server's answer, or `undefined` when nothing was saved: why is in
-	 *     that text's `problem`.
+	 *     that text's `problem`, but for what another tab did to it.
 	 */
 	async saveText(
 		api: Api,
@@ -471,18 +471,20 @@ export class UnsavedEntity {
 		return saved;
 	}
 
-	/** Sends a request, unless it cannot go as the user's who typed it. */
+	/** Whether this is still the entity of a request: not saved or thrown away by another tab, nor turned. */
+	#stillAdds(requestId: string): boolean {
+		return requestId === this.#requestId && !this.#writingOn;
+	}
+
+	/** Sends a request, unless it cannot go as the user's who typed it, or is not what is here any more. */
 	async #send(api: Api, campaign: string, request: EntityToAdd) {
 		const refused = this.#keeper && (await notTheirs(api, this.#keeper.user));
-		// Nothing went, so nothing counts as sent: a next try works out its session again.
 		if (refused) return refused;
 		this.#catchUp();
-		// Kept before it goes, so that a page loaded before the answer sends the same
-		// again; unless another tab has saved it meanwhile, and gone on to a next one.
-		if (request.request_id === this.#requestId) {
-			this.#sent = request;
-			this.#keep();
-		}
+		if (!this.#stillAdds(request.request_id)) return undefined;
+		// Kept before it goes, so that a page loaded before the answer sends the same again.
+		this.#sent = request;
+		this.#keep();
 		return addEntity(api, campaign, request);
 	}
 
@@ -503,9 +505,8 @@ export class UnsavedEntity {
 		return session && { ...entity, first_entry: { text, ...session } };
 	}
 
-	#fail(problem: EntityProblem, request: EntityToAdd): void {
-		// Of what another tab has begun since it says nothing.
-		if (request.request_id !== this.#requestId) return;
+	#fail(problem: EntityProblem | undefined, request: EntityToAdd): void {
+		if (!problem || !this.#stillAdds(request.request_id)) return;
 		this.problem = problem;
 		// The value belongs to what was saved then. The user is told so, and a
 		// save they still ask for is of another entity.

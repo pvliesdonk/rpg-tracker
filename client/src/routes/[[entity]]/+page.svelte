@@ -269,6 +269,7 @@ SPDX-License-Identifier: MIT
 		const saved = await text.save(api, campaign, entity, sessionOfText);
 		if (saved) await showWritten(saved);
 		else if (text.problem) await learnFrom(text.problem);
+		else read(); // Another tab may have saved it.
 	}
 
 	/** Shows what a text added to a journal, and reads the campaign again. */
@@ -511,6 +512,7 @@ SPDX-License-Identifier: MIT
 			if (saved.session) showWrittenIn(saved.session);
 			read();
 		} else if (entity.problem) await learnFrom(entity.problem);
+		else read(); // Another tab may have saved it.
 	}
 
 	/**
@@ -532,6 +534,7 @@ SPDX-License-Identifier: MIT
 			sheet?.close();
 			await showWritten(saved);
 		} else if (text.problem) await learnFrom(text.problem);
+		else read(); // As above.
 	}
 
 	/**

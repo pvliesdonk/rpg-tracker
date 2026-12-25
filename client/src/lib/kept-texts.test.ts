@@ -256,25 +256,64 @@ describe('KeptTexts', { tags: ['small'] }, () => {
 			expect(page.of(inn).problem).toBeUndefined();
 		});
 
-		it('adds a text once, and leaves alone the next one, when another tab saved it before this one went', async () => {
-			const [here, there] = [loaded(), loaded()];
-			here.of(inn).text = 'Closed.';
-			there.refresh('user-zoe');
-			const session = Promise.withResolvers<{ session_id: string }>();
-			const late = server('user-zoe', answered);
-			const saving = here.of(inn).save(late.api, 'salt-road', 'inn', () => session.promise);
-			const first = server('user-zoe', answered);
-			await save(there, first);
-			there.of(inn).text = 'Dark.';
-			here.refresh('user-zoe');
+		it.each([
+			['saved it and began a next one', 'Dark.'],
+			['emptied it', '']
+		])(
+			'sends nothing, and says nothing of a failure, when another tab %s before this one went',
+			async (_, next) => {
+				for (const session of [{ session_id: 'third' }, undefined]) {
+					const [here, there] = [loaded(), loaded()];
+					const window = new FakeWindow();
+					here.followTabs(window as unknown as Window);
+					const text = here.of(inn);
+					text.text = 'Closed.';
+					there.refresh('user-zoe');
+					const { api, sent } = server('user-zoe');
 
-			session.resolve({ session_id: 'third' });
-			await saving;
+					const saved = await text.save(api, 'salt-road', 'inn', async () => {
+						await save(there, server('user-zoe', answered));
+						there.of(inn).text = next;
+						window.tell(KEY, sessionStorage.getItem(KEY));
+						return session;
+					});
 
-			// The same request, which the server knows, and not the text once more.
-			expect(late.sent).toEqual(first.sent);
-			expect(loaded().of(inn).text).toBe('Dark.');
-		});
+					expect([saved, sent]).toEqual([undefined, []]);
+					expect([text.text, text.saving, text.problem]).toEqual([next, false, undefined]);
+					expect(loaded().of(inn).text).toBe(next);
+					sessionStorage.clear();
+				}
+			}
+		);
+
+		it.each([
+			['says who is logged in', () => Response.json({ id: 'user-zoe', name: 'Zoë', subject: 's' })],
+			['does not answer', lost]
+		])(
+			'sends nothing of a text another tab replaced while the server was asked, when that %s',
+			async (_, me) => {
+				const [here, there] = [loaded(), loaded()];
+				here.of(inn).text = 'Closed.';
+				there.refresh('user-zoe');
+				const sent: string[] = [];
+				const api = createApi({
+					baseUrl: 'http://api.test',
+					fetch: async ({ url }) => {
+						sent.push(new URL(url).pathname);
+						await save(there, server('user-zoe', answered));
+						there.of(inn).text = 'Dark.';
+						return me();
+					}
+				});
+
+				await here.of(inn).save(api, 'salt-road', 'inn', intoThird);
+
+				expect(sent).toEqual(['/api/me']);
+				const text = here.of(inn);
+				expect([text.text, text.saving, text.problem]).toEqual(['Dark.', false, undefined]);
+				expect(loaded().of(inn).text).toBe('Dark.');
+			}
+		);
 
 		it('sends nothing when the server does not say in time who is logged in', async () => {
 			const clock = new AbortController();

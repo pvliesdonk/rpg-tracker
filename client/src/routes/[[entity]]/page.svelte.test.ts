@@ -1897,6 +1897,31 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			expect((await field()).value).toBe('Dark by nine.');
 		});
 
+		it('is not sent when another tab saved it first, and the campaign is read again', async () => {
+			const notebook = withJournal();
+			const server = serving(notebook);
+			let saves = false;
+			const { sent } = open(notebook, undefined, (request) => {
+				if (saves && request.url.endsWith('/api/me')) {
+					saves = false;
+					renameInn(notebook, 'The Sweet Cup');
+					const key = localStorage.key(0) ?? '';
+					localStorage.removeItem(key);
+					window.dispatchEvent(new StorageEvent('storage', { key, newValue: null }));
+				}
+				return server(request);
+			});
+			await type('Dark by nine.');
+			vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+			saves = true;
+
+			await press(m.bar_send());
+
+			expect(await screen.findByRole('heading', { name: 'The Sweet Cup' })).toBeTruthy();
+			expect(sent).toEqual([]);
+			expect((await field()).value).toBe('');
+		});
+
 		it('follows what another tab types', async () => {
 			open(withJournal());
 			await type('Dark');
@@ -3262,6 +3287,38 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 
 			expect(value(m.sheet_first_entry())).toBe('Empty now.');
 		});
+
+		it.each([
+			['an entity', () => typeAll()],
+			['a text for another one', () => typeOnInn()]
+		])(
+			'shows what another tab saved, and sends nothing, when that was %s and came first',
+			async (_, typed) => {
+				const notebook = withJournal();
+				let saves = false;
+				const sent = ask(notebook, ({ url }) => {
+					if (!saves || !url.endsWith('/api/me')) return undefined;
+					saves = false;
+					renameInn(notebook, 'The Sweet Cup');
+					const key = localStorage.key(0) ?? '';
+					localStorage.removeItem(key);
+					window.dispatchEvent(new StorageEvent('storage', { key, newValue: null }));
+					return undefined;
+				});
+				await typed();
+				vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+				saves = true;
+
+				await press(m.sheet_add());
+
+				// The campaign is read again.
+				expect(await screen.findByText('The Sweet Cup')).toBeTruthy();
+				expect(sent).toEqual([]);
+				expect(title()).toHaveProperty('value', '');
+				expect(within(screen.getByRole('dialog')).queryByRole('alert')).toBeNull();
+				expect(screen.getByRole('button', { name: m.sheet_add() })).toBeTruthy();
+			}
+		);
 
 		it('follows what another tab types, and that it was saved there', async () => {
 			ask(afterTwoSessions());
