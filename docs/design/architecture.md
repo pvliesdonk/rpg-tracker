@@ -20,7 +20,7 @@ browser ── page and scripts ──> client build (vite dev server, or the se
 browser ── JSON under /api ───> server (uvicorn, FastAPI)
 ```
 
-The notebook holds little of a campaign yet: the server makes and opens its database ([Storage](storage.md)), makes one campaign in it with its lists (The first campaign, there), and keeps in it who has logged in and their login sessions ([Login](login.md), The user behind a login, Login sessions). The API shows both ([API](api.md)). Every request but a bare health answer, the API's description and its page needs a login ([Login](login.md), What is refused): a login session of the notebook's own OpenID Connect login, kept in the database, or, in a developer's run on loopback, a fixed name, which only a script outside the package supplies ([Login](login.md), Developer's run). A user can write three things: an entity, which the client's sheet adds ([The look](look.md), The sheet) and the API corrects too, a session, which the front page's session sheet starts ([The look](look.md), The session sheet), and text in an entity's journal, which only the API adds so far. The API also gives the campaign's history. The client has no screen yet that corrects an entity, shows its journal or adds to it, or shows the history.
+The notebook holds little of a campaign yet: the server makes and opens its database ([Storage](storage.md)), makes one campaign in it with its lists (The first campaign, there), and keeps in it who has logged in and their login sessions ([Login](login.md), The user behind a login, Login sessions). The API shows both ([API](api.md)). Every request but a bare health answer, the API's description and its page needs a login ([Login](login.md), What is refused): a login session of the notebook's own OpenID Connect login, kept in the database, or, in a developer's run on loopback, a fixed name, which only a script outside the package supplies ([Login](login.md), Developer's run). A user can write three things: an entity, which the client's sheet adds ([The look](look.md), The sheet) and the API corrects too, a session, which the front page's session sheet starts ([The look](look.md), The session sheet), and text in an entity's journal, at once with the entity or later, which only the API adds so far. The API also gives the campaign's history. The client has no screen yet that corrects an entity, shows its journal or adds to it, or shows the history.
 
 ## Server
 
@@ -42,7 +42,7 @@ Only `whatshisname.api` may import `whatshisname.storage`. The import rule for `
 | `GET /api/me` | `{"id": "<uuid>", "name": "<name>", "subject": "<subject>"}`: who the user asking is, to that user only ([Login](login.md), Telling the client) |
 | `GET /api/version` | `{"name": "Whatshisname", "version": "<package version>"}`, the version read from the installed package's metadata |
 | `GET /api/campaigns` and below | The campaigns, their lists, members, sessions and entities, one entity with its journal, the entities whose title matches what is typed, and the history of a campaign and of an entity: [API](api.md) |
-| `POST /api/campaigns/{campaign_id}/entities` | Adds an entity: [API](api.md), A route that writes |
+| `POST /api/campaigns/{campaign_id}/entities` | Adds an entity, and its first entry when it has one: [API](api.md), A route that writes and An entity with its first entry |
 | `POST /api/campaigns/{campaign_id}/entities/{entity_id}/journal/append` | Adds text to an entity's entry for a session, and starts that session when it has to: [API](api.md), Adding text to a journal |
 | `PATCH /api/campaigns/{campaign_id}/entities/{entity_id}` | Corrects an entity's title or summary: [API](api.md), Changing |
 | `POST /api/campaigns/{campaign_id}/sessions/start` | Starts a session: [API](api.md), Starting a session |
@@ -152,4 +152,4 @@ CI's `image` job always runs and first decides whether there is anything to buil
 
 ## Not built yet
 
-The rest of the product (journals, the other screens that write, live updates, pictures) belongs to the milestones after "Storage and the API" in [the roadmap](roadmap.md). They add their tables and routes by the conventions of [Storage](storage.md) and [API](api.md), which tests hold every table and route to.
+The rest of the product (an entity's journal on a screen, the campaign's own journal, the other screens that write, live updates, pictures) belongs to the milestones after "Storage and the API" in [the roadmap](roadmap.md). They add their tables and routes by the conventions of [Storage](storage.md) and [API](api.md), which tests hold every table and route to.

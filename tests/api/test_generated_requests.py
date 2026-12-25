@@ -88,6 +88,8 @@ _CONFIG: Final = {
         "body.follows": {"dictionary": "sessions", "probability": 0.5},
         "body.start.follows": {"dictionary": "sessions", "probability": 0.9},
         "body.session_id": {"dictionary": "sessions", "probability": 0.9},
+        "body.first_entry.session_id": {"dictionary": "sessions", "probability": 0.9},
+        "body.first_entry.start.follows": {"dictionary": "sessions", "probability": 0.9},
         "query.after": {"dictionary": "positions", "probability": 0.9},
         "query.cursor": {"dictionary": "cursors", "probability": 0.9},
         # Most made-up texts match no title, and an answer without one shows no entity.
@@ -129,12 +131,13 @@ def _is_judged_by_the_description(_context: object, case: _Case) -> bool:
     ):
         # Not together: the description says so in words only, and the answer is a 422.
         return False
-    return not (
-        isinstance(case.body, dict)
-        and any(
-            _is_blank_to_one_of_the_two(case.body.get(field), unsure)
-            for field, unsure in _BLANK_TO_ONE_OF_THE_TWO.items()
-        )
+    # A text can also be that of an entity's first entry, inside the body.
+    bodies = [case.body, case.body.get("first_entry")] if isinstance(case.body, dict) else []
+    return not any(
+        _is_blank_to_one_of_the_two(body.get(field), unsure)
+        for body in bodies
+        if isinstance(body, dict)
+        for field, unsure in _BLANK_TO_ONE_OF_THE_TWO.items()
     )
 
 

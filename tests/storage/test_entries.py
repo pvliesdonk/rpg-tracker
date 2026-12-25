@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""Tests of adding text to an entry, of reading entries, and of what the database holds of one.
+"""Tests of adding text and first entries, of reading entries, and of what the database holds.
 
 How the text grows, which text is blank, and who counts as a writer, is in
 ``tests/domain/test_entries.py``; when a request is recognised, in ``test_changes.py``.
@@ -33,18 +33,21 @@ from whatshisname.domain.sessions import SessionMovedOnError
 from whatshisname.storage.changes import RequestIdReusedError, SentRequest, record_change
 from whatshisname.storage.engines import open_database
 from whatshisname.storage.entities import (
+    NewEntity,
     NoSuchEntityError,
+    NoSuchListError,
     find_entities,
     find_entity_written_by,
 )
 from whatshisname.storage.entries import (
     AddedText,
+    FirstEntry,
     JournalEntry,
     NoSuchSessionError,
     TextToAdd,
     Writer,
+    add_entity_with_first_entry,
     add_text,
-    add_text_within,
     find_journal,
     find_latest_sessions,
 )
@@ -57,6 +60,7 @@ from whatshisname.storage.tables import (
     ENTITY_VERSION,
     ENTRY,
     ENTRY_VERSION,
+    LIST,
     MEMBER,
     SESSION,
     SESSION_VERSION,
@@ -287,7 +291,9 @@ def test_more_text_goes_in_that_entry_and_in_no_other(
     )
 
     tonight = rows(database, SESSION)[0]["id"]
-    assert again == AddedText(first, tonight, session_started=False, already_saved=False)
+    assert again == AddedText(
+        creaking.entity_id, first, tonight, session_started=False, already_saved=False
+    )
     assert {each["id"]: each["text"] for each in rows(database, ENTRY)} == {
         first: " It creaks. \n\n\nIt burns.",
         **dict.fromkeys(others, " It creaks. \n"),
@@ -313,7 +319,13 @@ def test_two_members_who_add_at_once_both_keep_their_text_in_the_order_of_the_wr
     assert {first, second} == set(typed.values())
     [entry] = rows(database, ENTRY)
     assert entry["text"] == f"{first}\n\n{second}"
-    into = AddedText(entry["id"], entry["session_id"], session_started=False, already_saved=False)
+    into = AddedText(
+        creaking.entity_id,
+        entry["id"],
+        entry["session_id"],
+        session_started=False,
+        already_saved=False,
+    )
     assert answers == [into] * 2
     assert [each["text"] for each in rows(database, ENTRY_VERSION)] == [first, entry["text"]]
 
@@ -410,7 +422,9 @@ def test_text_and_the_session_it_starts_are_one_change(
 
     [_, made] = rows(database, SESSION)
     [entry] = rows(database, ENTRY)
-    assert added == AddedText(entry["id"], made["id"], session_started=True, already_saved=False)
+    assert added == AddedText(
+        creaking.entity_id, entry["id"], made["id"], session_started=True, already_saved=False
+    )
     assert (entry["session_id"], entry["text"]) == (made["id"], creaking.text)
     assert len(rows(database, CHANGE)) == changes + 1
     [version] = rows(database, ENTRY_VERSION)
@@ -449,7 +463,13 @@ def test_two_texts_at_once_that_start_the_same_session_make_one_and_both_stay(
     assert entry["session_id"] == made["id"]
     assert sorted(entry["text"].split("\n\n")) == ["It burns.", "It creaks."]
     assert sorted(answers, key=lambda each: each.session_started) == [
-        AddedText(entry["id"], made["id"], session_started=started, already_saved=False)
+        AddedText(
+            creaking.entity_id,
+            entry["id"],
+            made["id"],
+            session_started=started,
+            already_saved=False,
+        )
         for started in (False, True)
     ]
 
@@ -497,26 +517,123 @@ def test_a_text_that_is_refused_starts_no_session(
     assert rows(database, SESSION) == before
 
 
-def test_an_entity_and_its_first_entry_are_one_change(
-    database: Database, creaking: TextToAdd, anna: UUID
-) -> None:
-    [mill] = rows(database, ENTITY)
-    stranger = {**mill, "id": uuid7(), "title": "The hooded stranger"}
-    with record_change(database, user_id=anna, campaign_id=creaking.campaign_id) as write:
-        write.add(ENTITY, stranger)
-        add_text_within(write, replace(creaking, entity_id=stranger["id"]))
+@pytest.fixture
+def stranger(database: Database, campaign_id: UUID) -> NewEntity:
+    """Someone the group meets tonight; nothing of them is saved yet."""
+    [quests] = [each for each in rows(database, LIST) if each["campaign_id"] == campaign_id]
+    return NewEntity(campaign_id, quests["id"], "The hooded stranger", "")
 
+
+def everything(database: Database) -> list[list[dict[str, Any]]]:
+    """All that a first entry can leave behind."""
+    return [rows(database, table) for table in (ENTITY, SESSION, ENTRY, CHANGE)]
+
+
+def test_an_entity_its_first_entry_and_the_session_it_starts_are_one_change(
+    database: Database, creaking: TextToAdd, stranger: NewEntity, anna: UUID
+) -> None:
+    [tonight] = rows(database, SESSION)
+    entities, sessions, _, changes = everything(database)
+    start = SessionStart(stranger.campaign_id, tonight["id"], TONIGHT)
+
+    added = add_entity_with_first_entry(
+        database, stranger, FirstEntry(start, " Asked. \n"), user_id=anna, request=a_request()
+    )
+
+    [*mill, entity] = rows(database, ENTITY)
+    [*_, made] = rows(database, SESSION)
     [entry] = rows(database, ENTRY)
-    assert entry["entity_id"] == stranger["id"]
-    assert [
-        each["id"]
-        for table in (ENTITY_VERSION, ENTRY_VERSION)
-        for each in rows(database, table)
-        if each["change_number"] == write.number
-    ] == [stranger["id"], entry["id"]]
-    assert write.number is not None
+    assert (mill, len(rows(database, SESSION))) == (entities, len(sessions) + 1)
+    assert (entity["title"], entity["list_id"]) == (stranger.title, stranger.list_id)
+    assert (entry["entity_id"], entry["session_id"]) == (entity["id"], made["id"])
+    assert entry["text"] == " Asked. \n"
+    assert added == AddedText(
+        entity["id"], entry["id"], made["id"], session_started=True, already_saved=False
+    )
+    [change] = rows(database, CHANGE)[len(changes) :]
+    assert (change["campaign_id"], change["user_id"]) == (creaking.campaign_id, anna)
     with database.reader.connect() as connection:
-        assert find_entity_written_by(connection, write.number)["id"] == stranger["id"]
+        stretch = Stretch(stranger.campaign_id, entity_id=entity["id"])
+        [read], more = read_changes(connection, stretch, at_most=5)
+        first, *_ = find_entities(connection, stranger.campaign_id)
+    # Once and whole in the entity's own history, and on top of the list order.
+    assert (read.number, more) == (change["number"], False)
+    assert [(each.kind, each.thing_id) for each in read.versions] == [
+        ("entity", entity["id"]),
+        ("session", made["id"]),
+        ("entry", entry["id"]),
+    ]
+    assert first["id"] == entity["id"]
+
+
+def test_a_first_entry_for_an_older_session_makes_that_one_the_entitys_latest(
+    database: Database, creaking: TextToAdd, stranger: NewEntity, anna: UUID
+) -> None:
+    [tonight] = rows(database, SESSION)
+    add_session(database, creaking.campaign_id, on=TONIGHT, place=2)
+
+    added = add_entity_with_first_entry(
+        database, stranger, FirstEntry(tonight["id"], "Asked."), user_id=anna, request=a_request()
+    )
+
+    assert (added.session_id, added.session_started) == (tonight["id"], False)
+    assert latest_sessions(database, creaking.campaign_id) == {added.entity_id: tonight["id"]}
+
+
+def test_a_repeat_of_an_entity_with_its_first_entry_adds_nothing_whatever_came_since(
+    database: Database, creaking: TextToAdd, stranger: NewEntity, anna: UUID
+) -> None:
+    [tonight] = rows(database, SESSION)
+    start = SessionStart(stranger.campaign_id, tonight["id"], TONIGHT)
+    first_entry, request = FirstEntry(start, "Asked."), a_request()
+    first = add_entity_with_first_entry(
+        database, stranger, first_entry, user_id=anna, request=request
+    )
+    for place in (3, 4):
+        add_session(database, creaking.campaign_id, on=TONIGHT, place=place)
+    more = replace(creaking, entity_id=first.entity_id, session=first.session_id)
+    add_text(database, more, user_id=anna, request=a_request())
+    before = everything(database)
+
+    # As a new request it is refused now: nobody can tell which session it means.
+    with pytest.raises(SessionMovedOnError):
+        add_entity_with_first_entry(
+            database, stranger, first_entry, user_id=anna, request=a_request()
+        )
+    # As if the list were no longer there: it is not looked at.
+    gone = replace(stranger, list_id=uuid7())
+    again = add_entity_with_first_entry(database, gone, first_entry, user_id=anna, request=request)
+
+    assert first.session_started
+    assert again == replace(first, already_saved=True)
+    assert everything(database) == before
+
+
+@pytest.mark.parametrize("wrong", ["the list", "the session", "the start", "the text"])
+def test_nothing_is_left_of_an_entity_whose_first_entry_or_list_is_refused(
+    database: Database, stranger: NewEntity, anna: UUID, wrong: str
+) -> None:
+    campaign_id = stranger.campaign_id
+    _, latest = (add_session(database, campaign_id, on=TONIGHT, place=place) for place in (1, 2))
+    start = SessionStart(campaign_id, latest, TONIGHT)
+    # Which of the two sessions it means, nobody can tell.
+    unclear = replace(start, follows=None)
+    asked = FirstEntry(start, "Asked.")
+    new, first_entry, refusal = {
+        "the list": (replace(stranger, list_id=uuid7()), asked, NoSuchListError),
+        "the session": (stranger, replace(asked, session=uuid7()), NoSuchSessionError),
+        "the start": (stranger, replace(asked, session=unclear), SessionMovedOnError),
+        "the text": (stranger, replace(asked, text=" \n"), BlankTextError),
+    }[wrong]
+    before, request = everything(database), a_request()
+
+    with pytest.raises(refusal):
+        add_entity_with_first_entry(database, new, first_entry, user_id=anna, request=request)
+
+    assert everything(database) == before
+    # The request is forgotten, so the user can send it again, put right.
+    saved = add_entity_with_first_entry(database, stranger, asked, user_id=anna, request=request)
+    assert not saved.already_saved
 
 
 def journal(database: Database, campaign_id: UUID, entity_id: UUID) -> list[JournalEntry]:

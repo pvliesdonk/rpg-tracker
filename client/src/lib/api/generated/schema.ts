@@ -187,6 +187,9 @@ export interface paths {
         /**
          * Add Entity
          * @description Add an entity to a list of the campaign, once however often the request arrives.
+         *
+         *     With a first entry, the entity, the entry and the session it may start are
+         *     saved together or not at all.
          */
         post: operations["add_entity"];
         delete?: never;
@@ -345,6 +348,26 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AnswerToNewEntity
+         * @description What adding an entity answers: the entity as it now is, and where its first entry went.
+         *
+         *     ``session`` is the one of the first entry the request had, null when it
+         *     had none. ``session_started`` says whether the request started it, also
+         *     when it is answered again; false without a first entry, and for a session
+         *     it named or that someone else had started already.
+         */
+        AnswerToNewEntity: {
+            /**
+             * Position
+             * @description Up to which change the data is true: a text to keep and hand back, not to read
+             */
+            position: string;
+            data: components["schemas"]["EntityWithJournal"];
+            session: components["schemas"]["Session"] | null;
+            /** Session Started */
+            session_started: boolean;
+        };
         /**
          * AnswerWithSession
          * @description What a write of text answers: the entity as it now is, and where the text went.
@@ -536,7 +559,7 @@ export interface components {
         };
         /**
          * EntityToAdd
-         * @description An entity to add to a list of the campaign's.
+         * @description An entity to add to a list of the campaign's, with a first entry or without one.
          *
          *     ``title`` holds more than spaces. ``summary`` is one line, or empty for none.
          */
@@ -556,6 +579,8 @@ export interface components {
             title: string;
             /** Summary */
             summary: string;
+            /** @description What is written about it at once, for one session: saved together with the entity or not at all. Left out when there is none */
+            first_entry?: components["schemas"]["TextForSession"];
         };
         /**
          * EntityToCorrect
@@ -899,6 +924,22 @@ export interface components {
             /** Place */
             place: number;
         };
+        /**
+         * TextForSession
+         * @description Text for a session's entry, with either the session or a start of it.
+         */
+        TextForSession: {
+            /**
+             * Session Id
+             * Format: uuid
+             * @description One of the campaign's sessions, whose entry it goes in
+             */
+            session_id?: string;
+            /** @description In place of session_id: a start of the session whose entry it goes in, saved together with the text or not at all */
+            start?: components["schemas"]["SessionToStart"];
+            /** Text */
+            text: string;
+        } & (unknown | unknown);
         /**
          * TextToAdd
          * @description Text to add to an entity's entry for a session. It goes after what is there.
@@ -1710,7 +1751,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Answer_EntityWithJournal_"];
+                    "application/json": components["schemas"]["AnswerToNewEntity"];
                 };
             };
             /** @description Successful Response */
@@ -1719,7 +1760,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Answer_EntityWithJournal_"];
+                    "application/json": components["schemas"]["AnswerToNewEntity"];
                 };
             };
             /** @description Not logged in */
@@ -1740,7 +1781,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ForgedRequest"] | components["schemas"]["NotAMember"];
                 };
             };
-            /** @description There is no such campaign, or no such list */
+            /** @description There is no such campaign, no such list, or no such session */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1749,13 +1790,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
-            /** @description Another request with this request_id was saved before; this is the entity it added or wrote about */
+            /** @description Another request with this request_id was saved before, and this is the entity it added or wrote about; or nobody can tell which session the start means, and nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["RequestIdReused_EntityWithJournal_"];
+                    "application/problem+json": components["schemas"]["RequestIdReused_EntityWithJournal_"] | components["schemas"]["SessionMovedOn"];
                 };
             };
             /** @description Invalid request */
