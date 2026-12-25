@@ -28,12 +28,13 @@ SPDX-License-Identifier: MIT
 		type SessionOfText,
 		type StartSessionFailure
 	} from '#lib/api/client.ts';
-	import { CampaignReader, takesEntries } from '#lib/campaign.svelte.ts';
+	import { CampaignReader } from '#lib/campaign.svelte.ts';
 	import { apiBaseUrl } from '#lib/config.ts';
 	import { endLogin, endLoginByLoggingOut, login, onShownAgain } from '#lib/login.svelte.ts';
 	import { UnsavedEntity } from '#lib/new-entity.svelte.ts';
 	import { JournalReader, UnsavedText, type TextProblem } from '#lib/journal.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
+	import { SessionChoice } from '#lib/session-choice.svelte.ts';
 	import { SessionStart, sessionsNow, type LatestFromStart } from '#lib/session-start.svelte.ts';
 	import { TitleMatches } from '#lib/title-matches.svelte.ts';
 	import type { PageProps } from './$types';
@@ -137,26 +138,26 @@ SPDX-License-Identifier: MIT
 	});
 	let openSessionSheet: { close: () => void } | undefined = $state();
 
-	/** How long the answer which session a new entry goes into holds: 20 hours (capture flow, section 3). */
-	const ANSWER_HOLDS = 20 * 60 * 60 * 1000;
-	/** The user's answer: the number of the session, and the latest session it was asked about. */
-	let answer: { number: number; latest: string; until: number } | undefined = $state.raw();
-	/** The number of the session a new entry goes into now; none while the user has yet to say which, or it is not known. */
-	const entrySession = $derived.by(() => {
-		if (!latestSession) return nextSession;
-		if (answer?.latest === latestSession.id && now.getTime() < answer.until) return answer.number;
-		return takesEntries(latestSession, now) ? latestSession.number : undefined;
-	});
-	const asks = $derived(
-		latestSession && entrySession === undefined && nextSession !== undefined
-			? { latest: latestSession, next: nextSession }
-			: undefined
+	/** Which session a new entry goes into, by the user's answer if it has to be asked. */
+	const sessionChoice = new SessionChoice(
+		() => ({ user: content?.user.id, latest: latestSession, next: nextSession, now }),
+		() => localStorage
 	);
+	/** The number of the session a new entry goes into now; none while the user has yet to say which, or it is not known. */
+	const entrySession = $derived(sessionChoice.number);
+	const asks = $derived(sessionChoice.asks);
+	// Only when the campaign was read, not as the clock goes on: by what an old read
+	// says, an answer that another user gave since, in another tab, would be removed.
+	$effect(() => {
+		if (reader.content)
+			untrack(() => {
+				sessionChoice.refresh();
+			});
+	});
 
 	/** Keeps the answer to the question, for whatever is written next. */
 	function answerSession(number: number): void {
-		if (latestSession)
-			answer = { number, latest: latestSession.id, until: Date.now() + ANSWER_HOLDS };
+		sessionChoice.answer(number);
 		if (text?.problem?.reason === 'which-session') text.problem = undefined;
 	}
 

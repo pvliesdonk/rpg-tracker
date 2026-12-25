@@ -41,7 +41,7 @@
 	"not_saved_not_in_roster": "You are not in this campaign’s roster.",
 	"not_saved_no_list": "The list is no longer there. Choose another.",
 	"not_saved_before": "An earlier try did arrive: “{title}” is in the notebook. Add saves what you typed now as another entity.",
-	"not_saved_text_before": "An earlier try did arrive: see the journal. Sending again adds what you typed now as well.",
+	"not_saved_text_before": "An earlier try did arrive: see the journal. Take out what is already there before you send again.",
 	"not_saved_no_entity": "This entity is no longer there. Copy what you typed if you want to keep it.",
 	"not_saved_moved_on": "The campaign has moved on. Send it again to add it to Session {number}.",
 	"not_saved_which_session": "Say first which session it goes into.",

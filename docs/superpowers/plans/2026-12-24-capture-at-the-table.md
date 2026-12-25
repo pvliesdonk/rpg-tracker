@@ -375,12 +375,12 @@ Branch `feat/507-latest-session`. Refs #507. Done: [#555](https://github.com/pvl
 
 ### 20. feat(client): add to an entity's journal from its panel
 
-Branch `feat/507-write-in-panel`. Refs #507.
+Branch `feat/507-write-in-panel`. Refs #507. Done: [#557](https://github.com/pvliesdonk/whatshisname/pull/557).
 
 A member writes in the bar at the foot of an entity's panel, with the question a while later. The open page keeps the answer; keeping it on the phone is section 20b. Together they would pass six files and two behaviours, writing and storing something on the phone. How it works: [The look](../../design/look.md), The panel and Asking a while later.
 
 - **`UnsavedText`** (`src/lib/journal.svelte.ts`) is a text on its way to one journal, with its `request_id` and what a next try sends. `JournalReader.take` shows the journal a write's answer gives, over a read under way. `addText` (`src/lib/api/client.ts`) is the call.
-- **Which session** a new entry goes into, `entrySession`, whether to ask, `asks`, and what a text sends for it, `sessionOfText`, are in the front page. Section 21 needs the same for the sheet's first entry; section 20b takes them out of the page first.
+- **Which session** a new entry goes into, `entrySession`, whether to ask, `asks`, and what a text sends for it, `sessionOfText`, are in the front page. Section 21 needs the same for the sheet's first entry; section 20b takes the first two out of the page first.
 - **`request_id` stays when a text is edited,** until a save is confirmed or the server says it was used, as the API's design has it. The same text goes again as the same request, its session included, also hours later: nobody has decided yet whether such a start may still begin a session (section 10b).
 - **For sections 23 to 25:** a text that was sent and is not saved outlives its panel, in the page's memory (`sentTexts`), and the main screen says so. One that was typed and never sent goes with its panel without a word, by Back, by another entity and by a reload. That is what #508 is for. What is kept on the phone belongs to one user, and another can log in on it.
 - **For section 24:** the bar says "Not saved." and why, and names send "Retry", as the sheet does. That section has the general case, and can take it over.
@@ -395,6 +395,8 @@ The answer "add to this session" outlasts a reload, for at most 20 hours from th
 - Kept with the `id` of the latest session it was asked about and the moment it ends, as the page's `answer` has it now, so it holds for no later session. An answer "start the next session" that no text has followed yet is one too.
 - `ANSWER_HOLDS`, `answer`, `entrySession` and `asks` move from the front page into a module of their own first, which section 21 uses as well.
 - The first thing about a campaign that the client keeps on the phone, so it extends the [threat model](../../design/threat-model.md): what is kept, for how long, and what becomes of it at a logout and for another user on the same phone. A browser that refuses storage asks again, and nothing else fails.
+- **For section 21:** `SessionChoice` (`src/lib/session-choice.svelte.ts`) gives the session's number and whether to ask, and takes the answer. The page has one, and the sheet is on that page, so it takes the page's `entrySession`, `asks` and `answerSession`, and `sessionOfText` for what to send. That last one stayed in the page: it reads the campaign again and moves the page's clock.
+- **For section 23:** the answer stays at a logout and counts only for the same user, as unsaved text will. It is one small value in `localStorage`; whether that does for text is section 22's to find out.
 
 ### 21. feat(client): write a first entry while adding an entity
 

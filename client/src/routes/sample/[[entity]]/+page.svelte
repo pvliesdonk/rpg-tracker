@@ -36,7 +36,7 @@ SPDX-License-Identifier: MIT
 	// This phone's answer: the session its new entries go into, chosen by the
 	// question a while after the latest session started or by a start from the
 	// session sheet, which both give the next session. It lasts as long as the page;
-	// keeping it, for at most 20 hours, comes with Capture at the table (#3).
+	// the front page keeps its own on the phone (src/lib/session-choice.svelte.ts).
 	let answer: number | undefined = $state();
 	const entryTo = $derived(answer ?? sampleCampaign.entrySession);
 	const asks = $derived(
