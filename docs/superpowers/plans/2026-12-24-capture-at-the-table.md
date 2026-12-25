@@ -157,7 +157,7 @@ Section 10 was split in two before it was coded, being past the size limit: a ta
 
 ### 10a. feat(storage): keep a campaign's sessions
 
-Branch `feat/504-session-table`. Refs #504.
+Branch `feat/504-session-table`. Refs #504. Done: [#534](https://github.com/pvliesdonk/whatshisname/pull/534).
 
 `session` and its versions, a date's stored form, and sessions as a kind of thing in the history. How it is kept: [Storage](../../design/storage.md), The tables of the history.
 
@@ -182,6 +182,16 @@ The rules in `whatshisname.domain`, free of the database: the order of the sessi
 
 - **The new session comes last**: on the starting phone's date or, when that is before the latest session's, on the latest session's date; and last among the sessions of its date. The start counts its `place` from 1, since the table takes any whole number.
 - **Two starts at the same moment** that follow the same session make one, tested with two threads as in `tests/storage/test_entities.py`.
+
+How it behaves: [Storage](../../design/storage.md), Starting a session.
+
+- **For section 11:** `find_sessions` in `whatshisname.storage.sessions` gives the sessions in order, each with `started`. `number_sessions` and `asks_from` in `whatshisname.domain.sessions` give the numbers, from the campaign's `first_session_number`, and the moment to serve. A new entry asks at that moment too, so sections 13 and 20 compare with "at or after".
+- **For section 12:** `start_session` says whether the session was there already (`already_started`: 200, not 201). `SessionMovedOnError` carries no session, so the route reads the latest for its answer. There is none when a start names a session and the campaign has no sessions, so the refusal's shape has to allow that. `storage.md` and `architecture.md` now say that no route starts a session yet, besides the pages section 10a names.
+- **For section 17:** `start_session_within(write, start)` starts it in the write's own change. `find_sessions` misses a session the same write added, since its change is recorded at the end.
+- **A start from an old reading** can mean a session that is long over. A phone that knows of no session, or of session N, gets the one session made since, also when that was last week's, and its text goes there without a question. The designs do not cover this: the API design (section 4) refuses a start only from two sessions on, so that text does not "land in an evening that is over", while the capture flow (section 3) has a new entry ask from 20 hours after the latest session started. **Open, for the owner, before section 17:** whether a start with text is refused too when the one session it finds started 20 hours ago or more, so that the phone can ask. Whatever the answer:
+  - **Sections 12 and 17** answer with the session itself, with its number, its date and the moment from which a new entry asks, and with whether it was there already.
+  - **Section 13** does not say that it started a session that was there already. It shows that session with its date, from which the user can start the next one. A start by hand holds no text, so nothing lands in the wrong evening.
+  - **Sections 20 and 21** say which session the text went into when it was there already. They read the campaign again before a save that starts a session, when the last reading is old or failed. That makes the case rarer and does not end it.
 
 ### 11. feat(api): read the campaign's sessions
 
