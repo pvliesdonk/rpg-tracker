@@ -448,7 +448,7 @@ export interface components {
             moment: string;
             made_by: components["schemas"]["MadeBy"] | null;
             /** Things */
-            things: (components["schemas"]["TouchedCampaign"] | components["schemas"]["TouchedList"] | components["schemas"]["TouchedMember"] | components["schemas"]["TouchedEntity"] | components["schemas"]["TouchedSession"])[];
+            things: (components["schemas"]["TouchedCampaign"] | components["schemas"]["TouchedList"] | components["schemas"]["TouchedMember"] | components["schemas"]["TouchedEntity"] | components["schemas"]["TouchedSession"] | components["schemas"]["TouchedEntry"])[];
         };
         /** ChangedSince[RefusedEntityFields] */
         ChangedSince_RefusedEntityFields_: {
@@ -545,6 +545,23 @@ export interface components {
             parent_id: string | null;
             /** Deleted */
             deleted: boolean;
+        };
+        /**
+         * EntryValue
+         * @description What was recorded of an entry.
+         *
+         *     ``entity_id`` is null for one in the campaign's own journal.
+         */
+        EntryValue: {
+            /** Entity Id */
+            entity_id: string | null;
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /** Text */
+            text: string;
         };
         /**
          * Health
@@ -825,6 +842,27 @@ export interface components {
             /** Changed */
             changed: string[];
             value: components["schemas"]["EntityValue"];
+        };
+        /**
+         * TouchedEntry
+         * @description An entry that a change touched.
+         */
+        TouchedEntry: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "entry";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Removed */
+            removed: boolean;
+            /** Changed */
+            changed: string[];
+            value: components["schemas"]["EntryValue"];
         };
         /**
          * TouchedList

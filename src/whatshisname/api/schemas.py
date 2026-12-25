@@ -179,6 +179,17 @@ class SessionValue(BaseModel):
     place: int
 
 
+class EntryValue(BaseModel):
+    """What was recorded of an entry.
+
+    ``entity_id`` is null for one in the campaign's own journal.
+    """
+
+    entity_id: UUID | None
+    session_id: UUID
+    text: str
+
+
 class Touched[Kind: str, Value](BaseModel):
     """A thing that a change touched, as the change left it.
 
@@ -214,8 +225,12 @@ class TouchedSession(Touched[Literal["session"], SessionValue]):
     """A session that a change touched."""
 
 
+class TouchedEntry(Touched[Literal["entry"], EntryValue]):
+    """An entry that a change touched."""
+
+
 Thing = Annotated[
-    TouchedCampaign | TouchedList | TouchedMember | TouchedEntity | TouchedSession,
+    TouchedCampaign | TouchedList | TouchedMember | TouchedEntity | TouchedSession | TouchedEntry,
     Field(discriminator="kind"),
 ]
 """Any thing a change can touch: the one place that says what the history shows of each kind.

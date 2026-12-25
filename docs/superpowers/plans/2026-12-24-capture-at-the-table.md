@@ -228,7 +228,7 @@ The session button in the front page's bar and the sheet it opens, without a Sta
 
 ### 13b. feat(client): start the next session
 
-Branch `feat/505-session-sheet`. Closes #505.
+Branch `feat/505-session-sheet`. Closes #505. Done: [#540](https://github.com/pvliesdonk/whatshisname/pull/540).
 
 Start on the front page's sheet, saved after its one confirmation, and what a member sees while the campaign has no session. Expected in `client.ts`, `SessionSheet.svelte`, `TopBar.svelte`, the front page, and a small module that holds the start, as `UnsavedEntity` holds an entity: five files.
 
@@ -248,11 +248,30 @@ Start on the front page's sheet, saved after its one confirmation, and what a me
 
 ## Journals and entries (#506, #507)
 
-### 14. feat(storage): keep the entries of a journal
+Section 14 was split in two before it was coded, as section 10 was: the tables, and the write.
+
+### 14a. feat(storage): keep the entries of a journal
 
 Branch `feat/506-entry-table`. Refs #506.
 
-`entry` and its versions; adding text to a session's entry, once however often it arrives.
+`entry` and its versions, and entries as a kind of thing in the history. How it is kept: [Storage](../../design/storage.md), The tables of the history.
+
+- **For later sections:** nothing writes an entry yet. `add_entry` in `tests/support/campaigns.py` gives a test one, and `add_entity_in` an entity to write about.
+- **The campaign's own journal** has its place in the table, an entry without an entity, as the storage design draws it. This milestone writes nothing there.
+- **For section 15:** a change that touches only an entry is in the campaign's history, and not yet in that of its entity: `_find_changes` in `whatshisname.storage.history` finds those by `entity_version` alone. `find_entities` works out an entity's `last_change` from `entity_version` too, so writing on an entity does not yet bring it to the top of its list. An entry that was emptied has versions only, so both have to look in `entry_version` by its `entity_id`, which has no index; a revision can add one without rebuilding the table. Who wrote an entry is worked out from the changes of its versions.
+- **The pages that say nothing writes an entry yet** (`storage.md`, `api.md`, `architecture.md`, `threat-model.md`) change with section 16, where a member can.
+
+### 14b. feat(storage): add text to a session's entry
+
+Branch `feat/506-add-text`. Refs #506.
+
+The write that adds text to an entity's entry for a session: it makes the entry when there is none, and puts the text after what is there otherwise.
+
+- **How added text is separated** is a rule in `whatshisname.domain`. Proposed: an empty line, so that each addition is a paragraph of its own. The panel already starts a paragraph at an empty line and keeps a single line break ([The look](../../design/look.md), The panel), and in Markdown, which an export may write, an empty line does the same.
+- **Text is stored as typed.** Blank text is no text, as for an entity's title, and is refused.
+- **Once however often it arrives**, by the `request_id` and fingerprint that `add_entity` uses ([Storage](../../design/storage.md), A request that arrives twice). A repeat finds its entry by the change it made. The refusal `saved-and-removed` is not needed yet: nothing removes an entry before section 30.
+- **Two members who add at the same moment** both keep their text: what is there is read in the write's own database transaction. Tested with two threads, as the start of a session is.
+- **A form that takes an open write**, as `start_session_within` does, for sections 17 and 18. `find_sessions` misses a session the same write added, so whether the campaign has the session is looked up in `session` itself.
 
 ### 15. feat(api): read an entity with its journal
 
@@ -346,6 +365,8 @@ Branch `feat/513-move-entity`. Closes #513.
 Branch `feat/510-correct-entry`. Closes #510.
 
 `PATCH /entries/{entry_id}`; an emptied entry no longer exists, and its versions stay.
+
+- **Writing again after that continues the same entry** ([ontology](../../design/ontology.md), Entry). The write of section 14b makes an entry with a new `id` where there is none, so from here on it has to look in `entry_version` first and bring back the `id` it had.
 
 ### 31. feat(client): correct an entry
 

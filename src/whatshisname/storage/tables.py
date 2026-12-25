@@ -293,6 +293,47 @@ SESSION_VERSION: Final = Table(
 )
 """Each session as each change that touched it left it."""
 
+ENTRY: Final = Table(
+    "entry",
+    METADATA,
+    identifier_column("id"),
+    identifier_column("campaign_id"),
+    # Null for an entry in the campaign's own journal.
+    identifier_column("entity_id", nullable=True),
+    identifier_column("session_id"),
+    # As it was typed. Whoever writes it sees to it that there is any: an entry
+    # without text does not exist.
+    Column("text", Text, nullable=False),
+    PrimaryKeyConstraint("id"),
+    # What anything of an entry points at, so that it is in the entry's campaign.
+    UniqueConstraint("campaign_id", "id"),
+    ForeignKeyConstraint(["campaign_id"], ["campaign.id"]),
+    ForeignKeyConstraint(["campaign_id", "entity_id"], ["entity.campaign_id", "entity.id"]),
+    ForeignKeyConstraint(["campaign_id", "session_id"], ["session.campaign_id", "session.id"]),
+    # A journal has at most one entry for a session. Two indexes, since SQLite
+    # takes two nulls for different.
+    Index(None, "entity_id", "session_id", unique=True, sqlite_where=text("entity_id IS NOT NULL")),
+    Index(None, "campaign_id", "session_id", unique=True, sqlite_where=text("entity_id IS NULL")),
+    sqlite_strict=True,
+)
+"""Each journal's entries, at most one for a session."""
+
+ENTRY_VERSION: Final = Table(
+    "entry_version",
+    METADATA,
+    identifier_column("id"),
+    identifier_column("campaign_id"),
+    identifier_column("entity_id", nullable=True),
+    identifier_column("session_id"),
+    Column("text", Text, nullable=False),
+    Column("change_number", Integer, nullable=False, index=True),
+    _yes_or_no("removed"),
+    PrimaryKeyConstraint("id", "change_number"),
+    ForeignKeyConstraint(["change_number", "campaign_id"], ["change.number", "change.campaign_id"]),
+    sqlite_strict=True,
+)
+"""Each entry as each change that touched it left it."""
+
 GENERATION: Final = Table(
     "generation",
     METADATA,
