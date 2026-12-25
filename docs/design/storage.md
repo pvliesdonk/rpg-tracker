@@ -214,7 +214,7 @@ Writing at the table always adds, so that two phones that write about one entity
 - **An empty line comes between what is there and what is added**, so that each addition is a paragraph of its own. The panel starts a paragraph at an empty line ([The look](look.md), The panel). The rule is `with_text_added` in `whatshisname.domain.entries`.
 - **Both texts stay exactly as they were typed**, with the spaces and line breaks at their ends. The empty line is added whatever they end and begin with, so more than one can come between them; the panel shows that as one new paragraph.
 - **Blank text is refused** with `BlankTextError`, since an entry without text does not exist. Blank is empty, or only what Python's `str.strip` takes away.
-- **An entity or a session the campaign does not have** is `NoSuchEntityError` or `NoSuchSessionError`. Like an unknown list, that is only looked at once the request turns out to be new, and a refused request is not remembered.
+- **An entity or a session the campaign does not have** is `NoSuchEntityError` or `NoSuchSessionError`. Like an unknown list, that is only looked at once the request turns out to be new, and a refused request is not remembered. Whether the text is blank is looked at after both.
 - **A request that arrives again adds nothing**, however often it arrives and whatever others added since. It gives the entry the first arrival wrote, found by the change that made its version (`find_entry_written_by`).
 - **An addition inside a write that does more** is `add_text_within(write, addition)`, in the block of that write's `record_change`. The entity or the session may be one the same write added before it, and all of it is one change.
 

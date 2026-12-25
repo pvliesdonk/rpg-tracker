@@ -26,7 +26,7 @@ from tests.support.campaigns import (
     add_entry,
     add_session,
 )
-from tests.support.database import rows
+from tests.support.database import a_request, rows
 from whatshisname.domain.entries import BlankTextError
 from whatshisname.storage.changes import RequestIdReusedError, SentRequest, record_change
 from whatshisname.storage.engines import open_database
@@ -186,22 +186,11 @@ def test_a_database_from_before_entries_keeps_what_it_has(tmp_path: Path) -> Non
 
 
 @pytest.fixture
-def anna(database: Database) -> UUID:
-    """A user."""
-    return find_or_add_user(database, issuer="https://login.example.org", subject="a")
-
-
-@pytest.fixture
 def creaking(database: Database, campaign_id: UUID) -> TextToAdd:
     """What someone hears at the mill tonight; nothing of it is saved yet."""
     mill = add_entity_in(database, campaign_id)
     tonight = add_session(database, campaign_id, on=TONIGHT)
     return TextToAdd(campaign_id, mill, tonight, " It creaks. \n")
-
-
-def a_request() -> SentRequest:
-    """A request nobody has sent yet."""
-    return SentRequest(uuid7(), b"a" * 32)
 
 
 def test_the_first_text_makes_the_entry_in_a_change_of_the_users(
@@ -328,7 +317,8 @@ def test_an_entity_or_session_of_no_or_another_campaign_is_refused_and_the_reque
     request = a_request()
 
     for wrong in (uuid7(), elsewhere[unknown]):
-        named: dict[str, Any] = {unknown: wrong}
+        # Blank as well: where the text goes is looked at first.
+        named: dict[str, Any] = {unknown: wrong, "text": " "}
         with pytest.raises(refusal):
             add_text(database, replace(creaking, **named), user_id=anna, request=request)
 
@@ -337,10 +327,11 @@ def test_an_entity_or_session_of_no_or_another_campaign_is_refused_and_the_reque
 
 
 def test_blank_text_makes_no_entry(database: Database, creaking: TextToAdd, anna: UUID) -> None:
+    blank, request = replace(creaking, text=" \n"), a_request()
     before = rows(database, CHANGE)
 
     with pytest.raises(BlankTextError):
-        add_text(database, replace(creaking, text=" \n"), user_id=anna, request=a_request())
+        add_text(database, blank, user_id=anna, request=request)
 
     assert rows(database, ENTRY) == []
     assert rows(database, CHANGE) == before

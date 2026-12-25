@@ -5,8 +5,11 @@
 import sqlite3
 from contextlib import closing, contextmanager
 from typing import TYPE_CHECKING, Any
+from uuid import uuid7
 
 from sqlalchemy import event, select
+
+from whatshisname.storage.changes import SentRequest
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -22,6 +25,11 @@ def rows(database: Database, table: Table) -> list[dict[str, Any]]:
     with database.reader.connect() as connection:
         found = connection.execute(select(table).order_by(*table.primary_key))
         return [dict(row) for row in found.mappings()]
+
+
+def a_request() -> SentRequest:
+    """A request nobody has sent yet."""
+    return SentRequest(uuid7(), b"a" * 32)
 
 
 @contextmanager

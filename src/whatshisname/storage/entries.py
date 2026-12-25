@@ -73,10 +73,11 @@ def add_text(
         The entry, and whether the text was in it already.
 
     Raises:
-        whatshisname.domain.entries.BlankTextError: There is no text in it.
         whatshisname.storage.entities.NoSuchEntityError: The campaign has no
             such entity.
         NoSuchSessionError: The campaign has no such session.
+        whatshisname.domain.entries.BlankTextError: There is no text in it.
+            Only looked at once the entity and the session are there.
         RequestIdReusedError: Another request of the user's with the same
             identifier was saved; ``find_entry_written_by`` finds the entry
             when that one added text.
@@ -109,10 +110,11 @@ def add_text_within(write: Write, addition: TextToAdd) -> UUID:
         The entry: the journal's one for that session, made when there was none.
 
     Raises:
-        whatshisname.domain.entries.BlankTextError: There is no text in it.
         whatshisname.storage.entities.NoSuchEntityError: The campaign has no
             such entity.
         NoSuchSessionError: The campaign has no such session.
+        whatshisname.domain.entries.BlankTextError: There is no text in it.
+            Only looked at once the entity and the session are there.
         sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
     """
     _check_place(write.connection, addition)
