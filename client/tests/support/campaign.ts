@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 // A server that has a campaign, for tests that read one: a stand-in for the
-// routes under /api/campaigns (docs/design/api.md). Its answers have the
+// routes under /api/campaigns and for /api/me (docs/design/api.md). Its answers have the
 // generated types, so one that no longer matches the API's description fails
 // the type check.
 
@@ -10,17 +10,27 @@ import type { components } from '#lib/api/generated/schema.ts';
 
 type Schemas = components['schemas'];
 
-/** What the server holds: the campaigns, and the lists and entities it gives of any of them. */
+/** What the server holds: the campaigns, what it gives of any of them, and who it takes everyone for. */
 export interface Notebook {
 	campaigns: Schemas['Campaign'][];
 	lists: Schemas['List'][];
 	entities: Schemas['Entity'][];
+	members: Schemas['Member'][];
+	user: Schemas['User'];
 }
 
-/** The positions of the three reads: another one each, as when a change came in between. */
-export const POSITIONS = { campaigns: 'position-1', lists: 'position-2', entities: 'position-3' };
+/** The positions of the reads: another one each, as when a change came in between. */
+export const POSITIONS = {
+	campaigns: 'position-1',
+	lists: 'position-2',
+	entities: 'position-3',
+	members: 'position-4'
+};
 
-/** A campaign with two lists in use, an archived one between them, and an entity in each. */
+/**
+ * A campaign with two lists in use, an archived one between them, and an entity
+ * in each. The user, Zoë, is one of its two members; the other never logs in.
+ */
 export function saltRoad(): Notebook {
 	return {
 		campaigns: [
@@ -35,7 +45,12 @@ export function saltRoad(): Notebook {
 			{ id: 'inn', list_id: 'places', title: 'The Bitter Cup', summary: 'The only inn.' },
 			{ id: 'well', list_id: 'rumours', title: 'The well sings', summary: '' },
 			{ id: 'ferryman', list_id: 'quests', title: 'Find the ferryman', summary: '' }
-		]
+		],
+		members: [
+			{ id: 'joost', name: 'Joost', user_id: null, archived: false },
+			{ id: 'zoe', name: 'Zoë', user_id: 'user-zoe', archived: false }
+		],
+		user: { id: 'user-zoe', name: 'Zoë', subject: 'subject-z' }
 	};
 }
 
@@ -48,6 +63,7 @@ function answerTo(path: string, notebook: Notebook): Response | undefined {
 		};
 		return Response.json(body);
 	}
+	if (path === '/api/me') return Response.json(notebook.user);
 	const campaign = notebook.campaigns.find(({ id }) => path.startsWith(`/api/campaigns/${id}/`));
 	if (campaign && path.endsWith('/lists')) {
 		const body: Schemas['Answer_list_List__'] = {
@@ -60,6 +76,13 @@ function answerTo(path: string, notebook: Notebook): Response | undefined {
 		const body: Schemas['Answer_list_Entity__'] = {
 			position: POSITIONS.entities,
 			data: notebook.entities
+		};
+		return Response.json(body);
+	}
+	if (campaign && path.endsWith('/members')) {
+		const body: Schemas['Answer_list_Member__'] = {
+			position: POSITIONS.members,
+			data: notebook.members
 		};
 		return Response.json(body);
 	}

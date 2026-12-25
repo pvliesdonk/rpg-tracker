@@ -39,6 +39,9 @@ body {
 .type-title-large {
 	@apply --m3-title-large;
 }
+.type-title-medium {
+	@apply --m3-title-medium;
+}
 .type-body-medium {
 	@apply --m3-body-medium;
 }

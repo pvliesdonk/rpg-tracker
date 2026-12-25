@@ -16,6 +16,7 @@ export type User = components['schemas']['User'];
 export type Campaign = components['schemas']['Campaign'];
 export type List = components['schemas']['List'];
 export type Entity = components['schemas']['Entity'];
+export type Member = components['schemas']['Member'];
 
 /**
  * What a read of the campaign's data gives. `position` says up to which change
@@ -151,6 +152,15 @@ export function readCampaigns(api: Api): Promise<Answer<Read<Campaign[]>>> {
 export function readLists(api: Api, campaign: string): Promise<Answer<Read<List[]>>> {
 	return answerOf(
 		api.GET('/api/campaigns/{campaign_id}/lists', { params: { path: { campaign_id: campaign } } })
+	);
+}
+
+/** Ask the server for a campaign's members, in the order they were added, the archived ones too. */
+export function readMembers(api: Api, campaign: string): Promise<Answer<Read<Member[]>>> {
+	return answerOf(
+		api.GET('/api/campaigns/{campaign_id}/members', {
+			params: { path: { campaign_id: campaign } }
+		})
 	);
 }
 

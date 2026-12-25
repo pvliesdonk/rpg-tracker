@@ -197,7 +197,7 @@ docker stop notebook-check
 Everyone who logs in can read the notebook. To write in it, a user has to be a member of the campaign. There is no screen for that yet, so for now you list the members in a small file, and the server reads it when it starts. The members themselves are kept in the database. The file goes once the app can do this ([#488](https://github.com/pvliesdonk/whatshisname/issues/488)), so build nothing on it.
 
 1. **Have each person log in once.** Only then does the notebook know them, and only then does Authelia have an identifier for them, the *subject*.
-2. **Look up their subjects.** Authelia writes them to a new file with `authelia storage user identifiers export`, run where Authelia runs: the subject is the `identifier` beside the `username`, of the entry whose `service` is `openid`. Delete that file afterwards. With another login service, look for the user's `sub`. It is not their username or email address, which can change or go to someone else. Each person can also look up their own and send it to you: once logged in, they open `/api/me` at the notebook's address, where it is the `subject`.
+2. **Look up their subjects.** Authelia writes them to a new file with `authelia storage user identifiers export`, run where Authelia runs: the subject is the `identifier` beside the `username`, of the entry whose `service` is `openid`. Delete that file afterwards. With another login service, look for the user's `sub`. It is not their username or email address, which can change or go to someone else. Each person can also send you their own: once logged in, they read at the foot of the notebook that they are not in the campaign's roster yet, with their subject under it and a button to copy it.
 3. **List them in `roster.toml`** beside your compose file, and restart the notebook.
 
 ```toml
@@ -210,7 +210,7 @@ name = "Bram"
 subject = "c1d5e8f4-3b2a-4c6d-8e7f-9a0b1c2d3e4f"
 ```
 
-The first time, give the container the file: remove the `#` before the lines for it in [`compose.yaml`](compose.yaml), `WHATSHISNAME_TEMPORARY_ROSTER_FILE` and the part under `volumes`, and run `docker compose up --detach`. After a later change to the file, this is enough; nobody has to log in again:
+The first time, give the container the file: remove the `#` before the lines for it in [`compose.yaml`](compose.yaml), `WHATSHISNAME_TEMPORARY_ROSTER_FILE` and the part under `volumes`, and run `docker compose up --detach`. After a later change to the file, this is enough; nobody has to log in again, and someone who was not in the roster yet no longer reads that once they return to the page:
 
 ```sh
 docker compose restart notebook

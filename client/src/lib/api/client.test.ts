@@ -12,6 +12,7 @@ import {
 	readCurrentUser,
 	readEntities,
 	readLists,
+	readMembers,
 	readVersion
 } from './client.ts';
 
@@ -121,13 +122,15 @@ describe('the reads of a campaign', { tags: ['small'] }, () => {
 		const answers = [
 			await readCampaigns(api),
 			await readLists(api, 'salt-road'),
-			await readEntities(api, 'salt-road')
+			await readEntities(api, 'salt-road'),
+			await readMembers(api, 'salt-road')
 		];
 
 		expect(answers).toEqual([
 			{ ok: true, value: { position: POSITIONS.campaigns, data: notebook.campaigns } },
 			{ ok: true, value: { position: POSITIONS.lists, data: notebook.lists } },
-			{ ok: true, value: { position: POSITIONS.entities, data: notebook.entities } }
+			{ ok: true, value: { position: POSITIONS.entities, data: notebook.entities } },
+			{ ok: true, value: { position: POSITIONS.members, data: notebook.members } }
 		]);
 	});
 });

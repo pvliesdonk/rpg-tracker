@@ -6,24 +6,37 @@
 
 import {
 	readCampaigns,
+	readCurrentUser,
 	readEntities,
 	readLists,
+	readMembers,
 	type Answer,
 	type Api,
 	type Campaign,
 	type Entity,
 	type Failure,
 	type List,
-	type Read
+	type Member,
+	type Read,
+	type User
 } from '#lib/api/client.ts';
 
-/** A campaign with what is in it, each read with its own position. */
+/** A campaign with what is in it, the lists and the entities each with their own read's position, and its user. */
 export interface CampaignContent {
 	readonly campaign: Campaign;
 	/** The lists in use, in the campaign's order: the archived ones are left out. */
 	readonly lists: Read<readonly List[]>;
 	/** The entities of all lists together, most recently changed first. */
 	readonly entities: Read<readonly Entity[]>;
+	/** Who the server took this page's user for. */
+	readonly user: User;
+	/**
+	 * The member the user has in the campaign, without whom they may read and
+	 * not write: what offers a write asks this. An archived one counts as none,
+	 * as the server has it (docs/design/api.md, Who may change something in a
+	 * campaign). While there is no content yet, it is not known.
+	 */
+	readonly member: Member | undefined;
 }
 
 /** Reads the notebook's campaign, and holds what the last read gave. */
@@ -67,13 +80,25 @@ async function readContent(api: Api): Promise<Answer<CampaignContent>> {
 	// not one to show.
 	const campaign = campaigns.value.data[0];
 	if (!campaign) return { ok: false, reason: 'unreadable' };
-	const [lists, entities] = await Promise.all([
+	// The user is read each time too: another tab can have logged in as someone
+	// else, and an answer that failed once comes with the next read.
+	const [lists, entities, user, members] = await Promise.all([
 		readLists(api, campaign.id),
-		readEntities(api, campaign.id)
+		readEntities(api, campaign.id),
+		readCurrentUser(api),
+		readMembers(api, campaign.id)
 	]);
 	if (!lists.ok) return lists;
 	if (!entities.ok) return entities;
+	if (!user.ok) return user;
+	if (!members.ok) return members;
 	const { position, data } = lists.value;
 	const inUse = { position, data: data.filter((list) => !list.archived) };
-	return { ok: true, value: { campaign, lists: inUse, entities: entities.value } };
+	const member = members.value.data.find(
+		({ user_id, archived }) => user_id === user.value.id && !archived
+	);
+	return {
+		ok: true,
+		value: { campaign, lists: inUse, entities: entities.value, user: user.value, member }
+	};
 }

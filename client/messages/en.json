@@ -55,5 +55,11 @@
 	"session_question": "Session {number} was on {date}. Is this still session {number}?",
 	"session_add": "Add to session {number}",
 	"bar_placeholder_asking": "Add to the entry…",
+	"not_in_roster": "You are not in this campaign’s roster yet",
+	"not_in_roster_what_to_do": "You can read everything. To write, give this to whoever runs the notebook:",
+	"not_in_roster_copy": "Copy",
+	"not_in_roster_copy_label": "Copy your identifier",
+	"not_in_roster_copied": "Copied.",
+	"not_in_roster_not_copied": "Copying did not work. Select it and copy it yourself.",
 	"pane_choose": "Choose an entity in the list to see its journal."
 }

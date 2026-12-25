@@ -8,7 +8,8 @@
 import { m } from '#lib/paraglide/messages.js';
 import { expect, test, type Page } from '@playwright/test';
 import { NOT_LOGGED_IN } from '../tests/support/problems.ts';
-import { giveEntities, returnToPage, servedCampaign } from './campaign.ts';
+import { giveEntities, giveMembers, returnToPage, servedCampaign } from './campaign.ts';
+import { allowCopying } from './clipboard.ts';
 import {
 	accessibilityProblems,
 	focusWithoutRing,
@@ -75,7 +76,30 @@ async function openEntity(page: Page): Promise<void> {
 	await settled(page);
 }
 
+/** Opens an entity's panel as a user without a member, who has just copied their identifier. */
+async function copyWithoutMember(page: Page): Promise<void> {
+	await allowCopying(page);
+	await giveMembers(page, []);
+	await openEntity(page);
+	await page.getByRole('button', { name: m.not_in_roster_copy_label() }).click();
+	await expect(page.getByText(m.not_in_roster_copied())).toBeVisible();
+	await expect(page.locator('.active-ripple')).toHaveCount(0);
+	await settled(page);
+}
+
 const STATES: State[] = [
+	{
+		name: "the campaign's first list, to a user without a member",
+		reach: async (page) => {
+			await giveMembers(page, []);
+			await openCampaign(page);
+			await expect(page.getByText(m.not_in_roster())).toBeVisible();
+		}
+	},
+	{
+		name: "an entity's panel, to a user without a member who copied their identifier",
+		reach: copyWithoutMember
+	},
 	{ name: "the campaign's first list", reach: openCampaign },
 	{ name: "the panel of one of the campaign's entities", reach: openEntity },
 	{
@@ -284,9 +308,10 @@ const STATES: State[] = [
 	{
 		name: 'the notice that the login has ended',
 		reach: async (page) => {
+			await openCampaign(page);
 			// What the server answers once a login has ended.
 			await page.route('**/api/me', (route) => route.fulfill(NOT_LOGGED_IN));
-			await openCampaign(page);
+			await returnToPage(page);
 			await expect(page.getByRole('link', { name: m.login_again() })).toBeVisible();
 		}
 	},
@@ -333,6 +358,10 @@ const TABLET_STATES: State[] = [
 		reach: openCampaign
 	},
 	{ name: "a tablet with one of the campaign's entities chosen", reach: openEntity },
+	{
+		name: 'a tablet with an entity chosen, to a user without a member who copied their identifier',
+		reach: copyWithoutMember
+	},
 	{
 		name: 'a tablet before an entity is chosen',
 		reach: async (page) => {

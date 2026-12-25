@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
-import { POSITIONS, saltRoad, serving } from '../../tests/support/campaign.ts';
+import { POSITIONS, saltRoad, serving, type Notebook } from '../../tests/support/campaign.ts';
 import { createApi } from './api/client.ts';
 import { CampaignReader } from './campaign.svelte.ts';
 
@@ -34,10 +34,45 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 		expect(reader.content?.lists.data.map((list) => list.name)).toEqual(['Quests', 'Places']);
 	});
 
+	it("gives the user, and the member of the campaign's that is linked to them", async () => {
+		const notebook = saltRoad();
+		const reader = readerOf(serving(notebook));
+
+		await reader.read();
+
+		expect(reader.content?.user).toEqual(notebook.user);
+		expect(reader.content?.member?.name).toBe('Zoë');
+	});
+
+	it.each<[string, Notebook['members']]>([
+		['the roster is empty', []],
+		[
+			'no member is linked to the user',
+			[
+				{ id: 'joost', name: 'Joost', user_id: null, archived: false },
+				{ id: 'sanne', name: 'Sanne', user_id: 'user-sanne', archived: false }
+			]
+		],
+		[
+			// As the server's require_member has it (src/whatshisname/api/campaigns.py).
+			"the user's member is archived",
+			[{ id: 'zoe', name: 'Zoë', user_id: 'user-zoe', archived: true }]
+		]
+	])('gives the user without a member when %s', async (_, members) => {
+		const reader = readerOf(serving({ ...saltRoad(), members }));
+
+		await reader.read();
+
+		expect(reader.content?.user.subject).toBe('subject-z');
+		expect(reader.content?.member).toBeUndefined();
+	});
+
 	it.each([
 		'/api/campaigns',
 		'/api/campaigns/salt-road/lists',
-		'/api/campaigns/salt-road/entities'
+		'/api/campaigns/salt-road/entities',
+		'/api/campaigns/salt-road/members',
+		'/api/me'
 	])('says why when %s cannot be read, and gives nothing', async (refused) => {
 		const reader = readerOf(
 			serving(saltRoad(), (path) =>
@@ -52,7 +87,7 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 	});
 
 	it('takes an answer without a campaign for one it cannot read', async () => {
-		const reader = readerOf(serving({ campaigns: [], lists: [], entities: [] }));
+		const reader = readerOf(serving({ ...saltRoad(), campaigns: [] }));
 
 		await reader.read();
 
@@ -81,7 +116,7 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 	it('keeps to the read asked for last when an earlier one answers after it', async () => {
 		const held = Promise.withResolvers<undefined>();
 		const now = serving(saltRoad());
-		const before = serving({ campaigns: [], lists: [], entities: [] });
+		const before = serving({ ...saltRoad(), campaigns: [] });
 		let calls = 0;
 		const reader = readerOf(async (request) => {
 			calls += 1;
