@@ -184,7 +184,9 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 
 		const [first] = sampleCampaign.lists;
 		if (!first) throw new Error('the sample has no list');
-		expect(screen.getByRole('list', { name: first.name }).children).toHaveLength(first.rows.length);
+		expect(screen.getByRole('list', { name: first.name }).children).toHaveLength(
+			sampleCampaign.entities.filter((entity) => entity.list_id === first.id).length
+		);
 	});
 
 	it('opens the sheet from ＋ on the first list, and takes it away once closed', async () => {

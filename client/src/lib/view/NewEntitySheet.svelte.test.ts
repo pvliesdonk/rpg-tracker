@@ -5,14 +5,15 @@
 
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { List } from '#lib/api/client.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { standInForDialogs } from '../../../tests/support/dialog.ts';
 import NewEntitySheet from './NewEntitySheet.svelte';
-import type { ListView, SessionView } from './types.ts';
+import type { SessionView } from './types.ts';
 
-const lists: ListView[] = [
-	{ id: 'quests', name: 'Quests', hasCheckbox: true, rows: [] },
-	{ id: 'places', name: 'Places', hasCheckbox: false, rows: [] }
+const lists: List[] = [
+	{ id: 'quests', name: 'Quests', place: 1, has_checkbox: true, archived: false },
+	{ id: 'places', name: 'Places', place: 2, has_checkbox: false, archived: false }
 ];
 
 describe('the sheet that adds an entity', { tags: ['medium'] }, () => {

@@ -13,6 +13,8 @@ import type { components, paths } from '#lib/api/generated/schema.ts';
 
 export type VersionInfo = components['schemas']['VersionInfo'];
 export type User = components['schemas']['User'];
+export type List = components['schemas']['List'];
+export type Entity = components['schemas']['Entity'];
 
 /**
  * Why there is no usable answer: the login has ended (the server answered

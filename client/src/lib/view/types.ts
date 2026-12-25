@@ -1,10 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// The shapes the screens take as input. What they carry that is worked out,
-// such as a session's number or who wrote an entry, the server works out;
-// the client works out nothing from them, so a second interface built beside
-// this one can rely on the same answers (the look's design page, section 10).
+// The shapes the screens take as input for what the API does not serve yet: the
+// sessions and the journals' entries. A list and an entity come in the API's own
+// types (#lib/api/client.ts). What all of these carry that is worked out, such
+// as a session's number or who wrote an entry, the server works out; the client
+// works out nothing from them, so a second interface built beside this one can
+// rely on the same answers (the look's design page, section 10).
+
+import type { Entity, List } from '#lib/api/client.ts';
 
 /** A session as a screen names it: its number, its date and its title if it has one. */
 export interface SessionView {
@@ -16,25 +20,6 @@ export interface SessionView {
 	 */
 	readonly date: string;
 	readonly title?: string;
-}
-
-/** One entity as a list's row shows it. */
-export interface EntityRow {
-	readonly id: string;
-	readonly title: string;
-	/** What the group wrote as its summary; empty when they wrote none. */
-	readonly summary: string;
-	/** The number of the latest session with an entry; absent when the entity has none. */
-	readonly latestSession?: number;
-}
-
-/** A list as the main screen shows it: its name, its checkbox and its rows. */
-export interface ListView {
-	readonly id: string;
-	readonly name: string;
-	readonly hasCheckbox: boolean;
-	/** In the list's order, as the server gives it; a screen does not sort them. */
-	readonly rows: readonly EntityRow[];
 }
 
 /**
@@ -52,17 +37,7 @@ export interface EntryView {
 	readonly parts: readonly EntryPart[];
 }
 
-/** One entity as its panel shows it, with its journal's entries in session order. */
-export interface EntityPanel {
-	readonly id: string;
-	readonly listId: string;
-	readonly title: string;
-	/** What the group wrote as its summary; empty when they wrote none. */
-	readonly summary: string;
-	readonly entries: readonly EntryView[];
-}
-
-/** A campaign as the screens show it: its sessions, its lists and its entities. */
+/** A campaign as the sample gives it: its sessions, its lists, its entities and their journals. */
 export interface CampaignView {
 	readonly name: string;
 	readonly sessions: readonly SessionView[];
@@ -84,6 +59,12 @@ export interface CampaignView {
 	 * one after the latest, or 1 for a campaign with none.
 	 */
 	readonly nextSession: number;
-	readonly lists: readonly ListView[];
-	readonly entities: readonly EntityPanel[];
+	/** In the campaign's order, as the API gives them. */
+	readonly lists: readonly List[];
+	/** Of all lists together, most recently changed first, as the API gives them. */
+	readonly entities: readonly Entity[];
+	/** By an entity's id, the number of the latest session with an entry; none for an entity without one. */
+	readonly latestSessions: Readonly<Record<string, number>>;
+	/** By an entity's id, its journal's entries in session order; none for an entity without one. */
+	readonly journals: Readonly<Record<string, readonly EntryView[]>>;
 }

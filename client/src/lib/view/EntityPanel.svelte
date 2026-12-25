@@ -7,10 +7,11 @@ SPDX-License-Identifier: MIT
 	import iconEdit from '@ktibow/iconset-material-symbols/edit-outline';
 	import iconMore from '@ktibow/iconset-material-symbols/more-vert';
 	import { Button, Icon } from 'm3-svelte';
+	import type { Entity } from '#lib/api/client.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import EntryBar from './EntryBar.svelte';
 	import { paragraphs } from './entry.ts';
-	import type { EntityPanel, SessionView } from './types.ts';
+	import type { EntryView, SessionView } from './types.ts';
 
 	/**
 	 * One entity full screen (capture flow, section 2), or in a pane beside the
@@ -26,6 +27,7 @@ SPDX-License-Identifier: MIT
 	 */
 	let {
 		entity,
+		entries,
 		listName,
 		session,
 		asks,
@@ -33,8 +35,10 @@ SPDX-License-Identifier: MIT
 		beside,
 		onback
 	}: {
-		/** The entity, with its journal's entries as the server gives them. */
-		entity: EntityPanel;
+		/** The entity, for its title and its summary. */
+		entity: Entity;
+		/** Its journal's entries, in session order. */
+		entries: readonly EntryView[];
 		/** The name of the list the entity is in. */
 		listName: string;
 		/** The number of the session a new entry goes into, if the campaign has one. */
@@ -100,7 +104,7 @@ SPDX-License-Identifier: MIT
 
 	<section class="journal" aria-label={m.panel_journal()}>
 		<h2 class="type-title-small">{m.panel_journal()}</h2>
-		{#each entity.entries as entry (entry.session)}
+		{#each entries as entry (entry.session)}
 			<div class="entry">
 				<h3 class="type-title-small">
 					{m.entry_session({ number: entry.session })}

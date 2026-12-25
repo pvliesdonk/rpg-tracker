@@ -5,20 +5,26 @@
 
 import { render, screen, within } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
+import type { Entity, List } from '#lib/api/client.ts';
 import { m } from '#lib/paraglide/messages.js';
 import EntityList from './EntityList.svelte';
-import type { ListView } from './types.ts';
 
-const places: ListView = {
+const places: List = {
 	id: 'places',
 	name: 'Places',
-	hasCheckbox: false,
-	rows: [
-		{ id: 'inn', title: 'The Bitter Cup', summary: 'The only inn.', latestSession: 3 },
-		{ id: 'jetty', title: 'The ferry landing', summary: '' },
-		{ id: 'village', title: 'Brackwater', summary: 'A salt-mining village.', latestSession: 1 }
-	]
+	place: 2,
+	has_checkbox: false,
+	archived: false
 };
+
+const entities: Entity[] = [
+	{ id: 'inn', list_id: 'places', title: 'The Bitter Cup', summary: 'The only inn.' },
+	{ id: 'jetty', list_id: 'places', title: 'The ferry landing', summary: '' },
+	{ id: 'village', list_id: 'places', title: 'Brackwater', summary: 'A salt-mining village.' }
+];
+
+/** The latest sessions; the ferry landing has no entry, and so none. */
+const latestSessions = { inn: 3, village: 1 };
 
 /** An entity's address, as the page would give it. */
 const href = (entity: string): string => `#/sample/${entity}`;
@@ -28,8 +34,8 @@ function rows() {
 }
 
 describe("a list's rows", { tags: ['medium'] }, () => {
-	it('shows each entity in the order the list gives, named by the list', () => {
-		render(EntityList, { list: places, href, current: undefined });
+	it('shows each entity in the order given, named by the list', () => {
+		render(EntityList, { list: places, entities, latestSessions, href, current: undefined });
 
 		expect(rows().map((row) => row.querySelector('.title')?.textContent)).toEqual([
 			'The Bitter Cup',
@@ -39,7 +45,7 @@ describe("a list's rows", { tags: ['medium'] }, () => {
 	});
 
 	it('shows the title, the latest session and the summary of a row', () => {
-		render(EntityList, { list: places, href, current: undefined });
+		render(EntityList, { list: places, entities, latestSessions, href, current: undefined });
 
 		const [inn] = rows();
 		expect(inn?.textContent.replace(/\s+/g, ' ').trim()).toBe(
@@ -48,14 +54,14 @@ describe("a list's rows", { tags: ['medium'] }, () => {
 	});
 
 	it('shows no session and no summary for an entity that has neither', () => {
-		render(EntityList, { list: places, href, current: undefined });
+		render(EntityList, { list: places, entities, latestSessions, href, current: undefined });
 
 		const jetty = rows()[1];
 		expect(jetty?.textContent.trim()).toBe('The ferry landing');
 	});
 
 	it("links each row, the whole of it, to its entity's address", () => {
-		render(EntityList, { list: places, href, current: undefined });
+		render(EntityList, { list: places, entities, latestSessions, href, current: undefined });
 
 		const links = screen.getAllByRole('link');
 		expect(links.map((link) => link.getAttribute('href'))).toEqual([
@@ -68,16 +74,16 @@ describe("a list's rows", { tags: ['medium'] }, () => {
 	});
 
 	it('says that a list with no entities is empty', () => {
-		render(EntityList, { list: { ...places, rows: [] }, href, current: undefined });
+		render(EntityList, { list: places, entities: [], latestSessions, href, current: undefined });
 
 		expect(screen.queryByRole('list')).toBeNull();
 		expect(screen.getByText(m.list_empty({ list: 'Places' }))).toBeTruthy();
 	});
 
 	it('marks the row of the entity in view, and no other', () => {
-		render(EntityList, { list: places, href, current: places.rows[1]?.id });
+		render(EntityList, { list: places, entities, latestSessions, href, current: entities[1]?.id });
 
 		const marked = screen.getAllByRole('link').map((link) => link.getAttribute('aria-current'));
-		expect(marked).toEqual(places.rows.map((_, at) => (at === 1 ? 'page' : null)));
+		expect(marked).toEqual(entities.map((_, at) => (at === 1 ? 'page' : null)));
 	});
 });

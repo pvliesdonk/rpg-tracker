@@ -53,7 +53,7 @@ SPDX-License-Identifier: MIT
 	// Without both the main screen shows alone, never a blank page.
 	const shown = $derived.by(() => {
 		const entity = sampleCampaign.entities.find((each) => each.id === page.params.entity);
-		const list = sampleCampaign.lists.find((each) => each.id === entity?.listId);
+		const list = sampleCampaign.lists.find((each) => each.id === entity?.list_id);
 		return entity && list ? { entity, listName: list.name } : undefined;
 	});
 
@@ -112,6 +112,8 @@ SPDX-License-Identifier: MIT
 			<MainScreen
 				bind:this={mainScreen}
 				lists={sampleCampaign.lists}
+				entities={sampleCampaign.entities}
+				latestSessions={sampleCampaign.latestSessions}
 				href={(entity: string) => resolve('/sample/[[entity]]', { entity })}
 				current={shown?.entity.id}
 				onadd={(list: string) => {
@@ -127,6 +129,7 @@ SPDX-License-Identifier: MIT
 		{#key shown.entity.id}
 			<EntityPanel
 				entity={shown.entity}
+				entries={sampleCampaign.journals[shown.entity.id] ?? []}
 				listName={shown.listName}
 				session={entryTo}
 				{asks}

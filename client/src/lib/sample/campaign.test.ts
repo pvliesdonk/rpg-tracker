@@ -2,14 +2,15 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it } from 'vitest';
-import type { EntityPanel, EntryView } from '#lib/view/types.ts';
+import type { Entity } from '#lib/api/client.ts';
+import type { EntryView } from '#lib/view/types.ts';
 import { sampleCampaign } from './campaign.ts';
 
-const { sessions, lists, entities } = sampleCampaign;
+const { sessions, lists, entities, latestSessions, journals } = sampleCampaign;
 
 /** Every entry of the sample, with the entity whose journal holds it. */
-const allEntries: readonly (readonly [EntityPanel, EntryView])[] = entities.flatMap((entity) =>
-	entity.entries.map((entry) => [entity, entry] as const)
+const allEntries: readonly (readonly [Entity, EntryView])[] = entities.flatMap((entity) =>
+	(journals[entity.id] ?? []).map((entry) => [entity, entry] as const)
 );
 
 describe('sampleCampaign', { tags: ['small'] }, () => {
@@ -21,38 +22,38 @@ describe('sampleCampaign', { tags: ['small'] }, () => {
 			'Lore & rumours',
 			'Loot'
 		]);
-		expect(lists.filter((list) => list.hasCheckbox).map((list) => list.name)).toEqual([
+		expect(lists.filter((list) => list.has_checkbox).map((list) => list.name)).toEqual([
 			'Quests',
 			'Loot'
 		]);
 	});
 
-	it('gives every row a panel in the same list with the same title and summary', () => {
-		for (const list of lists) {
-			for (const row of list.rows) {
-				const panels = entities.filter((entity) => entity.id === row.id);
-				expect(panels).toHaveLength(1);
-				expect(panels[0]).toMatchObject({
-					listId: list.id,
-					title: row.title,
-					summary: row.summary
-				});
-			}
-		}
-		const rowIds = lists.flatMap((list) => list.rows.map((row) => row.id));
-		expect(rowIds.toSorted()).toEqual(entities.map((entity) => entity.id).toSorted());
+	it("puts every entity in one of the campaign's lists, each with an identity of its own", () => {
+		const listIds = lists.map((list) => list.id);
+		for (const entity of entities) expect(listIds).toContain(entity.list_id);
+		expect(new Set(entities.map((entity) => entity.id)).size).toBe(entities.length);
 	});
 
-	it("gives each row the session of its panel's last entry, or none", () => {
-		for (const row of lists.flatMap((list) => list.rows)) {
-			const panel = entities.find((entity) => entity.id === row.id);
-			expect(row.latestSession).toBe(panel?.entries.at(-1)?.session);
+	it('gives a journal and a latest session only to entities it has', () => {
+		const ids = entities.map((entity) => entity.id);
+		for (const id of [...Object.keys(journals), ...Object.keys(latestSessions)])
+			expect(ids).toContain(id);
+	});
+
+	it("gives each entity the session of its journal's last entry, or none", () => {
+		for (const { id } of entities) {
+			expect(latestSessions[id]).toBe(journals[id]?.at(-1)?.session);
 		}
+	});
+
+	it('gives the entities of all lists together, the latest session written in first', () => {
+		const order = entities.map((entity) => latestSessions[entity.id] ?? 0);
+		expect(order).toEqual(order.toSorted((a, b) => b - a));
 	});
 
 	it("keeps each journal's entries in session order, at most one per session", () => {
-		for (const entity of entities) {
-			const order = entity.entries.map((entry) => entry.session);
+		for (const entries of Object.values(journals)) {
+			const order = entries.map((entry) => entry.session);
 			expect(order).toEqual(order.toSorted((a, b) => a - b));
 			expect(new Set(order).size).toBe(order.length);
 		}
@@ -103,7 +104,7 @@ function entryText(entry: EntryView): string {
 	return entry.parts.map((part) => ('text' in part ? part.text : part.mention.title)).join('');
 }
 
-const listOf = new Map(entities.map((entity) => [entity.id, entity.listId]));
+const listOf = new Map(entities.map((entity) => [entity.id, entity.list_id]));
 
 // The cases a real campaign produces and a screen must survive (design, "The awkward cases").
 const awkwardCases: readonly (readonly [string, () => boolean])[] = [
@@ -123,8 +124,11 @@ const awkwardCases: readonly (readonly [string, () => boolean])[] = [
 		'a text with an ampersand',
 		() => allEntries.some(([, entry]) => entryText(entry).includes('&'))
 	],
-	['a list with no entities', () => lists.some((list) => list.rows.length === 0)],
-	['an entity with no entry', () => entities.some((e) => e.entries.length === 0)],
+	[
+		'a list with no entities',
+		() => lists.some((list) => entities.every((e) => e.list_id !== list.id))
+	],
+	['an entity with no entry', () => entities.some((e) => journals[e.id] === undefined)],
 	[
 		'an entry written by two members',
 		() => allEntries.some(([, entry]) => entry.writtenBy.length >= 2)
@@ -134,7 +138,7 @@ const awkwardCases: readonly (readonly [string, () => boolean])[] = [
 		() =>
 			allEntries.some(([entity, entry]) =>
 				entry.parts.some(
-					(part) => 'mention' in part && listOf.get(part.mention.id) !== entity.listId
+					(part) => 'mention' in part && listOf.get(part.mention.id) !== entity.list_id
 				)
 			)
 	],
