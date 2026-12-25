@@ -55,9 +55,27 @@ export function saltRoad(): Notebook {
 			{ id: 'places', name: 'Places', place: 3, has_checkbox: false, archived: false }
 		],
 		entities: [
-			{ id: 'inn', list_id: 'places', title: 'The Bitter Cup', summary: 'The only inn.' },
-			{ id: 'well', list_id: 'rumours', title: 'The well sings', summary: '' },
-			{ id: 'ferryman', list_id: 'quests', title: 'Find the ferryman', summary: '' }
+			{
+				id: 'inn',
+				list_id: 'places',
+				title: 'The Bitter Cup',
+				summary: 'The only inn.',
+				latest_session_number: null
+			},
+			{
+				id: 'well',
+				list_id: 'rumours',
+				title: 'The well sings',
+				summary: '',
+				latest_session_number: null
+			},
+			{
+				id: 'ferryman',
+				list_id: 'quests',
+				title: 'Find the ferryman',
+				summary: '',
+				latest_session_number: null
+			}
 		],
 		sessions: [],
 		members: [
@@ -104,7 +122,13 @@ function matching(typed: string, notebook: Notebook): Schemas['Entity'][] {
 /** Adds an entity the way the server does, at the top as the one changed last, and answers with it. */
 async function add(request: Request, notebook: Notebook): Promise<Response> {
 	const { list_id, title, summary } = (await request.json()) as Schemas['EntityToAdd'];
-	const entity = { id: `added-${String(notebook.entities.length)}`, list_id, title, summary };
+	const entity = {
+		id: `added-${String(notebook.entities.length)}`,
+		list_id,
+		title,
+		summary,
+		latest_session_number: null
+	};
 	notebook.entities = [entity, ...notebook.entities];
 	const body: Schemas['Answer_EntityWithJournal_'] = {
 		position: 'position-5',

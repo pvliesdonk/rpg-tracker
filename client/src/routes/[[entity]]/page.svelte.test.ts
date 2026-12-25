@@ -1242,7 +1242,13 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 		const { rerender } = renderWith(answered);
 		await tapPlus();
 		notebook.entities = [
-			{ id: 'cupboard', list_id: 'places', title: 'The Cupboard', summary: '' },
+			{
+				id: 'cupboard',
+				list_id: 'places',
+				title: 'The Cupboard',
+				summary: '',
+				latest_session_number: null
+			},
 			...notebook.entities
 		];
 		await fireEvent.input(title(), { target: { value: 'cupb' } });
@@ -1433,7 +1439,14 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 		[
 			'an earlier try had arrived',
 			() =>
-				savedBefore({ id: 'mill', list_id: 'quests', title: 'The Mill', summary: '', journal: [] }),
+				savedBefore({
+					id: 'mill',
+					list_id: 'quests',
+					title: 'The Mill',
+					summary: '',
+					latest_session_number: null,
+					journal: []
+				}),
 			m.not_saved_before({ title: 'The Mill' }),
 			m.sheet_add()
 		]

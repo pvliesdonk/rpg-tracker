@@ -3,7 +3,8 @@
 """The entries of an entity's journal.
 
 What adding text does when others add too is in ``docs/design/storage.md``,
-Adding text to an entry; how a journal is read, in Reading a journal there.
+Adding text to an entry; how a journal is read, in Reading a journal there, and
+which session each journal comes to, in The latest session of each entity.
 """
 
 from collections import defaultdict
@@ -17,7 +18,7 @@ from whatshisname.domain.entries import with_text_added, writers
 from whatshisname.storage.changes import RequestAlreadySavedError, record_change
 from whatshisname.storage.entities import NoSuchEntityError, find_entity
 from whatshisname.storage.history import MEMBER_OF_ITS_USER
-from whatshisname.storage.tables import CHANGE, ENTRY, ENTRY_VERSION, MEMBER, SESSION
+from whatshisname.storage.tables import CHANGE, ENTITY, ENTRY, ENTRY_VERSION, MEMBER, SESSION
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -244,6 +245,36 @@ def find_journal(
         for session in sessions
         if (entry := entries.get(session.id)) is not None
     ]
+
+
+def find_latest_sessions(
+    connection: Connection, campaign_id: UUID, sessions: Sequence[Session]
+) -> Mapping[UUID, UUID]:
+    """Find the latest session each of a campaign's entities has an entry for.
+
+    Args:
+        connection: What to read with.
+        campaign_id: The campaign's identifier.
+        sessions: All sessions of the campaign, in their order. The latest is
+            the last of them, whenever its entry was written.
+
+    Returns:
+        The session, by the entity; nothing for an entity without an entry.
+    """
+    # By way of the entities, which leaves out the campaign's own journal and
+    # finds each entity's entries in an index, without reading their texts.
+    statement = (
+        select(ENTRY.c.entity_id, ENTRY.c.session_id)
+        .join(ENTITY, ENTITY.c.id == ENTRY.c.entity_id)
+        .where(ENTITY.c.campaign_id == campaign_id)
+    )
+    written_about: defaultdict[UUID, list[UUID]] = defaultdict(list)
+    for entity_id, session_id in connection.execute(statement):
+        written_about[session_id].append(entity_id)
+    # A later session takes the place of an earlier one.
+    return {
+        entity_id: session.id for session in sessions for entity_id in written_about[session.id]
+    }
 
 
 def _find_writers(connection: Connection, entity_id: UUID) -> Mapping[UUID, Sequence[Writer]]:

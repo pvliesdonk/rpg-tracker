@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""Tests of adding text to an entry, of reading a journal, and of what the database holds of one.
+"""Tests of adding text to an entry, of reading entries, and of what the database holds of one.
 
 How the text grows, which text is blank, and who counts as a writer, is in
 ``tests/domain/test_entries.py``; when a request is recognised, in ``test_changes.py``.
@@ -42,6 +42,7 @@ from whatshisname.storage.entries import (
     add_text_within,
     find_entry_written_by,
     find_journal,
+    find_latest_sessions,
 )
 from whatshisname.storage.revisions import apply_revisions
 from whatshisname.storage.sessions import SessionStart, find_sessions, start_session_within
@@ -58,6 +59,7 @@ from whatshisname.storage.tables import (
 from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
     from pathlib import Path
 
     from sqlalchemy import Table
@@ -454,3 +456,59 @@ def test_a_longer_journal_takes_no_more_queries(
 
     assert len(entries) == 5
     assert len(for_five) == len(for_one)
+
+
+def latest_sessions(database: Database, campaign_id: UUID) -> Mapping[UUID, UUID]:
+    """Read the latest session of each entity of a campaign."""
+    with database.reader.connect() as connection:
+        return find_latest_sessions(connection, campaign_id, find_sessions(connection, campaign_id))
+
+
+def test_the_latest_session_is_the_last_in_the_campaigns_order_not_the_one_written_last(
+    database: Database, campaign_id: UUID
+) -> None:
+    # Sessions, and entries, are added in another order than the campaign's.
+    third, second, first = (
+        add_session(database, campaign_id, on=on, place=place)
+        for on, place in ((TONIGHT, 2), (TONIGHT, 1), (date(2026, 12, 16), 1))
+    )
+    mill, stranger, key, unwritten = (add_entity_in(database, campaign_id) for _ in range(4))
+    for entity_id, session_id in (
+        (mill, second),
+        (mill, third),
+        (mill, first),
+        (stranger, second),
+        (stranger, first),
+        (key, first),
+        # The campaign's own journal is no entity's.
+        (None, third),
+    ):
+        add_entry(database, campaign_id, entity_id=entity_id, session_id=session_id, text="Seen.")
+    another = add_another_campaign(database, 1)
+    elsewhere, its_session = (
+        add_entity_in(database, another),
+        add_session(database, another, on=TONIGHT),
+    )
+    add_entry(database, another, entity_id=elsewhere, session_id=its_session, text="Seen.")
+
+    found = latest_sessions(database, campaign_id)
+
+    assert found == {mill: third, stranger: second, key: first}
+    assert unwritten not in found
+
+
+def test_the_latest_sessions_of_all_entities_take_one_query(
+    database: Database, campaign_id: UUID
+) -> None:
+    tonight = add_session(database, campaign_id, on=TONIGHT)
+    entities = [add_entity_in(database, campaign_id) for _ in range(5)]
+    for entity_id in entities:
+        add_entry(database, campaign_id, entity_id=entity_id, session_id=tonight, text="Seen.")
+
+    with database.reader.connect() as connection:
+        sessions = find_sessions(connection, campaign_id)
+        with statements(database) as sent:
+            found = find_latest_sessions(connection, campaign_id, sessions)
+
+    assert found == dict.fromkeys(entities, tonight)
+    assert len(sent) == 1

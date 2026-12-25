@@ -36,9 +36,16 @@ const inn: Entity = {
 	id: 'inn',
 	list_id: 'places',
 	title: 'The Bitter Cup',
-	summary: 'The only inn.'
+	summary: 'The only inn.',
+	latest_session_number: null
 };
-const mill: Entity = { id: 'mill', list_id: 'places', title: 'The Old Mill', summary: '' };
+const mill: Entity = {
+	id: 'mill',
+	list_id: 'places',
+	title: 'The Old Mill',
+	summary: '',
+	latest_session_number: null
+};
 const places: List = {
 	id: 'places',
 	name: 'Places',

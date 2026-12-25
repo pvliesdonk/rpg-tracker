@@ -44,11 +44,13 @@ from whatshisname.storage.entities import (
 )
 from whatshisname.storage.entities import add_entity as save_entity
 from whatshisname.storage.entities import correct_entity as save_correction
-from whatshisname.storage.entries import find_journal
+from whatshisname.storage.entries import find_journal, find_latest_sessions
 from whatshisname.storage.reading import read_notebook
 from whatshisname.storage.sessions import find_sessions
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from sqlalchemy import Connection, RowMapping
 
     from whatshisname.storage.engines import Database
@@ -69,11 +71,11 @@ entities_router = APIRouter(prefix="/entities")
 def read_entities(campaign_id: CampaignId, database: DatabaseDep) -> Answer[list[Entity]]:
     """Give every entity of the campaign, whatever its list, the most recently changed first."""
     with read_notebook(database) as reading:
-        existing_campaign(reading.connection, campaign_id)
-        entities = [
-            Entity.model_validate(each) for each in find_entities(reading.connection, campaign_id)
-        ]
-        return answer(reading.position, entities)
+        campaign = existing_campaign(reading.connection, campaign_id)
+        entities = find_entities(reading.connection, campaign_id)
+        return answer(
+            reading.position, with_latest_sessions(reading.connection, campaign, entities)
+        )
 
 
 @entities_router.get(
@@ -187,6 +189,29 @@ def existing_entity(connection: Connection, campaign_id: UUID, entity_id: UUID) 
     return entity
 
 
+def with_latest_sessions(
+    connection: Connection, campaign: RowMapping, entities: Iterable[RowMapping]
+) -> list[Entity]:
+    """Give entities of a campaign, each with the number of its latest session.
+
+    Args:
+        connection: What the route reads with.
+        campaign: The campaign, as storage has it.
+        entities: The entities, as storage has them.
+
+    Returns:
+        The entities, in the order given.
+    """
+    sessions = find_sessions(connection, campaign["id"])
+    numbers = number_sessions(sessions, first=campaign["first_session_number"])
+    latest = find_latest_sessions(connection, campaign["id"], sessions)
+    latest_numbers = {entity_id: numbers[session_id] for entity_id, session_id in latest.items()}
+    return [
+        Entity.model_validate({**each, "latest_session_number": latest_numbers.get(each["id"])})
+        for each in entities
+    ]
+
+
 def _read_whole(
     database: Database, campaign_id: UUID, entity_id: UUID
 ) -> Answer[EntityWithJournal]:
@@ -207,7 +232,11 @@ def _with_journal(
         {**asdict(entry), "session_number": numbers[entry.session_id]}
         for entry in find_journal(connection, entity["id"], sessions)
     ]
-    return EntityWithJournal.model_validate({**entity, "journal": journal})
+    # The entries are in the order of the sessions, so the last one's is the latest.
+    latest = journal[-1]["session_number"] if journal else None
+    return EntityWithJournal.model_validate(
+        {**entity, "latest_session_number": latest, "journal": journal}
+    )
 
 
 def _refusal_of_another(database: Database, earlier: RequestIdReusedError) -> ProblemError:

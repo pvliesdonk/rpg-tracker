@@ -201,8 +201,20 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 		return { show: (next: Entity[]) => rerender(props(next)) };
 	}
 
-	const stranger = { id: 'stranger', list_id: 'quests', title: 'The hooded stranger', summary: '' };
-	const inn = { id: 'inn', list_id: 'places', title: 'The hooded stranger', summary: '' };
+	const stranger = {
+		id: 'stranger',
+		list_id: 'quests',
+		title: 'The hooded stranger',
+		summary: '',
+		latest_session_number: null
+	};
+	const inn = {
+		id: 'inn',
+		list_id: 'places',
+		title: 'The hooded stranger',
+		summary: '',
+		latest_session_number: null
+	};
 	const matches = () =>
 		screen
 			.queryAllByRole('link')

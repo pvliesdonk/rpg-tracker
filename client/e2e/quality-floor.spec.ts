@@ -67,9 +67,10 @@ const TWO_ENTITIES = [
 	{
 		id: 'hooded-stranger',
 		title: 'The hooded stranger',
-		summary: 'Tall, grey cloak, pays in old coins.'
+		summary: 'Tall, grey cloak, pays in old coins.',
+		latest_session_number: null
 	},
-	{ id: 'old-mill', title: 'The Old Mill', summary: '' }
+	{ id: 'old-mill', title: 'The Old Mill', summary: '', latest_session_number: null }
 ];
 
 /** Opens the front page on the campaign, in its session 3, with two entities in its first list. */
@@ -185,7 +186,13 @@ async function atRest(page: Page): Promise<void> {
 /** Adds an entity on the page `open` opens, whose row then stays highlighted. */
 async function seeAdded(page: Page, open: (page: Page) => Promise<void>): Promise<void> {
 	const [list] = (await servedCampaign(page.request)).lists;
-	const data = { id: 'ferry', list_id: list.id, title: 'The Ferry', summary: 'By the inn.' };
+	const data = {
+		id: 'ferry',
+		list_id: list.id,
+		title: 'The Ferry',
+		summary: 'By the inn.',
+		latest_session_number: null
+	};
 	await holdLongTimers(page);
 	const answer = async (route: Route) => {
 		await giveEntities(page, [
@@ -264,7 +271,8 @@ const STATES: State[] = [
 					id: `stranger-${String(at)}`,
 					list_id: lists[at % lists.length]?.id ?? '',
 					title: 'The hooded stranger',
-					summary: ''
+					summary: '',
+					latest_session_number: null
 				}))
 			);
 			await page.getByRole('button', { name: m.add_entity() }).click();
