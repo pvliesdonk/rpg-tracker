@@ -34,7 +34,8 @@ The client reads the campaigns, the lists and the entities ([The look](look.md),
 - **A title needs something besides spaces**, which the sheet that adds an entity waits for too ([Look](look.md), The sheet). **A summary is one line** ([ontology](ontology.md), Entity): a line feed or a carriage return in it is refused. Neither has a longest length, and two entities may have the same title ([flow page](../superpowers/specs/2026-12-20-capture-flow.md), section 2).
 - **An entity's parent, and whether it is deleted, are on no resource yet.** Storage has a place for both ([Storage](storage.md), The tables of the history) and nothing sets them. They come with what does. A change does show them, as `parent_id` and `deleted`, since it has all that is recorded of a thing.
 - **Every user who is logged in reads every campaign** ([threat model](threat-model.md), What users can and cannot expect). Nobody has to be a member to read, only to change something (Who may change something in a campaign, below). The entity that [`request-id-reused`](errors.md#request-id-reused) shows can so be in any campaign. Whatever limits reading to a user's own campaigns has to limit that answer too: the user may have lost their member in the campaign of the first request since.
-- **A member names their user by `user_id`**, the user's identifier in the database, or null for a member who never logs in. The login service's issuer and subject for that user are on no answer. A user has at most one member in a campaign, so a `user_id` is there at most once. No answer tells a client its own user's identifier yet: `/api/me` has the name only.
+- **A member names their user by `user_id`**, the user's identifier in the database, or null for a member who never logs in. A user has at most one member in a campaign, so a `user_id` is there at most once. It is the `id` that `/api/me` gives that user, so a client finds the member of its own user in this list. A user can write when there is one and it is not archived (Who may change something in a campaign, below).
+- **The login service's subject for a user is on one answer**, `/api/me`, to that user only ([Login](login.md), Telling the client). The issuer is on none.
 
 ## The envelope
 
@@ -44,7 +45,7 @@ Every read of what the notebook records answers this:
 { "position": "AAECAwQFBgcICQoLDA0ODwAAAAAAAAAB", "data": { "id": "…", "name": "The Salt Road", "…": "…" } }
 ```
 
-`data` is one resource, or an array of them for a collection. `/api/health`, `/api/me` and `/api/version` give nothing the notebook records, and have no envelope.
+`data` is one resource, or an array of them for a collection. `/api/health`, `/api/me` and `/api/version` have no envelope: the first and the last give nothing the notebook records, and who a user is does not change with the history.
 
 ### Positions
 
@@ -172,7 +173,7 @@ def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...)
 
 Tests go over every route, and each has a second test that shows it finds a departure:
 
-- `tests/api/test_conventions.py`: every name is `snake_case`; every read has the envelope, or is listed there with a reason; every route in a campaign gives a 404 for a campaign there is not; every route that may change something asks for a member, or is listed there with a reason, as logging out is; every one of those says in its body what makes it safe, and has a `request_id` when it answers 201, or is listed likewise; and no body takes a field the description does not name.
+- `tests/api/test_conventions.py`: every name is `snake_case`; every read has the envelope, or is listed there with a reason; every route in a campaign gives a 404 for a campaign there is not; every route that may change something asks for a member, or is listed there with a reason, as logging out is; every one of those says in its body what makes it safe, and has a `request_id` when it answers 201, or is listed likewise; no body takes a field the description does not name; and only `/api/me` has a subject or an issuer in an answer, errors included.
 - `tests/api/test_route_errors.py`: every error is the one described, and a query parameter the description does not name is refused ([Errors](errors.md)).
 - `tests/api/test_app.py`: every route is under `/api`.
 - `tests/api/test_generated_requests.py`: every answer is one the description has, to requests that Schemathesis makes up from the description ([Testing](testing.md), Tests generated from the API's description). The second tests here are of its two own checks: that the status is listed, and that enough requests succeed.

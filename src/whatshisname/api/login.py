@@ -83,9 +83,11 @@ class Login(Protocol):
         so that the login is the outermost layer. The login adds
         ``AuthenticationMiddleware``, whose user is a ``LoggedInUser``: the
         ``display_name`` that ``/api/me`` answers, and the ``user_id`` of the
-        user in the database, whom the login adds there at their first login
-        (``find_or_add_user``). Inside that it adds ``RequireLogin`` with at
-        least ``OPEN_PATHS``, which refuses everyone the first left anonymous.
+        user in the database. Every login records whom it lets in there, at
+        their first login (``find_or_add_user``): ``/api/me`` and whatever the
+        user changes need that record. Inside that it adds ``RequireLogin``
+        with at least ``OPEN_PATHS``, which refuses everyone the first left
+        anonymous.
 
         Args:
             app: The application.

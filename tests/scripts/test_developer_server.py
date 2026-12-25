@@ -12,7 +12,6 @@ import pytest
 from scripts import developer_server
 from scripts.developer_server import CAMPAIGN_NAME, DEVELOPER_ISSUER, main
 from tests.support.database import rows
-from tests.support.login import USER_ID_PATH, tell_user_ids
 from whatshisname.api.app import CLIENT_DIR_VARIABLE
 from whatshisname.api.login import LoginSettingsError
 from whatshisname.api.oidc import (
@@ -43,6 +42,16 @@ def data_folder(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     folder = tmp_path / ".data"
     monkeypatch.setattr(developer_server, "DATA_FOLDER", folder)
     return folder
+
+
+async def _who_asks(app: FastAPI) -> dict[str, str]:
+    """What an application the script made says of whoever asks."""
+    transport = httpx2.ASGITransport(app=app)
+    # The script closed the database when it stopped serving; the request opens it again.
+    with closing(app.state.database):
+        async with httpx2.AsyncClient(transport=transport, base_url="http://test") as client:
+            answer: dict[str, str] = (await client.get("/api/me")).json()
+    return answer
 
 
 def test_the_script_serves_on_loopback_with_the_options_of_the_package() -> None:
@@ -145,9 +154,7 @@ def test_a_folder_the_script_cannot_use_is_named_by_its_option(
 async def test_every_request_is_from_the_fixed_name(argv: list[str], name: str) -> None:
     apps: list[FastAPI] = []
     main(argv, run=lambda app, **_kwargs: apps.append(app))
-    transport = httpx2.ASGITransport(app=apps[0])
-    async with httpx2.AsyncClient(transport=transport, base_url="http://test") as client:
-        assert (await client.get("/api/me")).json() == {"name": name}
+    assert (await _who_asks(apps[0]))["name"] == name
 
 
 @pytest.mark.anyio
@@ -161,11 +168,9 @@ async def test_the_script_records_its_user_once_and_says_who_each_request_is_fro
     with closing(open_database(data_folder / "notebook.db")) as database:
         users = {user["id"]: (user["issuer"], user["subject"]) for user in rows(database, USER)}
     assert sorted(users.values()) == [(DEVELOPER_ISSUER, "dev"), (DEVELOPER_ISSUER, "zoë")]
-    tell_user_ids(apps[1])
-    transport = httpx2.ASGITransport(app=apps[1])
-    async with httpx2.AsyncClient(transport=transport, base_url="http://test") as client:
-        asking = UUID((await client.get(USER_ID_PATH)).json())
-    assert users[asking] == (DEVELOPER_ISSUER, "zoë")
+    asking = await _who_asks(apps[1])
+    assert users[UUID(asking["id"])] == (DEVELOPER_ISSUER, asking["subject"])
+    assert asking["subject"] == "zoë"
 
 
 def test_no_login_service_can_name_the_developers_user() -> None:

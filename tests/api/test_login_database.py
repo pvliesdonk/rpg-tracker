@@ -11,7 +11,6 @@ import threading
 from contextlib import asynccontextmanager
 from datetime import timedelta
 from typing import TYPE_CHECKING
-from uuid import UUID
 
 import anyio
 import anyio.from_thread
@@ -22,7 +21,6 @@ from sqlalchemy import event
 from tests.fakes.oidc_provider import ISSUER
 from tests.support.browser import PUBLIC_URL, Browser, oidc_login
 from tests.support.database import rows
-from tests.support.login import USER_ID_PATH, tell_user_ids
 from whatshisname.api.app import CLIENT_DIR_VARIABLE, create_app
 from whatshisname.api.forgery import REQUEST_HEADER
 from whatshisname.api.login_sessions import LOGIN_SESSION_COOKIE
@@ -55,7 +53,6 @@ def browser_at(
     @asynccontextmanager
     async def open_browser(database: Database | None) -> AsyncIterator[Browser]:
         app = create_app(oidc_login(provider, clock, login_session_clock), database)
-        tell_user_ids(app)
         # A failure of the server is answered, as it is to a real browser.
         transport = httpx2.ASGITransport(app=app, raise_app_exceptions=False)
         async with httpx2.AsyncClient(transport=transport, base_url=PUBLIC_URL) as http:
@@ -78,12 +75,10 @@ async def test_a_request_says_which_recorded_user_it_is_from(
 ) -> None:
     async with browser_at(database) as browser:
         await browser.log_in()
-        asking = (await browser.http.get(USER_ID_PATH)).json()
         named = (await browser.http.get("/api/me")).json()
 
     [user] = rows(database, USER)
-    assert user["id"] == UUID(asking)
-    assert named == {"name": "Alice"}
+    assert named == {"id": str(user["id"]), "name": "Alice", "subject": user["subject"]}
 
 
 async def test_a_user_who_cannot_be_recorded_is_told_so_and_not_logged_in(
@@ -162,7 +157,7 @@ async def test_a_login_outlives_the_application_it_was_made_in(
         later.http.cookies.set(LOGIN_SESSION_COOKIE, session_id)
         named = await later.http.get("/api/me")
 
-    assert named.json() == {"name": "Alice"}
+    assert named.json()["name"] == "Alice"
 
 
 async def test_a_request_waits_for_no_write_and_is_looked_up_off_the_event_loop(
@@ -215,7 +210,7 @@ async def test_logging_out_that_fails_says_so_and_leaves_the_user_logged_in(
     assert answer.status_code == 503
     assert answer.json()["detail"] == "Logging out failed: the user is still logged in"
     assert "set-cookie" not in answer.headers
-    assert named.json() == {"name": "Alice"}
+    assert named.json()["name"] == "Alice"
     assert "the disk is full" in caplog.text
     for of_the_login_session in (session_id, repr(login_session["id_hash"]), "Alice"):
         assert of_the_login_session not in caplog.text

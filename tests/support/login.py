@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Final
 from uuid import uuid7
 
 from starlette.authentication import AuthCredentials, AuthenticationBackend
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.authentication import AuthenticationMiddleware
 from starlette.responses import JSONResponse, Response
 
@@ -14,6 +15,7 @@ from tests.fakes.oidc_provider import CLIENT_ID, CLIENT_SECRET, ISSUER
 from whatshisname.api.login import OPEN_PATHS, RequireLogin
 from whatshisname.api.login_sessions import LoggedInUser
 from whatshisname.api.oidc import OidcLogin
+from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -25,11 +27,11 @@ if TYPE_CHECKING:
 AS_DEVELOPER: Final = FixedNameLogin(name="alice")
 """Every request is from alice, as in a developer's run."""
 
+HEADER_ISSUER: Final = "https://header.example.org"
+"""The login service of ``HeaderLogin``'s users."""
+
 NOTEBOOK_URL: Final = "https://notebook.example.org"
 """Where the notebook of ``WITHOUT_A_LOGIN_SESSION`` is reached."""
-
-USER_ID_PATH: Final = "/api/user-id"
-"""Where ``tell_user_ids`` has an application answer; the API has no such route."""
 
 WITHOUT_A_LOGIN_SESSION: Final = OidcLogin(
     issuer=ISSUER, client_id=CLIENT_ID, client_secret=CLIENT_SECRET, public_url=NOTEBOOK_URL
@@ -46,8 +48,13 @@ class HeaderLogin(AuthenticationBackend):
 
     It stands for any login made outside the package, so it uses only what
     the package offers one. Logging out answers whom it logged out. It records
-    nobody, so its users have an identifier that names no user.
+    each user, with their name as the subject, when the application has a
+    database.
     """
+
+    def __init__(self, database: Database | None = None) -> None:
+        """Keep where the users are recorded."""
+        self.database = database
 
     async def authenticate(
         self, conn: HTTPConnection
@@ -56,27 +63,21 @@ class HeaderLogin(AuthenticationBackend):
         name = conn.headers.get("x-test-user")
         if not name:
             return None
-        return AuthCredentials(["authenticated"]), LoggedInUser(user_id=uuid7(), name=name)
+        user_id = (
+            await run_in_threadpool(
+                find_or_add_user, self.database, issuer=HEADER_ISSUER, subject=name
+            )
+            if self.database
+            else uuid7()
+        )
+        return AuthCredentials(["authenticated"]), LoggedInUser(user_id=user_id, name=name)
 
-    def put_in_front_of(
-        self,
-        app: FastAPI,
-        database: Database | None,  # noqa: ARG002 -- the application passes it; this login records nobody
-    ) -> EndLoginSession:
+    def put_in_front_of(self, app: FastAPI, database: Database | None) -> EndLoginSession:
         """Refuse a request without the header, and answer a logout."""
         app.add_middleware(RequireLogin, open_paths=OPEN_PATHS)
-        app.add_middleware(AuthenticationMiddleware, backend=self)
+        app.add_middleware(AuthenticationMiddleware, backend=HeaderLogin(database))
         return self._end_login_session
 
     async def _end_login_session(self, request: Request) -> Response:
         """Say whose login session would have ended."""
         return JSONResponse({"logged out": request.user.display_name})
-
-
-def tell_user_ids(app: FastAPI) -> None:
-    """Have an application answer, at ``USER_ID_PATH``, which user a request is from."""
-
-    async def read_user_id(request: Request) -> Response:
-        return JSONResponse(str(request.user.user_id))
-
-    app.add_route(USER_ID_PATH, read_user_id)

@@ -21,6 +21,7 @@ from tests.support.login import AS_DEVELOPER
 from whatshisname.api.app import create_app
 from whatshisname.api.campaigns import NO_SUCH_CAMPAIGN, campaign_router, require_member
 from whatshisname.api.forgery import REQUEST_HEADER, SAFE_METHODS
+from whatshisname.api.schemas import Answer, User
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -32,7 +33,7 @@ if TYPE_CHECKING:
 
 WITHOUT_THE_ENVELOPE: Final = {
     "/api/health": "whether the server is up, for the image's health check",
-    "/api/me": "who is asking, from the login",
+    "/api/me": "who is asking, which no change in the history alters",
     "/api/version": "which software answers",
 }
 """The reads that give nothing of what the notebook records, each with the reason."""
@@ -92,6 +93,32 @@ def reads_without_the_envelope(app: FastAPI) -> set[str]:
         if not {"position", "data"} <= set(schema.get("required", ())):
             found.add(path)
     return found
+
+
+def _fields(
+    description: dict[str, Any], part: object, seen: frozenset[str] = frozenset()
+) -> set[str]:
+    """The name of every field a part of the description has, at any depth."""
+    if isinstance(part, list):
+        return {name for each in part for name in _fields(description, each, seen)}
+    if not isinstance(part, dict):
+        return set()
+    names = set(part.get("properties", {}))
+    reference = part.get("$ref")
+    if reference and reference not in seen:
+        names |= _fields(description, _resolve(description, part), seen | {reference})
+    return names.union(*(_fields(description, each, seen) for each in part.values()))
+
+
+def answers_that_name_a_user_at_the_login_service(app: FastAPI) -> set[str]:
+    """Every operation with an answer, an error included, that has a subject or an issuer."""
+    description = app.openapi()
+    return {
+        f"{method.upper()} {path}"
+        for path, operations in description["paths"].items()
+        for method, operation in operations.items()
+        if _fields(description, operation["responses"]) & {"subject", "issuer"}
+    }
 
 
 def _routes_in_a_campaign(app: FastAPI) -> Iterator[tuple[str, str]]:
@@ -176,6 +203,30 @@ def test_every_name_is_in_snake_case() -> None:
 @pytest.mark.small
 def test_every_read_has_the_envelope_or_is_named_with_a_reason() -> None:
     assert reads_without_the_envelope(create_app(AS_DEVELOPER)) == set(WITHOUT_THE_ENVELOPE)
+
+
+@pytest.mark.small
+def test_only_the_user_asking_is_told_a_subject() -> None:
+    app = create_app(AS_DEVELOPER)
+    assert answers_that_name_a_user_at_the_login_service(app) == {"GET /api/me"}
+
+
+@pytest.mark.small
+def test_the_check_finds_a_subject_deep_in_an_answer_and_in_an_error() -> None:
+    app = create_app(AS_DEVELOPER)
+
+    @app.get("/api/users")
+    async def read_users() -> Answer[list[User]]:
+        return Answer(position="", data=[])
+
+    @app.get("/api/refused", responses={409: {"model": User}})
+    async def refuse() -> None: ...
+
+    assert answers_that_name_a_user_at_the_login_service(app) == {
+        "GET /api/me",
+        "GET /api/users",
+        "GET /api/refused",
+    }
 
 
 @pytest.mark.medium

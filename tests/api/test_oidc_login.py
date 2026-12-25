@@ -58,7 +58,7 @@ async def test_a_user_who_logs_in_is_recognised_by_name(browser: Browser) -> Non
     answer = await browser.http.get("/api/me")
 
     assert answer.status_code == 200
-    assert answer.json() == {"name": "Alice"}
+    assert answer.json()["name"] == "Alice"
 
 
 async def test_the_callback_moves_on_to_the_notebook_with_a_page_not_a_redirect(
@@ -133,7 +133,7 @@ async def test_the_name_falls_back_to_the_username(
     del provider.userinfo["name"]
     await browser.log_in()
 
-    assert (await browser.http.get("/api/me")).json() == {"name": "alice"}
+    assert (await browser.http.get("/api/me")).json()["name"] == "alice"
 
 
 async def test_the_name_falls_back_to_the_id_token_when_userinfo_has_none(
@@ -143,7 +143,7 @@ async def test_the_name_falls_back_to_the_id_token_when_userinfo_has_none(
     provider.id_token_claims = {"name": "Alice from the token"}
     await browser.log_in()
 
-    assert (await browser.http.get("/api/me")).json() == {"name": "Alice from the token"}
+    assert (await browser.http.get("/api/me")).json()["name"] == "Alice from the token"
 
 
 @pytest.mark.parametrize(

@@ -17,6 +17,8 @@ from whatshisname.storage.tables import USER
 if TYPE_CHECKING:
     from uuid import UUID
 
+    from sqlalchemy import Connection
+
     from whatshisname.storage.engines import Database
 
 
@@ -47,3 +49,22 @@ def find_or_add_user(database: Database, *, issuer: str, subject: str) -> UUID:
             return known
         write.add(USER, {"id": new, "issuer": issuer, "subject": subject})
     return new
+
+
+def find_subject(connection: Connection, user_id: UUID) -> str:
+    """Find what the login service knows a user by.
+
+    Args:
+        connection: What to read with.
+        user_id: The user's identifier.
+
+    Returns:
+        The subject, exactly as the login service gave it.
+
+    Raises:
+        sqlalchemy.exc.NoResultFound: There is no such user.
+    """
+    subject: str = connection.execute(
+        select(USER.c.subject).where(USER.c.id == user_id)
+    ).scalar_one()
+    return subject

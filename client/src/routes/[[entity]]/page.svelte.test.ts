@@ -15,7 +15,10 @@ import { arrive, navigation, resetNavigation, state } from '../../../tests/suppo
 import { notLoggedIn } from '../../../tests/support/problems.ts';
 import Page from './+page.svelte';
 
-const zoe = Promise.resolve<Answer<User>>({ ok: true, value: { name: 'Zoë' } });
+const zoe = Promise.resolve<Answer<User>>({
+	ok: true,
+	value: { id: '0193e0a0-0000-7000-8000-000000000001', name: 'Zoë', subject: 'subject-z' }
+});
 
 function renderWith(
 	version: Promise<Answer<VersionInfo>>,
