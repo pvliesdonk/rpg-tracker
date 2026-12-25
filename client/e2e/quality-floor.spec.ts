@@ -192,7 +192,10 @@ async function seeAdded(page: Page, open: (page: Page) => Promise<void>): Promis
 			data,
 			...TWO_ENTITIES.map((each) => ({ ...each, list_id: list.id }))
 		]);
-		await route.fulfill({ status: 201, json: { position: 'a-position', data } });
+		await route.fulfill({
+			status: 201,
+			json: { position: 'a-position', data: { ...data, journal: [] } }
+		});
 	};
 	await addEntity(page, answer, open);
 	await expect(page.locator('a[data-added]')).toHaveText(/The Ferry/);

@@ -239,13 +239,15 @@ export function readTitleMatches(
 
 const NOT_A_MEMBER: components['schemas']['NotAMember']['type'] =
 	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-a-member';
-const REQUEST_ID_REUSED: components['schemas']['RequestIdReused_Entity_']['type'] =
+const REQUEST_ID_REUSED: components['schemas']['RequestIdReused_EntityWithJournal_']['type'] =
 	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#request-id-reused';
 
 /** The refusals that adding an entity has beside those of any call. */
 function refusalToAdd(error: unknown): Exclude<AddEntityFailure, Failure> | undefined {
 	if (isProblem(error, NOT_A_MEMBER)) return { reason: 'not-a-member' };
-	if (isProblem<components['schemas']['RequestIdReused_Entity_']>(error, REQUEST_ID_REUSED))
+	if (
+		isProblem<components['schemas']['RequestIdReused_EntityWithJournal_']>(error, REQUEST_ID_REUSED)
+	)
 		return { reason: 'saved-before', saved: error.data };
 	// The server's own 404 and not that of something in front of it. The
 	// campaign in the address was read from the server, and none is ever removed.

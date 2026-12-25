@@ -685,7 +685,10 @@ test(
 		await giveEntities(page, [added, ...before]);
 		await page.route('**/api/campaigns/*/entities', (route) =>
 			route.request().method() === 'POST'
-				? route.fulfill({ status: 201, json: { position: 'a-position', data: added } })
+				? route.fulfill({
+						status: 201,
+						json: { position: 'a-position', data: { ...added, journal: [] } }
+					})
 				: route.fallback()
 		);
 
@@ -712,7 +715,7 @@ test(
 		await page.route('**/api/campaigns/*/entities', async (route) => {
 			if (route.request().method() !== 'POST') return route.fallback();
 			await answer.promise;
-			const data = { id: 'ferry', list_id: list.id, title: 'The Ferry', summary: '' };
+			const data = { id: 'ferry', list_id: list.id, title: 'The Ferry', summary: '', journal: [] };
 			return route.fulfill({ status: 201, json: { position: 'a-position', data } });
 		});
 		const sheet = await typeEntity(page, 'The Ferry');

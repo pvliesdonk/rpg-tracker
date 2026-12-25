@@ -26,7 +26,7 @@ Branch `feat/502-entity-order`. Refs #502. Done: [#520](https://github.com/pvlie
 
 The order the owner chose, as a rule of the server's domain. What counts as a change of an entity is worked out from the history, so that a later section adds its entries.
 
-- **For later sections:** the rule is `most_recently_changed_first` in `whatshisname.domain.order`, which takes the number of each entity's last change. `find_entities` in storage works that number out from the entity's versions; section 15 has it look at the entries of the entity's journal too.
+- **For later sections:** the rule is `most_recently_changed_first` in `whatshisname.domain.order`, which takes the number of each entity's last change. `find_entities` in storage works that number out from the entity's versions; section 15c has it look at the entries of the entity's journal too.
 - **Of entities last touched by one change**, such as those of sections 18 and 33, the one added last comes first.
 
 ### 2. refactor(client): give the screens the API's shapes
@@ -37,7 +37,7 @@ The main screen, the list and the panel's title and summary take the generated t
 
 - **For later sections:** `List` and `Entity` come from `client/src/lib/api/client.ts`. `MainScreen` takes the lists and all entities, and filters each list's rows itself, by `list_id`.
 - **Leaving archived lists out** is section 3's: `CampaignReader` does it once, before the lists reach the main screen and the sheet. `MainScreen` shows every list it is given, and an entity in a list it is not given has no row.
-- **An entity's latest session is an optional input beside it** (`latestSessions`, by the entity's id), until section 15 serves it. The panel takes the journal's entries beside the entity too.
+- **An entity's latest session is an optional input beside it** (`latestSessions`, by the entity's id), until section 15b serves it. The panel takes the journal's entries beside the entity too.
 
 ### 3. feat(client): open the notebook on the campaign
 
@@ -146,7 +146,7 @@ Branch `feat/503-matches`. Closes #503. Done: [#532](https://github.com/pvliesdo
 Shows the matches under the title; following one closes the sheet and opens the entity. How it behaves: [The look](../../design/look.md), The sheet.
 
 - **For section 21:** a tap on a match only opens it, and the title stays for ＋. The capture flow (section 2) has the tap turn the sheet into writing on that entity, with the canvas's "Write on it". `NewEntitySheet` takes the matches and the address of each (`matches`). The height of their list takes off 24.5rem for the rest of the sheet, which a first entry makes taller.
-- **For sections 15 and 19:** the canvas gives each match its latest session, which also tells two of the same title in one list apart.
+- **For sections 15b and 19:** the canvas gives each match its latest session, which also tells two of the same title in one list apart.
 - **For section 35:** `TitleMatches` (`client/src/lib/title-matches.svelte.ts`) decides when to ask and which answer counts, apart from the sheet, so the popup can use one of its own.
 - **`reader.reading`** says that a read is under way, so what the page lacks may still come. The page reads as it leaves for an entity's address (`onNavigate`), before it is there.
 - **In tests** `serving()` answers the matches by a simple rule, and `giveMatches` in `client/e2e/campaign.ts` gives a browser test its own. A browser test that types a title on the front page without it gets those of the database all tests share.
@@ -258,11 +258,11 @@ Branch `feat/506-entry-table`. Refs #506. Done: [#542](https://github.com/pvlies
 
 - **For later sections:** `add_entry` in `tests/support/campaigns.py` gives a test one, and `add_entity_in` an entity to write about.
 - **The campaign's own journal** has its place in the table, an entry without an entity, as the storage design draws it. This milestone writes nothing there.
-- **For section 15:** a change that touches only an entry is in the campaign's history, and not yet in that of its entity: `_find_changes` in `whatshisname.storage.history` finds those by `entity_version` alone. `find_entities` works out an entity's `last_change` from `entity_version` too, so writing on an entity does not yet bring it to the top of its list. An entry that was emptied has versions only, so both have to look in `entry_version` by its `entity_id`, which has no index; a revision can add one without rebuilding the table. Who wrote an entry is worked out from the changes of its versions.
+- **For section 15c:** a change that touches only an entry is in the campaign's history, and not yet in that of its entity: `_find_changes` in `whatshisname.storage.history` finds those by `entity_version` alone. `find_entities` works out an entity's `last_change` from `entity_version` too, so writing on an entity does not yet bring it to the top of its list. An entry that was emptied has versions only, so both have to look in `entry_version` by its `entity_id`, which has no index; a revision can add one without rebuilding the table. Who wrote an entry is worked out from the changes of its versions.
 
 ### 14b. feat(storage): add text to a session's entry
 
-Branch `feat/506-add-text`. Refs #506.
+Branch `feat/506-add-text`. Refs #506. Done: [#543](https://github.com/pvliesdonk/whatshisname/pull/543).
 
 The write that adds text to an entity's entry for a session: it makes the entry when there is none, and puts the text after what is there otherwise.
 
@@ -276,11 +276,29 @@ How it behaves: [Storage](../../design/storage.md), Adding text to an entry.
 
 - **For sections 17 and 18:** `add_text_within(write, addition)` in `whatshisname.storage.entries` comes after the start or the new entity in the same block, and gives the entry's `id`. The block's own `record_change` recognises the repeat. `find_entry_written_by` then finds the entry by the number of the change.
 
-### 15. feat(api): read an entity with its journal
+Section 15 was split in three before it was coded: what one entity's answer gives, what the entities' answer gives, and what counts as a change of an entity.
+
+### 15a. feat(api): read an entity with its journal
 
 Branch `feat/506-read-journal`. Refs #506.
 
-The entries in session order, each with who wrote it; each entity's latest session; entries in the history and in the order of section 1.
+The entries in session order, each with its session, its text and who wrote it. How it looks: [API](../../design/api.md), A journal; how it is read: [Storage](../../design/storage.md), Reading a journal.
+
+- **For sections 16 to 18:** `_read_whole` in `whatshisname.api.entities` answers with one entity and its journal, as every write that gives an entity does. The journal of an entity just added is empty.
+- **For section 19:** the client's type is `EntityWithJournal` in the generated types; `client.ts` has no call yet that reads one entity. A writer without a member has a null `name`, for which the panel needs words. The text comes with its line breaks, and without a list of mentions until section 32.
+- **For section 30:** whoever corrects an entry counts as one who wrote it, and so does whoever empties one that is written again. A change of the design's words would be made in `writers` in `whatshisname.domain.entries`.
+
+### 15b. feat(api): give each entity's latest session
+
+Branch `feat/506-latest-session`. Refs #506.
+
+The latest session with an entry in the entity's journal, or none, on each entity: in the campaign's entities, in the titles that match, and on an entity by itself. One query for all entities. The client's fixtures get the field; the row shows it in section 19.
+
+### 15c. feat(api): count a change to an entry as a change to its entity
+
+Branch `feat/506-entry-changes`. Refs #506.
+
+In the entity's own history, and in the order of section 1. Section 14a says where both look now, and that `entry_version` has no index on `entity_id`.
 
 ### 16. feat(api): add text to an entity's journal
 

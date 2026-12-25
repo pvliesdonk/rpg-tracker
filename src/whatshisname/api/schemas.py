@@ -112,6 +112,42 @@ class Entity(BaseModel):
     summary: str
 
 
+class Writer(BaseModel):
+    """A user who wrote an entry.
+
+    ``name`` is what their member in the campaign is called now, null when
+    they have none there.
+    """
+
+    user_id: UUID
+    name: str | None
+
+
+class Entry(BaseModel):
+    """What an entity's journal says for one session.
+
+    ``session_number`` is the present number of the session. ``written_by`` has
+    each user who added to the entry or corrected it once, in the order in
+    which they first did.
+    """
+
+    id: UUID
+    session_id: UUID
+    session_number: int
+    text: str
+    written_by: list[Writer]
+
+
+class EntityWithJournal(Entity):
+    """An entity of a campaign's, with what is written about it.
+
+    ``journal`` has its entries in the order of their sessions, the latest
+    last; at most one for a session, and none when nobody wrote about it.
+    """
+
+    journal: list[Entry]
+
+
 Moment = Annotated[datetime, PlainSerializer(moment_text, when_used="json")]
 """A moment, in UTC and to the millisecond: ``2026-12-23T20:14:07.312Z``."""
 

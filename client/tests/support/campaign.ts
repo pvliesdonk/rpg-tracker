@@ -106,7 +106,10 @@ async function add(request: Request, notebook: Notebook): Promise<Response> {
 	const { list_id, title, summary } = (await request.json()) as Schemas['EntityToAdd'];
 	const entity = { id: `added-${String(notebook.entities.length)}`, list_id, title, summary };
 	notebook.entities = [entity, ...notebook.entities];
-	const body: Schemas['Answer_Entity_'] = { position: 'position-5', data: entity };
+	const body: Schemas['Answer_EntityWithJournal_'] = {
+		position: 'position-5',
+		data: { ...entity, journal: [] }
+	};
 	return Response.json(body, { status: 201 });
 }
 

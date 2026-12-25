@@ -1,9 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""Tests of adding text to an entry, and of what the database holds of one, whoever writes it.
+"""Tests of adding text to an entry, of reading a journal, and of what the database holds of one.
 
-How the text grows, and which text is blank, is in ``tests/domain/test_entries.py``;
-when a request is recognised, in ``test_changes.py``.
+How the text grows, which text is blank, and who counts as a writer, is in
+``tests/domain/test_entries.py``; when a request is recognised, in ``test_changes.py``.
 """
 
 from __future__ import annotations
@@ -24,29 +24,34 @@ from tests.support.campaigns import (
     add_another_campaign,
     add_entity_in,
     add_entry,
+    add_member,
     add_session,
 )
-from tests.support.database import a_request, rows
+from tests.support.database import a_request, rows, statements
 from whatshisname.domain.entries import BlankTextError
 from whatshisname.storage.changes import RequestIdReusedError, SentRequest, record_change
 from whatshisname.storage.engines import open_database
 from whatshisname.storage.entities import NoSuchEntityError
 from whatshisname.storage.entries import (
     AddedText,
+    JournalEntry,
     NoSuchSessionError,
     TextToAdd,
+    Writer,
     add_text,
     add_text_within,
     find_entry_written_by,
+    find_journal,
 )
 from whatshisname.storage.revisions import apply_revisions
-from whatshisname.storage.sessions import SessionStart, start_session_within
+from whatshisname.storage.sessions import SessionStart, find_sessions, start_session_within
 from whatshisname.storage.tables import (
     CHANGE,
     ENTITY,
     ENTITY_VERSION,
     ENTRY,
     ENTRY_VERSION,
+    MEMBER,
     SESSION,
     SESSION_VERSION,
 )
@@ -371,3 +376,81 @@ def test_an_entity_and_its_first_entry_are_one_change(
         for each in rows(database, table)
         if each["change_number"] == write.number
     ] == [stranger["id"], entry["id"]]
+
+
+def journal(database: Database, campaign_id: UUID, entity_id: UUID) -> list[JournalEntry]:
+    """Read an entity's journal."""
+    with database.reader.connect() as connection:
+        return find_journal(connection, entity_id, find_sessions(connection, campaign_id))
+
+
+def test_a_journal_has_the_entries_of_its_entity_in_the_order_of_the_sessions(
+    database: Database, creaking: TextToAdd, anna: UUID
+) -> None:
+    campaign_id, mill, tonight = creaking.campaign_id, creaking.entity_id, creaking.session_id
+    # Added after tonight's, and before it in the campaign's order.
+    missed = add_session(database, campaign_id, on=date(2026, 12, 16))
+    later = add_session(database, campaign_id, on=TONIGHT, place=2)
+    add_session(database, campaign_id, on=TONIGHT, place=3)
+    entries = {
+        session_id: add_text(
+            database,
+            replace(creaking, session_id=session_id),
+            user_id=anna,
+            request=a_request(),
+        ).entry_id
+        for session_id in (later, tonight, missed)
+    }
+    stranger = add_entity_in(database, campaign_id)
+    for another in (stranger, None):
+        add_entry(database, campaign_id, entity_id=another, session_id=tonight, text="Elsewhere.")
+
+    assert journal(database, campaign_id, mill) == [
+        JournalEntry(entries[session_id], session_id, " It creaks. \n", [Writer(anna, None)])
+        for session_id in (missed, tonight, later)
+    ]
+    assert journal(database, campaign_id, add_entity_in(database, campaign_id)) == []
+
+
+def test_an_entry_has_the_present_names_of_the_members_of_each_user_who_wrote_it(
+    database: Database, creaking: TextToAdd, anna: UUID
+) -> None:
+    campaign_id = creaking.campaign_id
+    bram, guest = (
+        find_or_add_user(database, issuer="https://login.example.org", subject=subject)
+        for subject in ("b", "guest")
+    )
+    member = add_member(database, campaign_id, name="Anna", user_id=anna, archived=0)
+    add_member(database, campaign_id, name="Bram", user_id=bram, archived=1)
+    add_member(database, campaign_id, name="Carla", user_id=None, archived=0)
+    # A member a user has elsewhere is not theirs here.
+    elsewhere = add_another_campaign(database)
+    add_member(database, elsewhere, name="Another Guest", user_id=guest, archived=0)
+    for user_id in (bram, anna, guest, bram):
+        added = add_text(database, creaking, user_id=user_id, request=a_request())
+    with record_change(database, user_id=None, campaign_id=campaign_id) as write:
+        write.change(ENTRY, {"id": added.entry_id, "text": "It creaks."})
+        write.change(MEMBER, {"id": UUID(member), "name": "Annie"})
+
+    [entry] = journal(database, campaign_id, creaking.entity_id)
+
+    assert entry.written_by == [Writer(bram, "Bram"), Writer(anna, "Annie"), Writer(guest, None)]
+
+
+def test_a_longer_journal_takes_no_more_queries(
+    database: Database, creaking: TextToAdd, anna: UUID
+) -> None:
+    add_text(database, creaking, user_id=anna, request=a_request())
+    with statements(database) as for_one:
+        journal(database, creaking.campaign_id, creaking.entity_id)
+    for place in range(2, 6):
+        another = add_session(database, creaking.campaign_id, on=TONIGHT, place=place)
+        addition = replace(creaking, session_id=another)
+        for _ in range(2):
+            add_text(database, addition, user_id=anna, request=a_request())
+
+    with statements(database) as for_five:
+        entries = journal(database, creaking.campaign_id, creaking.entity_id)
+
+    assert len(entries) == 5
+    assert len(for_five) == len(for_one)

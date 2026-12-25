@@ -1,11 +1,16 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""How the text of an entry grows when someone adds to it.
+"""How the text of an entry grows when someone adds to it, and who wrote it.
 
-What the rules are for is in ``docs/design/storage.md``, Adding text to an entry.
+What the rules are for is in ``docs/design/storage.md``, Adding text to an entry
+and Reading a journal.
 """
 
-from typing import Final
+from typing import TYPE_CHECKING, Final
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable
+    from uuid import UUID
 
 BETWEEN_ADDITIONS: Final = "\n\n"
 """What comes between two additions: an empty line, so that each is a paragraph of its own."""
@@ -35,3 +40,18 @@ def with_text_added(present: str, added: str) -> str:
         message = "there is no text to add"
         raise BlankTextError(message)
     return f"{present}{BETWEEN_ADDITIONS}{added}" if present else added
+
+
+def writers(changed_by: Iterable[UUID | None]) -> list[UUID]:
+    """Tell which users wrote an entry.
+
+    Whoever changed it wrote it, by adding to it or by correcting it.
+
+    Args:
+        changed_by: The user of each change that touched the entry, in the
+            order of the changes; None for one the notebook itself made.
+
+    Returns:
+        Each user once, in the order in which they first wrote.
+    """
+    return list(dict.fromkeys(user_id for user_id in changed_by if user_id is not None))

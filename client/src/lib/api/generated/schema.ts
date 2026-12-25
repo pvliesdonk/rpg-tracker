@@ -204,7 +204,7 @@ export interface paths {
         };
         /**
          * Read Entity
-         * @description Give one entity of the campaign.
+         * @description Give one entity of the campaign, with its journal in the order of the sessions.
          */
         get: operations["read_entity"];
         put?: never;
@@ -332,14 +332,14 @@ export interface components {
             position: string;
             data: components["schemas"]["Campaign"];
         };
-        /** Answer[Entity] */
-        Answer_Entity_: {
+        /** Answer[EntityWithJournal] */
+        Answer_EntityWithJournal_: {
             /**
              * Position
              * @description Up to which change the data is true: a text to keep and hand back, not to read
              */
             position: string;
-            data: components["schemas"]["Entity"];
+            data: components["schemas"]["EntityWithJournal"];
         };
         /** Answer[Session] */
         Answer_Session_: {
@@ -547,6 +547,57 @@ export interface components {
             deleted: boolean;
         };
         /**
+         * EntityWithJournal
+         * @description An entity of a campaign's, with what is written about it.
+         *
+         *     ``journal`` has its entries in the order of their sessions, the latest
+         *     last; at most one for a session, and none when nobody wrote about it.
+         */
+        EntityWithJournal: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * List Id
+             * Format: uuid
+             */
+            list_id: string;
+            /** Title */
+            title: string;
+            /** Summary */
+            summary: string;
+            /** Journal */
+            journal: components["schemas"]["Entry"][];
+        };
+        /**
+         * Entry
+         * @description What an entity's journal says for one session.
+         *
+         *     ``session_number`` is the present number of the session. ``written_by`` has
+         *     each user who added to the entry or corrected it once, in the order in
+         *     which they first did.
+         */
+        Entry: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /** Session Number */
+            session_number: number;
+            /** Text */
+            text: string;
+            /** Written By */
+            written_by: components["schemas"]["Writer"][];
+        };
+        /**
          * EntryValue
          * @description What was recorded of an entry.
          *
@@ -698,8 +749,8 @@ export interface components {
             /** Summary */
             summary?: string;
         };
-        /** RequestIdReused[Entity] */
-        RequestIdReused_Entity_: {
+        /** RequestIdReused[EntityWithJournal] */
+        RequestIdReused_EntityWithJournal_: {
             /**
              * Type
              * @constant
@@ -713,7 +764,7 @@ export interface components {
             detail?: string;
             /** Position */
             position: string;
-            data: components["schemas"]["Entity"];
+            data: components["schemas"]["EntityWithJournal"];
         };
         /**
          * Session
@@ -956,6 +1007,22 @@ export interface components {
             name: string;
             /** Version */
             version: string;
+        };
+        /**
+         * Writer
+         * @description A user who wrote an entry.
+         *
+         *     ``name`` is what their member in the campaign is called now, null when
+         *     they have none there.
+         */
+        Writer: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Name */
+            name: string | null;
         };
         /**
          * Mistake
@@ -1571,7 +1638,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Answer_Entity_"];
+                    "application/json": components["schemas"]["Answer_EntityWithJournal_"];
                 };
             };
             /** @description Successful Response */
@@ -1580,7 +1647,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Answer_Entity_"];
+                    "application/json": components["schemas"]["Answer_EntityWithJournal_"];
                 };
             };
             /** @description Not logged in */
@@ -1616,7 +1683,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["RequestIdReused_Entity_"];
+                    "application/problem+json": components["schemas"]["RequestIdReused_EntityWithJournal_"];
                 };
             };
             /** @description Invalid request */
@@ -1666,7 +1733,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Answer_Entity_"];
+                    "application/json": components["schemas"]["Answer_EntityWithJournal_"];
                 };
             };
             /** @description Not logged in */
@@ -1729,7 +1796,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Answer_Entity_"];
+                    "application/json": components["schemas"]["Answer_EntityWithJournal_"];
                 };
             };
             /** @description Not logged in */
