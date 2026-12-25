@@ -51,6 +51,20 @@ describe('the top bar', { tags: ['medium'] }, () => {
 		expect(onopen).toHaveBeenCalledOnce();
 	});
 
+	it('keeps its button when the session it offers to start is started', async () => {
+		const onopen = vi.fn();
+		const { rerender } = render(TopBar, {
+			title: 'The Salt Road',
+			session: { number: 1, toStart: true, onopen }
+		});
+		const button = screen.getByRole('button', { name: m.session_start({ number: 1 }) });
+		expect(button.getAttribute('aria-haspopup')).toBe('dialog');
+
+		await rerender({ session: { number: 1, onopen } });
+
+		expect(screen.getByRole('button', { name: m.session_name({ number: 1 }) })).toBe(button);
+	});
+
 	it("gives the menu's content the menu's id, so a control in it can close it", () => {
 		renderBar();
 

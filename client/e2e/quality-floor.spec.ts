@@ -6,9 +6,11 @@
 // adds each of its states to STATES, and the checks of e2e/floor.ts run on it.
 
 import { m } from '#lib/paraglide/messages.js';
+import type { components } from '#lib/api/generated/schema.ts';
 import { expect, test, type Page, type Route } from '@playwright/test';
-import { NOT_LOGGED_IN } from '../tests/support/problems.ts';
+import { NOT_LOGGED_IN, sessionMovedOn } from '../tests/support/problems.ts';
 import {
+	answerStart,
 	giveEntities,
 	giveMatches,
 	giveMembers,
@@ -27,6 +29,8 @@ import {
 	smallFields,
 	smallTargets
 } from './floor.ts';
+
+type Session = components['schemas']['Session'];
 
 /** Something the client shows, and how a test brings it about from a fresh page. */
 interface State {
@@ -99,6 +103,52 @@ async function openSession(page: Page): Promise<void> {
 	await atRest(page);
 }
 
+/** Opens the front page on a campaign with no session yet. */
+async function openWithoutSession(page: Page): Promise<void> {
+	await giveSessions(page, []);
+	await page.goto('/');
+	await expect(page.getByRole('button', { name: m.session_start({ number: 1 }) })).toBeVisible();
+	await settled(page);
+}
+
+/** Chooses Start in the sheet of session 3, which then asks. */
+async function askToStart(page: Page): Promise<void> {
+	await openSession(page);
+	await page.getByRole('button', { name: m.session_start({ number: 4 }) }).click();
+	await expect(
+		page.getByRole('dialog', { name: m.session_start_question({ number: 4 }) })
+	).toBeVisible();
+	await atRest(page);
+}
+
+/** Confirms the start of session 4, and has `answer` decide what becomes of it. */
+async function start(page: Page, answer: (route: Route) => unknown): Promise<void> {
+	await askToStart(page);
+	await answerStart(page, answer);
+	await page.getByRole('button', { name: m.session_start({ number: 4 }) }).click();
+}
+
+/** Has the server refuse the start of session 4, with this latest session, which reads then give too. */
+async function startRefused(page: Page, latest: Session | null): Promise<void> {
+	const refusal = sessionMovedOn(latest);
+	const body = await refusal.text();
+	await start(page, async (route) => {
+		await giveSessions(page, latest ? [latest] : []);
+		await route.fulfill({
+			status: refusal.status,
+			contentType: 'application/problem+json',
+			body
+		});
+	});
+	const next = (latest?.number ?? 0) + 1;
+	// The campaign has been read again since.
+	await expect(
+		page.getByRole('dialog').getByRole('button', { name: m.session_start({ number: next }) })
+	).toBeVisible();
+	await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
+	await atRest(page);
+}
+
 /** Opens an entity's panel as a user without a member, who has just copied their identifier. */
 async function copyWithoutMember(page: Page): Promise<void> {
 	await allowCopying(page);
@@ -152,7 +202,39 @@ async function seeAdded(page: Page, open: (page: Page) => Promise<void>): Promis
 	await atRest(page);
 }
 
+/** What starting a session shows, on a phone and on a tablet. */
+const STARTS: State[] = [
+	{ name: 'the bar offering the first session', reach: openWithoutSession },
+	{ name: "the front page's session sheet asking before it starts a session", reach: askToStart },
+	{
+		name: 'the session sheet while a start is being saved',
+		reach: async (page) => {
+			// Never answered.
+			await start(page, () => undefined);
+			await expect(page.getByText(m.sheet_saving())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the session sheet with a start that was not saved',
+		reach: async (page) => {
+			await start(page, (route) => route.abort('connectionrefused'));
+			await expect(page.getByRole('button', { name: m.sheet_retry() })).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the session sheet once the campaign has moved on',
+		reach: (page) => startRefused(page, latestSession(6))
+	},
+	{
+		name: 'the session sheet once the campaign has no session any more',
+		reach: (page) => startRefused(page, null)
+	}
+];
+
 const STATES: State[] = [
+	...STARTS,
 	{
 		name: "the campaign's first list, to a user without a member",
 		reach: async (page) => {
@@ -225,6 +307,7 @@ const STATES: State[] = [
 	{
 		name: 'an address with no entity to show',
 		reach: async (page) => {
+			await giveSessions(page, [latestSession(3)]);
 			await page.goto('/#/nobody');
 			await expect(page.getByText(m.entity_not_there())).toBeVisible();
 			await settled(page);
@@ -473,6 +556,7 @@ for (const { name, reach } of STATES) {
 
 // The tablet layout, from 840 px: the list beside the entity (#341).
 const TABLET_STATES: State[] = [
+	...STARTS.map(({ name, reach }) => ({ name: `a tablet with ${name}`, reach })),
 	{
 		name: "a tablet with the campaign's first list, before an entity is chosen",
 		reach: openCampaign

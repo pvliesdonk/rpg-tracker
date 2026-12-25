@@ -6,7 +6,8 @@ import {
 	noSuchList,
 	notAMember,
 	notLoggedIn,
-	savedBefore
+	savedBefore,
+	sessionMovedOn
 } from '../../../tests/support/problems.ts';
 import { afterTwoSessions, POSITIONS, saltRoad, serving } from '../../../tests/support/campaign.ts';
 import {
@@ -23,7 +24,9 @@ import {
 	readMembers,
 	readSessions,
 	readTitleMatches,
-	readVersion
+	readVersion,
+	startSession,
+	type Session
 } from './client.ts';
 
 const BASE = 'http://api.test';
@@ -372,6 +375,97 @@ describe('addEntity', { tags: ['small'] }, () => {
 			});
 
 		const answer = addEntity(createApi({ baseUrl: BASE, fetch }), 'salt-road', toAdd);
+		clock.abort(new DOMException('signal timed out', 'TimeoutError'));
+
+		expect(await answer).toEqual({ ok: false, reason: 'unreachable' });
+		expect(timeout).toHaveBeenCalledExactlyOnceWith(SAVE_TIMEOUT);
+		timeout.mockRestore();
+	});
+});
+
+describe('startSession', { tags: ['small'] }, () => {
+	const fourth: Session = {
+		id: 'fourth',
+		number: 4,
+		date: '2026-12-25',
+		title: null,
+		asks_from: '2026-12-26T15:00:00.000Z'
+	};
+
+	it('posts what it follows, null for none too, and the date, marked as sent by the page', async () => {
+		const server = answering(() => Response.json({ position: 'p', data: fourth }, { status: 201 }));
+		const start = { follows: null, date: '2026-12-25' };
+
+		await startSession(createApi({ baseUrl: BASE, fetch: server.fetch }), 'salt-road', start);
+
+		const [request] = server.requests;
+		expect([request?.method, request?.url]).toEqual([
+			'POST',
+			'http://api.test/api/campaigns/salt-road/sessions/start'
+		]);
+		expect(request?.headers.get('X-Requested-With')).toBe('whatshisname');
+		expect(await request?.json()).toEqual(start);
+	});
+
+	it.each([
+		['one that this start made', 201, false],
+		['one that was there already', 200, true]
+	])('gives the session, and tells %s', async (_, status, wasThere) => {
+		const server = answering(() => Response.json({ position: 'p', data: fourth }, { status }));
+
+		const answer = await startSession(
+			createApi({ baseUrl: BASE, fetch: server.fetch }),
+			'salt-road',
+			{ follows: 'third', date: '2026-12-25' }
+		);
+
+		expect(answer).toEqual({ ok: true, value: { session: fourth, wasThere } });
+	});
+
+	it.each([
+		['the user has no member', notAMember, { reason: 'not-a-member' }],
+		[
+			'the campaign has gone on',
+			() => sessionMovedOn(fourth),
+			{ reason: 'session-moved-on', latest: fourth }
+		],
+		[
+			'the campaign has no session any more',
+			() => sessionMovedOn(null),
+			{ reason: 'session-moved-on', latest: null }
+		],
+		['the login has ended', notLoggedIn, { reason: 'login-ended' }],
+		[
+			'the server cannot save right now',
+			() => Response.json({ type: 'about:blank', title: '', status: 503 }, { status: 503 }),
+			{ reason: 'status', status: 503 }
+		]
+	])('says when %s', async (_, response, failure) => {
+		const server = answering(response);
+
+		const answer = await startSession(
+			createApi({ baseUrl: BASE, fetch: server.fetch }),
+			'salt-road',
+			{ follows: 'third', date: '2026-12-25' }
+		);
+
+		expect(answer).toEqual({ ok: false, ...failure });
+	});
+
+	it('gives up on a server that never answers', async () => {
+		const clock = new AbortController();
+		const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(clock.signal);
+		const fetch = (request: Request) =>
+			new Promise<Response>((_, reject) => {
+				request.signal.addEventListener('abort', () => {
+					reject(request.signal.reason as Error);
+				});
+			});
+
+		const answer = startSession(createApi({ baseUrl: BASE, fetch }), 'salt-road', {
+			follows: null,
+			date: '2026-12-25'
+		});
 		clock.abort(new DOMException('signal timed out', 'TimeoutError'));
 
 		expect(await answer).toEqual({ ok: false, reason: 'unreachable' });

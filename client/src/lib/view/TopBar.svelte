@@ -11,7 +11,8 @@ SPDX-License-Identifier: MIT
 
 	/**
 	 * The app's top bar: a title, then the session button, "Session N", when the
-	 * caller gives a session, and at its trailing edge a button that opens a menu
+	 * caller gives a session, or "Start session N" for one that is not started yet,
+	 * and at its trailing edge a button that opens a menu
 	 * the caller fills; a caller that gives no menu gets a bar without one. The
 	 * menu is a popover (docs/design/reference/popover-menu.md): the browser
 	 * closes it on Escape and on a tap outside, with no script.
@@ -24,8 +25,11 @@ SPDX-License-Identifier: MIT
 	}: {
 		/** The bar's heading. */
 		title: string;
-		/** The session the button names, and what choosing it does: open the session sheet. */
-		session?: { number: number; onopen: () => void } | undefined;
+		/**
+		 * The session the button names, whether it is one that is still to be
+		 * started, and what choosing the button does: open the session sheet.
+		 */
+		session?: { number: number; toStart?: boolean; onopen: () => void } | undefined;
 	} & (
 		| {
 				/** What the menu's button is called to assistive technology. */
@@ -44,9 +48,15 @@ SPDX-License-Identifier: MIT
 <header class={{ 'with-menu': menu !== undefined }}>
 	<h1 class="type-title-large">{title}</h1>
 	{#if session}
+		<!-- One button for both, so that focus comes back to it from a sheet that
+		     started the session. -->
 		<Button variant="tonal" aria-haspopup="dialog" onclick={session.onopen}>
-			{m.session_name({ number: session.number })}
-			<Icon icon={iconExpand} />
+			{#if session.toStart}
+				{m.session_start({ number: session.number })}
+			{:else}
+				{m.session_name({ number: session.number })}
+				<Icon icon={iconExpand} />
+			{/if}
 		</Button>
 	{/if}
 	{#if menu}

@@ -41,7 +41,7 @@ sources:
 
 - Covers: what the user can close a modal dialog with, which of it a page can stop, where focus goes as it closes, and a `fetch` that is never answered.
 - Does not cover: a popover ([its own page](popover-menu.md)), a dialog opened with `show()`, a dialog as a form's result.
-- Depended on by: `client/src/lib/view/Sheet.svelte` (`held`) and `addEntity` in `client/src/lib/api/client.ts` ([The look](../look.md), The sheet).
+- Depended on by: `client/src/lib/view/Sheet.svelte` (`held`) and `addEntity` and `startSession` in `client/src/lib/api/client.ts` ([The look](../look.md), The sheet and The session sheet).
 
 ## Claims
 

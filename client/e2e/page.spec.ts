@@ -3,9 +3,11 @@
 
 import { randomUUID } from 'node:crypto';
 import { m } from '#lib/paraglide/messages.js';
+import type { components } from '#lib/api/generated/schema.ts';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { NOT_LOGGED_IN } from '../tests/support/problems.ts';
 import {
+	answerStart,
 	giveEntities,
 	giveLists,
 	giveMatches,
@@ -18,6 +20,8 @@ import {
 	TESTS_USER
 } from './campaign.ts';
 import { allowCopying } from './clipboard.ts';
+
+type Schemas = components['schemas'];
 
 /** Opens the top bar's menu, which holds who is logged in, the version and Log out. */
 async function openMenu(page: Page): Promise<void> {
@@ -83,6 +87,75 @@ test(
 		await expect(page.getByRole('button', { name: m.session_name({ number: 100 }) })).toBeFocused();
 		// The name, the session and the menu fit beside each other.
 		await expect(page.getByRole('button', { name: m.menu() })).toBeInViewport({ ratio: 1 });
+	}
+);
+
+test(
+	'the first session is started from the bar, under a sheet Esc does not close meanwhile, and focus is back on the button',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await giveSessions(page, []);
+		const answer = Promise.withResolvers<undefined>();
+		const data = latestSession(1);
+		await answerStart(page, async (route) => {
+			await answer.promise;
+			await giveSessions(page, [data]);
+			await route.fulfill({ status: 201, json: { position: 'a-position', data } });
+		});
+		await page.goto('/');
+		await page.getByRole('button', { name: m.session_start({ number: 1 }) }).click();
+		const sheet = page.getByRole('dialog', { name: m.session_start_question({ number: 1 }) });
+		await expect(sheet.getByRole('button', { name: m.session_start_cancel() })).toBeFocused();
+		await sheet.getByRole('button', { name: m.session_start({ number: 1 }) }).click();
+		await expect(sheet.getByRole('status')).toHaveText(m.sheet_saving());
+
+		for (let time = 0; time < 4; time += 1) await page.keyboard.press('Escape');
+		await expect(sheet).toBeVisible();
+		answer.resolve(undefined);
+
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await expect(page.getByRole('button', { name: m.session_name({ number: 1 }) })).toBeFocused();
+	}
+);
+
+// The one test that starts a session on the real server. Nothing removes a session, and every
+// test shares the database, this one in the other engine too: what depends on a session gives
+// the page its own (giveSessions). The other engine's start can come between this one's read
+// and its start, which then finds that session (200). It is never refused: that takes two.
+test(
+	'a session started from the sheet is in the notebook, on the date of the phone',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.goto('/');
+		await page
+			.getByRole('banner')
+			.getByRole('button', { name: /session \d+$/i })
+			.click();
+		const question = page.getByRole('heading', { name: /^Start session \d+\?$/ });
+		const start = page.getByRole('dialog').getByRole('button', { name: /^Start session \d+$/ });
+		await expect(page.getByRole('dialog')).toBeVisible();
+		// With no session yet the sheet is on its question at once.
+		if (!(await question.isVisible())) await start.click();
+		await expect(question).toBeVisible();
+		const answered = page.waitForResponse('**/api/campaigns/*/sessions/start');
+
+		await start.click();
+
+		const response = await answered;
+		const { data } = (await response.json()) as Schemas['Answer_Session_'];
+		if (response.status() === 201) await expect(page.getByRole('dialog')).toHaveCount(0);
+		else await expect(page.getByText(m.session_was_there({ number: data.number }))).toBeVisible();
+		const today = await page.evaluate(() => new Date().toLocaleDateString('sv'));
+		expect(data.date).toBe(today);
+		await page.reload();
+		await page
+			.getByRole('banner')
+			.getByRole('button', { name: /^Session \d+$/ })
+			.click();
+		// The latest is this one, or the one the other engine started after it.
+		const latest = await page.getByRole('dialog').getByRole('heading').textContent();
+		expect(Number(latest?.replace(/\D/g, ''))).toBeGreaterThanOrEqual(data.number);
+		await expect(page.getByText(m.session_takes_entries())).toBeVisible();
 	}
 );
 

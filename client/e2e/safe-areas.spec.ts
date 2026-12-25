@@ -7,6 +7,7 @@
 
 import { m } from '#lib/paraglide/messages.js';
 import { expect, test, type Page } from '@playwright/test';
+import { giveSessions, latestSession } from './campaign.ts';
 
 // Why a test runs in Chromium only: it sets the safe areas through Chromium's
 // DevTools protocol, which WebKit has not got in Playwright.
@@ -57,6 +58,7 @@ test(
 		// Skipped in WebKit, which has no DevTools protocol in Playwright: see CHROMIUM_ONLY.
 		test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
 		// The page whose bar has a menu: who is logged in, the version, Log out.
+		await giveSessions(page, [latestSession(3)]);
 		await page.goto('/');
 		await withSafeAreas(page, PORTRAIT);
 

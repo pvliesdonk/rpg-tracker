@@ -3,11 +3,13 @@
 
 // A server that has a campaign, for tests that read one: a stand-in for the
 // routes under /api/campaigns and for /api/me (docs/design/api.md). It adds every
-// entity it is asked to, and knows no request again. Its answers have the
+// entity it is asked to, and knows no request again; it starts a session as the
+// server does. Its answers have the
 // generated types, so one that no longer matches the API's description fails
 // the type check.
 
 import type { components } from '#lib/api/generated/schema.ts';
+import { sessionMovedOn } from './problems.ts';
 
 type Schemas = components['schemas'];
 
@@ -108,6 +110,37 @@ async function add(request: Request, notebook: Notebook): Promise<Response> {
 	return Response.json(body, { status: 201 });
 }
 
+/** Puts a session after the others, as a start by anyone does, and gives it. */
+export function addSession(notebook: Notebook, date: string): Schemas['Session'] {
+	const number = notebook.sessions.length + 1;
+	const session = {
+		id: `started-${String(number)}`,
+		number,
+		date,
+		title: null,
+		asks_from: '2999-12-31T00:00:00.000Z'
+	};
+	notebook.sessions = [...notebook.sessions.map((each) => ({ ...each, asks_from: null })), session];
+	notebook.campaigns = notebook.campaigns.map((each) => ({
+		...each,
+		next_session_number: number + 1
+	}));
+	return session;
+}
+
+/** Starts the session that follows the one named, or finds it, or refuses (docs/design/api.md, Starting a session). */
+async function start(request: Request, notebook: Notebook): Promise<Response> {
+	const { follows, date } = (await request.json()) as Schemas['SessionToStart'];
+	const at = notebook.sessions.findIndex(({ id }) => id === follows);
+	const since = notebook.sessions.slice(at + 1);
+	const [found] = since;
+	if ((follows !== null && at < 0) || since.length > 1)
+		return sessionMovedOn(notebook.sessions.at(-1) ?? null);
+	const data = found ?? addSession(notebook, date);
+	const body: Schemas['Answer_Session_'] = { position: 'position-8', data };
+	return Response.json(body, { status: found ? 200 : 201 });
+}
+
 /** The answer to a read of one of a campaign's parts, or `undefined` for one it does not have. */
 function partOf(part: string, query: URLSearchParams, notebook: Notebook): Response | undefined {
 	switch (part) {
@@ -168,7 +201,8 @@ function answerTo({ pathname: path, searchParams }: URL, notebook: Notebook): Re
 
 /**
  * A `fetch` answered by a server that holds `notebook`, read at each request. An
- * entity it is asked to add goes into `notebook`, for the reads after it.
+ * entity it is asked to add, or a session to start, goes into `notebook`, for the
+ * reads after it.
  *
  * @param notebook - What the server holds; a test may change it between requests.
  * @param instead - What answers a request first, for a refusal or another route.
@@ -183,6 +217,8 @@ export function serving(
 		const first = instead(path, request);
 		if (first) return first;
 		if (request.method === 'POST' && path.endsWith('/entities')) return add(request, notebook);
+		if (request.method === 'POST' && path.endsWith('/sessions/start'))
+			return start(request, notebook);
 		const response = request.method === 'GET' ? answerTo(url, notebook) : undefined;
 		return response ?? new Response(null, { status: 404 });
 	};
