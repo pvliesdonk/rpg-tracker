@@ -104,7 +104,7 @@ Before any screen writes, so that every later one asks the same question in one 
 
 ## Adding an entity (#503)
 
-Section 8 was split in two before it was coded, being past the size limit; the numbers of the other sections stay.
+Section 8 was split in two before it was coded, being past the size limit, and so was section 9, since the matching is a rule of the server's (API design, section 10); the numbers of the other sections stay.
 
 ### 8a. feat(client): add an entity from the sheet
 
@@ -119,7 +119,7 @@ Saves with a `request_id` and closes when the server has confirmed. Only Cancel 
 
 ### 8b. feat(client): bring an entity just added into view
 
-Branch `feat/503-show-added`. Refs #503.
+Branch `feat/503-show-added`. Refs #503. Done: [#530](https://github.com/pvliesdonk/whatshisname/pull/530).
 
 Brings the list the entity went into into view and highlights its row, in `secondary-container`, as the canvas draws the top row of `Main`.
 
@@ -130,11 +130,24 @@ How it behaves: [The look](../../design/look.md), Main screen.
 - **On a tablet** the highlight has a bar beside an open panel, since the open entity's row has the same colour.
 - **In a browser test** the highlight lasts 3 seconds. `holdLongTimers` in `client/e2e/floor.ts` keeps it for the quality floor's checks.
 
-### 9. feat(client): show the entities that match a title being typed
+### 9a. feat(api): find the entities whose title matches
+
+Branch `feat/503-match-titles`. Refs #503.
+
+The matching the owner agreed, which the popup of section 35 uses too. How it behaves: [API](../../design/api.md), Titles that match.
+
+- **`GET /api/campaigns/{campaign_id}/title_matches?typed=...`** answers the envelope with at most 20 entities, whole, in the order to show them. The client sorts and filters nothing. The call in `client/src/lib/api/client.ts` comes with its first user, 9b.
+- **For section 35:** a blank text matches nothing, so right after the `@` the popup shows the campaign's entities the page already has, which come in their order. Of the spec's matching, leaving out the entity that is being edited is not built.
+
+### 9b. feat(client): show the entities that match a title being typed
 
 Branch `feat/503-matches`. Closes #503.
 
-The matching the owner agreed, which the popup of section 35 uses too.
+- **Wait briefly after a keystroke** before asking, and ask nothing for a blank text: fewer requests over a home connection, and fewer lines in the server's log, which has each address with what was typed (threat model, T25).
+- **Answers can arrive out of order.** Show only the answer to the latest text, and drop the others, also when the title was emptied or the sheet closed meanwhile; aborting the earlier request also spares the connection. `position` does not tell answers apart, since typing changes nothing in the notebook.
+- **A text of more than 200 characters is refused** with a 422: ask nothing then, and show no matches. JavaScript's `length` is never less than the server's count.
+- **A read that fails** must not stand in the way of adding the entity.
+- **The design pages say the client does not ask yet:** `docs/design/api.md` (The client reads, and Titles that match) and the threat model (T25, and what the operator can read). Say there what it then does.
 
 ## Sessions (#504, #505)
 

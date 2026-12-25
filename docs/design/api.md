@@ -12,6 +12,7 @@ What the routes under `/api` share, and the resources they serve. It is the buil
 | `/api/campaigns/{campaign_id}/members` | The campaign's members in the order they were added, the archived ones too: `id`, `name`, `user_id`, `archived` |
 | `/api/campaigns/{campaign_id}/entities` | The campaign's entities, whatever their list, the most recently changed first: `id`, `list_id`, `title`, `summary` |
 | `/api/campaigns/{campaign_id}/entities/{entity_id}` | One entity |
+| `/api/campaigns/{campaign_id}/title_matches` | The entities whose title matches `typed`, the best first: at most 20 (Titles that match, below) |
 | `/api/campaigns/{campaign_id}/changes` | The campaign's history, in pages: every change (The history, below) |
 | `/api/campaigns/{campaign_id}/entities/{entity_id}/changes` | The changes that touched one entity, in pages |
 
@@ -28,7 +29,7 @@ The client reads the campaigns, the lists, the entities and the members ([The lo
 - **Everything in a campaign has its address under that campaign.** A campaign there is not gives a 404 on every one of them, with the `detail` "There is no such campaign". An entity that is not in the campaign of the address is a 404 too, also when another campaign has it, with the `detail` "There is no such entity in this campaign". An identifier that is no UUID gives a 422.
 - **An identifier is a UUID as text.** A client reads nothing from it.
 - **Names** are the ontology's words in `snake_case`: collections in the plural, fields as storage names them.
-- **A collection comes whole**, except the history. Two lists with the same `place` come in the order of their `id`.
+- **A collection comes whole**, except the history and the titles that match. Two lists with the same `place` come in the order of their `id`.
 - **Entities come most recently changed first**, across the lists, so a client that shows one list only has to leave out the others. It is the one order every list has ([capture flow](../superpowers/specs/2026-12-20-capture-flow.md), section 2), until [Finding it again](https://github.com/pvliesdonk/whatshisname/milestone/6) decides the order of each. Adding an entity or correcting it changes it; a correction that leaves everything as it was does not. What was changed later is told by the order of the history, not by the clock. Of entities that one change touched last, the one added last comes first. The rule is `most_recently_changed_first` in `whatshisname.domain.order`; what counts as a change is asked of the history ([Storage](storage.md), Reading).
 - **An entity's `summary` is empty when nobody wrote one.** Its title and summary are stored and given exactly as they were sent, with whatever a user typed. Spaces around them stay, and no letter is written another way (Unicode normalisation). A client shows them as text and never as markup.
 - **A title needs something besides spaces**, which the sheet that adds an entity waits for too ([Look](look.md), The sheet). **A summary is one line** ([ontology](ontology.md), Entity): a line feed or a carriage return in it is refused. Neither has a longest length, and two entities may have the same title ([flow page](../superpowers/specs/2026-12-20-capture-flow.md), section 2).
@@ -36,6 +37,21 @@ The client reads the campaigns, the lists, the entities and the members ([The lo
 - **Every user who is logged in reads every campaign** ([threat model](threat-model.md), What users can and cannot expect). Nobody has to be a member to read, only to change something (Who may change something in a campaign, below). The entity that [`request-id-reused`](errors.md#request-id-reused) shows can so be in any campaign. Whatever limits reading to a user's own campaigns has to limit that answer too: the user may have lost their member in the campaign of the first request since.
 - **A member names their user by `user_id`**, the user's identifier in the database, or null for a member who never logs in. A user has at most one member in a campaign, so a `user_id` is there at most once. It is the `id` that `/api/me` gives that user, so a client finds the member of its own user in this list. A user can write when there is one and it is not archived (Who may change something in a campaign, below).
 - **The login service's subject for a user is on one answer**, `/api/me`, to that user only ([Login](login.md), Telling the client). The issuer is on none.
+
+### Titles that match
+
+`/api/campaigns/{campaign_id}/title_matches?typed=old+mi` gives the entities whose title matches what a user is typing, from every list, each whole as in the campaign's entities. It is for the sheet that adds an entity, which does not ask for them yet ([#503](https://github.com/pvliesdonk/whatshisname/issues/503)), and, later, for the popup of `@` ([capture flow](../superpowers/specs/2026-12-20-capture-flow.md), sections 2 and 4). It is not the notebook's search, which also looks in summaries and entries and comes with [Finding it again](https://github.com/pvliesdonk/whatshisname/milestone/6).
+
+- **The best come first**: the titles that start with what was typed, then those with a later word that starts with it, then the others that contain it. Of equally good ones the most recently changed comes first, as in every list. The rule is `best_matches_first` in `whatshisname.domain.matching`.
+- **Case and accents make no difference**, by `fold` in `whatshisname.domain.text`. What `fold` does with some letters, such as the ø that it leaves apart from o, is [#43](https://github.com/pvliesdonk/whatshisname/issues/43)'s.
+- **A word is a run of letters and digits.** What stands between words makes no difference either: "half elf" finds "The half-elf". What was typed may have several words, beside each other in the title, of which the last always counts as unfinished: "old mi" finds "The Old Mill", and "old" with a space after it, which a phone's keyboard adds by itself, still finds "Oldfield".
+- **An apostrophe inside a word may be left out**, and may be a straight one, a curly one or another sign that keyboards give for it: "millers" and "miller's" both find "Miller's rest". What follows it also counts as a word, so "brien" finds "O'Brien" as well as "obrien" does.
+- **A text without a letter or a digit is looked for as it is**, so "???" finds the entity that is called that.
+- **A blank text matches nothing**, and so does one of accents alone, or none sent.
+- **An answer has at most 20**, `MOST_MATCHES` in `whatshisname.api.title_matches`, and does not say whether there are more. Typing on narrows them.
+- **`typed` has at most 200 characters** (Unicode code points), so that the address stays short; a longer one is a 422. A title itself has no longest length.
+- **It says `Cache-Control: no-store`**, since what was typed is in the address, which a cache would keep. The other reads of a campaign say nothing about caches. The address is also in the server's log ([threat model](threat-model.md), T25).
+- **It is a `GET`**, so a user without a member can ask too, as for every read.
 
 ## The envelope
 
@@ -120,7 +136,7 @@ def read_lists(campaign_id: CampaignId, database: DatabaseDep) -> Answer[list[Li
 - **`DatabaseDep`** (`whatshisname.api.reads`) gives the open database the application was made with, never a connection: FastAPI may run a dependency and its route on different threads ([reference](reference/python-sqlite-access.md), FastAPI: its tutorial and its threads), and a connection is one thread's at a time. In an application made without a database, as to export the description, the routes are there and fail when asked.
 - **The route is a `def`**, so FastAPI runs it in a thread and the event loop never waits for the disk.
 - **One `read_notebook` block** (`whatshisname.storage.reading`) holds everything the route reads: one database transaction, whose first read is the position.
-- **A route in a campaign hangs on `campaign_router`** (`whatshisname.api.campaigns`), itself or in a router that one includes, as `entities_router` (`whatshisname.api.entities`) and `changes_router` (`whatshisname.api.changes`) are, and takes `campaign_id` as `CampaignId`, from the address and nowhere else ([reference](reference/fastapi-shared-checks.md), A check that reads a path parameter). It has the check for a member, which lets every read pass.
+- **A route in a campaign hangs on `campaign_router`** (`whatshisname.api.campaigns`), itself or in a router that one includes, as `entities_router` (`whatshisname.api.entities`), `changes_router` (`whatshisname.api.changes`) and `title_matches_router` (`whatshisname.api.title_matches`) are, and takes `campaign_id` as `CampaignId`, from the address and nowhere else ([reference](reference/fastapi-shared-checks.md), A check that reads a path parameter). It has the check for a member, which lets every read pass.
 
 ## Who may change something in a campaign
 

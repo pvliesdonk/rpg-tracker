@@ -68,6 +68,7 @@ _CONFIG: Final = {
         "positions": {
             "values": [known.POSITION] * 4 + [known.EARLIER_POSITION, known.FOREIGN_POSITION]
         },
+        "typed": {"values": ["hood", "aldric"]},
         "cursors": {
             "values": [
                 way + position
@@ -85,6 +86,8 @@ _CONFIG: Final = {
         "body.based_on": {"dictionary": "positions", "probability": 0.9},
         "query.after": {"dictionary": "positions", "probability": 0.9},
         "query.cursor": {"dictionary": "cursors", "probability": 0.9},
+        # Most made-up texts match no title, and an answer without one shows no entity.
+        "query.typed": {"dictionary": "typed", "probability": 0.5},
     },
 }
 
