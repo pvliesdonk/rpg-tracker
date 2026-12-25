@@ -1,8 +1,8 @@
 # Architecture
 
-This page describes the system as it is built on `main`: the server's storage and API for the first parts of a campaign, and a client that shows its lists and entities and adds an entity. It says what exists, not what is planned; a planned piece appears only as a gap, with the issue that fills it. When the code and this page disagree, one of them is fixed in the same pull request. Each part of the product gets a page of its own in `docs/design/`, linked from the overview below, with the pull request that builds its first feature; the product spec (`../superpowers/specs/2026-12-12-party-notebook-design.md`) stays the plan for the rest.
+This page describes the system as it is built on `main`: the server's storage and API for the first parts of a campaign, and a client that shows its lists, its entities and its latest session, and adds an entity. It says what exists, not what is planned; a planned piece appears only as a gap, with the issue that fills it. When the code and this page disagree, one of them is fixed in the same pull request. Each part of the product gets a page of its own in `docs/design/`, linked from the overview below, with the pull request that builds its first feature; the product spec (`../superpowers/specs/2026-12-12-party-notebook-design.md`) stays the plan for the rest.
 
-The reasons behind the shape are in the decision records: [the stack](../decisions/0001-stack.md), [the repository layout](../decisions/0002-repository-layout.md) and [one server process](../decisions/0003-single-server-process.md). What can go wrong, and what a user can expect, is in the [threat model](threat-model.md). The words of the domain are defined in the [ontology](ontology.md), which runs ahead of this page: of its concepts only the user, the change, the version, the campaign, the list and the member are built, and the entity as far as adding it, reading it and correcting its title and summary. The session is built as far as starting one and reading a campaign's sessions; the front page shows none yet.
+The reasons behind the shape are in the decision records: [the stack](../decisions/0001-stack.md), [the repository layout](../decisions/0002-repository-layout.md) and [one server process](../decisions/0003-single-server-process.md). What can go wrong, and what a user can expect, is in the [threat model](threat-model.md). The words of the domain are defined in the [ontology](ontology.md), which runs ahead of this page: of its concepts only the user, the change, the version, the campaign, the list and the member are built, and the entity as far as adding it, reading it and correcting its title and summary. The session is built as far as starting one and reading a campaign's sessions; the front page shows the latest.
 
 ## Overview
 
@@ -13,7 +13,7 @@ Two programs, built and tested separately, joined by an API client generated fro
 - the **server**, a Python package (`whatshisname`) that answers HTTP under `/api`;
 - the **client**, a SvelteKit application in `client/`, built to static files and rendered entirely in the browser.
 
-The server can also serve the client's build, so that a browser loads the page and calls the API from one origin (Server, below). One image ships both that way (Image, below). The page asks for the server's version, for who is logged in and for the campaign with its lists and entities, and shows them (Client, and Contract between server and client, below).
+The server can also serve the client's build, so that a browser loads the page and calls the API from one origin (Server, below). One image ships both that way (Image, below). The page asks for the server's version, for who is logged in and for the campaign with its lists, entities and latest session, and shows them (Client, and Contract between server and client, below).
 
 ```
 browser ── page and scripts ──> client build (vite dev server, or the server with WHATSHISNAME_CLIENT_DIR set)
@@ -150,4 +150,4 @@ CI's `image` job always runs and first decides whether there is anything to buil
 
 ## Not built yet
 
-The rest of the product (sessions on the screen, journals, the other screens that write, live updates, pictures) belongs to the milestones after "Storage and the API" in [the roadmap](roadmap.md). They add their tables and routes by the conventions of [Storage](storage.md) and [API](api.md), which tests hold every table and route to.
+The rest of the product (starting a session on the screen, journals, the other screens that write, live updates, pictures) belongs to the milestones after "Storage and the API" in [the roadmap](roadmap.md). They add their tables and routes by the conventions of [Storage](storage.md) and [API](api.md), which tests hold every table and route to.

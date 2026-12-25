@@ -13,10 +13,11 @@ SPDX-License-Identifier: MIT
 	 * The sheet that the top bar's session button opens (capture flow, section
 	 * 3): the latest session's number, its title if it has one, and its date,
 	 * with "today" beside the phone's today, whether new entries go into it, and,
-	 * if the caller can start one, one action, "Start session N+1". Start asks once, in the same sheet, since
-	 * a session started by mistake cannot be removed; confirming calls onstart
-	 * and closes the sheet, and saves nothing yet. It calls onclose when it
-	 * closes: by Close, the confirmed Start, Esc or a tap on the scrim.
+	 * if the caller can start one, one action, "Start session N+1". Start asks
+	 * once, in the same sheet, since a session started by mistake cannot be
+	 * removed; confirming calls onstart and closes the sheet, and saves nothing
+	 * yet. It calls onclose when it closes: by Close, the confirmed Start, Esc or
+	 * a tap on the scrim.
 	 */
 	let {
 		session,
