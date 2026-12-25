@@ -4,6 +4,7 @@
 // @vitest-environment jsdom
 
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
+import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Entity, List } from '#lib/api/client.ts';
 import type { UnsavedText } from '#lib/journal.svelte.ts';
@@ -197,6 +198,31 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 
 		expect(oncancel).toHaveBeenCalledOnce();
 		expect(onclose).toHaveBeenCalledOnce();
+	});
+
+	it('says that what is typed is not kept once the browser refuses, and stops when it does keep it', () => {
+		let took = true;
+		const keeper = {
+			user: 'user-zoe',
+			keep: () => took,
+			news: () => undefined,
+			peek: () => undefined,
+			remove: () => undefined
+		};
+		const unsaved = new UnsavedEntity('places', keeper);
+		render(NewEntitySheet, { lists, list: 'places', unsaved, onclose: vi.fn() });
+		const warning = () => screen.queryByText(m.text_not_kept());
+		expect(warning()).toBeNull();
+
+		took = false;
+		unsaved.title = 'The hooded';
+		flushSync();
+		expect(warning()?.closest('[aria-live]')?.getAttribute('aria-live')).toBe('polite');
+
+		took = true;
+		unsaved.title = 'The hooded stranger';
+		flushSync();
+		expect(warning()).toBeNull();
 	});
 
 	it('waits for another list when the one chosen is gone', async () => {

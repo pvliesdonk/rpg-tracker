@@ -4,7 +4,7 @@
 // @vitest-environment jsdom
 
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
-import { flushSync } from 'svelte';
+import { flushSync, tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Answer, User, VersionInfo } from '#lib/api/client.ts';
 import { login } from '#lib/login.svelte.ts';
@@ -99,6 +99,9 @@ function tearDown(): void {
 	// The answer about the session, which outlasts a page.
 	localStorage.clear();
 }
+
+/** What an alert says of a text that is not saved, and that the browser keeps. */
+const notSaved = (why: string) => `${m.sheet_not_saved()} ${why} ${m.text_kept()}`;
 
 describe('the page', { tags: ['medium'] }, () => {
 	beforeEach(() => {
@@ -1339,7 +1342,6 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 	const alert = () =>
 		within(screen.getByRole('article')).getByRole('alert').textContent.replace(/\s+/g, ' ').trim();
 	/** What the alert says of a text that is not saved, and that the browser keeps. */
-	const notSaved = (why: string) => `${m.sheet_not_saved()} ${why} ${m.text_kept()}`;
 	const asksFor = (number: number) =>
 		screen.findByRole('button', { name: m.session_add({ number }) });
 
@@ -2140,7 +2142,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 
 			await press(m.sheet_add());
 
-			expect(await alert()).toBe(`${m.sheet_not_saved()} ${m.not_saved_which_session()}`);
+			expect(await alert()).toBe(notSaved(m.not_saved_which_session()));
 			expect(entryField().value).toBe('Empty.');
 			await press(m.session_add({ number: 2 }));
 			expect(inSheet().queryByRole('alert')).toBeNull();
@@ -2163,9 +2165,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			await press(m.sheet_add());
 
 			await vi.waitFor(async () => {
-				expect(await alert()).toBe(
-					`${m.sheet_not_saved()} ${m.not_saved_entry_moved_on({ number: 3 })}`
-				);
+				expect(await alert()).toBe(notSaved(m.not_saved_entry_moved_on({ number: 3 })));
 			});
 			expect(inSheet().getByText(m.sheet_session({ number: 3 }))).toBeTruthy();
 			await press(m.sheet_add());
@@ -2234,7 +2234,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 
 			await press(m.sheet_add());
 
-			expect(await alert()).toBe(`${m.sheet_not_saved()} ${m.not_saved_not_in_roster()}`);
+			expect(await alert()).toBe(notSaved(m.not_saved_not_in_roster()));
 			await screen.findByText(m.not_in_roster());
 			expect(entryField().value).toBe('Empty.');
 		});
@@ -2315,7 +2315,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 		const alert = async () =>
 			(await inSheet().findByRole('alert')).textContent.replace(/\s+/g, ' ').trim();
 		const wroteIn = (number: number) => m.text_added({ title: 'The Bitter Cup', number });
-		const notSaved = m.sheet_text_not_saved({ title: 'The Bitter Cup' });
+		const leftInSheet = m.sheet_text_not_saved({ title: 'The Bitter Cup' });
 
 		/**
 		 * The page of a server that holds `notebook`, whose sheet was turned into writing
@@ -2425,7 +2425,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 
 			await pressIn(m.sheet_add());
 
-			expect(await alert()).toBe(`${m.sheet_not_saved()} ${m.not_saved_which_session()}`);
+			expect(await alert()).toBe(notSaved(m.not_saved_which_session()));
 			await pressIn(m.session_add({ number: 2 }));
 			expect(inSheet().queryByRole('alert')).toBeNull();
 			expect(sent).toEqual([]);
@@ -2434,21 +2434,21 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 		it('says once that it is not saved, keeps it for ＋ with its entity, and sends the same on Retry a while later', async () => {
 			const sent = await write(withJournal(), onlyFirst(unavailable));
 			await pressIn(m.sheet_add());
-			expect(await alert()).toBe(`${m.sheet_not_saved()} ${m.server_error({ status: 503 })}`);
+			expect(await alert()).toBe(notSaved(m.server_error({ status: 503 })));
 			// It may have arrived: as a first entry it would then be in the notebook twice.
 			expect(inSheet().getByRole('button', { name: m.sheet_add_instead() })).toHaveProperty(
 				'disabled',
 				true
 			);
 			await closeSheet();
-			expect(screen.getByText(notSaved)).toBeTruthy();
+			expect(screen.getByText(leftInSheet)).toBeTruthy();
 			expect(screen.queryByText(m.text_not_saved({ title: 'The Bitter Cup' }))).toBeNull();
 			expect(screen.queryByText(m.entity_not_saved({ title: 'cup' }))).toBeNull();
 
 			vi.setSystemTime(new Date(2026, 11, 30, 20, 0));
 			await tapPlus();
 
-			expect(screen.queryByText(notSaved)).toBeNull();
+			expect(screen.queryByText(leftInSheet)).toBeNull();
 			expect(sheetField().value).toBe('Dark by nine.');
 			expect(inSheet().getByText(m.sheet_session({ number: 2 }))).toBeTruthy();
 			await pressIn(m.sheet_retry());
@@ -2456,20 +2456,18 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			expect(sent[1]).toEqual(sent[0]);
 		});
 
-		it('asks to copy the text when the login has ended, since the sheet does not keep it', async () => {
+		it('says that the text is kept when the login has ended', async () => {
 			await write(withJournal(), onlyFirst(notLoggedIn));
 
 			await pressIn(m.sheet_add());
 
-			expect(await alert()).toBe(`${m.sheet_not_saved()} ${m.not_saved_login_ended()}`);
+			expect(await alert()).toBe(notSaved(m.login_ended()));
 		});
 
 		it('says that the entity is gone, and lets the text go into a new one', async () => {
 			const sent = await write(withJournal(), onlyFirst(noSuchEntity));
 			await pressIn(m.sheet_add());
-			expect(await alert()).toBe(
-				`${m.sheet_not_saved()} ${m.not_saved_match_gone({ title: 'The Bitter Cup' })}`
-			);
+			expect(await alert()).toBe(notSaved(m.not_saved_match_gone({ title: 'The Bitter Cup' })));
 
 			await pressIn(m.sheet_add_instead());
 			await press(m.sheet_add());
@@ -2489,9 +2487,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 
 			await pressIn(m.sheet_add());
 
-			expect(await alert()).toBe(
-				`${m.sheet_not_saved()} ${m.not_saved_match_before({ title: 'The Bitter Cup' })}`
-			);
+			expect(await alert()).toBe(notSaved(m.not_saved_match_before({ title: 'The Bitter Cup' })));
 			expect(sheetField().value).toBe('Dark by nine.');
 			// As a first entry it could be in the notebook twice.
 			expect(inSheet().getByRole('button', { name: m.sheet_add_instead() })).toHaveProperty(
@@ -2510,9 +2506,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			await pressIn(m.sheet_add());
 
 			await vi.waitFor(async () => {
-				expect(await alert()).toBe(
-					`${m.sheet_not_saved()} ${m.not_saved_match_moved_on({ number: 3 })}`
-				);
+				expect(await alert()).toBe(notSaved(m.not_saved_match_moved_on({ number: 3 })));
 			});
 			await pressIn(m.sheet_add());
 			expect(await screen.findByText(wroteIn(3))).toBeTruthy();
@@ -2524,15 +2518,13 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			const sent = await write(notebook);
 			vi.setSystemTime(new Date('2026-12-24T15:30:00Z'));
 			await pressIn(m.sheet_add());
-			expect(await alert()).toBe(`${m.sheet_not_saved()} ${m.not_saved_which_session()}`);
+			expect(await alert()).toBe(notSaved(m.not_saved_which_session()));
 
 			addSession(notebook, '2026-12-24');
 			returnToThePage();
 
 			await vi.waitFor(async () => {
-				expect(await alert()).toBe(
-					`${m.sheet_not_saved()} ${m.not_saved_match_moved_on({ number: 3 })}`
-				);
+				expect(await alert()).toBe(notSaved(m.not_saved_match_moved_on({ number: 3 })));
 			});
 			expect(sent).toEqual([]);
 		});
@@ -2575,7 +2567,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			await vi.waitFor(() => {
 				expect(row.textContent).toContain(m.row_latest_session({ number: 2 }));
 			});
-			expect(screen.queryByText(notSaved)).toBeNull();
+			expect(screen.queryByText(leftInSheet)).toBeNull();
 			await tapPlus();
 			expect(title()).toHaveProperty('value', '');
 		});
@@ -2768,7 +2760,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 
 		await press(m.sheet_add());
 		expect((await screen.findByRole('alert')).textContent.trim()).toBe(
-			`${m.sheet_not_saved()} ${m.server_error({ status: 503 })}`
+			notSaved(m.server_error({ status: 503 }))
 		);
 		expect(title()).toHaveProperty('value', 'The Old Mill');
 
@@ -2780,7 +2772,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 	});
 
 	it.each([
-		['the login has ended', notLoggedIn, m.not_saved_login_ended(), m.sheet_retry()],
+		['the login has ended', notLoggedIn, m.login_ended(), m.sheet_retry()],
 		['the user has no member any more', notAMember, m.not_saved_not_in_roster(), m.sheet_retry()],
 		['the list is gone', noSuchList, m.not_saved_no_list(), m.sheet_add()],
 		[
@@ -2806,7 +2798,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			await press(m.sheet_add());
 
 			const alert = await screen.findByRole('alert');
-			expect(alert.textContent.trim()).toBe(`${m.sheet_not_saved()} ${words}`);
+			expect(alert.textContent.trim()).toBe(notSaved(words));
 			expect(screen.getByRole('button', { name: action })).toBeTruthy();
 			expect(title()).toHaveProperty('value', 'The Old Mill');
 		}
@@ -2916,6 +2908,382 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 		await tapPlus();
 
 		expect(title()).toHaveProperty('value', 'The Old Mill');
+	});
+
+	describe('what is typed in the sheet and not saved', () => {
+		beforeEach(() => {
+			vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+			vi.setSystemTime(new Date('2026-12-23T20:00:00Z'));
+		});
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		const cup = { title: 'The Bitter Cup' };
+		const oldMill = m.entity_not_saved({ title: 'The Old Mill' });
+		const value = (name: string) =>
+			screen.getByRole<HTMLTextAreaElement>('textbox', { name }).value;
+		const type = (name: string, text: string) =>
+			fireEvent.input(screen.getByRole('textbox', { name }), { target: { value: text } });
+		const alert = async () =>
+			(await within(screen.getByRole('dialog')).findByRole('alert')).textContent
+				.replace(/\s+/g, ' ')
+				.trim();
+
+		/** Has the page ask a server that holds `notebook`, except where `answer` answers. Gives the body of each save. */
+		function ask(
+			notebook: Notebook,
+			answer: (request: Request) => Response | Promise<Response | undefined> | undefined = () =>
+				undefined
+		) {
+			const sent: Record<string, unknown>[] = [];
+			const server = serving(notebook);
+			vi.stubGlobal('fetch', async (request: Request) => {
+				if (request.method === 'POST')
+					sent.push((await request.clone().json()) as Record<string, unknown>);
+				return (await answer(request)) ?? server(request);
+			});
+			return sent;
+		}
+		const lostSaves = (request: Request) =>
+			request.method === 'POST' ? Promise.reject(new TypeError()) : undefined;
+		/** The sheet open on the Old Mill, in Places, with a first entry. */
+		async function typeAll(): Promise<void> {
+			await typeOldMill();
+			await fireEvent.change(list(), { target: { value: 'places' } });
+			await type(m.sheet_first_entry(), 'Empty.');
+		}
+		/** The sheet turned into writing on the inn. */
+		async function typeOnInn(): Promise<void> {
+			await typeCup();
+			await fireEvent.click(
+				within(screen.getByRole('dialog')).getByRole('button', { name: /Cup/ })
+			);
+			await type(m.bar_label(), 'Dark by nine.');
+		}
+		/** The page loaded afresh, on what the browser keeps. */
+		function loadAgain(): void {
+			cleanup();
+			renderWith(answered);
+		}
+
+		it('is named on the lists of a page loaded afresh, and all there again on ＋', async () => {
+			ask(afterTwoSessions());
+			await typeAll();
+
+			loadAgain();
+
+			expect(await screen.findByText(oldMill)).toBeTruthy();
+			expect(screen.queryByRole('dialog')).toBeNull();
+			await tapPlus();
+			expect(title()).toHaveProperty('value', 'The Old Mill');
+			expect(list()).toHaveProperty('value', 'places');
+			expect(value(m.sheet_first_entry())).toBe('Empty.');
+			// It was never sent.
+			expect(screen.queryByRole('alert')).toBeNull();
+			expect(screen.getByRole('button', { name: m.sheet_add() })).toBeTruthy();
+			expect(screen.queryByText(oldMill)).toBeNull();
+		});
+
+		it('is named without a title too', async () => {
+			ask(afterTwoSessions());
+			await typeAll();
+			await type(m.sheet_title(), '');
+
+			loadAgain();
+
+			expect(await screen.findByText(m.first_entry_not_saved())).toBeTruthy();
+		});
+
+		it('is sent once more as the same after that, for its own session, when an answer never came', async () => {
+			const notebook = afterTwoSessions();
+			const first = ask(notebook, lostSaves);
+			await typeAll();
+			await press(m.sheet_add());
+			await screen.findByRole('alert');
+			vi.setSystemTime(new Date(2026, 11, 30, 20, 0));
+
+			const second = ask(notebook);
+			loadAgain();
+			await tapPlus();
+			// Nor is it asked which session, a week later.
+			expect(screen.getByText(m.sheet_session({ number: 2 }))).toBeTruthy();
+			await press(m.sheet_retry());
+
+			await screen.findByText(m.entity_added({ title: 'The Old Mill', list: 'Places' }), {
+				exact: false
+			});
+			expect(second).toEqual(first);
+			expect(localStorage).toHaveLength(0);
+		});
+
+		it('is there again as writing on the entity it was for, which can still be left', async () => {
+			ask(withJournal());
+			await typeOnInn();
+
+			loadAgain();
+
+			expect(await screen.findByText(m.sheet_text_not_saved(cup))).toBeTruthy();
+			await tapPlus();
+			expect(screen.getByRole('dialog', { name: m.sheet_heading_write_on(cup) })).toBeTruthy();
+			expect(value(m.bar_label())).toBe('Dark by nine.');
+			await press(m.sheet_add_instead());
+			expect(value(m.sheet_title())).toBe('cup');
+			expect(value(m.sheet_first_entry())).toBe('Dark by nine.');
+		});
+
+		it('says after a reload too that an earlier try did arrive', async () => {
+			const mill = {
+				id: 'mill',
+				list_id: 'quests',
+				title: 'The Mill',
+				summary: '',
+				latest_session_number: null,
+				journal: []
+			};
+			ask(afterTwoSessions(), ({ method }) => (method === 'POST' ? savedBefore(mill) : undefined));
+			await typeAll();
+			await press(m.sheet_add());
+			await screen.findByRole('alert');
+
+			loadAgain();
+			await tapPlus();
+
+			expect(await alert()).toBe(notSaved(m.not_saved_before({ title: 'The Mill' })));
+		});
+
+		it('is thrown away for good on Cancel', async () => {
+			ask(afterTwoSessions());
+			await typeAll();
+
+			await press(m.sheet_cancel());
+
+			expect(localStorage).toHaveLength(0);
+			loadAgain();
+			await tapPlus();
+			expect(title()).toHaveProperty('value', '');
+		});
+
+		it('is hidden from another user who logs in, sheet and all, and is there again for its own', async () => {
+			const notebook = afterTwoSessions();
+			const { user, members } = notebook;
+			ask(notebook);
+			await typeAll();
+			notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j' };
+			notebook.members = [{ id: 'joost', name: 'Joost', user_id: 'user-joost', archived: false }];
+
+			returnToThePage();
+
+			await vi.waitFor(() => {
+				expect(screen.queryByRole('dialog')).toBeNull();
+			});
+			expect(screen.queryByText(oldMill)).toBeNull();
+			await tapPlus();
+			expect(title()).toHaveProperty('value', '');
+			await type(m.sheet_title(), 'The Ferry');
+			(sheet() as HTMLDialogElement).close();
+			Object.assign(notebook, { user, members });
+			returnToThePage();
+			expect(await screen.findByText(oldMill)).toBeTruthy();
+			expect(localStorage).toHaveLength(2);
+		});
+
+		it('is not sent, and says why, when another tab logged in as someone else', async () => {
+			const notebook = afterTwoSessions();
+			const sent = ask(notebook);
+			await typeAll();
+			notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j' };
+
+			await press(m.sheet_add());
+
+			expect(await alert()).toBe(notSaved(m.not_saved_another_user()));
+			expect(sent).toEqual([]);
+			expect(title()).toHaveProperty('value', 'The Old Mill');
+		});
+
+		it('is sent on Retry, on an entity that matches too, when the server could not be asked who is logged in', async () => {
+			let out = false;
+			const sent = ask(withJournal(), ({ url }) =>
+				out && url.endsWith('/api/me') ? Promise.reject(new TypeError()) : undefined
+			);
+			await typeOnInn();
+			out = true;
+			await press(m.sheet_add());
+			expect(await alert()).toBe(notSaved(m.server_unreachable()));
+			expect(sent).toEqual([]);
+
+			out = false;
+			await press(m.sheet_retry());
+
+			expect(await screen.findByText(m.text_added({ ...cup, number: 2 }))).toBeTruthy();
+		});
+
+		it('leaves the screen when the user logs out, and stays in the browser', async () => {
+			ask(afterTwoSessions());
+			await typeAll();
+
+			login.ended = true;
+			login.loggedOut = true;
+			flushSync();
+
+			expect(screen.queryByRole('dialog')).toBeNull();
+			expect(screen.queryByText(oldMill)).toBeNull();
+			expect(localStorage).toHaveLength(1);
+		});
+
+		it('no longer says to the next user what the one before added', async () => {
+			const notebook = afterTwoSessions();
+			ask(notebook);
+			await typeOldMill();
+			await press(m.sheet_add());
+			await screen.findByText(m.entity_added({ title: 'The Old Mill', list: 'Quests' }));
+			notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j' };
+
+			returnToThePage();
+
+			await screen.findByText(m.not_in_roster());
+			expect(
+				screen.queryByText(m.entity_added({ title: 'The Old Mill', list: 'Quests' }))
+			).toBeNull();
+		});
+
+		it.each([
+			['an entity', () => typeAll(), /Added “The Old Mill”/],
+			['a text for another one', () => typeOnInn(), /Added to the journal/]
+		])(
+			'says nothing to the next user of %s that was still being saved, and leaves their sheet open',
+			async (_, typed, said) => {
+				const notebook = withJournal();
+				const answer = Promise.withResolvers<undefined>();
+				const sent = ask(notebook, ({ method }) =>
+					method === 'POST' ? answer.promise : undefined
+				);
+				await typed();
+				await press(m.sheet_add());
+				await vi.waitFor(() => {
+					expect(sent).toHaveLength(1);
+				});
+				notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j' };
+				notebook.members = [{ id: 'joost', name: 'Joost', user_id: 'user-joost', archived: false }];
+				returnToThePage();
+				await vi.waitFor(() => {
+					expect(screen.queryByRole('dialog')).toBeNull();
+				});
+				await tapPlus();
+
+				answer.resolve(undefined);
+
+				await vi.waitFor(() => {
+					expect(localStorage).toHaveLength(0);
+				});
+				await tick();
+				expect(screen.queryByText(said)).toBeNull();
+				expect(sheet()).toBeTruthy();
+			}
+		);
+
+		it('waits for another list when its own is gone, with all that was typed', async () => {
+			const notebook = afterTwoSessions();
+			ask(notebook);
+			await typeAll();
+			notebook.lists = notebook.lists.filter(({ id }) => id !== 'places');
+
+			loadAgain();
+			await tapPlus();
+
+			expect(list()).toHaveProperty('value', '');
+			expect(value(m.sheet_first_entry())).toBe('Empty.');
+			expect(screen.getByRole('button', { name: m.sheet_add() })).toHaveProperty('disabled', true);
+		});
+
+		it('can go into a new entity once the one it was for is gone', async () => {
+			const notebook = withJournal();
+			const sent = ask(notebook);
+			await typeOnInn();
+			notebook.entities = notebook.entities.filter(({ id }) => id !== 'inn');
+
+			loadAgain();
+			await tapPlus();
+			await press(m.sheet_add());
+			expect(await alert()).toBe(notSaved(m.not_saved_match_gone(cup)));
+			await press(m.sheet_add_instead());
+			await press(m.sheet_add());
+
+			await screen.findByText(m.entity_added({ title: 'cup', list: 'Quests' }), { exact: false });
+			expect(sent[1]).toMatchObject({ first_entry: { text: 'Dark by nine.' } });
+		});
+
+		it('stays in reach of a user who lost their member, until they throw it away', async () => {
+			const notebook = afterTwoSessions();
+			ask(notebook);
+			await typeAll();
+			notebook.members = [];
+
+			loadAgain();
+			await tapPlus();
+
+			expect(value(m.sheet_first_entry())).toBe('Empty.');
+			await press(m.sheet_cancel());
+			await vi.waitFor(() => {
+				expect(screen.queryByRole('button', { name: m.add_entity() })).toBeNull();
+			});
+		});
+
+		it('is said not to be kept in a browser that refuses, and is saved all the same', async () => {
+			vi.stubGlobal('localStorage', undefined);
+			let down = true;
+			ask(saltRoad(), ({ method }) =>
+				method === 'POST' && down ? new Response(null, { status: 503 }) : undefined
+			);
+
+			await typeOldMill();
+
+			expect(within(screen.getByRole('dialog')).getByText(m.text_not_kept())).toBeTruthy();
+			await press(m.sheet_add());
+			// Nor does it say here that the text is kept.
+			expect(await alert()).toBe(`${m.sheet_not_saved()} ${m.server_error({ status: 503 })}`);
+			down = false;
+			await press(m.sheet_retry());
+			expect(
+				await screen.findByText(m.entity_added({ title: 'The Old Mill', list: 'Quests' }))
+			).toBeTruthy();
+		});
+
+		it('has what another tab typed as the page is shown again, before the campaign is read', async () => {
+			let silent = false;
+			ask(afterTwoSessions(), () => (silent ? new Promise(() => undefined) : undefined));
+			await typeAll();
+			const key = localStorage.key(0) ?? '';
+			localStorage.setItem(key, (localStorage.getItem(key) ?? '').replace('Empty.', 'Empty now.'));
+			silent = true;
+
+			returnToThePage();
+			flushSync();
+
+			expect(value(m.sheet_first_entry())).toBe('Empty now.');
+		});
+
+		it('follows what another tab types, and that it was saved there', async () => {
+			ask(afterTwoSessions());
+			await typeAll();
+			vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+			const key = localStorage.key(0) ?? '';
+			const newValue = (localStorage.getItem(key) ?? '').replace('Empty.', 'Empty now.');
+			localStorage.setItem(key, newValue);
+
+			window.dispatchEvent(new StorageEvent('storage', { key, newValue }));
+
+			await vi.waitFor(() => {
+				expect(value(m.sheet_first_entry())).toBe('Empty now.');
+			});
+			localStorage.removeItem(key);
+			window.dispatchEvent(new StorageEvent('storage', { key, newValue: null }));
+			await vi.waitFor(() => {
+				expect(value(m.sheet_first_entry())).toBe('');
+			});
+			(sheet() as HTMLDialogElement).close();
+			expect(screen.queryByText(oldMill)).toBeNull();
+		});
 	});
 });
 

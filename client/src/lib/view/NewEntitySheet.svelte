@@ -8,7 +8,7 @@ SPDX-License-Identifier: MIT
 	import { Button, Select, TextField } from 'm3-svelte';
 	import { tick } from 'svelte';
 	import type { Entity, List } from '#lib/api/client.ts';
-	import { UnsavedEntity, type EntityProblem } from '#lib/new-entity.svelte.ts';
+	import { UnsavedEntity, type Match } from '#lib/new-entity.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import Sheet from './Sheet.svelte';
 	import SheetEntry from './SheetEntry.svelte';
@@ -20,7 +20,8 @@ SPDX-License-Identifier: MIT
 	 * onclose when it closes: by Cancel, Esc, a tap on the scrim, or its caller
 	 * once what is typed is saved. While it is being saved the sheet says so and
 	 * stays open; when that fails it says why, and Add becomes
-	 * Retry where trying again is the same request.
+	 * Retry where trying again is the same request. When the browser refuses to
+	 * keep what is typed, it says so above the fields, for as long as it does.
 	 *
 	 * Under the title it shows the entities whose title matches it, if its caller
 	 * looks for them, each with its list and its latest session, if anyone wrote
@@ -90,20 +91,7 @@ SPDX-License-Identifier: MIT
 		unsaved.title.trim() !== '' && lists.some((each) => each.id === unsaved.list)
 	);
 
-	// After these, what is sent next is another request: another entity, or one for
-	// another list or another session.
-	const ANOTHER_REQUEST: readonly EntityProblem['reason'][] = [
-		'saved-before',
-		'no-such-list',
-		'no-such-session',
-		'session-moved-on',
-		'which-session'
-	];
-	const retries = $derived(
-		unsaved.problem !== undefined && !ANOTHER_REQUEST.includes(unsaved.problem.reason)
-	);
-
-	function listName(entity: Entity): string | undefined {
+	function listName(entity: Match): string | undefined {
 		return lists.find((each) => each.id === entity.list_id)?.name;
 	}
 
@@ -131,10 +119,10 @@ SPDX-License-Identifier: MIT
 		});
 	});
 
-	let firstEntry: { keepFieldInSight: () => void } | undefined = $state();
-	// The matches push what stands under them down.
+	let entry: { keepFieldInSight: () => void } | undefined = $state();
+	// The matches push what stands under them down, and so does that nothing is kept.
 	$effect(() => {
-		if (matching.length > 0) firstEntry?.keepFieldInSight();
+		if (matching.length > 0 || unsaved.kept === false) entry?.keepFieldInSight();
 	});
 
 	function cancel(): void {
@@ -143,7 +131,7 @@ SPDX-License-Identifier: MIT
 	}
 </script>
 
-{#snippet about(entity: Entity)}
+{#snippet about(entity: Match)}
 	<span class="about type-body-medium">
 		{listName(entity)}
 		{#if entity.latest_session_number !== null}
@@ -155,10 +143,17 @@ SPDX-License-Identifier: MIT
 {/snippet}
 
 <Sheet bind:this={sheet} {heading} held={unsaved.toSave.saving} {onclose}>
+	<!-- Kept while it is empty, so that what it says is announced, once and not at each letter. -->
+	<div class="not-kept" aria-live="polite">
+		{#if unsaved.kept === false}<p class="type-body-medium">{m.text_not_kept()}</p>{/if}
+	</div>
 	{#if writingOn}
 		{const { entity, text } = $derived(writingOn)}
 		<div class="written-on">
-			<p>{@render about(entity)}</p>
+			<!-- Nothing of one whose list is gone since. -->
+			<p>
+				{#if listName(entity) !== undefined}{@render about(entity)}{/if}
+			</p>
 			<Button
 				variant="text"
 				disabled={!unsaved.canAddInstead}
@@ -173,6 +168,7 @@ SPDX-License-Identifier: MIT
 		     says what the sheet has turned into: it reads no heading that changes. -->
 		<p id={headingId} hidden>{heading}</p>
 		<SheetEntry
+			bind:this={entry}
 			label={m.bar_label()}
 			bind:text={text.text}
 			saving={text.saving}
@@ -180,7 +176,7 @@ SPDX-License-Identifier: MIT
 			{session}
 			{asks}
 			{onanswer}
-			action={text.repeats && !text.saving ? m.sheet_retry() : m.sheet_add()}
+			action={text.retries && !text.saving ? m.sheet_retry() : m.sheet_add()}
 			ready={text.text.trim() !== '' && (session !== undefined || text.repeats)}
 			oncancel={cancel}
 			onsave={onsave ?? close}
@@ -232,7 +228,7 @@ SPDX-License-Identifier: MIT
 			width="100%"
 		/>
 		<SheetEntry
-			bind:this={firstEntry}
+			bind:this={entry}
 			label={m.sheet_first_entry()}
 			bind:text={unsaved.entry}
 			saving={unsaved.saving}
@@ -240,7 +236,7 @@ SPDX-License-Identifier: MIT
 			{session}
 			{asks}
 			{onanswer}
-			action={retries ? m.sheet_retry() : m.sheet_add()}
+			action={unsaved.retries ? m.sheet_retry() : m.sheet_add()}
 			ready={complete}
 			oncancel={cancel}
 			onsave={onsave ?? close}
@@ -261,6 +257,19 @@ SPDX-License-Identifier: MIT
 
 	.titled.with-entry {
 		--rest: 28.25rem;
+	}
+
+	/* As an entity's panel says it. */
+	.not-kept p {
+		margin: 0;
+		padding: 0.75rem 1rem;
+		border-radius: var(--m3-shape-medium);
+		background-color: var(--m3c-surface-container-highest);
+	}
+
+	/* Takes no room of the sheet's while it has nothing to say. */
+	.not-kept:not(:has(p)) {
+		margin-block-end: calc(-1rem + min(0.5rem, var(--sheet-tight)));
 	}
 
 	/* The entities that match, as the canvas draws them under the title. */

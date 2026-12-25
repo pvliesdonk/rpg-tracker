@@ -31,13 +31,12 @@ SPDX-License-Identifier: MIT
 	import { apiBaseUrl } from '#lib/config.ts';
 	import { endLogin, endLoginByLoggingOut, login, onShownAgain } from '#lib/login.svelte.ts';
 	import {
-		UnsavedEntity,
+		type UnsavedEntity,
 		type EntityProblem,
-		type SavedEntity,
-		type WritingOn
+		type SavedEntity
 	} from '#lib/new-entity.svelte.ts';
 	import { JournalReader, type TextProblem, type UnsavedText } from '#lib/journal.svelte.ts';
-	import { KeptTexts, type WaitingText } from '#lib/kept-texts.svelte.ts';
+	import { KeptSheets, KeptTexts, type WaitingText } from '#lib/kept-texts.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { SessionChoice } from '#lib/session-choice.svelte.ts';
 	import { SessionStart, sessionsNow, type LatestFromStart } from '#lib/session-start.svelte.ts';
@@ -72,7 +71,10 @@ SPDX-License-Identifier: MIT
 	onMount(() => {
 		read();
 		return onShownAgain(document, () => {
-			if (user !== undefined) keptTexts.showAgain(user);
+			if (user !== undefined) {
+				keptTexts.showAgain(user);
+				keptSheets.showAgain(user);
+			}
 			read();
 		});
 	});
@@ -163,6 +165,7 @@ SPDX-License-Identifier: MIT
 			untrack(() => {
 				sessionChoice.refresh();
 				keptTexts.refresh(user);
+				keptSheets.refresh(user);
 			});
 	});
 
@@ -203,6 +206,17 @@ SPDX-License-Identifier: MIT
 	const keptTexts = new KeptTexts(() => localStorage);
 	onMount(() => keptTexts.followTabs(window));
 	const user = $derived(content?.user.id);
+	/** What each user typed in the sheet and has not saved, also in an earlier page. */
+	const keptSheets = new KeptSheets(() => localStorage);
+	onMount(() => keptSheets.followTabs(window));
+	/** What this user typed in it, also while the sheet is closed: ＋ brings it back. */
+	const unsaved = $derived(user === undefined ? undefined : keptSheets.waitingFor(user));
+	/** What the open sheet holds, and whose it is; it stays until the sheet has closed. */
+	let opened: { readonly user: string; readonly typed: UnsavedEntity } | undefined = $state.raw();
+	const inSheet = $derived(opened?.user === user ? opened?.typed : undefined);
+	/** Whether there is ＋: for a member, and for whoever typed something in the sheet before they lost theirs. */
+	const canAdd = $derived(!!content?.member || !!unsaved || !!inSheet);
+
 	/** What is typed in the open panel, by this user. */
 	const text = $derived.by(() => {
 		const entity = openEntity;
@@ -413,8 +427,9 @@ SPDX-License-Identifier: MIT
 
 	// New content can take away what has keyboard focus (a row, the panel, Try
 	// again), or move it, which loses its focus too. So can a journal, and a
-	// failure of the campaign's read, which takes the journal's Try again away.
-	const shownNow = $derived({ content, entries, behind: reader.failed });
+	// failure of the campaign's read, which takes the journal's Try again away,
+	// and ＋ from a user without a member once nothing waits for it.
+	const shownNow = $derived({ content, entries, behind: reader.failed, canAdd });
 	$effect.pre(() => {
 		if (!shownNow.content) return;
 		const focused = document.activeElement;
@@ -446,10 +461,6 @@ SPDX-License-Identifier: MIT
 		}
 	}
 
-	/** What is typed of an entity and not saved, also while the sheet is closed: ＋ brings it back. */
-	let unsaved: UnsavedEntity | undefined = $state.raw();
-	/** What the open sheet holds; it stays until the sheet has closed. */
-	let inSheet: UnsavedEntity | undefined = $state.raw();
 	let sheet: { close: () => void } | undefined = $state();
 	/** The entity last added, which the page says until the user goes on. */
 	let added: SavedEntity | undefined = $state.raw();
@@ -463,15 +474,25 @@ SPDX-License-Identifier: MIT
 		wroteOn = undefined;
 	}
 
+	// Nor does another user see what this one saved.
+	$effect(() => (user === undefined ? undefined : stopSaying));
+
+	/** What the main screen says of what waits for ＋ while the sheet is closed. */
+	const leftInSheet = $derived.by(() => {
+		if (!unsaved || inSheet || unsaved.toSave.saving) return undefined;
+		const { writingOn, title, hasText } = unsaved;
+		if (writingOn)
+			return hasText ? m.sheet_text_not_saved({ title: writingOn.entity.title }) : undefined;
+		return title.trim() === '' ? m.first_entry_not_saved() : m.entity_not_saved({ title });
+	});
+
 	/** Opens the sheet on what was not saved, or on a new entity in the list in view. */
 	function openSheet(list: string): void {
 		stopSaying();
-		// What was turned into writing on an entity still has the title that found it.
-		const goesOn =
-			unsaved &&
-			(unsaved.title.trim() !== '' || unsaved.hasEntry || unsaved.saving || unsaved.problem);
-		if (!goesOn) unsaved = new UnsavedEntity(list);
-		inSheet = unsaved;
+		if (user === undefined) return;
+		const typed = keptSheets.ofUser(user);
+		if (typed.isBlank && !typed.saving && !typed.mayHaveArrived) typed.list = list;
+		opened = { user, typed };
 	}
 
 	/**
@@ -479,10 +500,12 @@ SPDX-License-Identifier: MIT
 	 * The campaign is read again then, and when the refusal says that what this
 	 * page shows of it is out of date.
 	 */
-	async function save(entity: UnsavedEntity, campaign: string): Promise<void> {
+	async function save(entity: UnsavedEntity, campaign: string, by: string): Promise<void> {
 		const saved = await entity.save(api, campaign, sessionOfText);
 		if (saved) {
-			unsaved = undefined;
+			keptSheets.letGoOf(by);
+			// Another user's page neither says nor closes anything for it.
+			if (by !== user) return;
 			added = saved;
 			sheet?.close();
 			if (saved.session) showWrittenIn(saved.session);
@@ -495,10 +518,16 @@ SPDX-License-Identifier: MIT
 	 * the sheet once the server has it. Then nothing of what was typed for a new
 	 * entity is kept either.
 	 */
-	async function saveWritingOn({ entity, text }: WritingOn, campaign: string): Promise<void> {
-		const saved = await text.save(api, campaign, entity.id, sessionOfText);
+	async function saveWritingOn(
+		entity: UnsavedEntity,
+		text: UnsavedText,
+		campaign: string,
+		by: string
+	): Promise<void> {
+		const saved = await entity.saveText(api, campaign, sessionOfText);
 		if (saved) {
-			unsaved = undefined;
+			keptSheets.letGoOf(by);
+			if (by !== user) return;
 			wroteOn = text.added && { title: saved.data.title, ...text.added };
 			sheet?.close();
 			await showWritten(saved);
@@ -536,16 +565,19 @@ SPDX-License-Identifier: MIT
 	});
 
 	/** Throws away what is typed. A save that seemed to fail may have arrived: a read shows it. */
-	function discard(entity: UnsavedEntity): void {
-		unsaved = undefined;
-		if (entity.toSave.problem) read();
+	function discard(entity: UnsavedEntity, by: string): void {
+		entity.discard();
+		keptSheets.letGoOf(by);
+		if (entity.toSave.problem || entity.toSave.mayHaveArrived) read();
 	}
 
 	/** What to say in the sheet of a save that failed. */
 	function whyNotSaved(problem: EntityProblem): string | undefined {
 		switch (problem.reason) {
 			case 'login-ended':
-				return m.not_saved_login_ended();
+				return m.login_ended();
+			case 'another-user':
+				return m.not_saved_another_user();
 			case 'not-a-member':
 				return m.not_saved_not_in_roster();
 			case 'no-such-list':
@@ -566,9 +598,6 @@ SPDX-License-Identifier: MIT
 	/** What to say in the sheet of a text for an entity that is there, when it is not saved. */
 	function whyNotWritten(problem: TextProblem, title: string): string | undefined {
 		switch (problem.reason) {
-			// The sheet's text is not kept yet, as the panel's is.
-			case 'login-ended':
-				return m.not_saved_login_ended();
 			case 'no-such-entity':
 				return m.not_saved_match_gone({ title });
 			case 'saved-before':
@@ -584,11 +613,24 @@ SPDX-License-Identifier: MIT
 		}
 	}
 
-	/** Why what the sheet holds is not saved, if a save failed. */
-	function whyNotInSheet({ problem, writingOn }: UnsavedEntity): string | undefined {
-		if (writingOn?.text.problem)
-			return whyNotWritten(writingOn.text.problem, writingOn.entity.title);
-		return problem && whyNotSaved(problem);
+	/** Why what the sheet holds is not saved, if a save failed or an earlier try arrived. */
+	function whyNotInSheet({ problem, writingOn, arrivedBefore }: UnsavedEntity): string | undefined {
+		if (writingOn) {
+			const { text, entity } = writingOn;
+			if (text.problem) return whyNotWritten(text.problem, entity.title);
+			return text.arrivedBefore && !text.isBlank
+				? m.not_saved_match_before({ title: entity.title })
+				: undefined;
+		}
+		if (problem) return whyNotSaved(problem);
+		// Also of a try from an earlier page: the next one would add another entity.
+		return arrivedBefore === undefined ? undefined : m.not_saved_before({ title: arrivedBefore });
+	}
+
+	/** The same as the sheet says it, and that the text is kept, for as long as the browser does. */
+	function notSavedInSheet(entity: UnsavedEntity): string | undefined {
+		const why = entity.toSave.saving ? undefined : whyNotInSheet(entity);
+		return why && entity.kept ? `${why} ${m.text_kept()}` : why;
 	}
 
 	/** What went wrong with logging out, said on the page once the menu has closed. */
@@ -750,12 +792,8 @@ SPDX-License-Identifier: MIT
 							? m.text_added_was_there({ title: wroteOn.title, number: wroteOn.session })
 							: m.text_added({ title: wroteOn.title, number: wroteOn.session })}
 					</p>
-				{:else if content?.member && !inSheet && unsaved?.writingOn?.text.problem}
-					<p class="notice">
-						{m.sheet_text_not_saved({ title: unsaved.writingOn.entity.title })}
-					</p>
-				{:else if content?.member && !inSheet && unsaved?.problem}
-					<p class="notice">{m.entity_not_saved({ title: unsaved.title })}</p>
+				{:else if leftInSheet}
+					<p class="notice">{leftInSheet}</p>
 				{/if}
 			</div>
 			<!-- Only when the sheet went while the start was on its way, as Android's Back
@@ -791,7 +829,7 @@ SPDX-License-Identifier: MIT
 					href={(entity: string) => resolve('/[[entity]]', { entity })}
 					current={shown?.id}
 					added={added?.entity.id}
-					{...content.member && { onadd: openSheet }}
+					{...canAdd && { onadd: openSheet }}
 				/>
 			{:else if !login.ended && reader.failed}
 				<!-- A new alert for each failure, so that each is announced. -->
@@ -842,24 +880,27 @@ SPDX-License-Identifier: MIT
 	/>
 {/if}
 
-{#if inSheet && content}
+{#if inSheet && content && user !== undefined}
 	{const entity = $derived(inSheet)}
 	{const campaign = $derived(content.campaign.id)}
+	{const by = $derived(user)}
 	<NewEntitySheet
 		bind:this={sheet}
 		lists={content.lists.data}
 		list={entity.list}
 		unsaved={entity}
-		notSaved={whyNotInSheet(entity)}
+		notSaved={notSavedInSheet(entity)}
 		{...sheetText}
 		matches={matches.entities}
 		onsave={() =>
-			void (entity.writingOn ? saveWritingOn(entity.writingOn, campaign) : save(entity, campaign))}
+			void (entity.writingOn
+				? saveWritingOn(entity, entity.writingOn.text, campaign, by)
+				: save(entity, campaign, by))}
 		oncancel={() => {
-			discard(entity);
+			discard(entity, by);
 		}}
 		onclose={() => {
-			inSheet = undefined;
+			opened = undefined;
 		}}
 	/>
 {/if}

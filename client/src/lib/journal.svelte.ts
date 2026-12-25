@@ -104,6 +104,16 @@ export interface TextKeeper {
 	news: () => TextAsTyped | undefined;
 }
 
+/** Why what a user typed cannot go as theirs: the server says someone else is logged in, or does not say who. */
+export async function notTheirs(
+	api: Api,
+	user: string
+): Promise<({ ok: false } & (Failure | { reason: 'another-user' })) | undefined> {
+	const answer = await readCurrentUser(api, AbortSignal.timeout(SAVE_TIMEOUT));
+	if (!answer.ok) return answer;
+	return answer.value.id === user ? undefined : { ok: false, reason: 'another-user' };
+}
+
 /** What is typed to add to one entity's journal, and what became of saving it. */
 export class UnsavedText {
 	/** Whether a save is under way. */
@@ -262,7 +272,7 @@ export class UnsavedText {
 
 	/** Sends a request, unless it cannot go as the user's whose text it is. */
 	async #send(api: Api, campaign: string, entity: string, request: TextToAdd) {
-		const refused = await this.#notTheirs(api);
+		const refused = this.#keeper && (await notTheirs(api, this.#keeper.user));
 		if (refused) {
 			// Nothing went, so nothing counts as sent: a next try works out its session again.
 			if (refused.reason !== 'another-user') this.#unsent = request.text;
@@ -288,16 +298,6 @@ export class UnsavedText {
 		if (request.request_id !== this.#requestId) return;
 		this.#sent = request;
 		this.#keep();
-	}
-
-	/** Why the text cannot go as its user's: the server says someone else is logged in, or does not say who. */
-	async #notTheirs(api: Api): Promise<({ ok: false } & TextProblem) | undefined> {
-		if (!this.#keeper) return undefined;
-		const answer = await readCurrentUser(api, AbortSignal.timeout(SAVE_TIMEOUT));
-		if (!answer.ok) return answer;
-		return answer.value.id === this.#keeper.user
-			? undefined
-			: { ok: false, reason: 'another-user' };
 	}
 
 	/** Takes what was saved from the field, unless another tab has gone on to a next text already. */

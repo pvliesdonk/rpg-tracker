@@ -473,6 +473,16 @@ const FIRST_ENTRIES: State[] = [
 		}
 	},
 	{
+		name: 'the sheet with an entity that was not saved and that the browser does not keep',
+		reach: async (page) => {
+			await refuseToKeep(page);
+			await addEntity(page, (route) => route.abort('connectionrefused'), openCampaign, FIRST_ENTRY);
+			await expect(page.getByRole('button', { name: m.sheet_retry() })).toBeVisible();
+			await expect(page.getByText(m.text_not_kept())).toBeAttached();
+			await atRest(page);
+		}
+	},
+	{
 		name: 'the main screen saying which session the first entry of an entity just added is in',
 		reach: async (page) => {
 			await seeAdded(page, openCampaign, FIRST_ENTRY);
