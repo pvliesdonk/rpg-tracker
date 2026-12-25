@@ -1,32 +1,69 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""What the database holds of a campaign's sessions, whoever writes them."""
+"""Tests of starting and finding sessions, and of what the database holds of one.
+
+Which session a start means, and where a new one goes, is in
+``tests/domain/test_sessions.py``.
+"""
 
 from __future__ import annotations
 
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
-from datetime import date
+from datetime import UTC, date, datetime
+from threading import Barrier
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid7
 
 import pytest
 from sqlalchemy.exc import IntegrityError
 
+from tests.fakes.clock import FakeWallClock
 from tests.support.campaigns import add_another_campaign, add_session
 from tests.support.database import rows
+from whatshisname.domain.sessions import SessionMovedOnError
+from whatshisname.storage.changes import RequestAlreadySavedError, SentRequest, record_change
 from whatshisname.storage.engines import open_database
 from whatshisname.storage.revisions import apply_revisions
-from whatshisname.storage.tables import CHANGE, ENTITY, ENTITY_VERSION, SESSION, SESSION_VERSION
+from whatshisname.storage.sessions import (
+    SessionStart,
+    StartedSession,
+    find_sessions,
+    start_session,
+    start_session_within,
+)
+from whatshisname.storage.tables import (
+    CAMPAIGN,
+    CHANGE,
+    ENTITY,
+    ENTITY_VERSION,
+    SESSION,
+    SESSION_VERSION,
+)
+from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from whatshisname.domain.sessions import Session
     from whatshisname.storage.engines import Database
 
 pytestmark = pytest.mark.medium
 
-TONIGHT = date(2026, 12, 23)
+TONIGHT, TOMORROW = date(2026, 12, 23), date(2026, 12, 24)
+
+
+@pytest.fixture
+def anna(database: Database) -> UUID:
+    """A user."""
+    return find_or_add_user(database, issuer="https://login.example.org", subject="a")
+
+
+def sessions_of(database: Database, campaign_id: UUID) -> list[Session]:
+    """The campaign's sessions, as they are found."""
+    with database.reader.connect() as connection:
+        return find_sessions(connection, campaign_id)
 
 
 def test_a_session_is_stored_with_its_version(database: Database) -> None:
@@ -86,3 +123,128 @@ def test_a_database_from_before_sessions_keeps_what_it_has(tmp_path: Path) -> No
         assert [rows(database, table) for table in (CHANGE, ENTITY, ENTITY_VERSION)] == before
         session_id: UUID = add_session(database, campaign, on=TONIGHT)
         assert [each["id"] for each in rows(database, SESSION)] == [session_id]
+
+
+def test_a_start_makes_the_next_session_in_a_change_of_the_users(
+    database: Database, anna: UUID
+) -> None:
+    campaign_id = add_another_campaign(database)
+
+    first = start_session(database, SessionStart(campaign_id, None, TONIGHT), user_id=anna)
+    # On the phone that starts it, the date is still that of the session before.
+    second = start_session(
+        database, SessionStart(campaign_id, first.session_id, TONIGHT), user_id=anna
+    )
+
+    assert not first.already_started
+    assert not second.already_started
+    found = sessions_of(database, campaign_id)
+    assert [(each.id, each.date, each.title, each.place) for each in found] == [
+        (first.session_id, TONIGHT, None, 1),
+        (second.session_id, TONIGHT, None, 2),
+    ]
+    changes = rows(database, CHANGE)[-2:]
+    assert [(each["campaign_id"], each["user_id"]) for each in changes] == [(campaign_id, anna)] * 2
+    assert [each.started for each in found] == [each["moment"] for each in changes]
+
+
+def test_a_start_that_arrives_twice_gives_its_session_and_records_nothing(
+    database: Database, anna: UUID
+) -> None:
+    campaign_id = add_another_campaign(database)
+    latest = add_session(database, campaign_id, on=TONIGHT)
+    start = SessionStart(campaign_id, latest, TOMORROW)
+    first = start_session(database, start, user_id=anna)
+    before = rows(database, CHANGE)
+
+    again = start_session(database, start, user_id=anna)
+
+    assert again == StartedSession(first.session_id, already_started=True)
+    assert rows(database, CHANGE) == before
+
+
+def test_two_starts_at_once_that_follow_the_same_session_make_one(
+    database: Database, anna: UUID
+) -> None:
+    campaign_id = add_another_campaign(database)
+    latest = add_session(database, campaign_id, on=TONIGHT)
+    changes, together = len(rows(database, CHANGE)), Barrier(2)
+
+    def arrive(on: date) -> StartedSession:
+        """Start a session from a phone with this date."""
+        together.wait(timeout=30)
+        return start_session(database, SessionStart(campaign_id, latest, on), user_id=anna)
+
+    with ThreadPoolExecutor(2) as threads:
+        answers = sorted(
+            threads.map(arrive, (TONIGHT, TOMORROW)), key=lambda each: each.already_started
+        )
+
+    [_, made] = sessions_of(database, campaign_id)
+    assert answers == [StartedSession(made.id, already_started=each) for each in (False, True)]
+    assert len(rows(database, CHANGE)) == changes + 1
+
+
+def test_a_start_that_follows_a_session_of_another_campaign_is_refused(
+    database: Database, anna: UUID
+) -> None:
+    campaign_id, another = add_another_campaign(database), add_another_campaign(database)
+    elsewhere = add_session(database, another, on=TONIGHT)
+    before = rows(database, CHANGE)
+
+    with pytest.raises(SessionMovedOnError):
+        start_session(database, SessionStart(campaign_id, elsewhere, TONIGHT), user_id=anna)
+
+    assert rows(database, CHANGE) == before
+    assert sessions_of(database, campaign_id) == []
+
+
+def test_a_start_within_a_write_is_one_change_with_it_and_repeats_as_it(
+    database: Database, anna: UUID
+) -> None:
+    campaign_id = add_another_campaign(database)
+    start, request = SessionStart(campaign_id, None, TONIGHT), SentRequest(uuid7(), b"a" * 32)
+    with record_change(database, user_id=anna, campaign_id=campaign_id, request=request) as write:
+        started = start_session_within(write, start)
+        write.change(CAMPAIGN, {"id": campaign_id, "name": "The Salt Road"})
+    [version] = rows(database, SESSION_VERSION)
+    assert (version["id"], version["change_number"]) == (started.session_id, write.number)
+    assert rows(database, CHANGE)[-1]["number"] == write.number
+    next_one = start_session(
+        database, SessionStart(campaign_id, started.session_id, TONIGHT), user_id=anna
+    )
+    start_session(database, SessionStart(campaign_id, next_one.session_id, TONIGHT), user_id=anna)
+
+    # By itself the start would now be refused: two sessions came after it.
+    with (
+        pytest.raises(RequestAlreadySavedError) as repeated,
+        record_change(database, user_id=anna, campaign_id=campaign_id, request=request) as again,
+    ):
+        start_session_within(again, start)
+
+    assert repeated.value.number == write.number
+    assert len(sessions_of(database, campaign_id)) == 3
+
+
+def test_a_session_started_when_it_was_made_also_after_a_correction_and_a_clock_set_back(
+    database: Database, anna: UUID
+) -> None:
+    campaign_id = add_another_campaign(database)
+    evening = datetime(2026, 12, 23, 20, 14, 7, tzinfo=UTC)
+    long_ago = datetime(2020, 1, 1, tzinfo=UTC)
+    with record_change(
+        database, user_id=anna, campaign_id=campaign_id, clock=FakeWallClock(evening)
+    ) as write:
+        first = start_session_within(write, SessionStart(campaign_id, None, TONIGHT))
+
+    with record_change(
+        database, user_id=anna, campaign_id=campaign_id, clock=FakeWallClock(long_ago)
+    ) as write:
+        write.change(SESSION, {"id": first.session_id, "title": "The Old Mill"})
+        second = start_session_within(write, SessionStart(campaign_id, first.session_id, TONIGHT))
+
+    found = sessions_of(database, campaign_id)
+    assert [(each.id, each.started) for each in found] == [
+        (first.session_id, evening),
+        (second.session_id, long_ago),
+    ]

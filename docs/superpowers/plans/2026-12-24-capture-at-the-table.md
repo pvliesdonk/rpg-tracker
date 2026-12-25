@@ -157,7 +157,7 @@ Section 10 was split in two before it was coded, being past the size limit: a ta
 
 ### 10a. feat(storage): keep a campaign's sessions
 
-Branch `feat/504-session-table`. Refs #504.
+Branch `feat/504-session-table`. Refs #504. Done: [#534](https://github.com/pvliesdonk/whatshisname/pull/534).
 
 `session` and its versions, a date's stored form, and sessions as a kind of thing in the history. How it is kept: [Storage](../../design/storage.md), The tables of the history.
 
@@ -182,6 +182,12 @@ The rules in `whatshisname.domain`, free of the database: the order of the sessi
 
 - **The new session comes last**: on the starting phone's date or, when that is before the latest session's, on the latest session's date; and last among the sessions of its date. The start counts its `place` from 1, since the table takes any whole number.
 - **Two starts at the same moment** that follow the same session make one, tested with two threads as in `tests/storage/test_entities.py`.
+
+How it behaves: [Storage](../../design/storage.md), Starting a session.
+
+- **For section 11:** `find_sessions` in `whatshisname.storage.sessions` gives the sessions in order, each with `started`. `number_sessions` and `asks_from` in `whatshisname.domain.sessions` give the numbers, from the campaign's `first_session_number`, and the moment to serve. A new entry asks at that moment too, so sections 13 and 20 compare with "at or after".
+- **For section 12:** `start_session` says whether the session was there already (`already_started`: 200, not 201). `SessionMovedOnError` carries no session, so the route reads the latest for its answer. There is none when a start names a session and the campaign has no sessions, so the refusal's shape has to allow that. `storage.md` and `architecture.md` now say that no route starts a session yet, besides the pages section 10a names.
+- **For section 17:** `start_session_within(write, start)` starts it in the write's own change. `find_sessions` misses a session the same write added, since its change is recorded at the end.
 
 ### 11. feat(api): read the campaign's sessions
 
