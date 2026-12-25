@@ -10,7 +10,7 @@ What the routes under `/api` share, and the resources they serve. It is the buil
 | `/api/campaigns/{campaign_id}` | One campaign: `id`, `name`, `archived`, `first_session_number` |
 | `/api/campaigns/{campaign_id}/lists` | The campaign's lists in their order, the archived ones too: `id`, `name`, `place`, `has_checkbox`, `archived` |
 | `/api/campaigns/{campaign_id}/members` | The campaign's members in the order they were added, the archived ones too: `id`, `name`, `user_id`, `archived` |
-| `/api/campaigns/{campaign_id}/entities` | The campaign's entities, whatever their list, in the order they were added: `id`, `list_id`, `title`, `summary` |
+| `/api/campaigns/{campaign_id}/entities` | The campaign's entities, whatever their list, the most recently changed first: `id`, `list_id`, `title`, `summary` |
 | `/api/campaigns/{campaign_id}/entities/{entity_id}` | One entity |
 | `/api/campaigns/{campaign_id}/changes` | The campaign's history, in pages: every change (The history, below) |
 | `/api/campaigns/{campaign_id}/entities/{entity_id}/changes` | The changes that touched one entity, in pages |
@@ -29,6 +29,7 @@ The client does not use them yet.
 - **An identifier is a UUID as text.** A client reads nothing from it.
 - **Names** are the ontology's words in `snake_case`: collections in the plural, fields as storage names them.
 - **A collection comes whole**, except the history. Two lists with the same `place` come in the order of their `id`.
+- **Entities come most recently changed first**, across the lists, so a client that shows one list only has to leave out the others. It is the one order every list has ([capture flow](../superpowers/specs/2026-12-20-capture-flow.md), section 2), until [Finding it again](https://github.com/pvliesdonk/whatshisname/milestone/6) decides the order of each. Adding an entity or correcting it changes it; a correction that leaves everything as it was does not. What was changed later is told by the order of the history, not by the clock. Of entities that one change touched last, the one added last comes first. The rule is `most_recently_changed_first` in `whatshisname.domain.order`; what counts as a change is asked of the history ([Storage](storage.md), Reading).
 - **An entity's `summary` is empty when nobody wrote one.** Its title and summary are stored and given exactly as they were sent, with whatever a user typed. Spaces around them stay, and no letter is written another way (Unicode normalisation). A client shows them as text and never as markup.
 - **A title needs something besides spaces**, which the sheet that adds an entity waits for too ([Look](look.md), The sheet). **A summary is one line** ([ontology](ontology.md), Entity): a line feed or a carriage return in it is refused. Neither has a longest length, and two entities may have the same title ([flow page](../superpowers/specs/2026-12-20-capture-flow.md), section 2).
 - **An entity's parent, and whether it is deleted, are on no resource yet.** Storage has a place for both ([Storage](storage.md), The tables of the history) and nothing sets them. They come with what does. A change does show them, as `parent_id` and `deleted`, since it has all that is recorded of a thing.

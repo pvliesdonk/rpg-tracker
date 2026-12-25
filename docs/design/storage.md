@@ -264,6 +264,8 @@ subject = "4f1c3f0e-…"  # her identifier at the login service, never a usernam
 
 What is asked of the tables is in functions beside what writes them, such as `find_lists` in `whatshisname.storage.campaigns`; they take the connection, and so can be used together in one block. `tests/storage/test_reading.py` has a change made in the middle of one.
 
+`find_entities` in `whatshisname.storage.entities` gives a campaign's entities with the number of each one's last change, the largest among its versions, and has the domain put them in order ([API](api.md), Resources). That number is worked out as it is read and stored nowhere else. It is one query, however many entities there are; the primary key of `entity_version`, an entity and then a change, finds each number without an index of its own.
+
 ### Reading the history
 
 `read_changes(connection, stretch, at_most=...)` in `whatshisname.storage.history` reads part of a campaign's history: each change with its number, its moment, its user, the present name of that user's member in the campaign, archived or not, and every version it made. It says too whether there are more. A `Stretch` says which: a campaign, or one entity in it; the number of the change to go on from; and which way, back from there with the newest first, or onward with the oldest first.

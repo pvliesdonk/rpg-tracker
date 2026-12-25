@@ -62,7 +62,7 @@ entities_router = APIRouter(prefix="/entities")
 
 @entities_router.get("")
 def read_entities(campaign_id: CampaignId, database: DatabaseDep) -> Answer[list[Entity]]:
-    """Give every entity of the campaign, in the order they were added."""
+    """Give every entity of the campaign, whatever its list, the most recently changed first."""
     with read_notebook(database) as reading:
         existing_campaign(reading.connection, campaign_id)
         entities = [
