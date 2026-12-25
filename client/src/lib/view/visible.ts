@@ -69,10 +69,11 @@ export function followVisualViewport(element: HTMLElement, view: ViewportWindow)
  *
  * Chrome for Android, from version 149, can report a visual viewport that ends
  * above or below the keyboard's top (crbug.com/565837684). By its source it does
- * not compute that height with `interactive-widget=resizes-content`; no phone has
- * shown it yet. Only Chromium has `navigator.virtualKeyboard`. Safari knows the key
- * too, but open reports say that it then misplaces a page, so it stays as it is;
- * this is why the key is not in `app.html`
+ * not compute that height with `interactive-widget=resizes-content`; on the
+ * phone that showed a strip of page below the sheet, the strip is gone with it.
+ * Only Chromium has `navigator.virtualKeyboard`. Safari knows the key too, but
+ * open reports say that it then misplaces a page, so it stays as it is; this is
+ * why the key is not in `app.html`
  * (docs/design/reference/on-screen-keyboard.md).
  *
  * Args:
