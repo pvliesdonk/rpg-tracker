@@ -46,7 +46,7 @@ def sessions_of(connection: Connection, campaign: RowMapping) -> list[Session]:
             number=numbers[each.id],
             date=each.date,
             title=each.title,
-            asks_from=asks_from(each) if each is sessions[-1] else None,
+            asks_from=asks_from(each) if each.id == sessions[-1].id else None,
         )
         for each in sessions
     ]
