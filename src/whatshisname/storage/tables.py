@@ -330,6 +330,8 @@ ENTRY_VERSION: Final = Table(
     _yes_or_no("removed"),
     PrimaryKeyConstraint("id", "change_number"),
     ForeignKeyConstraint(["change_number", "campaign_id"], ["change.number", "change.campaign_id"]),
+    # The changes of an entity's entries, those of the emptied ones too.
+    Index(None, "entity_id", "change_number"),
     sqlite_strict=True,
 )
 """Each entry as each change that touched it left it."""

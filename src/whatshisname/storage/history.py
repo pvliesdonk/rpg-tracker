@@ -10,16 +10,23 @@ from dataclasses import dataclass
 from itertools import pairwise
 from typing import TYPE_CHECKING, Any, Final
 
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, func, select, union_all
 
-from whatshisname.storage.tables import CHANGE, ENTITY_VERSION, MEMBER, METADATA
+from whatshisname.storage.tables import (
+    CHANGE,
+    ENTITY,
+    ENTITY_VERSION,
+    ENTRY_VERSION,
+    MEMBER,
+    METADATA,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
     from datetime import datetime
     from uuid import UUID
 
-    from sqlalchemy import Connection, RowMapping, Table
+    from sqlalchemy import Column, CompoundSelect, Connection, RowMapping, Table
 
     type Row = Mapping[str, Any] | RowMapping
 
@@ -106,6 +113,32 @@ class Stretch:
     entity_id: UUID | None = None
 
 
+def changes_of_entity(entity_id: UUID | Column[UUID]) -> CompoundSelect[tuple[int]]:
+    """Select the numbers of the changes of an entity: what counts as one is decided here.
+
+    They are those that touched the entity itself or an entry in its journal,
+    also one that was emptied since. They are found by the versions, which
+    stay when a thing is gone.
+
+    Args:
+        entity_id: The entity's identifier, or ``ENTITY.c.id`` within a
+            statement that selects from ``ENTITY``, for each entity there.
+
+    Returns:
+        The numbers, in the one column ``change_number``, in no order; the
+        number of a change that touched several of these things comes as often.
+    """
+    return union_all(
+        *(
+            select(versions.c.change_number).where(of_entity == entity_id).correlate(ENTITY)
+            for versions, of_entity in (
+                (ENTITY_VERSION, ENTITY_VERSION.c.id),
+                (ENTRY_VERSION, ENTRY_VERSION.c.entity_id),
+            )
+        )
+    )
+
+
 def read_changes(
     connection: Connection, stretch: Stretch, *, at_most: int
 ) -> tuple[Sequence[Change], bool]:
@@ -138,24 +171,17 @@ def read_changes(
 
 def _find_changes(connection: Connection, stretch: Stretch, limit: int) -> Sequence[RowMapping]:
     """Find the changes themselves, with the name of who made each."""
-    source, number = CHANGE.outerjoin(MEMBER, MEMBER_OF_ITS_USER), CHANGE.c.number
-    if stretch.entity_id is not None:
-        # The versions of one entity are in the order of their changes in an
-        # index of their own, so nothing else is looked through.
-        number = ENTITY_VERSION.c.change_number
-        source = ENTITY_VERSION.join(CHANGE, number == CHANGE.c.number).outerjoin(
-            MEMBER, MEMBER_OF_ITS_USER
-        )
+    number = CHANGE.c.number
     # By name: what is kept of the request is no part of the history.
     statement = (
-        select(CHANGE.c.number, CHANGE.c.moment, CHANGE.c.user_id, MEMBER.c.name)
-        .select_from(source)
+        select(number, CHANGE.c.moment, CHANGE.c.user_id, MEMBER.c.name)
+        .select_from(CHANGE.outerjoin(MEMBER, MEMBER_OF_ITS_USER))
         .where(CHANGE.c.campaign_id == stretch.campaign_id)
         .order_by(number if stretch.onward else number.desc())
         .limit(limit)
     )
     if stretch.entity_id is not None:
-        statement = statement.where(ENTITY_VERSION.c.id == stretch.entity_id)
+        statement = statement.where(number.in_(changes_of_entity(stretch.entity_id)))
     if stretch.number is not None:
         statement = statement.where(
             number > stretch.number if stretch.onward else number < stretch.number

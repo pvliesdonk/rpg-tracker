@@ -304,9 +304,20 @@ subject = "4f1c3f0e-…"  # her identifier at the login service, never a usernam
 
 What is asked of the tables is in functions beside what writes them, such as `find_lists` in `whatshisname.storage.campaigns`; they take the connection, and so can be used together in one block. `tests/storage/test_reading.py` has a change made in the middle of one.
 
-`find_entities` in `whatshisname.storage.entities` gives a campaign's entities with the number of each one's last change, the largest among its versions, and has the domain put them in order ([API](api.md), Resources). That number is worked out as it is read and stored nowhere else. It is one query, however many entities there are; the primary key of `entity_version`, an entity and then a change, finds each number without an index of its own.
+`find_entities` in `whatshisname.storage.entities` gives a campaign's entities with the number of each one's last change, and has the domain put them in order ([API](api.md), Resources). That number is worked out as it is read and stored nowhere else. It is one query, however many entities there are. What counts as a change is said below.
 
-The titles that match what a user types ([API](api.md), Titles that match) are found in Python, among all that `find_entities` gives: no table and no index is kept for it. The [storage design](../superpowers/specs/2026-12-22-storage-design.md), section 8, plans FTS5 tables for text search and would use them for this too; one campaign has hundreds of titles, for which they are not needed. Reading the entities and matching took about 4 ms with 300 entities and 34 ms with 3,000, on a development machine, 25 December 2026; the latest session of each comes on top of that (below). Search, which also looks in every entry, still needs those tables.
+The titles that match what a user types ([API](api.md), Titles that match) are found in Python, among all that `find_entities` gives: no table and no index is kept for it. The [storage design](../superpowers/specs/2026-12-22-storage-design.md), section 8, plans FTS5 tables for text search and would use them for this too; one campaign has hundreds of titles, for which they are not needed. Reading the entities and matching took about 4 ms with 300 entities and 37 ms with 3,000, on a development machine, 25 December 2026; the latest session of each comes on top of that (below). Search, which also looks in every entry, still needs those tables.
+
+### The changes of an entity
+
+`changes_of_entity(entity_id)` in `whatshisname.storage.history` is the one place that says which changes are an entity's: those that touched the entity itself, and those that touched an entry in its journal. An entity's own history (Reading the history, below) and its last change, by which `find_entities` orders, both ask it.
+
+- **It looks at the versions, not at what there is now**, so the change that emptied an entry counts, and so does every one before it. An entry in the campaign's own journal names no entity and is a change of none.
+- **A correction does not ask it.** Whether a title or a summary was changed since is told by the versions of the entity alone (A correction that meets another, above), so what someone wrote about it meanwhile refuses nothing.
+- **It has an index**, on the entity and the change in `entry_version`, which revision `0011` adds; the changes of the entity itself are in the primary key of `entity_version`. Without it each reading of a campaign's entities, and of each part of an entity's history, went through every version of every entry in the notebook, their texts included. With 300 entities, 100 sessions and 3,000 entries of five versions each, and a second campaign of the same size, finding the last changes took at least 11 ms without it, in the fastest form that was tried, and some 900 ms in the present one; with it the present one takes 1 ms. The index was 0.9 MB of a database of 19 MB.
+- **What it costs**, in that database, on a development machine, 25 December 2026: `find_entities` took 2.5 ms, and 25 ms with 3,000 entities, 300 sessions and 30,000 entries. Reading 50 changes of the entity written about most, which had 503 and 1,503, took 5 ms in both, from the end and from the middle.
+
+`tests/storage/test_history.py` and `tests/storage/test_entities.py` have each of these but the index and the times.
 
 ### Reading a journal
 
@@ -325,7 +336,7 @@ The titles that match what a user types ([API](api.md), Titles that match) are f
 - **It is one query, however many entities there are**, for the entity and the session of every entry. It goes by way of the entities, so it leaves out the campaign's own journal and finds the entries in the index on an entity and a session, without reading a text. No index was added for it.
 - **Nothing of it is stored**, so an entry that is gone, or a session that gets another place, needs nothing more.
 - **An entity by itself needs no such query**: its latest session is that of the last entry of its journal.
-- **What it costs**, on a development machine, 25 December 2026, in a database with a second campaign of the same size: 7 ms with 300 entities, 100 sessions and 3,000 entries, and 72 ms with 3,000 entities, 300 sessions and 30,000 entries, most of it for turning the identifiers into Python's. The whole answer with a campaign's entities took 11 ms and 101 ms, and so did the titles that match, which read the same.
+- **What it costs**, on a development machine, 25 December 2026, in a database with a second campaign of the same size: 7 ms with 300 entities, 100 sessions and 3,000 entries, and 72 ms with 3,000 entities, 300 sessions and 30,000 entries, most of it for turning the identifiers into Python's. The whole answer with a campaign's entities took 12 ms and 115 ms when each entry had five versions, and so did the titles that match, which read the same.
 
 `tests/storage/test_entries.py` has each of these but the times.
 
@@ -335,9 +346,9 @@ The titles that match what a user types ([API](api.md), Titles that match) are f
 
 - **Reading goes on from a number, not from a count of what was read.** A change that is made between two parts therefore moves nothing: read back, it is newer than all that is still to come; read onward, it comes at the end. The number need not be of a change in that history.
 - **A version comes with the names of the fields that differ from the version before it**, worked out as it is read, all of them when there is none before. The version before need not be in the part that is read. When a thing was removed, its version has the fields as they were, so none differs.
-- **The changes of an entity are whole**: a change that touched other things as well has those too.
+- **The changes of an entity are whole**, and each comes once: a change that touched other things as well has those too. Which they are: The changes of an entity, above.
 - **What is kept of a request is not read** (A request that arrives twice, above), and neither is a user: `VERSIONS_IN_A_CAMPAIGN` has the versions tables that point at their change with its campaign, which `user_version` does not. A new table made as "Adding a table" says is in it by itself, by the name of its current table, as long as its things have an `id`.
-- **One query finds the changes, and one for each kind of thing finds the versions**, however many changes are read. No index was added for it. With 25,000 changes, 20,000 of them of another campaign and newer, 50 changes took 3 to 4 ms on a development machine, 24 December 2026; passing over those 20,000 takes about 1 ms of that, in the index `UNIQUE (number, campaign_id)` makes.
+- **One query finds the changes, and one for each kind of thing finds the versions**, however many changes are read. No index was added for it but the one that finds an entity's changes. With 25,000 changes, 20,000 of them of another campaign and newer, 50 changes took 3 to 4 ms on a development machine, 24 December 2026; passing over those 20,000 takes about 1 ms of that, in the index `UNIQUE (number, campaign_id)` makes.
 
 `tests/storage/test_history.py` has each of these but the times.
 
@@ -361,7 +372,7 @@ The table `login_session` has a row for each: `id_hash`, `user_id`, `name` (what
 
 `make_database(path)` in `whatshisname.storage.revisions` makes a new database by applying every revision in order, with Alembic. It refuses a file that is already there, makes the new one under another name (The data folder, above), and leaves no file when a revision fails or when SQLite could not write its write-ahead log back, which the rename would leave behind. `apply_revisions(path)` underneath it applies the revisions a database lacks, all in one database transaction. It makes no backup: `open_data_folder` does, before it calls this for a database that is there.
 
-The revisions and Alembic's environment are in `src/whatshisname/storage/migrations/` and ship in the package; there is no `alembic.ini`. Only `whatshisname.storage.revisions` runs them. The first revision makes no table; each table comes with the part that needs it, from `0002`, which makes those of Writing, above; `0003` makes that of The generation, `0004` that of Login sessions, `0005` those of campaigns and their lists, and `0006` those of members; `0007` adds to `change` what recognises a request, `0008` makes the tables of entities, `0009` those of sessions, and `0010` those of entries.
+The revisions and Alembic's environment are in `src/whatshisname/storage/migrations/` and ship in the package; there is no `alembic.ini`. Only `whatshisname.storage.revisions` runs them. The first revision makes no table; each table comes with the part that needs it, from `0002`, which makes those of Writing, above; `0003` makes that of The generation, `0004` that of Login sessions, `0005` those of campaigns and their lists, and `0006` those of members; `0007` adds to `change` what recognises a request, `0008` makes the tables of entities, `0009` those of sessions, and `0010` those of entries; `0011` adds the index that finds the changes of an entity's entries.
 
 **What holds for a revision**
 

@@ -31,7 +31,7 @@ from tests.support.database import a_request, rows, statements
 from whatshisname.domain.entries import BlankTextError
 from whatshisname.storage.changes import RequestIdReusedError, SentRequest, record_change
 from whatshisname.storage.engines import open_database
-from whatshisname.storage.entities import NoSuchEntityError
+from whatshisname.storage.entities import NoSuchEntityError, find_entities
 from whatshisname.storage.entries import (
     AddedText,
     JournalEntry,
@@ -44,6 +44,7 @@ from whatshisname.storage.entries import (
     find_journal,
     find_latest_sessions,
 )
+from whatshisname.storage.history import Stretch, read_changes
 from whatshisname.storage.revisions import apply_revisions
 from whatshisname.storage.sessions import SessionStart, find_sessions, start_session_within
 from whatshisname.storage.tables import (
@@ -190,6 +191,48 @@ def test_a_database_from_before_entries_keeps_what_it_has(tmp_path: Path) -> Non
         assert rows(database, ENTRY) == []
         add_entry(database, campaign, entity_id=stranger, session_id=tonight, text="Asked.")
         assert [each["entity_id"] for each in rows(database, ENTRY)] == [stranger]
+
+
+def test_entries_from_before_their_index_are_found_as_changes_of_their_entity(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "older.db"
+    apply_revisions(path, up_to="0010")
+    campaign, quests, stranger, mill, tonight, asked = (uuid7() for _ in range(6))
+    entry = (asked.bytes, campaign.bytes, stranger.bytes, tonight.bytes)
+    with closing(sqlite3.connect(path)) as older, older:
+        for number in (1, 2, 3):
+            change = (number, campaign.bytes, None, "2026-12-23T20:14:07.312Z", None, None)
+            older.execute("INSERT INTO change VALUES (?, ?, ?, ?, ?, ?)", change)
+        for table, row in (
+            ("campaign", (campaign.bytes, "The Salt Road", 0, 1)),
+            ("list", (quests.bytes, campaign.bytes, "Quests", 1, 1, 0)),
+            ("session", (tonight.bytes, campaign.bytes, "2026-12-23", None, 1)),
+            ("entry", (*entry, "Asked. Twice.")),
+            ("entry_version", (*entry, "Asked.", 2, 0)),
+            ("entry_version", (*entry, "Asked. Twice.", 3, 0)),
+        ):
+            places = ", ".join("?" * len(row))
+            older.execute(f"INSERT INTO {table} VALUES ({places})", row)  # noqa: S608 -- the names above
+        for entity_id in (stranger, mill):
+            entity = (entity_id.bytes, campaign.bytes, quests.bytes, "Someone", "", None, 0)
+            older.execute("INSERT INTO entity VALUES (?, ?, ?, ?, ?, ?, ?)", entity)
+            version = (*entity, 1, 0)
+            older.execute("INSERT INTO entity_version VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", version)
+    kept = (CHANGE, ENTITY, ENTITY_VERSION, SESSION, ENTRY, ENTRY_VERSION)
+    with closing(open_database(path)) as database:
+        before = [rows(database, table) for table in kept]
+
+    apply_revisions(path)
+
+    with closing(open_database(path)) as database:
+        assert [rows(database, table) for table in kept] == before
+        with database.reader.connect() as connection:
+            found = find_entities(connection, campaign)
+            stretch = Stretch(campaign, entity_id=stranger)
+            changes, _more = read_changes(connection, stretch, at_most=5)
+    assert [(each["id"], each["last_change"]) for each in found] == [(stranger, 3), (mill, 1)]
+    assert [each.number for each in changes] == [3, 2, 1]
 
 
 @pytest.fixture
