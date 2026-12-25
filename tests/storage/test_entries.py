@@ -1,13 +1,20 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""Tests of what the database holds of an entry, whoever writes it."""
+"""Tests of adding text to an entry, and of what the database holds of one, whoever writes it.
+
+How the text grows, and which text is blank, is in ``tests/domain/test_entries.py``;
+when a request is recognised, in ``test_changes.py``.
+"""
 
 from __future__ import annotations
 
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from dataclasses import replace
 from datetime import date
-from typing import TYPE_CHECKING
+from threading import Barrier
+from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid7
 
 import pytest
@@ -19,10 +26,21 @@ from tests.support.campaigns import (
     add_entry,
     add_session,
 )
-from tests.support.database import rows
-from whatshisname.storage.changes import record_change
+from tests.support.database import a_request, rows
+from whatshisname.domain.entries import BlankTextError
+from whatshisname.storage.changes import RequestIdReusedError, SentRequest, record_change
 from whatshisname.storage.engines import open_database
+from whatshisname.storage.entities import NoSuchEntityError
+from whatshisname.storage.entries import (
+    AddedText,
+    NoSuchSessionError,
+    TextToAdd,
+    add_text,
+    add_text_within,
+    find_entry_written_by,
+)
 from whatshisname.storage.revisions import apply_revisions
+from whatshisname.storage.sessions import SessionStart, start_session_within
 from whatshisname.storage.tables import (
     CHANGE,
     ENTITY,
@@ -32,6 +50,7 @@ from whatshisname.storage.tables import (
     SESSION,
     SESSION_VERSION,
 )
+from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -164,3 +183,191 @@ def test_a_database_from_before_entries_keeps_what_it_has(tmp_path: Path) -> Non
         assert rows(database, ENTRY) == []
         add_entry(database, campaign, entity_id=stranger, session_id=tonight, text="Asked.")
         assert [each["entity_id"] for each in rows(database, ENTRY)] == [stranger]
+
+
+@pytest.fixture
+def creaking(database: Database, campaign_id: UUID) -> TextToAdd:
+    """What someone hears at the mill tonight; nothing of it is saved yet."""
+    mill = add_entity_in(database, campaign_id)
+    tonight = add_session(database, campaign_id, on=TONIGHT)
+    return TextToAdd(campaign_id, mill, tonight, " It creaks. \n")
+
+
+def test_the_first_text_makes_the_entry_in_a_change_of_the_users(
+    database: Database, creaking: TextToAdd, anna: UUID
+) -> None:
+    added = add_text(database, creaking, user_id=anna, request=a_request())
+
+    assert not added.already_saved
+    assert rows(database, ENTRY) == [
+        {
+            "id": added.entry_id,
+            "campaign_id": creaking.campaign_id,
+            "entity_id": creaking.entity_id,
+            "session_id": creaking.session_id,
+            "text": " It creaks. \n",
+        }
+    ]
+    change = rows(database, CHANGE)[-1]
+    assert (change["campaign_id"], change["user_id"]) == (creaking.campaign_id, anna)
+    [version] = rows(database, ENTRY_VERSION)
+    assert version["change_number"] == change["number"]
+
+
+def test_more_text_goes_in_that_entry_and_in_no_other(
+    database: Database, creaking: TextToAdd, anna: UUID
+) -> None:
+    stranger = add_entity_in(database, creaking.campaign_id)
+    later = add_session(database, creaking.campaign_id, on=TONIGHT, place=2)
+    first, *others = (
+        add_text(database, addition, user_id=anna, request=a_request()).entry_id
+        for addition in (
+            creaking,
+            replace(creaking, entity_id=stranger),
+            replace(creaking, session_id=later),
+        )
+    )
+
+    again = add_text(
+        database, replace(creaking, text="It burns."), user_id=anna, request=a_request()
+    )
+
+    assert again == AddedText(first, already_saved=False)
+    assert {each["id"]: each["text"] for each in rows(database, ENTRY)} == {
+        first: " It creaks. \n\n\nIt burns.",
+        **dict.fromkeys(others, " It creaks. \n"),
+    }
+
+
+def test_two_members_who_add_at_once_both_keep_their_text_in_the_order_of_the_writes(
+    database: Database, creaking: TextToAdd, anna: UUID
+) -> None:
+    bram = find_or_add_user(database, issuer="https://login.example.org", subject="b")
+    typed, together = {anna: "It creaks.", bram: "It burns."}, Barrier(2)
+
+    def arrive(user_id: UUID) -> AddedText:
+        """Add what this user typed."""
+        addition = replace(creaking, text=typed[user_id])
+        together.wait(timeout=30)
+        return add_text(database, addition, user_id=user_id, request=a_request())
+
+    with ThreadPoolExecutor(2) as threads:
+        answers = list(threads.map(arrive, typed))
+
+    first, second = (typed[each["user_id"]] for each in rows(database, CHANGE)[-2:])
+    assert {first, second} == set(typed.values())
+    [entry] = rows(database, ENTRY)
+    assert entry["text"] == f"{first}\n\n{second}"
+    assert answers == [AddedText(entry["id"], already_saved=False)] * 2
+    assert [each["text"] for each in rows(database, ENTRY_VERSION)] == [first, entry["text"]]
+
+
+def test_a_repeat_adds_nothing_and_gives_the_entry_also_after_others_added(
+    database: Database, creaking: TextToAdd, anna: UUID
+) -> None:
+    request = a_request()
+    first = add_text(database, creaking, user_id=anna, request=request)
+    add_text(database, replace(creaking, text="It burns."), user_id=anna, request=a_request())
+    before = rows(database, CHANGE)
+
+    # As if the session were no longer there: it is not looked at.
+    gone = replace(creaking, session_id=uuid7())
+    repeats = [add_text(database, gone, user_id=anna, request=request) for _ in range(2)]
+
+    assert repeats == [AddedText(first.entry_id, already_saved=True)] * 2
+    assert rows(database, CHANGE) == before
+    [entry] = rows(database, ENTRY)
+    assert entry["text"] == " It creaks. \n\n\nIt burns."
+
+
+def test_the_entry_another_request_wrote_can_be_found_from_the_refusal(
+    database: Database, creaking: TextToAdd, anna: UUID
+) -> None:
+    request = a_request()
+    first = add_text(database, creaking, user_id=anna, request=request)
+
+    with pytest.raises(RequestIdReusedError) as refused:
+        add_text(
+            database,
+            replace(creaking, text="It burns."),
+            user_id=anna,
+            request=SentRequest(request.request_id, b"b" * 32),
+        )
+
+    with database.reader.connect() as connection:
+        entry = find_entry_written_by(connection, refused.value.number)
+    assert (entry["id"], entry["text"]) == (first.entry_id, " It creaks. \n")
+
+
+@pytest.mark.parametrize(
+    ("unknown", "refusal"), [("entity_id", NoSuchEntityError), ("session_id", NoSuchSessionError)]
+)
+def test_an_entity_or_session_of_no_or_another_campaign_is_refused_and_the_request_forgotten(
+    database: Database,
+    creaking: TextToAdd,
+    anna: UUID,
+    unknown: str,
+    refusal: type[Exception],
+) -> None:
+    another = add_another_campaign(database, 1)
+    elsewhere = {
+        "entity_id": add_entity_in(database, another),
+        "session_id": add_session(database, another, on=TONIGHT),
+    }
+    request = a_request()
+
+    for wrong in (uuid7(), elsewhere[unknown]):
+        # Blank as well: where the text goes is looked at first.
+        named: dict[str, Any] = {unknown: wrong, "text": " "}
+        with pytest.raises(refusal):
+            add_text(database, replace(creaking, **named), user_id=anna, request=request)
+
+    assert rows(database, ENTRY) == []
+    assert not add_text(database, creaking, user_id=anna, request=request).already_saved
+
+
+def test_blank_text_makes_no_entry(database: Database, creaking: TextToAdd, anna: UUID) -> None:
+    blank, request = replace(creaking, text=" \n"), a_request()
+    before = rows(database, CHANGE)
+
+    with pytest.raises(BlankTextError):
+        add_text(database, blank, user_id=anna, request=request)
+
+    assert rows(database, ENTRY) == []
+    assert rows(database, CHANGE) == before
+
+
+def test_text_and_the_session_it_starts_are_one_change(
+    database: Database, creaking: TextToAdd, anna: UUID
+) -> None:
+    start = SessionStart(creaking.campaign_id, creaking.session_id, TONIGHT)
+    with record_change(
+        database, user_id=anna, campaign_id=creaking.campaign_id, request=a_request()
+    ) as write:
+        started = start_session_within(write, start)
+        entry_id = add_text_within(write, replace(creaking, session_id=started.session_id))
+
+    assert write.number is not None
+    assert rows(database, SESSION_VERSION)[-1]["change_number"] == write.number
+    with database.reader.connect() as connection:
+        entry = find_entry_written_by(connection, write.number)
+    assert (entry["id"], entry["session_id"]) == (entry_id, started.session_id)
+
+
+def test_an_entity_and_its_first_entry_are_one_change(
+    database: Database, creaking: TextToAdd, anna: UUID
+) -> None:
+    [mill] = rows(database, ENTITY)
+    stranger = {**mill, "id": uuid7(), "title": "The hooded stranger"}
+    with record_change(database, user_id=anna, campaign_id=creaking.campaign_id) as write:
+        write.add(ENTITY, stranger)
+        add_text_within(write, replace(creaking, entity_id=stranger["id"]))
+
+    [entry] = rows(database, ENTRY)
+    assert entry["entity_id"] == stranger["id"]
+    assert [
+        each["id"]
+        for table in (ENTITY_VERSION, ENTRY_VERSION)
+        for each in rows(database, table)
+        if each["change_number"] == write.number
+    ] == [stranger["id"], entry["id"]]

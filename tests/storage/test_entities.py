@@ -21,7 +21,7 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 
 from tests.fakes.clock import FakeWallClock
-from tests.support.database import rows, statements
+from tests.support.database import a_request, rows, statements
 from whatshisname.storage.campaigns import make_first_campaign
 from whatshisname.storage.changes import RequestIdReusedError, SentRequest, record_change
 from whatshisname.storage.engines import open_database
@@ -39,7 +39,6 @@ from whatshisname.storage.entities import (
 from whatshisname.storage.reading import Position, read_notebook
 from whatshisname.storage.revisions import apply_revisions
 from whatshisname.storage.tables import CAMPAIGN, CHANGE, ENTITY, ENTITY_VERSION, LIST
-from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -57,12 +56,6 @@ def quests(database: Database) -> dict[str, Any]:
     return next(each for each in rows(database, LIST) if each["name"] == "Quests")
 
 
-@pytest.fixture
-def anna(database: Database) -> UUID:
-    """A user."""
-    return find_or_add_user(database, issuer="https://login.example.org", subject="a")
-
-
 def stranger(quests: dict[str, Any]) -> NewEntity:
     """The hooded stranger, for that list."""
     return NewEntity(
@@ -71,11 +64,6 @@ def stranger(quests: dict[str, Any]) -> NewEntity:
         title=" The hooded stranger ",
         summary="Waits at the Old Mill",
     )
-
-
-def a_request() -> SentRequest:
-    """A request nobody has sent yet."""
-    return SentRequest(uuid7(), b"a" * 32)
 
 
 def test_an_entity_is_stored_as_it_was_given_with_its_version(

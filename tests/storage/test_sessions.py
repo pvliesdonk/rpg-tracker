@@ -21,9 +21,9 @@ from sqlalchemy.exc import IntegrityError
 
 from tests.fakes.clock import FakeWallClock
 from tests.support.campaigns import add_another_campaign, add_session
-from tests.support.database import rows
+from tests.support.database import a_request, rows
 from whatshisname.domain.sessions import SessionMovedOnError
-from whatshisname.storage.changes import RequestAlreadySavedError, SentRequest, record_change
+from whatshisname.storage.changes import RequestAlreadySavedError, record_change
 from whatshisname.storage.engines import open_database
 from whatshisname.storage.revisions import apply_revisions
 from whatshisname.storage.sessions import (
@@ -41,7 +41,6 @@ from whatshisname.storage.tables import (
     SESSION,
     SESSION_VERSION,
 )
-from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -52,12 +51,6 @@ if TYPE_CHECKING:
 pytestmark = pytest.mark.medium
 
 TONIGHT, TOMORROW = date(2026, 12, 23), date(2026, 12, 24)
-
-
-@pytest.fixture
-def anna(database: Database) -> UUID:
-    """A user."""
-    return find_or_add_user(database, issuer="https://login.example.org", subject="a")
 
 
 def sessions_of(database: Database, campaign_id: UUID) -> list[Session]:
@@ -203,7 +196,7 @@ def test_a_start_within_a_write_is_one_change_with_it_and_repeats_as_it(
     database: Database, anna: UUID
 ) -> None:
     campaign_id = add_another_campaign(database)
-    start, request = SessionStart(campaign_id, None, TONIGHT), SentRequest(uuid7(), b"a" * 32)
+    start, request = SessionStart(campaign_id, None, TONIGHT), a_request()
     with record_change(database, user_id=anna, campaign_id=campaign_id, request=request) as write:
         started = start_session_within(write, start)
         write.change(CAMPAIGN, {"id": campaign_id, "name": "The Salt Road"})

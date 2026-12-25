@@ -252,14 +252,13 @@ Section 14 was split in two before it was coded, as section 10 was: the tables, 
 
 ### 14a. feat(storage): keep the entries of a journal
 
-Branch `feat/506-entry-table`. Refs #506.
+Branch `feat/506-entry-table`. Refs #506. Done: [#542](https://github.com/pvliesdonk/whatshisname/pull/542).
 
 `entry` and its versions, and entries as a kind of thing in the history. How it is kept: [Storage](../../design/storage.md), The tables of the history.
 
-- **For later sections:** nothing writes an entry yet. `add_entry` in `tests/support/campaigns.py` gives a test one, and `add_entity_in` an entity to write about.
+- **For later sections:** `add_entry` in `tests/support/campaigns.py` gives a test one, and `add_entity_in` an entity to write about.
 - **The campaign's own journal** has its place in the table, an entry without an entity, as the storage design draws it. This milestone writes nothing there.
 - **For section 15:** a change that touches only an entry is in the campaign's history, and not yet in that of its entity: `_find_changes` in `whatshisname.storage.history` finds those by `entity_version` alone. `find_entities` works out an entity's `last_change` from `entity_version` too, so writing on an entity does not yet bring it to the top of its list. An entry that was emptied has versions only, so both have to look in `entry_version` by its `entity_id`, which has no index; a revision can add one without rebuilding the table. Who wrote an entry is worked out from the changes of its versions.
-- **The pages that say nothing writes an entry yet** (`storage.md`, `api.md`, `architecture.md`, `threat-model.md`) change with section 16, where a member can.
 
 ### 14b. feat(storage): add text to a session's entry
 
@@ -267,11 +266,15 @@ Branch `feat/506-add-text`. Refs #506.
 
 The write that adds text to an entity's entry for a session: it makes the entry when there is none, and puts the text after what is there otherwise.
 
-- **How added text is separated** is a rule in `whatshisname.domain`. Proposed: an empty line, so that each addition is a paragraph of its own. The panel already starts a paragraph at an empty line and keeps a single line break ([The look](../../design/look.md), The panel), and in Markdown, which an export may write, an empty line does the same.
-- **Text is stored as typed.** Blank text is no text, as for an entity's title, and is refused.
+- **How added text is separated** is a rule in `whatshisname.domain`: an empty line, so that each addition is a paragraph of its own. The panel already starts a paragraph at an empty line and keeps a single line break ([The look](../../design/look.md), The panel), and in Markdown, which an export may write, an empty line does the same.
+- **Text is stored as typed**, line breaks at its ends included. Blank text is no text, as for an entity's title, and is refused.
 - **Once however often it arrives**, by the `request_id` and fingerprint that `add_entity` uses ([Storage](../../design/storage.md), A request that arrives twice). A repeat finds its entry by the change it made. The refusal `saved-and-removed` is not needed yet: nothing removes an entry before section 30.
 - **Two members who add at the same moment** both keep their text: what is there is read in the write's own database transaction. Tested with two threads, as the start of a session is.
 - **A form that takes an open write**, as `start_session_within` does, for sections 17 and 18. `find_sessions` misses a session the same write added, so whether the campaign has the session is looked up in `session` itself.
+
+How it behaves: [Storage](../../design/storage.md), Adding text to an entry.
+
+- **For sections 17 and 18:** `add_text_within(write, addition)` in `whatshisname.storage.entries` comes after the start or the new entity in the same block, and gives the entry's `id`. The block's own `record_change` recognises the repeat. `find_entry_written_by` then finds the entry by the number of the change.
 
 ### 15. feat(api): read an entity with its journal
 
@@ -282,6 +285,11 @@ The entries in session order, each with who wrote it; each entity's latest sessi
 ### 16. feat(api): add text to an entity's journal
 
 Branch `feat/506-append`. Refs #506.
+
+- **The write** is `add_text` in `whatshisname.storage.entries` (section 14b).
+- **Blank text** is refused by storage with `BlankTextError`. The pattern `\S` that `Title` uses lets through a text of only the control characters U+001C to U+001F, which Python counts as blank, so the route has to answer that error too.
+- **One `request_id` for two kinds of addition:** from this section on a user can send one that added an entity with a text, or the other way round. The refusal `request-id-reused` then finds nothing of its own kind: `find_entry_written_by` and `find_entity_added_by` raise `NoResultFound`, also in the route that adds an entity. Both refusals have to allow for that.
+- **The four pages that say no entry can be written yet** (`storage.md`, `api.md`, `architecture.md`, `threat-model.md`) are updated here, once a member can write one. In the threat model that is also T5, since each addition keeps the whole text of the entry once more, and T22, what a member writes attacks whoever reads it.
 
 ### 17. feat(api): start a session with the text that needs one
 
@@ -366,7 +374,7 @@ Branch `feat/510-correct-entry`. Closes #510.
 
 `PATCH /entries/{entry_id}`; an emptied entry no longer exists, and its versions stay.
 
-- **Writing again after that continues the same entry** ([ontology](../../design/ontology.md), Entry). The write of section 14b makes an entry with a new `id` where there is none, so from here on it has to look in `entry_version` first and bring back the `id` it had.
+- **Writing again after that continues the same entry** ([ontology](../../design/ontology.md), Entry). The write of section 14b makes an entry with a new `id` where there is none, so from here on it has to look in `entry_version` first and bring back the `id` it had. A repeat of an addition whose entry was emptied since finds no entry (`find_entry_written_by` raises `NoResultFound`): that is `saved-and-removed`.
 
 ### 31. feat(client): correct an entry
 
