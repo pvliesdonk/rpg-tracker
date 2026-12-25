@@ -40,7 +40,7 @@ The client reads the campaigns, the lists, the entities and the members ([The lo
 
 ### Titles that match
 
-`/api/campaigns/{campaign_id}/title_matches?typed=old+mi` gives the entities whose title matches what a user is typing, from every list, each whole as in the campaign's entities. It serves the sheet that adds an entity and, later, the popup of `@` ([capture flow](../superpowers/specs/2026-12-20-capture-flow.md), sections 2 and 4). It is not the notebook's search, which also looks in summaries and entries and comes with [Finding it again](https://github.com/pvliesdonk/whatshisname/milestone/6).
+`/api/campaigns/{campaign_id}/title_matches?typed=old+mi` gives the entities whose title matches what a user is typing, from every list, each whole as in the campaign's entities. It is for the sheet that adds an entity, which does not ask for them yet ([#503](https://github.com/pvliesdonk/whatshisname/issues/503)), and, later, for the popup of `@` ([capture flow](../superpowers/specs/2026-12-20-capture-flow.md), sections 2 and 4). It is not the notebook's search, which also looks in summaries and entries and comes with [Finding it again](https://github.com/pvliesdonk/whatshisname/milestone/6).
 
 - **The best come first**: the titles that start with what was typed, then those with a later word that starts with it, then the others that contain it. Of equally good ones the most recently changed comes first, as in every list. The rule is `best_matches_first` in `whatshisname.domain.matching`.
 - **Case and accents make no difference**, by `fold` in `whatshisname.domain.text`. What `fold` does with some letters, such as the ø that it leaves apart from o, is [#43](https://github.com/pvliesdonk/whatshisname/issues/43)'s.

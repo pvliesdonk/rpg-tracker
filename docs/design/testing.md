@@ -182,7 +182,9 @@ carries `{ tag: '@large' }`; nothing checks that it does ([#108](https://github.
 - Property tests come with the domain rules, as the [foundation design](../superpowers/specs/2026-12-13-repo-foundation-design.md) (section 7)
   has it, where a rule holds for any input. The first is in
   `tests/domain/test_matching.py`: a title is found at every moment while it is
-  typed. They use Hypothesis with its own settings.
+  typed. They use Hypothesis with its own settings, and are medium, since
+  Hypothesis reads and writes files of its own in `.hypothesis/`, which the
+  size guard does not see.
 
 ## Tests generated from the API's description
 

@@ -147,6 +147,7 @@ Branch `feat/503-matches`. Closes #503.
 - **Answers can arrive out of order.** Show only the answer to the latest text, and drop the others, also when the title was emptied or the sheet closed meanwhile; aborting the earlier request also spares the connection. `position` does not tell answers apart, since typing changes nothing in the notebook.
 - **A text of more than 200 characters is refused** with a 422: ask nothing then, and show no matches. JavaScript's `length` is never less than the server's count.
 - **A read that fails** must not stand in the way of adding the entity.
+- **The design pages say the client does not ask yet:** `docs/design/api.md` (The client reads, and Titles that match) and the threat model (T25, and what the operator can read). Say there what it then does.
 
 ## Sessions (#504, #505)
 
