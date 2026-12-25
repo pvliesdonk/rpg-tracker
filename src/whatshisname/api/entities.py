@@ -2,11 +2,12 @@
 # SPDX-License-Identifier: MIT
 """The routes of a campaign's entities."""
 
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Annotated, Final
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Path, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
+from fastapi.exceptions import RequestValidationError
 from starlette.status import (
     HTTP_200_OK,
     HTTP_201_CREATED,
@@ -27,9 +28,12 @@ from whatshisname.api.schemas import (
     EntityWithJournal,
     RefusedEntityFields,
     RequestIdReused,
+    TextToAdd,
 )
 from whatshisname.api.writes import CANNOT_SAVE, saving, sent_request
+from whatshisname.domain.entries import BlankTextError
 from whatshisname.domain.sessions import number_sessions
+from whatshisname.storage import entries
 from whatshisname.storage.changes import RequestIdReusedError
 from whatshisname.storage.entities import (
     CORRECTABLE,
@@ -40,11 +44,11 @@ from whatshisname.storage.entities import (
     NoSuchListError,
     find_entities,
     find_entity,
-    find_entity_added_by,
+    find_entity_written_by,
 )
 from whatshisname.storage.entities import add_entity as save_entity
 from whatshisname.storage.entities import correct_entity as save_correction
-from whatshisname.storage.entries import find_journal, find_latest_sessions
+from whatshisname.storage.entries import NoSuchSessionError, find_journal, find_latest_sessions
 from whatshisname.storage.reading import read_notebook
 from whatshisname.storage.sessions import find_sessions
 
@@ -60,8 +64,29 @@ NO_SUCH_ENTITY: Final = "There is no such entity in this campaign"
 
 NO_SUCH_LIST: Final = "There is no such list in this campaign"
 
+NO_SUCH_SESSION: Final = "There is no such session in this campaign"
+
 EntityId = Annotated[UUID, Path()]
 """An entity's identifier, from the address only, as ``CampaignId`` is."""
+
+
+@dataclass(frozen=True)
+class EntityAddress:
+    """Which entity the address of a request names, as one parameter of a route that has many.
+
+    Attributes:
+        campaign_id: The campaign.
+        entity_id: The entity, which need not be in it, or be there at all.
+    """
+
+    campaign_id: UUID
+    entity_id: UUID
+
+
+def _entity_address(campaign_id: CampaignId, entity_id: EntityId) -> EntityAddress:
+    """Read both identifiers from the address."""
+    return EntityAddress(campaign_id, entity_id)
+
 
 entities_router = APIRouter(prefix="/entities")
 """The entities; ``campaign_router`` includes it."""
@@ -100,7 +125,8 @@ def read_entity(
         HTTP_404_NOT_FOUND: {"description": "There is no such campaign, or no such list"},
         HTTP_409_CONFLICT: {
             "model": RequestIdReused[EntityWithJournal],
-            "description": "Another request with this request_id added an entity before",
+            "description": "Another request with this request_id was saved before; "
+            "this is the entity it added or wrote about",
         },
         HTTP_503_SERVICE_UNAVAILABLE: {"description": CANNOT_SAVE},
     },
@@ -166,6 +192,60 @@ def correct_entity(
         raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_ENTITY) from error
     except ChangedSinceError as changed:
         raise _refusal_to_overwrite(changed) from changed
+    return _read_whole(database, campaign_id, entity_id)
+
+
+@entities_router.post(
+    "/{entity_id}/journal/append",
+    status_code=HTTP_201_CREATED,
+    responses={
+        HTTP_200_OK: {
+            "model": Answer[EntityWithJournal],
+            "description": "The same request added it before; this is the entity as it is now",
+        },
+        HTTP_404_NOT_FOUND: {
+            "description": "There is no such campaign, no such entity, or no such session"
+        },
+        HTTP_409_CONFLICT: {
+            "model": RequestIdReused[EntityWithJournal],
+            "description": "Another request with this request_id was saved before; "
+            "this is the entity it added or wrote about",
+        },
+        HTTP_503_SERVICE_UNAVAILABLE: {"description": CANNOT_SAVE},
+    },
+)
+def add_text(
+    address: Annotated[EntityAddress, Depends(_entity_address)],
+    new: TextToAdd,
+    request: Request,
+    response: Response,
+    database: DatabaseDep,
+) -> Answer[EntityWithJournal]:
+    """Add text to the entity's entry for a session, once however often the request arrives."""
+    campaign_id, entity_id = address.campaign_id, address.entity_id
+    try:
+        with saving():
+            added = entries.add_text(
+                database,
+                entries.TextToAdd(campaign_id, entity_id, new.session_id, new.text),
+                user_id=request.user.user_id,
+                request=sent_request(
+                    f"/campaigns/{campaign_id}/entities/{entity_id}/journal/append", new
+                ),
+            )
+    except NoSuchEntityError as error:
+        raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_ENTITY) from error
+    except NoSuchSessionError as error:
+        raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_SESSION) from error
+    except BlankTextError as error:
+        # As the pattern of the text refuses any other blank one.
+        raise RequestValidationError(
+            [{"type": "string_pattern_mismatch", "loc": ("body", "text")}]
+        ) from error
+    except RequestIdReusedError as earlier:
+        raise _refusal_of_another(database, earlier) from earlier
+    if added.already_saved:
+        response.status_code = HTTP_200_OK
     return _read_whole(database, campaign_id, entity_id)
 
 
@@ -240,9 +320,9 @@ def _with_journal(
 
 
 def _refusal_of_another(database: Database, earlier: RequestIdReusedError) -> ProblemError:
-    """Refuse a request with the identifier of another, and show what that one added."""
+    """Refuse a request with the identifier of another, and show the entity that one was about."""
     with read_notebook(database) as reading:
-        entity = find_entity_added_by(reading.connection, earlier.number)
+        entity = find_entity_written_by(reading.connection, earlier.number)
         # The first request can have been in another campaign.
         campaign = existing_campaign(reading.connection, entity["campaign_id"])
         return ProblemError(

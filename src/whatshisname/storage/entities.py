@@ -11,13 +11,13 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Literal
 from uuid import UUID, uuid7
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, union
 
 from whatshisname.domain.order import most_recently_changed_first
 from whatshisname.storage.changes import RequestAlreadySavedError, record_change
 from whatshisname.storage.history import changes_of_entity, fields_changed_since
 from whatshisname.storage.reading import read_position
-from whatshisname.storage.tables import ENTITY, ENTITY_VERSION, LIST
+from whatshisname.storage.tables import ENTITY, ENTITY_VERSION, ENTRY_VERSION, LIST
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -132,7 +132,8 @@ def add_entity(
     Raises:
         NoSuchListError: The campaign has no such list.
         RequestIdReusedError: Another request of the user's with the same
-            identifier was saved; ``find_entity_added_by`` finds what it added.
+            identifier was saved; ``find_entity_written_by`` finds the entity
+            it added or wrote about.
         sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
     """
     entity_id = uuid7()
@@ -155,7 +156,7 @@ def add_entity(
             )
     except RequestAlreadySavedError as earlier:
         with database.reader.connect() as connection:
-            entity = find_entity_added_by(connection, earlier.number)
+            entity = find_entity_written_by(connection, earlier.number)
             return AddedEntity(entity["id"], already_saved=True)
     return AddedEntity(entity_id, already_saved=False)
 
@@ -252,8 +253,11 @@ def find_entity(connection: Connection, campaign_id: UUID, entity_id: UUID) -> R
     return connection.execute(entity).mappings().one_or_none()
 
 
-def find_entity_added_by(connection: Connection, change_number: int) -> RowMapping:
-    """Find the entity a request added, by the change that was made for it.
+def find_entity_written_by(connection: Connection, change_number: int) -> RowMapping:
+    """Find the entity a request added or wrote about, by the change that was made for it.
+
+    One ``request_id`` can come with an addition of either kind, so whoever
+    looks up the earlier request does not know which it was.
 
     Args:
         connection: What to read with.
@@ -263,8 +267,12 @@ def find_entity_added_by(connection: Connection, change_number: int) -> RowMappi
         The entity as it is now, in whichever campaign that is.
 
     Raises:
-        sqlalchemy.exc.NoResultFound: The change added no entity.
-        sqlalchemy.exc.MultipleResultsFound: It touched several.
+        sqlalchemy.exc.NoResultFound: The change touched no entity and no
+            entry in the journal of one.
+        sqlalchemy.exc.MultipleResultsFound: It did so for several entities.
     """
-    touched = select(ENTITY_VERSION.c.id).where(ENTITY_VERSION.c.change_number == change_number)
+    touched = union(
+        select(ENTITY_VERSION.c.id).where(ENTITY_VERSION.c.change_number == change_number),
+        select(ENTRY_VERSION.c.entity_id).where(ENTRY_VERSION.c.change_number == change_number),
+    )
     return connection.execute(select(ENTITY).where(ENTITY.c.id.in_(touched))).mappings().one()

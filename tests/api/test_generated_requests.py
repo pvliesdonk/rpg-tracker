@@ -86,6 +86,7 @@ _CONFIG: Final = {
         "body.request_id": {"dictionary": "used_request_ids", "probability": 0.05},
         "body.based_on": {"dictionary": "positions", "probability": 0.9},
         "body.follows": {"dictionary": "sessions", "probability": 0.5},
+        "body.session_id": {"dictionary": "sessions", "probability": 0.9},
         "query.after": {"dictionary": "positions", "probability": 0.9},
         "query.cursor": {"dictionary": "cursors", "probability": 0.9},
         # Most made-up texts match no title, and an answer without one shows no entity.
@@ -105,6 +106,18 @@ def _query_names(case: _Case) -> set[str]:
     return set(case.query) if isinstance(case.query, dict) else set()
 
 
+_BLANK_TO_ONE_OF_THE_TWO: Final = {
+    "title": "\u0085\ufeff",
+    # The server also takes these four for blank here (whatshisname.domain.entries).
+    "text": "\u0085\ufeff\u001c\u001d\u001e\u001f",
+}
+"""The characters that are a space to only one of the description and the server, by the field.
+
+Neither field is blank (\\S). JSON Schema's regular expressions are JavaScript's,
+where U+FEFF is a space and U+0085 is none; in the server's it is the other way round.
+"""
+
+
 def _is_judged_by_the_description(_context: object, case: _Case) -> bool:
     """Leave out the requests of which the description cannot say whether they fit.
 
@@ -115,13 +128,21 @@ def _is_judged_by_the_description(_context: object, case: _Case) -> bool:
     ):
         # Not together: the description says so in words only, and the answer is a 422.
         return False
-    title = case.body.get("title") if isinstance(case.body, dict) else None
-    # A title is not blank (\S). JSON Schema's regular expressions are JavaScript's,
-    # where U+FEFF is a space and U+0085 is none; in the server's it is the other way round.
     return not (
-        isinstance(title, str)
-        and {"\u0085", "\ufeff"} & set(title)
-        and not title.replace("\ufeff", " ").strip()
+        isinstance(case.body, dict)
+        and any(
+            _is_blank_to_one_of_the_two(case.body.get(field), unsure)
+            for field, unsure in _BLANK_TO_ONE_OF_THE_TWO.items()
+        )
+    )
+
+
+def _is_blank_to_one_of_the_two(text: object, unsure: str) -> bool:
+    """Whether the description and the server can differ on a text being blank."""
+    return (
+        isinstance(text, str)
+        and not set(text).isdisjoint(unsure)
+        and not text.replace("\ufeff", " ").strip()
     )
 
 

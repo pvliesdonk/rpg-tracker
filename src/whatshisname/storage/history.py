@@ -130,6 +130,8 @@ def changes_of_entity(entity_id: UUID | Column[UUID]) -> CompoundSelect[tuple[in
     """
     return union_all(
         *(
+            # correlate matters only inside find_entities, where it makes ENTITY the
+            # one of the statement around it. For a literal identifier it does nothing.
             select(versions.c.change_number).where(of_entity == entity_id).correlate(ENTITY)
             for versions, of_entity in (
                 (ENTITY_VERSION, ENTITY_VERSION.c.id),

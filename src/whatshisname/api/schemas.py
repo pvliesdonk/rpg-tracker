@@ -314,6 +314,13 @@ Title = Annotated[str, Field(pattern=r"\S")]
 Summary = Annotated[str, Field(pattern=r"^[^\r\n]*$")]
 """An entity's summary as a user gives it: one line, or empty for none."""
 
+EntryText = Annotated[str, Field(pattern=r"\S")]
+"""Text for an entry as a user gives it: not blank, and otherwise anything.
+
+The pattern lets through a text of only the control characters U+001C to
+U+001F, which ``BlankTextError`` then refuses.
+"""
+
 _CALENDAR_DATE: Final = re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII)
 
 
@@ -364,6 +371,16 @@ class EntityToAdd(Addition):
     list_id: UUID
     title: Title
     summary: Summary
+
+
+class TextToAdd(Addition):
+    """Text to add to an entity's entry for a session. It goes after what is there.
+
+    ``text`` holds more than spaces and line breaks.
+    """
+
+    session_id: UUID = Field(description="One of the campaign's sessions, whose entry it goes in")
+    text: EntryText
 
 
 class EntityToCorrect(Correction):
@@ -430,8 +447,8 @@ class NotAMember(Problem):
 class RequestIdReused[Data](Problem):
     """An addition whose ``request_id`` the user sent before with another request, which was saved.
 
-    ``data`` is what that one added, as it is now, and ``position`` up to
-    which change that is true.
+    ``data`` is what that one added or wrote about, as it is now, and
+    ``position`` up to which change that is true.
     """
 
     type: Literal[

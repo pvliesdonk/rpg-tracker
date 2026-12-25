@@ -301,7 +301,7 @@ The latest session with an entry in the entity's journal, or none, on each entit
 
 ### 15c. feat(api): count a change to an entry as a change to its entity
 
-Branch `feat/506-entry-changes`. Refs #506.
+Branch `feat/506-entry-changes`. Refs #506. Done: [#547](https://github.com/pvliesdonk/whatshisname/pull/547).
 
 In the entity's own history, and in the order of section 1. How: [Storage](../../design/storage.md), The changes of an entity.
 
@@ -315,10 +315,13 @@ In the entity's own history, and in the order of section 1. How: [Storage](../..
 
 Branch `feat/506-append`. Refs #506.
 
-- **The write** is `add_text` in `whatshisname.storage.entries` (section 14b).
-- **Blank text** is refused by storage with `BlankTextError`. The pattern `\S` that `Title` uses lets through a text of only the control characters U+001C to U+001F, which Python counts as blank, so the route has to answer that error too.
-- **One `request_id` for two kinds of addition:** from this section on a user can send one that added an entity with a text, or the other way round. The refusal `request-id-reused` then finds nothing of its own kind: `find_entry_written_by` and `find_entity_added_by` raise `NoResultFound`, also in the route that adds an entity. Both refusals have to allow for that.
-- **The four pages that say no entry can be written yet** (`storage.md`, `api.md`, `architecture.md`, `threat-model.md`) are updated here, once a member can write one. In the threat model that is also T5, since each addition keeps the whole text of the entry once more, and T22, what a member writes attacks whoever reads it.
+`POST /entities/{entity_id}/journal/append` with `request_id`, `session_id` and `text`, by the write of section 14b. How it answers: [API](../../design/api.md), Adding text to a journal.
+
+- **One `request_id` for two kinds of addition:** a user can send one that added an entity with a text, or the other way round. `request-id-reused` shows the entity either way, the one that was added or written about, which `find_entity_written_by` in `whatshisname.storage.entities` finds. It took the place of `find_entity_added_by`.
+- **For section 17:** `TextToAdd` in `whatshisname.api.schemas` has a required `session_id`; the design has a text name its session or carry a start. `add_text` in `whatshisname.api.entities` turns each error of the write into its answer. Only the status says that a repeat was one: 200, and 201 for a text that was added. `EntityAddress` there is both identifiers as one parameter, since a function has at most five.
+- **For section 18:** a change that adds an entity and its first entry is found by `find_entity_written_by` as it is. `EntryText` is the shape of a text a client sends; the route has to answer `BlankTextError` too, as this one does.
+- **For section 20:** the client has no call for this route yet. The answer is the entity with its whole journal. A 404 says in its `detail` whether the entity or the session is not there. The `session_id` that a repeat sends stays the first one, also when a new session was started since.
+- **For section 33:** a text that creates entities touches several, and `find_entity_written_by` then fails: it has to say which one the text is about.
 
 ### 17. feat(api): start a session with the text that needs one
 
