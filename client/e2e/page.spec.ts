@@ -884,7 +884,7 @@ test(
 			);
 
 		const sheet = await typeEntity(page, 'a');
-		const rows = page.locator('section').locator('a');
+		const rows = page.locator('section ul').locator('a');
 		const matches = sheet.getByRole('list').locator('a');
 		await expect(matches).toHaveCount(2);
 		await expect(rows).toHaveCount(2);
