@@ -299,6 +299,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/campaigns/{campaign_id}/sessions/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Session
+         * @description Start the session that follows another, or give the one that was started since.
+         */
+        post: operations["start_session"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -320,6 +340,15 @@ export interface components {
              */
             position: string;
             data: components["schemas"]["Entity"];
+        };
+        /** Answer[Session] */
+        Answer_Session_: {
+            /**
+             * Position
+             * @description Up to which change the data is true: a text to keep and hand back, not to read
+             */
+            position: string;
+            data: components["schemas"]["Session"];
         };
         /** Answer[list[Campaign]] */
         Answer_list_Campaign__: {
@@ -696,6 +725,47 @@ export interface components {
             title: string | null;
             /** Asks From */
             asks_from: string | null;
+        };
+        /**
+         * SessionMovedOn
+         * @description A start when nobody can tell which session it means, so none is started.
+         *
+         *     Several sessions were started since, or the campaign does not have the one
+         *     in ``follows``. ``data`` is the campaign's latest session, null when it has
+         *     none, and ``position`` up to which change that is true.
+         */
+        SessionMovedOn: {
+            /**
+             * Type
+             * @constant
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#session-moved-on";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+            /** Position */
+            position: string;
+            data: components["schemas"]["Session"] | null;
+        };
+        /**
+         * SessionToStart
+         * @description A start of the session that follows another. The server decides which session it means.
+         */
+        SessionToStart: {
+            /**
+             * Follows
+             * @description The latest session the client knows; null when it knows of none
+             */
+            follows: string | null;
+            /**
+             * Date
+             * Format: date
+             * @description The date on the phone that starts it, not a UTC date
+             */
+            date: string;
         };
         /**
          * SessionValue
@@ -1940,6 +2010,104 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+        };
+    };
+    start_session: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionToStart"];
+            };
+        };
+        responses: {
+            /** @description It was started before; this is the session as it is now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_Session_"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_Session_"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotLoggedIn"];
+                };
+            };
+            /** @description Forged request, or no member */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ForgedRequest"] | components["schemas"]["NotAMember"];
+                };
+            };
+            /** @description There is no such campaign */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description Nobody can tell which session it means; none is started */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["SessionMovedOn"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
+            /** @description The notebook cannot save this right now; send the same request again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
             /** @description Any other error */

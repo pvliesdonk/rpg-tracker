@@ -51,6 +51,11 @@ WITHOUT_WHAT_MAKES_IT_SAFE: Final = {
 }
 """The writes that carry none of those, each with the reason."""
 
+RECOGNISED_BY_FOLLOWS: Final = {
+    "POST /api/campaigns/{campaign_id}/sessions/start": "a repeat finds the session it started",
+}
+"""The writes that add something without a request_id, each with the reason."""
+
 IN_A_CAMPAIGN: Final = "/api/campaigns/{campaign_id}"
 
 _SNAKE_CASE: Final = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)*")
@@ -245,7 +250,10 @@ def test_every_write_asks_for_a_member_or_is_named_with_a_reason() -> None:
 @pytest.mark.small
 def test_every_write_says_what_makes_it_safe_or_is_named_with_a_reason() -> None:
     app = create_app(AS_DEVELOPER)
-    assert writes_that_do_not_say_what_makes_them_safe(app) == set(WITHOUT_WHAT_MAKES_IT_SAFE)
+    assert writes_that_do_not_say_what_makes_them_safe(app) == {
+        *WITHOUT_WHAT_MAKES_IT_SAFE,
+        *RECOGNISED_BY_FOLLOWS,
+    }
     assert bodies_that_take_an_unknown_field(app) == set()
 
 
@@ -271,6 +279,7 @@ def test_the_check_finds_the_writes_that_are_not_safe() -> None:
 
     assert writes_that_do_not_say_what_makes_them_safe(app) == {
         *WITHOUT_WHAT_MAKES_IT_SAFE,
+        *RECOGNISED_BY_FOLLOWS,
         "POST /api/added",
         "POST /api/bare",
     }

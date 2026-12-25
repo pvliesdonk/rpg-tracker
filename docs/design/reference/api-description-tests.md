@@ -365,6 +365,13 @@ All are on by default except `max_response_time`. [source: st-checks]
   `extra="forbid"`. [observed: two routes with non-strict models] The docs name
   strict models, `extra="forbid"`, `generation.allow-extra-parameters = false`
   or disabling the check as the ways out. [source: st-python-apps]
+- **Pydantic's dates: the same, and a real mistake.** `{"date": 0}` for a
+  `date` in a request's body was accepted as 1 January 1970. [observed: 25
+  December 2026, the notebook's own route that starts a session, Pydantic
+  2.14] Pydantic takes a number or a text of digits as the time since 1970,
+  and a moment at midnight as its date. [observed: the same version,
+  `TypeAdapter(date)`] In strict mode it refuses the text `2026-12-23` too
+  unless it reads the JSON itself. [observed: the same]
 
 ### This server's middleware
 

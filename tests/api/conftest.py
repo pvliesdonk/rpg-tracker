@@ -7,13 +7,17 @@ from typing import TYPE_CHECKING
 import httpx2
 import pytest
 
+from scripts.developer_server import DEVELOPER_ISSUER
 from tests.fakes.clock import FakeClock, FakeWallClock
 from tests.fakes.oidc_provider import FakeOidcProvider
+from tests.support.campaigns import add_member
 from tests.support.database import rows
 from tests.support.login import AS_DEVELOPER
 from whatshisname.api.app import CLIENT_DIR_VARIABLE, create_app
+from whatshisname.api.forgery import REQUEST_HEADER
 from whatshisname.storage.campaigns import make_first_campaign
 from whatshisname.storage.tables import CAMPAIGN
+from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -67,6 +71,17 @@ async def notebook_client(
     transport = httpx2.ASGITransport(app=create_app(AS_DEVELOPER, notebook))
     async with httpx2.AsyncClient(transport=transport, base_url="http://testserver") as http:
         yield http
+
+
+@pytest.fixture
+def writer(
+    notebook: Database, notebook_client: httpx2.AsyncClient, campaign_id: UUID
+) -> httpx2.AsyncClient:
+    """A client whose user, alice, has a member in the campaign, asking as the page does."""
+    alice = find_or_add_user(notebook, issuer=DEVELOPER_ISSUER, subject="alice")
+    add_member(notebook, campaign_id, name="Alice", user_id=alice, archived=0)
+    notebook_client.headers[REQUEST_HEADER] = "tests"
+    return notebook_client
 
 
 @pytest.fixture

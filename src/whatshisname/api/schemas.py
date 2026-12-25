@@ -2,11 +2,12 @@
 # SPDX-License-Identifier: MIT
 """Shapes of what the API sends and receives."""
 
+import re
 from datetime import date, datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Final, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, PlainSerializer
+from pydantic import BaseModel, BeforeValidator, Field, PlainSerializer
 from pydantic.json_schema import SkipJsonSchema
 
 from whatshisname.storage.values import moment_text
@@ -259,6 +260,24 @@ Title = Annotated[str, Field(pattern=r"\S")]
 Summary = Annotated[str, Field(pattern=r"^[^\r\n]*$")]
 """An entity's summary as a user gives it: one line, or empty for none."""
 
+_CALENDAR_DATE: Final = re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII)
+
+
+def _written_as_a_date(value: object) -> object:
+    """Let only a text such as ``2026-12-23`` through to Pydantic, which reads the date.
+
+    Pydantic also takes a number, as the seconds since 1970, and a moment at
+    midnight, which are mistakes here and no dates.
+    """
+    if not isinstance(value, str) or not _CALENDAR_DATE.fullmatch(value):
+        message = "not a date such as 2026-12-23"
+        raise ValueError(message)
+    return value
+
+
+CalendarDate = Annotated[date, BeforeValidator(_written_as_a_date)]
+"""A date as a client sends it: ``2026-12-23``, and nothing else that could stand for one."""
+
 
 class RequestBody(BaseModel, extra="forbid"):
     """What every request's body is made from: one that refuses a field it does not know."""
@@ -299,6 +318,15 @@ class EntityToCorrect(Correction):
     # The defaults are never read: only what was sent is corrected.
     title: Title = Field(default="", json_schema_extra=_without_default)
     summary: Summary = Field(default="", json_schema_extra=_without_default)
+
+
+class SessionToStart(RequestBody):
+    """A start of the session that follows another. The server decides which session it means."""
+
+    follows: UUID | None = Field(
+        description="The latest session the client knows; null when it knows of none"
+    )
+    date: CalendarDate = Field(description="The date on the phone that starts it, not a UTC date")
 
 
 class Problem(BaseModel):
@@ -382,6 +410,21 @@ class ChangedSince[Fields](Problem):
     ]
     position: str
     data: Fields
+
+
+class SessionMovedOn(Problem):
+    """A start when nobody can tell which session it means, so none is started.
+
+    Several sessions were started since, or the campaign does not have the one
+    in ``follows``. ``data`` is the campaign's latest session, null when it has
+    none, and ``position`` up to which change that is true.
+    """
+
+    type: Literal[
+        "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#session-moved-on"
+    ]
+    position: str
+    data: Session | None
 
 
 class PositionUnknown(Problem):

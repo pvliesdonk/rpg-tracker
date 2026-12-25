@@ -24,6 +24,7 @@ from whatshisname.api.problems import (
     NOT_LOGGED_IN,
     PROBLEM_MEDIA_TYPE,
     REQUEST_ID_REUSED,
+    SESSION_MOVED_ON,
     answer_errors_as_problems,
     describe_problems,
     problem_response,
@@ -372,7 +373,14 @@ def test_describing_the_problems_again_changes_nothing() -> None:
 @pytest.mark.medium
 @pytest.mark.parametrize(
     "problem_type",
-    [INVALID_REQUEST, NOT_LOGGED_IN, FORGED_REQUEST, NOT_A_MEMBER, REQUEST_ID_REUSED],
+    [
+        INVALID_REQUEST,
+        NOT_LOGGED_IN,
+        FORGED_REQUEST,
+        NOT_A_MEMBER,
+        REQUEST_ID_REUSED,
+        SESSION_MOVED_ON,
+    ],
 )
 def test_every_problem_type_leads_to_its_section_of_the_documentation(problem_type: str) -> None:
     # The address is part of the API: neither the page nor its heading may move.

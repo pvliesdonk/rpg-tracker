@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""What tests put in a campaign that no route adds yet."""
+"""What tests put in a campaign past the API."""
 
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid7

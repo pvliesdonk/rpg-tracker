@@ -18,7 +18,7 @@ This page is also where the address in a problem's `type` leads. **Neither this 
 | `detail` | Left out unless there is more to say about this one occurrence, in English |
 
 - `title` and `detail` are for whoever builds a client. Each client writes the text its user reads.
-- **No error repeats what was sent**: `request-id-reused` shows only what an earlier request of the same user saved, and `changed-since` what the notebook has now. And a failure of the server says nothing about itself: its traceback goes to the server's log only.
+- **No error repeats what was sent**: `request-id-reused` shows only what an earlier request of the same user saved, and `changed-since` and `session-moved-on` what the notebook has now. And a failure of the server says nothing about itself: its traceback goes to the server's log only.
 - A client ignores a member it does not know, and treats a `type` it does not know by its status.
 - Every problem carries `Cache-Control: no-store`, and keeps the header fields its error came with, such as the `Allow` of a 405. The answer to a `HEAD` request has the same status and header fields.
 
@@ -93,6 +93,14 @@ Two more members show what is there: `data` has each refused field with its valu
 ```
 
 The client shows its user both texts. It sends what they choose, with every field that is still to change, based on the `position` of the refusal: if someone changed a refused field once more in between, that is refused again. A field that was not refused can go with it: nobody had changed it up to that position, or it already had the value sent.
+
+### session-moved-on
+
+`https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#session-moved-on`, status 409. The request starts a session, and nobody can tell which one it means: two or more were started after the one it `follows`, or in all when that is null, or the campaign does not have that session ([API](api.md), Starting a session: `follows`). No session is started.
+
+Two more members show how far the campaign is: `data`, its latest session as in the campaign's sessions, or null when it has none, and `position`, up to which change that is true.
+
+The client shows its user that session. When they still want to start the next one, it sends a new start that follows it.
 
 ### position-unknown
 

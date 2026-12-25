@@ -9,8 +9,6 @@ and ``tests/storage/test_entities.py``; and which correction is refused, in the
 last of those. Which titles match, and how well: ``tests/domain/test_matching.py``.
 """
 
-import sqlite3
-from contextlib import closing
 from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid7
 
@@ -18,9 +16,8 @@ import pytest
 
 from scripts.developer_server import DEVELOPER_ISSUER
 from tests.support.campaigns import add_another_campaign, add_member
-from tests.support.database import rows
+from tests.support.database import another_writing, rows
 from whatshisname.api.entities import NO_SUCH_ENTITY, NO_SUCH_LIST
-from whatshisname.api.forgery import REQUEST_HEADER
 from whatshisname.api.problems import (
     CHANGED_SINCE,
     INVALID_REQUEST,
@@ -181,17 +178,6 @@ async def test_a_text_that_is_too_long_is_refused_and_not_repeated(
 
 
 @pytest.fixture
-def writer(
-    notebook: Database, notebook_client: httpx2.AsyncClient, campaign_id: UUID
-) -> httpx2.AsyncClient:
-    """A client whose user, alice, has a member in the campaign, asking as the page does."""
-    alice = find_or_add_user(notebook, issuer=DEVELOPER_ISSUER, subject="alice")
-    add_member(notebook, campaign_id, name="Alice", user_id=alice, archived=0)
-    notebook_client.headers[REQUEST_HEADER] = "tests"
-    return notebook_client
-
-
-@pytest.fixture
 def stranger(notebook: Database) -> dict[str, Any]:
     """The body of a request that adds the hooded stranger to the first list."""
     return {
@@ -312,11 +298,7 @@ async def test_a_database_that_cannot_be_written_is_no_refusal(
     tmp_path: Path,
 ) -> None:
     address = f"/api/campaigns/{campaign_id}/entities"
-    with notebook.writer.connect() as connection:
-        # The pool gives this connection again; it then does not wait ten seconds.
-        connection.exec_driver_sql("PRAGMA busy_timeout = 0")
-    with closing(sqlite3.connect(tmp_path / "notebook.db", isolation_level=None)) as another:
-        another.execute("BEGIN IMMEDIATE")
+    with another_writing(notebook, tmp_path / "notebook.db"):
         busy = await writer.post(address, json=stranger)
     retried = await writer.post(address, json=stranger)
 

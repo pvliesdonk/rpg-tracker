@@ -57,6 +57,9 @@ ENTITY_IDS: Final = tuple(_known(3, number) for number in range(1, 61))
 CORRECTED_ENTITY_ID: Final = ENTITY_IDS[-1]
 """The one of them whose title and summary Alice has corrected since."""
 
+SESSION_ID: Final = _known(6, 1)
+"""The one session of ``CAMPAIGN_ID``."""
+
 USED_REQUEST_ID: Final = _known(4, 1)
 """The ``request_id`` Alice added the first of them with."""
 
@@ -207,7 +210,7 @@ def _change_some(database: Database, guest: UUID) -> None:
     changed: tuple[tuple[UUID | None, Table, dict[str, object]], ...] = (
         (None, CAMPAIGN, {"id": CAMPAIGN_ID, "archived": 1}),
         (None, MEMBER, {"id": _known(5, 2), "archived": 1}),
-        (None, SESSION, {"id": _known(6, 1), "title": "The road north"}),
+        (None, SESSION, {"id": SESSION_ID, "title": "The road north"}),
         (guest, ENTITY, {"id": CORRECTED_ENTITY_ID, "parent_id": ENTITY_IDS[0], "deleted": 1}),
     )
     for user_id, table, row in changed:

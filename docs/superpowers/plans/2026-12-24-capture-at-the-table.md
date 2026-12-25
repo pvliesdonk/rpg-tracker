@@ -195,7 +195,7 @@ How it behaves: [Storage](../../design/storage.md), Starting a session.
 
 ### 11. feat(api): read the campaign's sessions
 
-Branch `feat/504-read-sessions`. Refs #504.
+Branch `feat/504-read-sessions`. Refs #504. Done: [#536](https://github.com/pvliesdonk/whatshisname/pull/536).
 
 With each session's number and date, and the moment from which a new entry asks. The history has sessions since section 10a. How it answers: [API](../../design/api.md), Resources.
 
@@ -208,7 +208,11 @@ With each session's number and date, and the moment from which a new entry asks.
 
 Branch `feat/504-start-session`. Closes #504.
 
-`POST /sessions/start` with `follows`, and the refusal `session-moved-on`.
+`POST /sessions/start` with `follows`, and the refusal `session-moved-on`. How it answers: [API](../../design/api.md), Starting a session.
+
+- **For section 13:** the client has no call for this route yet. 201 is a new session, 200 one that was there already; both give the session as the campaign's sessions do. The refusal's `data` is the latest session, or null. `follows` has to be sent, also as null. `date` is the phone's own date as `2026-12-23`, which `toISOString()` does not give: that is the date in UTC. The campaigns have to be read again after a start, for their `next_session_number`.
+- **Also for section 13:** a repeat after no answer or a 503 sends the same start again.
+- **For section 17:** `SessionToStart` in `whatshisname.api.schemas` is the shape of a start, and `CalendarDate` that of a date a client sends. Here only the status says that the session was there already; a write of text answers 201 for the text it added, so it has to say that another way. `SessionMovedOn` is the refusal, made by `_refusal_of_a_start` in `whatshisname.api.sessions`.
 
 ### 13. feat(client): show the latest session and start the next
 
