@@ -734,25 +734,34 @@ test(
 );
 
 test(
-	'the sheet comes back over the panel it was opened beside, which has the focus once it closes',
+	'a new tab opens the sheet over the panel it was opened beside, which has the focus once it closes, and Back leads to the lists',
 	{ tag: '@large' },
-	async ({ page }) => {
+	async ({ page, context }) => {
 		await page.setViewportSize({ width: 1280, height: 800 });
 		await giveOldMill(page);
 		await page.goto('/#/old-mill');
+		const sheet = (of: Page) => of.getByRole('dialog', { name: m.sheet_heading() });
+		const title = (of: Page) => sheet(of).getByRole('textbox', { name: m.sheet_title() });
 		await page.getByRole('button', { name: m.add_entity() }).click();
-		const sheet = page.getByRole('dialog', { name: m.sheet_heading() });
-		const title = sheet.getByRole('textbox', { name: m.sheet_title() });
-		await title.fill('The Ferry');
+		await title(page).fill('The Ferry');
+		await page.close();
 
-		await page.reload();
+		const next = await context.newPage();
+		await next.setViewportSize({ width: 1280, height: 800 });
+		await giveOldMill(next);
+		await next.goto('/');
 
-		await expect(title).toHaveValue('The Ferry');
-		await expect(title).toBeFocused();
-		await expect(mill(page)).toBeVisible();
-		await page.keyboard.press('Escape');
-		await expect(sheet).toHaveCount(0);
-		await expect(mill(page)).toBeFocused();
+		await expect(title(next)).toHaveValue('The Ferry');
+		await expect(title(next)).toBeFocused();
+		await expect(mill(next)).toBeVisible();
+		await next.keyboard.press('Escape');
+		await expect(sheet(next)).toHaveCount(0);
+		await expect(mill(next)).toBeFocused();
+
+		await next.goBack();
+
+		await expect(mill(next)).toHaveCount(0);
+		await expect(next.getByText(m.entity_not_saved({ title: 'The Ferry' }))).toBeVisible();
 	}
 );
 

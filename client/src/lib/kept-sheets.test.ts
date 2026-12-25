@@ -666,6 +666,25 @@ describe('KeptSheets', { tags: ['small'] }, () => {
 			expect([text?.text, text?.tried]).toEqual(['Dark.', false]);
 		});
 
+		it('still knows of a try that may have arrived once the text was emptied there, where that was not heard yet', async () => {
+			const { there, sheet, hear } = tabs();
+			writeOnInn(there);
+			hear();
+			const { api, sent } = server('user-zoe', lost, answered);
+			const other = sheetOf(there).writingOn;
+			await save(sheet, { api, sent });
+			if (other) other.text.text = '';
+
+			hear();
+
+			const text = sheet.writingOn?.text;
+			expect([text?.text, text?.mayHaveArrived]).toEqual(['', true]);
+			if (other) other.text.text = 'Empty.';
+			hear();
+			await save(sheet, { api, sent });
+			expect(sent[1]).toEqual(sent[0]);
+		});
+
 		it('leaves alone, and says nothing of, what was begun there while the same was saved here', async () => {
 			const { here, there } = tabs();
 			const sheet = typeMill(here);

@@ -7,6 +7,7 @@
 //     vi.mock('$app/navigation', async () => (await import('.../navigation.ts')).navigation);
 //     vi.mock('$app/state', async () => (await import('.../navigation.ts')).state);
 
+import { onMount } from 'svelte';
 import { vi } from 'vitest';
 
 /** A place in the app: its route, and the entity its address names, if any. */
@@ -22,14 +23,24 @@ type Leaving = (navigation: { to: Place | null }) => void;
 const arrivals: Arrived[] = [];
 const departures: Leaving[] = [];
 
+/** Has a component be told while it is on the page, as SvelteKit does. */
+function whileMounted<Callback>(callbacks: Callback[], callback: Callback): void {
+	onMount(() => {
+		callbacks.push(callback);
+		return () => {
+			callbacks.splice(callbacks.indexOf(callback), 1);
+		};
+	});
+}
+
 /** What stands in for $app/navigation; `goto` goes nowhere and keeps its calls, which Vitest clears before each test. */
 export const navigation = {
 	goto: vi.fn(() => Promise.resolve()),
 	afterNavigate(callback: Arrived): void {
-		arrivals.push(callback);
+		whileMounted(arrivals, callback);
 	},
 	onNavigate(callback: Leaving): void {
-		departures.push(callback);
+		whileMounted(departures, callback);
 	}
 };
 

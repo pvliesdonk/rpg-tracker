@@ -492,7 +492,7 @@ Branch `feat/508-go-on`. Refs #508.
 After a reload, in a new tab or on logging in again the notebook opens on the text the user typed last, in its field. The cases, and what is open to the owner: [The look](../../design/look.md), The panel, Text that is not saved, "The notebook opens where the user typed last".
 
 - **`lastTyped`** (`client/src/lib/kept-texts.svelte.ts`) compares `typedAt` of the panels' texts and of the sheet. `goOn` in `+page.svelte` acts on it, once in each page, after the first read of the campaign that succeeds. Until then nothing of the campaign shows (`hasOpened`), so a test that loads `#/` with something kept is taken elsewhere.
-- **`beside`** is new in what is kept of the sheet: the address it was opened at. A value without it is still read.
+- **`beside`** is new in what is kept of the sheet: the address it was opened at. A value without it is still read. From `#/` the page goes to that panel first, then opens the sheet.
 - **An address that names an entity wins** over the text typed last elsewhere. So a link from another part of the notebook (sections 34 and 35) needs nothing for it.
 - **It is a navigation of the page's own,** which adds an entry to the history and does not read the campaign again.
 - **To confirm by the owner:** that a text goes on opening the notebook however long it has waited; that a reload on one entity's panel stays there when the user typed last about another; that a second tab opens on the text the first one types.

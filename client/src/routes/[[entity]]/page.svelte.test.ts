@@ -57,6 +57,20 @@ function renderAt(entity: string) {
 	return renderWith(answered, zoe, { entity });
 }
 
+/** The page loaded afresh at an address, whose own navigation goes where it is told to, or to `instead`. */
+function loadAt(entity?: string, instead?: string) {
+	cleanup();
+	const page = entity === undefined ? renderWith(answered) : renderAt(entity);
+	navigation.goto.mockImplementation(async (...[to]: unknown[]) => {
+		// SvelteKit's too changes the page only later.
+		await Promise.resolve();
+		const id = instead ?? String(to).slice('#/'.length);
+		leaveFor(id);
+		await page.rerender({ params: { entity: id } });
+	});
+	return page;
+}
+
 // The name, the version and Log out are in the top bar's menu, which is
 // closed: jsdom implements no popover, so it cannot open it, and a role query
 // has to include what is hidden.
@@ -1758,19 +1772,6 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 		});
 
 		describe('opens a page loaded afresh', () => {
-			/** The page loaded afresh at an address, whose own navigation goes where it is told to. */
-			function loadAt(entity?: string) {
-				cleanup();
-				const page = entity === undefined ? renderWith(answered) : renderAt(entity);
-				navigation.goto.mockImplementation(async (...[to]: unknown[]) => {
-					// SvelteKit's too changes the page only later.
-					await Promise.resolve();
-					const id = String(to).slice('#/'.length);
-					leaveFor(id);
-					await page.rerender({ params: { entity: id } });
-				});
-				return page;
-			}
 			const typeAgain = async () => {
 				open(withJournal());
 				await type('Dark by nine.');
@@ -3273,6 +3274,56 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			await vi.waitFor(() => {
 				expect(document.activeElement).toBe(screen.getByRole('article'));
 			});
+		});
+
+		it('is open again over that panel in a new tab too, which goes there first, as often as it is typed in', async () => {
+			ask(withJournal());
+			await typeCup('ferryman');
+
+			for (const typed of ['The Cup Ferry', 'The Ferry']) {
+				navigation.goto.mockClear();
+				loadAt();
+
+				await screen.findByRole('dialog');
+				expect(navigation.goto).toHaveBeenCalledExactlyOnceWith('#/ferryman');
+				await type(m.sheet_title(), typed);
+				closeSheet();
+				expect(await screen.findByRole('article', { name: 'Find the ferryman' })).toBeTruthy();
+			}
+		});
+
+		it('is open again over the lists in a new tab once the entity it was opened beside is gone', async () => {
+			const notebook = withJournal();
+			ask(notebook);
+			await typeCup('ferryman');
+			notebook.entities = notebook.entities.filter(({ id }) => id !== 'ferryman');
+
+			loadAt();
+
+			expect(await screen.findByRole('dialog')).toBeTruthy();
+			expect(navigation.goto).not.toHaveBeenCalled();
+		});
+
+		it('is open again over the lists in a new tab that cannot go to that panel', async () => {
+			ask(withJournal());
+			await typeCup('ferryman');
+
+			loadAt();
+			navigation.goto.mockRejectedValue(new Error('no such page'));
+
+			expect(await screen.findByRole('dialog')).toBeTruthy();
+			expect(screen.queryByRole('article')).toBeNull();
+		});
+
+		it('stays closed in a new tab that the user led to another entity meanwhile', async () => {
+			ask(withJournal());
+			await typeCup('ferryman');
+
+			loadAt(undefined, 'inn');
+
+			expect(await screen.findByRole('article', { name: 'The Bitter Cup' })).toBeTruthy();
+			expect(await screen.findByText(m.entity_not_saved({ title: 'cup' }))).toBeTruthy();
+			expect(screen.queryByRole('dialog')).toBeNull();
 		});
 
 		it("leaves the panel of another entity alone, whose address may be a link's", async () => {

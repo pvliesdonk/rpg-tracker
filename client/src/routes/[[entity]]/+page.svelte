@@ -189,6 +189,9 @@ SPDX-License-Identifier: MIT
 			});
 	});
 
+	/** The entity whose panel shows with what was typed: its own, or the one the sheet was opened beside. */
+	const panelOf = (typed: TypedIn) => ('sheet' in typed ? typed.sheet.beside : typed.entity);
+
 	/**
 	 * Where the user goes on as the page opens: where they typed last, if that can be shown.
 	 * An address that names an entity stays, so that a link leads where it says; what was
@@ -197,19 +200,21 @@ SPDX-License-Identifier: MIT
 	function whereToGoOn(read: CampaignContent): TypedIn | undefined {
 		const last = login.loggedOut ? undefined : lastTyped(read.user.id, keptTexts, keptSheets);
 		if (!last) return undefined;
-		const typedAt = 'sheet' in last ? last.sheet.beside : last.entity;
-		if (params.entity !== undefined && params.entity !== typedAt) return undefined;
+		if (params.entity !== undefined && params.entity !== panelOf(last)) return undefined;
 		return 'sheet' in last || hasPanel(last.entity, read) ? last : undefined;
 	}
 
 	/** Opens the page where the user goes on, with the text in its field, once it has read the campaign first. */
 	async function goOn(read: CampaignContent): Promise<void> {
 		opens = true;
-		const last = whereToGoOn(read);
+		const typed = whereToGoOn(read);
+		const entity = typed && panelOf(typed);
 		// In the history after the lists, so that Back leads to them. If it fails, the
-		// lists show, which name the text.
-		if (last && 'entity' in last && params.entity === undefined)
-			await goto(resolve('/[[entity]]', last)).catch(() => undefined);
+		// lists show, which name the text, or have the sheet over them.
+		if (entity !== undefined && params.entity === undefined && hasPanel(entity, read))
+			await goto(resolve('/[[entity]]', { entity })).catch(() => undefined);
+		// Asked again, since the browser's Back or Forward may have led elsewhere meanwhile.
+		const last = whereToGoOn(read);
 		hasOpened = true;
 		if (!last) return;
 		if ('sheet' in last) openSheet(last.sheet.list);
