@@ -25,7 +25,8 @@ export const POSITIONS = {
 	campaigns: 'position-1',
 	lists: 'position-2',
 	entities: 'position-3',
-	members: 'position-4'
+	members: 'position-4',
+	matches: 'position-6'
 };
 
 /**
@@ -55,6 +56,17 @@ export function saltRoad(): Notebook {
 	};
 }
 
+/**
+ * The entities whose title has what is typed in it, whatever its case. Of the
+ * server's rule (docs/design/api.md, Titles that match) that is all: a test of
+ * the order gives the answer itself.
+ */
+function matching(typed: string, notebook: Notebook): Schemas['Entity'][] {
+	const looksFor = typed.trim().toLowerCase();
+	if (!looksFor) return [];
+	return notebook.entities.filter(({ title }) => title.toLowerCase().includes(looksFor));
+}
+
 /** Adds an entity the way the server does, at the top as the one changed last, and answers with it. */
 async function add(request: Request, notebook: Notebook): Promise<Response> {
 	const { list_id, title, summary } = (await request.json()) as Schemas['EntityToAdd'];
@@ -64,8 +76,44 @@ async function add(request: Request, notebook: Notebook): Promise<Response> {
 	return Response.json(body, { status: 201 });
 }
 
-/** The answer to a read of `path`, or `undefined` for an address that is no campaign's. */
-function answerTo(path: string, notebook: Notebook): Response | undefined {
+/** The answer to a read of one of a campaign's parts, or `undefined` for one it does not have. */
+function partOf(part: string, query: URLSearchParams, notebook: Notebook): Response | undefined {
+	switch (part) {
+		case 'lists': {
+			const body: Schemas['Answer_list_List__'] = {
+				position: POSITIONS.lists,
+				data: notebook.lists
+			};
+			return Response.json(body);
+		}
+		case 'entities': {
+			const body: Schemas['Answer_list_Entity__'] = {
+				position: POSITIONS.entities,
+				data: notebook.entities
+			};
+			return Response.json(body);
+		}
+		case 'members': {
+			const body: Schemas['Answer_list_Member__'] = {
+				position: POSITIONS.members,
+				data: notebook.members
+			};
+			return Response.json(body);
+		}
+		case 'title_matches': {
+			const body: Schemas['Answer_list_Entity__'] = {
+				position: POSITIONS.matches,
+				data: matching(query.get('typed') ?? '', notebook)
+			};
+			return Response.json(body);
+		}
+		default:
+			return undefined;
+	}
+}
+
+/** The answer to a read of an address, or `undefined` for one that is no campaign's. */
+function answerTo({ pathname: path, searchParams }: URL, notebook: Notebook): Response | undefined {
 	if (path === '/api/campaigns') {
 		const body: Schemas['Answer_list_Campaign__'] = {
 			position: POSITIONS.campaigns,
@@ -75,28 +123,8 @@ function answerTo(path: string, notebook: Notebook): Response | undefined {
 	}
 	if (path === '/api/me') return Response.json(notebook.user);
 	const campaign = notebook.campaigns.find(({ id }) => path.startsWith(`/api/campaigns/${id}/`));
-	if (campaign && path.endsWith('/lists')) {
-		const body: Schemas['Answer_list_List__'] = {
-			position: POSITIONS.lists,
-			data: notebook.lists
-		};
-		return Response.json(body);
-	}
-	if (campaign && path.endsWith('/entities')) {
-		const body: Schemas['Answer_list_Entity__'] = {
-			position: POSITIONS.entities,
-			data: notebook.entities
-		};
-		return Response.json(body);
-	}
-	if (campaign && path.endsWith('/members')) {
-		const body: Schemas['Answer_list_Member__'] = {
-			position: POSITIONS.members,
-			data: notebook.members
-		};
-		return Response.json(body);
-	}
-	return undefined;
+	if (!campaign) return undefined;
+	return partOf(path.slice(`/api/campaigns/${campaign.id}/`.length), searchParams, notebook);
 }
 
 /**
@@ -111,11 +139,12 @@ export function serving(
 	instead: (path: string, request: Request) => Response | undefined = () => undefined
 ): (request: Request) => Promise<Response> {
 	return async (request) => {
-		const path = new URL(request.url).pathname;
+		const url = new URL(request.url);
+		const path = url.pathname;
 		const first = instead(path, request);
 		if (first) return first;
 		if (request.method === 'POST' && path.endsWith('/entities')) return add(request, notebook);
-		const response = request.method === 'GET' ? answerTo(path, notebook) : undefined;
+		const response = request.method === 'GET' ? answerTo(url, notebook) : undefined;
 		return response ?? new Response(null, { status: 404 });
 	};
 }

@@ -8,6 +8,7 @@ import { NOT_LOGGED_IN } from '../tests/support/problems.ts';
 import {
 	giveEntities,
 	giveLists,
+	giveMatches,
 	giveMembers,
 	returnToPage,
 	servedCampaign,
@@ -446,6 +447,103 @@ test(
 		await expect(page.getByRole('link', { name: title })).toBeAttached();
 		await page.reload();
 		await expect(page.getByRole('link', { name: title })).toBeAttached();
+	}
+);
+
+// The server's own matching, of an entity added after the page read the campaign, and
+// where a browser puts focus when a dialog closes as a panel opens.
+test(
+	'a tap on a match closes the sheet and opens its panel, which takes focus, also of an entity added a moment ago',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const { id, lists } = await servedCampaign(page.request);
+		await page.goto('/');
+		await expect(page.getByRole('button', { name: m.add_entity() })).toBeVisible();
+		// A title of its own: the entity stays in the database every test shares.
+		const code = randomUUID();
+		const title = `The Hooded Stranger ${code}`;
+		const added = await page.request.post(`/api/campaigns/${id}/entities`, {
+			headers: { 'X-Requested-With': 'whatshisname' },
+			data: { request_id: randomUUID(), list_id: lists[0].id, title, summary: '' }
+		});
+		expect(added.status()).toBe(201);
+		await page.getByRole('button', { name: m.add_entity() }).click();
+		const sheet = page.getByRole('dialog', { name: m.sheet_heading() });
+		await sheet.getByRole('textbox', { name: m.sheet_title() }).fill(`stranger ${code}`);
+
+		await sheet.getByRole('link', { name: title }).click();
+
+		const panel = page.getByRole('article', { name: title });
+		await expect(panel).toBeFocused();
+		await expect(sheet).toHaveCount(0);
+	}
+);
+
+test(
+	'a tap on the match whose panel is open beside the list closes the sheet and leaves the panel',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 800 });
+		const list = await giveOldMill(page);
+		await giveMatches(page, [
+			{ id: 'old-mill', list_id: list.id, title: 'The Old Mill', summary: '' }
+		]);
+		await page.goto('/#/old-mill');
+		const panel = page.getByRole('article', { name: 'The Old Mill' });
+		await expect(panel).toBeVisible();
+		await page.getByRole('button', { name: m.add_entity() }).click();
+		const sheet = page.getByRole('dialog', { name: m.sheet_heading() });
+		await sheet.getByRole('textbox', { name: m.sheet_title() }).fill('old');
+
+		await sheet.getByRole('link', { name: /The Old Mill/ }).click();
+
+		await expect(sheet).toHaveCount(0);
+		await expect(panel).toBeVisible();
+	}
+);
+
+/** As many as the server gives at most. */
+const TWENTY = Array.from({ length: 20 }, (_, at) => `The hooded stranger ${String(at)}`);
+
+test(
+	'with twenty matches, the title and Add are on screen above an on-screen keyboard, and each match can be reached',
+	{ tag: '@large' },
+	async ({ page, browserName }) => {
+		test.skip(browserName !== 'chromium', "WebKit has no DevTools protocol in Playwright's hands");
+		const [list] = (await servedCampaign(page.request)).lists;
+		await giveMatches(
+			page,
+			TWENTY.map((title) => ({ id: title, list_id: list.id, title, summary: '' }))
+		);
+		const sheet = await typeEntity(page, 'The hooded str');
+		await expect(sheet.getByRole('link')).toHaveCount(TWENTY.length);
+
+		// Page scale 2 halves the visual viewport, as a phone's keyboard does
+		// (docs/design/reference/on-screen-keyboard.md).
+		const devtools = await page.context().newCDPSession(page);
+		await devtools.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2 });
+		await page.waitForFunction(() => window.visualViewport?.scale === 2);
+
+		const onScreen = (locator: Locator) =>
+			locator.evaluate((element) => {
+				const seen = window.visualViewport;
+				if (!seen) throw new Error('no visual viewport');
+				const { top, bottom } = element.getBoundingClientRect();
+				return top >= seen.offsetTop && bottom <= seen.offsetTop + seen.height + 0.5;
+			});
+		const title = sheet.getByRole('textbox', { name: m.sheet_title() });
+		const add = sheet.getByRole('button', { name: m.sheet_add() });
+		await expect.poll(() => onScreen(title)).toBe(true);
+		await expect.poll(() => onScreen(add)).toBe(true);
+
+		const last = sheet.getByRole('link', { name: 'The hooded stranger 19' });
+		await last.focus();
+		await expect.poll(() => onScreen(last)).toBe(true);
+		// Not under Add, which stays where it is.
+		const [row, button] = [await last.boundingBox(), await add.boundingBox()];
+		if (!row || !button) throw new Error('the last match or Add has no box');
+		expect(row.y + row.height).toBeLessThanOrEqual(button.y);
+		expect(await onScreen(add)).toBe(true);
 	}
 );
 

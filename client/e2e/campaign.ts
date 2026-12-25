@@ -48,6 +48,15 @@ export async function giveEntities(
 	);
 }
 
+/** Answers this page's question which titles match, whatever is typed, with these, in this order. */
+export async function giveMatches(
+	page: Page,
+	entities: readonly Schemas['Entity'][]
+): Promise<void> {
+	const json: Schemas['Answer_list_Entity__'] = { position: 'a-position', data: [...entities] };
+	await page.route('**/api/campaigns/*/title_matches?*', (route) => route.fulfill({ json }));
+}
+
 /** Answers this page's read of the campaign's lists with these, in this order. */
 export async function giveLists(page: Page, lists: readonly Schemas['List'][]): Promise<void> {
 	const json: Schemas['Answer_list_List__'] = { position: 'a-position', data: [...lists] };

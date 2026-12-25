@@ -21,6 +21,7 @@ import {
 	readEntities,
 	readLists,
 	readMembers,
+	readTitleMatches,
 	readVersion
 } from './client.ts';
 
@@ -140,6 +141,40 @@ describe('the reads of a campaign', { tags: ['small'] }, () => {
 			{ ok: true, value: { position: POSITIONS.entities, data: notebook.entities } },
 			{ ok: true, value: { position: POSITIONS.members, data: notebook.members } }
 		]);
+	});
+});
+
+describe('readTitleMatches', { tags: ['small'] }, () => {
+	it('asks for the text as it was typed, in the campaign, and gives what matches in the order given', async () => {
+		const body = { position: 'p', data: saltRoad().entities };
+		const server = answering(() => Response.json(body));
+
+		const answer = await readTitleMatches(
+			createApi({ baseUrl: BASE, fetch: server.fetch }),
+			'salt-road',
+			"Miller's & co ",
+			new AbortController().signal
+		);
+
+		const { pathname, searchParams } = new URL(server.requests[0]?.url ?? '');
+		expect(pathname).toBe('/api/campaigns/salt-road/title_matches');
+		expect([...searchParams]).toEqual([['typed', "Miller's & co "]]);
+		expect(answer).toEqual({ ok: true, value: body });
+	});
+
+	it('gives the request up when it is told to', async () => {
+		const server = answering(() => Response.json({}));
+		const wanted = new AbortController();
+		await readTitleMatches(
+			createApi({ baseUrl: BASE, fetch: server.fetch }),
+			'salt-road',
+			'old',
+			wanted.signal
+		);
+
+		wanted.abort();
+
+		expect(server.requests[0]?.signal.aborted).toBe(true);
 	});
 });
 

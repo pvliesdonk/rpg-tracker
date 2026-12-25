@@ -48,6 +48,11 @@ The main screen and an entity's panel are one page at two addresses: `#/` and `#
 
 - An optional parameter at the root, `src/routes/[[entity]]/`, left `#/sample` to the route `sample/[[entity]]`, and opening a row there did not run the page's `load` function again. [observed: `client/e2e/sample.spec.ts` and `client/e2e/page.spec.ts`, Chromium and WebKit, 2026-12-24]
 
+### Before a navigation changes the page
+
+- `onNavigate` runs its callbacks right before a client-side navigation changes the page, and never for the first load. [source: kit-types] (`onNavigate`, `OnNavigate`, whose `type` excludes `enter`) So the page can start a read there, and knows of it when it first renders the new address.
+- It also runs for a link to the address the page is already at: opening the entity whose panel was already open closed the sheet. [observed: Chromium and WebKit, 2026-12-25] Held by `client/e2e/page.spec.ts`, "a tap on the match whose panel is open beside the list closes the sheet and leaves the panel".
+
 ### Replacing the history entry
 
 - `goto`'s `replace: true` replaces the current history entry instead of adding one; `replaceState` is its deprecated name. Its `reset`, true by default except for a shallow navigation, puts the scroll position back to the top and focus on `<body>` once the navigation completes. [source: kit-types] (`GotoOptions`)

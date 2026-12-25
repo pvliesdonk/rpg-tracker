@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 <script lang="ts">
 	import { Button } from 'm3-svelte';
 	import { onMount, tick } from 'svelte';
-	import { afterNavigate } from '$app/navigation';
+	import { onNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import EntityPanel from '#lib/view/EntityPanel.svelte';
 	import MainAndPanel from '#lib/view/MainAndPanel.svelte';
@@ -25,6 +25,7 @@ SPDX-License-Identifier: MIT
 	import { endLogin, endLoginByLoggingOut, login, onShownAgain } from '#lib/login.svelte.ts';
 	import { UnsavedEntity } from '#lib/new-entity.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
+	import { TitleMatches } from '#lib/title-matches.svelte.ts';
 	import type { PageProps } from './$types';
 
 	// The campaign's lists at #/, and at #/<an entity's id> that entity's panel
@@ -47,10 +48,13 @@ SPDX-License-Identifier: MIT
 		read();
 		return onShownAgain(document, read);
 	});
-	afterNavigate(({ type }) => {
-		// The page's own first address is read as it opens, above.
-		if (type === 'enter' || params.entity === undefined) return;
+	// Before the page is at the entity's address, so that it knows by then that an
+	// entity it does not have may still come.
+	onNavigate(({ to }) => {
+		if (to?.params?.entity === undefined) return;
 		added = undefined;
+		// A match in it was followed. What is typed stays, for ＋.
+		if (!inSheet?.saving) sheet?.close();
 		read();
 	});
 
@@ -128,6 +132,21 @@ SPDX-License-Identifier: MIT
 		}
 		if (saved || outOfDate(entity.problem)) read();
 	}
+
+	const matches = new TitleMatches(api);
+	const campaignId = $derived(content?.campaign.id);
+
+	// The server is asked as the title in the open sheet changes, also when ＋ brings
+	// it back. Not while it is saved or after that failed, when what to do about
+	// that comes first, nor once the login has ended, when it could only refuse.
+	$effect(() => {
+		const typed = inSheet;
+		const looksFor = typed && !typed.saving && !typed.problem && !login.ended;
+		matches.ask(campaignId ?? '', looksFor ? typed.title : '');
+	});
+	$effect(() => () => {
+		matches.ask('', '');
+	});
 
 	function outOfDate(problem: AddEntityFailure | undefined): boolean {
 		return (
@@ -268,9 +287,11 @@ SPDX-License-Identifier: MIT
 			<div aria-live="polite">
 				{#if !content && !reader.failure && !login.ended}
 					<p class="notice">{m.campaign_reading()}</p>
-				{:else if content && params.entity !== undefined && !shown}
-					<!-- Also of an entity in an archived list, which no screen shows. -->
-					<p class="notice">{m.entity_not_there()}</p>
+				{:else if content && params.entity !== undefined && !shown && !reader.failed}
+					<!-- Another user can have added it a moment ago, so not before a read has
+					     looked. After one that failed, the line above everything says what may
+					     be missing. Also of an entity in an archived list, which no screen shows. -->
+					<p class="notice">{reader.reading ? m.campaign_reading() : m.entity_not_there()}</p>
 				{/if}
 			</div>
 			<!-- Kept while it is empty, as above. That an entity was added stays when the
@@ -325,6 +346,10 @@ SPDX-License-Identifier: MIT
 		list={entity.list}
 		unsaved={entity}
 		notSaved={entity.problem && whyNotSaved(entity.problem)}
+		matches={{
+			entities: matches.entities,
+			href: (id: string) => resolve('/[[entity]]', { entity: id })
+		}}
 		onsave={() => void save(entity, campaign)}
 		oncancel={() => {
 			discard(entity);

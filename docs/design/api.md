@@ -24,7 +24,7 @@ What the routes under `/api` share, and the resources they serve. It is the buil
 |---|---|
 | `/api/campaigns/{campaign_id}/entities/{entity_id}` | Corrects an entity's `title`, its `summary` or both: `based_on` and the fields it changes |
 
-The client reads the campaigns, the lists, the entities and the members ([The look](look.md), Main screen), and adds entities ([The look](look.md), The sheet). It uses none of the others yet.
+The client reads the campaigns, the lists, the entities and the members ([The look](look.md), Main screen), adds entities, and asks for the titles that match while one is typed ([The look](look.md), The sheet). It uses none of the others yet.
 
 - **Everything in a campaign has its address under that campaign.** A campaign there is not gives a 404 on every one of them, with the `detail` "There is no such campaign". An entity that is not in the campaign of the address is a 404 too, also when another campaign has it, with the `detail` "There is no such entity in this campaign". An identifier that is no UUID gives a 422.
 - **An identifier is a UUID as text.** A client reads nothing from it.
@@ -40,7 +40,7 @@ The client reads the campaigns, the lists, the entities and the members ([The lo
 
 ### Titles that match
 
-`/api/campaigns/{campaign_id}/title_matches?typed=old+mi` gives the entities whose title matches what a user is typing, from every list, each whole as in the campaign's entities. It is for the sheet that adds an entity, which does not ask for them yet ([#503](https://github.com/pvliesdonk/whatshisname/issues/503)), and, later, for the popup of `@` ([capture flow](../superpowers/specs/2026-12-20-capture-flow.md), sections 2 and 4). It is not the notebook's search, which also looks in summaries and entries and comes with [Finding it again](https://github.com/pvliesdonk/whatshisname/milestone/6).
+`/api/campaigns/{campaign_id}/title_matches?typed=old+mi` gives the entities whose title matches what a user is typing, from every list, each whole as in the campaign's entities. It is for the sheet that adds an entity ([The look](look.md), The sheet) and, later, for the popup of `@` ([capture flow](../superpowers/specs/2026-12-20-capture-flow.md), sections 2 and 4). It is not the notebook's search, which also looks in summaries and entries and comes with [Finding it again](https://github.com/pvliesdonk/whatshisname/milestone/6).
 
 - **The best come first**: the titles that start with what was typed, then those with a later word that starts with it, then the others that contain it. Of equally good ones the most recently changed comes first, as in every list. The rule is `best_matches_first` in `whatshisname.domain.matching`.
 - **Case and accents make no difference**, by `fold` in `whatshisname.domain.text`. What `fold` does with some letters, such as the ø that it leaves apart from o, is [#43](https://github.com/pvliesdonk/whatshisname/issues/43)'s.

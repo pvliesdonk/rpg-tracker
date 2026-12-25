@@ -8,7 +8,13 @@
 import { m } from '#lib/paraglide/messages.js';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { NOT_LOGGED_IN } from '../tests/support/problems.ts';
-import { giveEntities, giveMembers, returnToPage, servedCampaign } from './campaign.ts';
+import {
+	giveEntities,
+	giveMatches,
+	giveMembers,
+	returnToPage,
+	servedCampaign
+} from './campaign.ts';
 import { allowCopying } from './clipboard.ts';
 import {
 	accessibilityProblems,
@@ -149,6 +155,27 @@ const STATES: State[] = [
 	},
 	{ name: "the campaign's first list", reach: openCampaign },
 	{ name: "the panel of one of the campaign's entities", reach: openEntity },
+	{
+		name: 'the sheet with entities that match the title',
+		reach: async (page) => {
+			const lists = (await servedCampaign(page.request)).lists;
+			await openCampaign(page);
+			await giveMatches(
+				page,
+				Array.from({ length: 6 }, (_, at) => ({
+					id: `stranger-${String(at)}`,
+					list_id: lists[at % lists.length]?.id ?? '',
+					title: 'The hooded stranger',
+					summary: ''
+				}))
+			);
+			await page.getByRole('button', { name: m.add_entity() }).click();
+			const sheet = page.getByRole('dialog', { name: m.sheet_heading() });
+			await sheet.getByRole('textbox', { name: m.sheet_title() }).fill('The hooded str');
+			await expect(sheet.getByRole('link')).toHaveCount(6);
+			await atRest(page);
+		}
+	},
 	{
 		name: 'the sheet while an entity is being saved',
 		reach: async (page) => {

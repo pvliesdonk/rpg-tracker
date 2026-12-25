@@ -15,11 +15,23 @@ const PAIRS: [text: string, grounds: string[]][] = [
 	['on-secondary-container', ['secondary-container']],
 	[
 		'on-surface',
-		['surface', 'surface-container-low', 'surface-container', 'surface-container-highest']
+		[
+			'surface',
+			'surface-container-low',
+			'surface-container',
+			'surface-container-high',
+			'surface-container-highest'
+		]
 	],
 	[
 		'on-surface-variant',
-		['surface', 'surface-container-low', 'surface-container', 'surface-container-highest']
+		[
+			'surface',
+			'surface-container-low',
+			'surface-container',
+			'surface-container-high',
+			'surface-container-highest'
+		]
 	],
 	// The selected tab, text buttons, and Add and send.
 	['primary', ['surface', 'surface-container-low', 'surface-container']],

@@ -48,6 +48,9 @@ export class CampaignReader {
 	/** Whether the last read to end failed, which stays so while the next one is under way. */
 	failed: boolean = $state(false);
 
+	/** Whether a read is under way, so that something `content` lacks may still come. */
+	reading: boolean = $state(false);
+
 	readonly #api: Api;
 	/** How many reads were asked for: the number of the latest. */
 	#asked = 0;
@@ -62,10 +65,12 @@ export class CampaignReader {
 	 */
 	async read(): Promise<void> {
 		this.failure = undefined;
+		this.reading = true;
 		this.#asked += 1;
 		const asked = this.#asked;
 		const answer = await readContent(this.#api);
 		if (asked !== this.#asked) return;
+		this.reading = false;
 		this.failed = !answer.ok;
 		if (answer.ok) this.content = answer.value;
 		else this.failure = answer;
