@@ -27,6 +27,13 @@ export interface SavedEntity {
 	readonly wasThere: boolean;
 }
 
+/** After these what was sent last is not saved, and is out of date, so it is not sent again as it was. */
+const NOT_AGAIN: readonly EntityProblem['reason'][] = [
+	'saved-before',
+	'session-moved-on',
+	'no-such-session'
+];
+
 /** What is typed of an entity to add, and what became of saving it. */
 export class UnsavedEntity {
 	/** The title, as it is typed. */
@@ -134,8 +141,6 @@ export class UnsavedEntity {
 		// The value belongs to what was saved then. The user is told so, and a
 		// save they still ask for is of another entity.
 		if (problem.reason === 'saved-before') this.#requestId = crypto.randomUUID();
-		// These say that nothing was saved, and that the session it was for is out of date.
-		if (['saved-before', 'session-moved-on', 'no-such-session'].includes(problem.reason))
-			this.#sent = undefined;
+		if (NOT_AGAIN.includes(problem.reason)) this.#sent = undefined;
 	}
 }

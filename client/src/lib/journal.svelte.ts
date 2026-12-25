@@ -69,6 +69,13 @@ export class JournalReader {
 /** Why a text is not saved: its save failed, or the user has yet to say which session it goes into. */
 export type TextProblem = AddTextFailure | { reason: 'which-session' };
 
+/** After these what was sent last is not saved, and is out of date, so it is not sent again as it was. */
+const NOT_AGAIN: readonly TextProblem['reason'][] = [
+	'saved-before',
+	'session-moved-on',
+	'no-such-session'
+];
+
 /** What is typed to add to one entity's journal, and what became of saving it. */
 export class UnsavedText {
 	/** The text, as it is typed, also while a save is under way. */
@@ -152,8 +159,6 @@ export class UnsavedText {
 		// The value belongs to what was saved then. The user is told so, and a save
 		// they still ask for is of another text.
 		if (problem.reason === 'saved-before') this.#requestId = crypto.randomUUID();
-		// These say that nothing was saved, and that the session it was for is out of date.
-		if (['saved-before', 'session-moved-on', 'no-such-session'].includes(problem.reason))
-			this.#sent = undefined;
+		if (NOT_AGAIN.includes(problem.reason)) this.#sent = undefined;
 	}
 }

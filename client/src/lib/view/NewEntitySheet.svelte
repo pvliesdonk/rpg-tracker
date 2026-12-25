@@ -8,7 +8,7 @@ SPDX-License-Identifier: MIT
 	import { Button, Select, TextField, TextFieldMultiline } from 'm3-svelte';
 	import { tick } from 'svelte';
 	import type { Entity, List } from '#lib/api/client.ts';
-	import { UnsavedEntity } from '#lib/new-entity.svelte.ts';
+	import { UnsavedEntity, type EntityProblem } from '#lib/new-entity.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import SessionQuestion from './SessionQuestion.svelte';
 	import Sheet from './Sheet.svelte';
@@ -88,7 +88,7 @@ SPDX-License-Identifier: MIT
 
 	// After these, what is sent next is another request: another entity, or one for
 	// another list or another session.
-	const ANOTHER_REQUEST = [
+	const ANOTHER_REQUEST: readonly EntityProblem['reason'][] = [
 		'saved-before',
 		'no-such-list',
 		'no-such-session',
