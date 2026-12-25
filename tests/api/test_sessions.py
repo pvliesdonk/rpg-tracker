@@ -12,18 +12,18 @@ from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid7
 
 import pytest
+from sqlalchemy import event, select
 
 from scripts.developer_server import DEVELOPER_ISSUER
 from tests.fakes.clock import FakeWallClock
 from tests.support.campaigns import add_another_campaign, add_session
 from tests.support.database import another_writing, rows
-from whatshisname.api import sessions
 from whatshisname.api.problems import INVALID_REQUEST, PROBLEM_MEDIA_TYPE, SESSION_MOVED_ON
 from whatshisname.api.reads import position_text
 from whatshisname.api.writes import CANNOT_SAVE
 from whatshisname.storage.changes import record_change
 from whatshisname.storage.reading import read_notebook
-from whatshisname.storage.sessions import SessionStart, StartedSession, start_session
+from whatshisname.storage.sessions import SessionStart, start_session
 from whatshisname.storage.tables import CHANGE, SESSION
 from whatshisname.storage.users import find_or_add_user
 
@@ -31,6 +31,7 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     import httpx2
+    from sqlalchemy import Connection
 
     from whatshisname.storage.engines import Database
 
@@ -156,18 +157,24 @@ async def test_a_session_that_was_started_already_is_given_with_a_200(
 
 
 async def test_a_start_is_answered_with_its_own_session_when_another_followed_at_once(
-    writer: httpx2.AsyncClient, campaign_id: UUID, monkeypatch: pytest.MonkeyPatch
+    notebook: Database, writer: httpx2.AsyncClient, campaign_id: UUID
 ) -> None:
-    def start_two(database: Database, start: SessionStart, *, user_id: UUID) -> StartedSession:
-        started = start_session(database, start, user_id=user_id)
-        following = SessionStart(start.campaign_id, started.session_id, start.date)
-        start_session(database, following, user_id=user_id)
-        return started
+    alice = find_or_add_user(notebook, issuer=DEVELOPER_ISSUER, subject="alice")
 
-    # Nothing else can come between the write of a request and its read.
-    monkeypatch.setattr(sessions, "save_start", start_two)
+    @event.listens_for(notebook.writer, "commit", once=True)
+    def follow_it(write: Connection) -> None:
+        following = SessionStart(
+            campaign_id, write.scalar(select(SESSION.c.id)), date(2026, 12, 23)
+        )
+
+        # The request has written its session, and is about to read it.
+        @event.listens_for(notebook.reader, "checkout", once=True)
+        def start_another(*_: object) -> None:
+            start_session(notebook, following, user_id=alice)
+
     response = await writer.post(f"/api/campaigns/{campaign_id}/sessions/start", json=TONIGHT)
 
+    assert len(rows(notebook, SESSION)) == 2
     assert response.status_code == 201
     assert (response.json()["data"]["number"], response.json()["data"]["asks_from"]) == (1, None)
 
