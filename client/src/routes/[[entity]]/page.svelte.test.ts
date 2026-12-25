@@ -2099,7 +2099,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 				name: m.sheet_heading_write_on({ title: 'The Bitter Cup' })
 			});
 		const inSheet = () => within(turned() as HTMLElement);
-		const field = () =>
+		const sheetField = () =>
 			inSheet().getByRole<HTMLTextAreaElement>('textbox', { name: m.bar_label() });
 		const pressIn = (name: string) => fireEvent.click(inSheet().getByRole('button', { name }));
 		const alert = async () =>
@@ -2127,7 +2127,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			});
 			await typeCup(entity);
 			await pressMatch();
-			await fireEvent.input(field(), { target: { value: 'Dark by nine.' } });
+			await fireEvent.input(sheetField(), { target: { value: 'Dark by nine.' } });
 			return sent;
 		}
 		const pressMatch = () =>
@@ -2239,7 +2239,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			await tapPlus();
 
 			expect(screen.queryByText(notSaved)).toBeNull();
-			expect(field().value).toBe('Dark by nine.');
+			expect(sheetField().value).toBe('Dark by nine.');
 			expect(inSheet().getByText(m.sheet_session({ number: 2 }))).toBeTruthy();
 			await pressIn(m.sheet_retry());
 			expect(await screen.findByText(wroteIn(2))).toBeTruthy();
@@ -2274,7 +2274,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			expect(await alert()).toBe(
 				`${m.sheet_not_saved()} ${m.not_saved_match_before({ title: 'The Bitter Cup' })}`
 			);
-			expect(field().value).toBe('Dark by nine.');
+			expect(sheetField().value).toBe('Dark by nine.');
 		});
 
 		it.each([

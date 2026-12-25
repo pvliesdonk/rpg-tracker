@@ -909,7 +909,8 @@ test(
 
 		await add.click();
 
-		const [said = ''] = m.text_added({ title, number: 0 }).split('0');
+		// Whichever session it is in; the title has digits too.
+		const said = m.text_added({ title, number: 0 }).replace(/0\.$/, '');
 		await expect(page.getByText(said)).toBeVisible();
 		await expect(writing).toHaveCount(0);
 		await expect(page.getByRole('button', { name: m.add_entity() })).toBeFocused();

@@ -36,11 +36,11 @@ export interface WritingOn {
 }
 
 /** After these what was sent last is not saved, and is out of date, so it is not sent again as it was. */
-const NOT_AGAIN: readonly EntityProblem['reason'][] = [
+const NOT_AGAIN: ReadonlySet<EntityProblem['reason']> = new Set<EntityProblem['reason']>([
 	'saved-before',
 	'session-moved-on',
 	'no-such-session'
-];
+]);
 
 /** What is typed of an entity to add, and what became of saving it. */
 export class UnsavedEntity {
@@ -194,6 +194,6 @@ export class UnsavedEntity {
 		// The value belongs to what was saved then. The user is told so, and a
 		// save they still ask for is of another entity.
 		if (problem.reason === 'saved-before') this.#requestId = crypto.randomUUID();
-		if (NOT_AGAIN.includes(problem.reason)) this.#sent = undefined;
+		if (NOT_AGAIN.has(problem.reason)) this.#sent = undefined;
 	}
 }
