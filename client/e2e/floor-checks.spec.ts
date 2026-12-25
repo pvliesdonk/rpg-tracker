@@ -367,3 +367,28 @@ test(
 		expect(await accessibilityProblems(page)).toEqual([]);
 	}
 );
+
+// As the sheet's heading, once the sheet is scrolled to the first entry above a phone's keyboard.
+for (const [colour, found] of [
+	['#8e4d2f', []],
+	['#b88a70', ['color-contrast measured here: h1 3.04:1']]
+] as const)
+	test(
+		`the accessibility check measures text in ${colour} that is scrolled out of its box`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setContent(
+				PAGE(
+					'<div id="box" tabindex="0" style="position: fixed; inset: 0 0 auto; height: 200px; overflow: auto; background: #fff">' +
+						`<h1 style="margin: 0; font-size: 16px; font-weight: normal; color: ${colour}">New entity</h1>` +
+						'<div style="height: 400px"></div>' +
+						'</div>'
+				)
+			);
+			await page.locator('#box').evaluate((box) => {
+				box.scrollTop = 100;
+			});
+
+			expect(await accessibilityProblems(page)).toEqual(found);
+		}
+	);

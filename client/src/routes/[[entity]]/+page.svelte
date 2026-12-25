@@ -20,7 +20,6 @@ SPDX-License-Identifier: MIT
 	import {
 		createApi,
 		logOut,
-		type AddEntityFailure,
 		type Entity,
 		type EntityWithJournal,
 		type Failure,
@@ -31,7 +30,7 @@ SPDX-License-Identifier: MIT
 	import { CampaignReader } from '#lib/campaign.svelte.ts';
 	import { apiBaseUrl } from '#lib/config.ts';
 	import { endLogin, endLoginByLoggingOut, login, onShownAgain } from '#lib/login.svelte.ts';
-	import { UnsavedEntity } from '#lib/new-entity.svelte.ts';
+	import { UnsavedEntity, type EntityProblem, type SavedEntity } from '#lib/new-entity.svelte.ts';
 	import { JournalReader, UnsavedText, type TextProblem } from '#lib/journal.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { SessionChoice } from '#lib/session-choice.svelte.ts';
@@ -158,14 +157,15 @@ SPDX-License-Identifier: MIT
 	/** Keeps the answer to the question, for whatever is written next. */
 	function answerSession(number: number): void {
 		sessionChoice.answer(number);
-		if (text?.problem?.reason === 'which-session') text.problem = undefined;
+		for (const waiting of [text, unsaved])
+			if (waiting?.problem?.reason === 'which-session') waiting.problem = undefined;
 	}
 
-	/** How long a text waits for the read of the campaign before it starts a session, in milliseconds. A start sent without it still finds the session another user started. */
+	/** How long a text or a first entry waits for the read of the campaign before it starts a session, in milliseconds. A start sent without it still finds the session another user started. */
 	const READ_BEFORE_START = 5000;
 
 	/**
-	 * Which session a text saved now goes into, if the user need not say. Before
+	 * Which session a text or a first entry saved now goes into, if the user need not say. Before
 	 * one is started, the campaign is read again: another user may have started it.
 	 */
 	async function sessionOfText(): Promise<SessionOfText | undefined> {
@@ -178,6 +178,13 @@ SPDX-License-Identifier: MIT
 		if (entrySession === undefined) return undefined;
 		if (latestSession?.number === entrySession) return { session_id: latestSession.id };
 		return { start: { follows: latestSession?.id ?? null, date: dateOn(new Date()) } };
+	}
+
+	/** The number of the session that text sent before goes into, unless the campaign has moved on since. */
+	function numberOf(sent: SessionOfText): number | undefined {
+		if ('start' in sent)
+			return sent.start.follows === (latestSession?.id ?? null) ? nextSession : undefined;
+		return sent.session_id === latestSession?.id ? latestSession.number : undefined;
 	}
 
 	/** By an entity's id, the text about it that was sent and is not saved, also while its panel is closed. */
@@ -209,16 +216,20 @@ SPDX-License-Identifier: MIT
 		const saved = await text.save(api, campaign, entity, sessionOfText);
 		if (saved) {
 			sentTexts.delete(entity);
-			// News when the text started it, or found it started. One that is over has no `asks_from`.
-			if (saved.session.asks_from !== null && saved.session.id !== latestSession?.id)
-				showLatest(saved.session);
+			showWrittenIn(saved.session);
 			await showJournal(saved.data);
 			read();
 		} else if (text.problem) await learnFrom(text.problem);
 	}
 
-	/** Takes what a refusal of a text says that this page did not know. */
-	async function learnFrom(problem: TextProblem): Promise<void> {
+	/** Shows the session a text or a first entry went into as the latest one, when it started that session or found it started. */
+	function showWrittenIn(session: Session): void {
+		// One that is over has no `asks_from`.
+		if (session.asks_from !== null && session.id !== latestSession?.id) showLatest(session);
+	}
+
+	/** Takes what a refusal of a text or an entity says that this page did not know. */
+	async function learnFrom(problem: TextProblem | EntityProblem): Promise<void> {
 		switch (problem.reason) {
 			case 'saved-before':
 				await showJournal(problem.saved);
@@ -227,6 +238,7 @@ SPDX-License-Identifier: MIT
 				showLatest(problem.latest ?? undefined);
 				break;
 			case 'not-a-member':
+			case 'no-such-list':
 			case 'no-such-session':
 				break;
 			default:
@@ -395,13 +407,15 @@ SPDX-License-Identifier: MIT
 	let inSheet: UnsavedEntity | undefined = $state.raw();
 	let sheet: { close: () => void } | undefined = $state();
 	/** The entity last added, which the page says until the user goes on. */
-	let added: Entity | undefined = $state.raw();
-	const addedTo = $derived(content?.lists.data.find((list) => list.id === added?.list_id));
+	let added: SavedEntity | undefined = $state.raw();
+	const addedTo = $derived(content?.lists.data.find((list) => list.id === added?.entity.list_id));
 
 	/** Opens the sheet on what was not saved, or on a new entity in the list in view. */
 	function openSheet(list: string): void {
 		added = undefined;
-		const goesOn = unsaved && (unsaved.title.trim() !== '' || unsaved.saving || unsaved.problem);
+		const goesOn =
+			unsaved &&
+			(unsaved.title.trim() !== '' || unsaved.hasEntry || unsaved.saving || unsaved.problem);
 		if (!goesOn) unsaved = new UnsavedEntity(list);
 		inSheet = unsaved;
 	}
@@ -412,14 +426,30 @@ SPDX-License-Identifier: MIT
 	 * page shows of it is out of date.
 	 */
 	async function save(entity: UnsavedEntity, campaign: string): Promise<void> {
-		const saved = await entity.save(api, campaign);
+		const saved = await entity.save(api, campaign, sessionOfText);
 		if (saved) {
 			unsaved = undefined;
 			added = saved;
 			sheet?.close();
-		}
-		if (saved || outOfDate(entity.problem)) read();
+			if (saved.session) showWrittenIn(saved.session);
+			read();
+		} else if (entity.problem) await learnFrom(entity.problem);
 	}
+
+	/**
+	 * What the sheet gets for a first entry: nothing for a user without a member,
+	 * but for one that is typed already. One that was sent before has its session,
+	 * so nothing is asked.
+	 */
+	const firstEntry = $derived.by(() => {
+		if (!inSheet || (!content?.member && !inSheet.hasEntry)) return {};
+		const { sentFor } = inSheet;
+		return {
+			session: sentFor ? numberOf(sentFor) : entrySession,
+			asks: sentFor ? undefined : asks,
+			onanswer: answerSession
+		};
+	});
 
 	const matches = new TitleMatches(api);
 
@@ -436,13 +466,6 @@ SPDX-License-Identifier: MIT
 		matches.stop();
 	});
 
-	function outOfDate(problem: AddEntityFailure | undefined): boolean {
-		return (
-			problem !== undefined &&
-			['not-a-member', 'no-such-list', 'saved-before'].includes(problem.reason)
-		);
-	}
-
 	/** Throws away what is typed. A save that seemed to fail may have arrived: a read shows it. */
 	function discard(entity: UnsavedEntity): void {
 		unsaved = undefined;
@@ -450,7 +473,7 @@ SPDX-License-Identifier: MIT
 	}
 
 	/** What to say in the sheet of a save that failed. */
-	function whyNotSaved(problem: AddEntityFailure): string | undefined {
+	function whyNotSaved(problem: EntityProblem): string | undefined {
 		switch (problem.reason) {
 			case 'login-ended':
 				return m.not_saved_login_ended();
@@ -460,6 +483,12 @@ SPDX-License-Identifier: MIT
 				return m.not_saved_no_list();
 			case 'saved-before':
 				return m.not_saved_before({ title: problem.saved.title });
+			case 'session-moved-on':
+			case 'no-such-session':
+			case 'which-session':
+				return entrySession === undefined
+					? m.not_saved_which_session()
+					: m.not_saved_entry_moved_on({ number: entrySession });
 			default:
 				return whyFailed(problem);
 		}
@@ -610,7 +639,14 @@ SPDX-License-Identifier: MIT
 			     campaign cannot be read again after it, so nobody takes it for lost. -->
 			<div aria-live="polite">
 				{#if added && addedTo}
-					<p class="notice">{m.entity_added({ title: added.title, list: addedTo.name })}</p>
+					<p class="notice">
+						{m.entity_added({ title: added.entity.title, list: addedTo.name })}
+						{#if added.session}
+							{added.wasThere
+								? m.entity_added_entry_was_there({ number: added.session.number })
+								: m.entity_added_entry({ number: added.session.number })}
+						{/if}
+					</p>
 				{:else if content?.member && !inSheet && unsaved?.problem}
 					<p class="notice">{m.entity_not_saved({ title: unsaved.title })}</p>
 				{/if}
@@ -637,7 +673,7 @@ SPDX-License-Identifier: MIT
 					entities={content.entities.data}
 					href={(entity: string) => resolve('/[[entity]]', { entity })}
 					current={shown?.id}
-					added={added?.id}
+					added={added?.entity.id}
 					{...content.member && { onadd: openSheet }}
 				/>
 			{:else if !login.ended && reader.failed}
@@ -692,14 +728,13 @@ SPDX-License-Identifier: MIT
 {#if inSheet && content}
 	{const entity = $derived(inSheet)}
 	{const campaign = $derived(content.campaign.id)}
-	<!-- Only a title and a list yet: a first entry comes later in Capture at the
-	     table (#507). -->
 	<NewEntitySheet
 		bind:this={sheet}
 		lists={content.lists.data}
 		list={entity.list}
 		unsaved={entity}
 		notSaved={entity.problem && whyNotSaved(entity.problem)}
+		{...firstEntry}
 		matches={{
 			entities: matches.entities,
 			href: (id: string) => resolve('/[[entity]]', { entity: id })

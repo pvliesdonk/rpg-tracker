@@ -534,8 +534,9 @@ test(
 	}
 );
 
-// The one test that writes in a journal on the real server, in an entity of its own and in the
-// session there is: it starts none, which could have another test's start refused.
+// This test and the one of an entity's first entry write in a journal on the real server, in an
+// entity of their own and in the session there is: they start none, which could have another
+// test's start refused.
 test(
 	"a text written in an entity's panel is in the notebook, in the session the bar names",
 	{ tag: '@large' },
@@ -846,6 +847,34 @@ test(
 	}
 );
 
+// On the real server, in the session there is (see the text written in a panel).
+test(
+	'a first entry written in the sheet is in the journal of the entity added with it, in the session the page names',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await haveSession(page.request, (await servedCampaign(page.request)).id);
+		// A title of its own: the entity stays in the database every test shares.
+		const title = `The Old Mill ${randomUUID()}`;
+		const sheet = await typeEntity(page, title);
+		await sheet
+			.getByRole('textbox', { name: m.sheet_first_entry() })
+			.fill('Empty.\nSince the flood.');
+
+		await sheet.getByRole('button', { name: m.sheet_add() }).click();
+
+		const said = page.getByText(/Its first entry is in Session \d+/);
+		await expect(said).toContainText(title);
+		const session = /in Session (\d+)/.exec((await said.textContent()) ?? '')?.[1] ?? 'none';
+		await page.getByRole('link', { name: title }).click();
+		const panel = page.getByRole('article', { name: title });
+		await expect(panel.getByRole('heading', { level: 3 })).toHaveText(
+			new RegExp(`^Session ${session} · ${TESTS_USER}$`, 'i')
+		);
+		await page.reload();
+		await expect(panel.getByText(/Empty\.\s+Since the flood\./)).toBeVisible();
+	}
+);
+
 // The server's own matching, of an entity added after the page read the campaign, and
 // where a browser puts focus when a dialog closes as a panel opens.
 test(
@@ -979,6 +1008,21 @@ const KEYBOARD_SHRINKS = {
 		}, height)
 };
 
+/** Whether a control is whole on screen, `height` high, with nothing over its edges, as the buttons' ground could be. */
+function isClear(control: Locator, height: number): Promise<boolean> {
+	return control.evaluate((element, below) => {
+		const { top, bottom, left, right } = element.getBoundingClientRect();
+		const drawn = element.matches('input, textarea, select') ? element.parentElement : element;
+		return (
+			top >= 0 &&
+			bottom <= below &&
+			[top + 1, bottom - 1].every((y) =>
+				drawn?.contains(document.elementFromPoint((left + right) / 2, y))
+			)
+		);
+	}, height);
+}
+
 for (const [what, leaveOnScreen] of Object.entries(KEYBOARD_SHRINKS)) {
 	test(
 		`above a keyboard that shrinks ${what} the sheet fills what is left, with its fields and buttons in sight, also with matches`,
@@ -994,24 +1038,8 @@ for (const [what, leaveOnScreen] of Object.entries(KEYBOARD_SHRINKS)) {
 				sheet.getByRole('button', { name: m.sheet_cancel() }),
 				sheet.getByRole('button', { name: m.sheet_add() })
 			];
-			/** Whether each is whole on screen with nothing over its edges, as the buttons' ground could be. */
-			const allInSight = async (height: number) => {
-				const clear = await Promise.all(
-					inSight.map((control) =>
-						control.evaluate((element, below) => {
-							const { top, bottom, left, right } = element.getBoundingClientRect();
-							const at = (y: number) => document.elementFromPoint((left + right) / 2, y);
-							const field = element.parentElement;
-							return (
-								top >= 0 &&
-								bottom <= below &&
-								[top + 1, bottom - 1].every((y) => field?.contains(at(y)))
-							);
-						}, height)
-					)
-				);
-				return clear.every(Boolean);
-			};
+			const allInSight = async (height: number) =>
+				(await Promise.all(inSight.map((control) => isClear(control, height)))).every(Boolean);
 
 			// 334 is what the owner's phone has left (#548), and 272 what its browser said it had.
 			for (const height of [272, 334]) {
@@ -1030,6 +1058,125 @@ for (const [what, leaveOnScreen] of Object.entries(KEYBOARD_SHRINKS)) {
 		}
 	);
 }
+
+for (const { width, height } of WINDOWS)
+	test(
+		`the first entry being written stays in sight above Add as matches, the question and a failure come in, at ${String(width)} × ${String(height)}`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize({ width, height });
+			await giveSessions(page, [latestSession(20)]);
+			await giveTwentyMatches(page);
+			const typed = Promise.withResolvers<undefined>();
+			await page.route('**/api/campaigns/*/title_matches?*', async (route) => {
+				await typed.promise;
+				await route.fallback();
+			});
+			await page.route('**/api/campaigns/*/entities', (route) =>
+				route.request().method() === 'POST' ? route.abort('connectionrefused') : route.fallback()
+			);
+			const sheet = await typeEntity(page, 'The hooded str');
+			const field = sheet.getByRole('textbox', { name: m.sheet_first_entry() });
+			const add = sheet.getByRole('button', { name: m.sheet_add(), exact: true });
+			const allClear = async (...controls: Locator[]) =>
+				(await Promise.all(controls.map((each) => isClear(each, height)))).every(Boolean);
+			await field.click();
+			await page.keyboard.type('Waiting at the Old Mill again.');
+
+			typed.resolve(undefined);
+			await expect(sheet.getByRole('link')).toHaveCount(TWENTY.length);
+			await expect.poll(() => allClear(field, add)).toBe(true);
+
+			await giveSessions(page, [{ ...latestSession(20), asks_from: '2026-12-06T00:00:00.000Z' }]);
+			await returnToPage(page);
+			const still = sheet.getByRole('button', { name: m.session_add({ number: 20 }) });
+			const next = sheet.getByRole('button', { name: m.session_start({ number: 21 }) });
+			await expect(still).toBeVisible();
+			await expect.poll(() => allClear(field, still, next, add)).toBe(true);
+			await expect(field).toBeFocused();
+
+			await still.click();
+			await expect(field).toBeFocused();
+			await expect.poll(() => allClear(field, add)).toBe(true);
+
+			await add.click();
+			const alert = sheet.getByRole('alert');
+			await expect(alert).toBeVisible();
+			await expect
+				.poll(() => allClear(alert, sheet.getByRole('button', { name: m.sheet_retry() })))
+				.toBe(true);
+		}
+	);
+
+test(
+	'at 200 % text the sheet with a first entry is no wider than the phone, with Add on screen, also above a keyboard',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await giveSessions(page, [latestSession(20)]);
+		await giveTwentyMatches(page);
+		// On a narrower one the top bar behind the sheet widens the page at this text size.
+		await page.setViewportSize({ width: 360, height: 640 });
+		const sheet = await typeEntity(page, 'The hooded str');
+		await page.evaluate(() => {
+			document.documentElement.style.fontSize = '200%';
+		});
+		const field = sheet.getByRole('textbox', { name: m.sheet_first_entry() });
+		await field.click();
+		await page.keyboard.type('Waiting at the Old Mill again.');
+
+		for (const size of [
+			{ width: 360, height: 640 },
+			{ width: 411, height: 334 }
+		]) {
+			await page.setViewportSize(size);
+			await expect
+				.poll(() => sheet.evaluate((each) => each.scrollWidth - each.clientWidth))
+				.toBe(0);
+			await expect
+				.poll(() =>
+					isClear(sheet.getByRole('button', { name: m.sheet_add(), exact: true }), size.height)
+				)
+				.toBe(true);
+			await expect(field).toBeInViewport();
+		}
+	}
+);
+
+test(
+	'a long first entry above a keyboard keeps the line being written in sight, at its end and in its middle',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.setViewportSize({ width: 411, height: 334 });
+		await giveSessions(page, [latestSession(20)]);
+		await giveMatches(page, []);
+		const sheet = await typeEntity(page, 'The Ferry');
+		const field = sheet.getByRole('textbox', { name: m.sheet_first_entry() });
+		await field.click();
+		for (let line = 0; line < 20; line += 1) {
+			await page.keyboard.type(`Line ${String(line)}`);
+			await page.keyboard.press('Enter');
+		}
+		await page.keyboard.type('The end');
+
+		const foot = async () => {
+			const [box, add] = [
+				await field.boundingBox(),
+				await sheet.getByRole('button', { name: m.sheet_add(), exact: true }).boundingBox()
+			];
+			if (!box || !add) throw new Error('the field or Add has no box');
+			return box.y + box.height <= add.y;
+		};
+		await expect.poll(foot).toBe(true);
+
+		// Ten lines up, where the caret stays as the field grows by a line.
+		for (let line = 0; line < 10; line += 1) await page.keyboard.press('ArrowUp');
+		const scrolled = () => sheet.evaluate((each) => each.scrollTop);
+		await page.keyboard.type('x');
+		const before = await scrolled();
+		await page.keyboard.type('yz');
+		expect(Math.abs((await scrolled()) - before)).toBeLessThanOrEqual(24);
+	}
+);
 
 test(
 	'without a keyboard the sheet leaves the page behind it in sight, and shows three matches and a half',
@@ -1151,7 +1298,12 @@ test(
 			route.request().method() === 'POST'
 				? route.fulfill({
 						status: 201,
-						json: { position: 'a-position', data: { ...added, journal: [] } }
+						json: {
+							position: 'a-position',
+							data: { ...added, journal: [] },
+							session: null,
+							session_started: false
+						}
 					})
 				: route.fallback()
 		);
@@ -1187,7 +1339,10 @@ test(
 				latest_session_number: null,
 				journal: []
 			};
-			return route.fulfill({ status: 201, json: { position: 'a-position', data } });
+			return route.fulfill({
+				status: 201,
+				json: { position: 'a-position', data, session: null, session_started: false }
+			});
 		});
 		const sheet = await typeEntity(page, 'The Ferry');
 		await sheet.getByRole('button', { name: m.sheet_add() }).click();

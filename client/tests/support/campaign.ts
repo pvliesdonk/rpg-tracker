@@ -3,10 +3,9 @@
 
 // A server that has a campaign, for tests that read one: a stand-in for the
 // routes under /api/campaigns and for /api/me (docs/design/api.md). It adds every
-// entity and text it is asked to, and knows no request again; it starts a session
-// as the server does. Its answers have the
-// generated types, so one that no longer matches the API's description fails
-// the type check.
+// entity, with its first entry, and every text it is asked to, and knows no request
+// again; it starts a session as the server does. Its answers have the generated
+// types, so one that no longer matches the API's description fails the type check.
 
 import type { components } from '#lib/api/generated/schema.ts';
 import { noSuchEntity, noSuchSession, sessionMovedOn } from './problems.ts';
@@ -138,22 +137,40 @@ function matching(typed: string, notebook: Notebook): Schemas['Entity'][] {
 	return notebook.entities.filter(({ title }) => title.toLowerCase().includes(looksFor));
 }
 
-/** Adds an entity the way the server does, at the top as the one changed last, and answers with it. */
+/** What is written of a new entity without a first entry. */
+const WITHOUT_ENTRY = { journal: [], session: null, started: false };
+
+/** A new entity's journal with its first entry, and the session that is in, or the refusal of its session. */
+function firstEntryIn(first: Schemas['TextForSession'], notebook: Notebook) {
+	const means = sessionFor(first, notebook);
+	if (!means) return noSessionFor(first, notebook);
+	return { ...means, journal: withText([], means.session, first.text) };
+}
+
+/**
+ * Adds an entity the way the server does, at the top as the one changed last, with
+ * its first entry if it has one, and answers with it; or refuses its session.
+ */
 async function add(request: Request, notebook: Notebook): Promise<Response> {
-	const { list_id, title, summary } = (await request.json()) as Schemas['EntityToAdd'];
+	const sent = (await request.json()) as Schemas['EntityToAdd'];
+	const { list_id, title, summary, first_entry: first } = sent;
+	const written = first ? firstEntryIn(first, notebook) : WITHOUT_ENTRY;
+	if (written instanceof Response) return written;
 	const entity = {
 		id: `added-${String(notebook.entities.length)}`,
 		list_id,
 		title,
 		summary,
-		latest_session_number: null
+		latest_session_number: written.session?.number ?? null
 	};
+	const { journal, session, started } = written;
 	notebook.entities = [entity, ...notebook.entities];
+	notebook.journals[entity.id] = journal;
 	const body: Schemas['AnswerToNewEntity'] = {
 		position: 'position-5',
-		data: { ...entity, journal: [] },
-		session: null,
-		session_started: false
+		data: { ...entity, journal },
+		session,
+		session_started: started
 	};
 	return Response.json(body, { status: 201 });
 }
@@ -215,14 +232,26 @@ function named(id: string | undefined, { sessions }: Notebook): ReturnType<typeo
 	return session && { session, started: false };
 }
 
+/** The session a text is for, by its id or a start of it, or `undefined` for a refusal. */
+function sessionFor(
+	{ start: starts, session_id }: Schemas['TextForSession'],
+	notebook: Notebook
+): ReturnType<typeof meant> {
+	return starts ? meant(starts, notebook) : named(session_id, notebook);
+}
+
+/** The refusal of a text whose session there is not, or whose start nobody can tell the session of. */
+function noSessionFor(text: Schemas['TextForSession'], { sessions }: Notebook): Response {
+	return text.start ? sessionMovedOn(sessions.at(-1) ?? null) : noSuchSession();
+}
+
 /** Adds text to an entity's journal, for its session or a start of it, or refuses (docs/design/api.md, Adding text to a journal). */
 async function append(id: string, request: Request, notebook: Notebook): Promise<Response> {
 	const sent = (await request.json()) as Schemas['TextToAdd'];
 	const entity = notebook.entities.find((each) => each.id === id);
 	if (!entity) return noSuchEntity();
-	const means = sent.start ? meant(sent.start, notebook) : named(sent.session_id, notebook);
-	if (!means)
-		return sent.start ? sessionMovedOn(notebook.sessions.at(-1) ?? null) : noSuchSession();
+	const means = sessionFor(sent, notebook);
+	if (!means) return noSessionFor(sent, notebook);
 	const journal = withText(notebook.journals[id] ?? [], means.session, sent.text);
 	const changed = {
 		...entity,

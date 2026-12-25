@@ -20,16 +20,21 @@ export type EntityWithJournal = components['schemas']['EntityWithJournal'];
 export type Entry = components['schemas']['Entry'];
 export type Member = components['schemas']['Member'];
 export type Session = components['schemas']['Session'];
-export type EntityToAdd = components['schemas']['EntityToAdd'];
 export type SessionToStart = components['schemas']['SessionToStart'];
 /** What a write of text answers: the entity with its journal, and which session the text went into. */
 export type AddedText = components['schemas']['AnswerWithSession'];
+/** What adding an entity answers: the entity with its journal, and which session its first entry went into, null without one. */
+export type AddedEntity = components['schemas']['AnswerToNewEntity'];
 
 /** Which session a text is for: one there is, or a start of it. The generated type does not hold that it is exactly one. */
 export type SessionOfText = { readonly session_id: string } | { readonly start: SessionToStart };
 /** Text to add to an entity's entry for a session. */
 export type TextToAdd = Pick<components['schemas']['TextToAdd'], 'request_id' | 'text'> &
 	SessionOfText;
+/** An entity to add, and the first entry about it, left out when there is none. */
+export type EntityToAdd = Omit<components['schemas']['EntityToAdd'], 'first_entry'> & {
+	readonly first_entry?: { readonly text: string } & SessionOfText;
+};
 
 /**
  * What a read of the campaign's data gives. `position` says up to which change
@@ -60,18 +65,6 @@ export type Failure =
 export type Answer<T, F = Failure> = { ok: true; value: T } | ({ ok: false } & F);
 
 /**
- * Why an entity was not added: a failure any call can have, the user has no
- * member in the campaign (any more), the campaign does not have the list (any
- * more), or an earlier request with this `request_id` and other content was
- * saved after all, as `saved` (docs/design/errors.md).
- */
-export type AddEntityFailure =
-	| Failure
-	| { reason: 'not-a-member' }
-	| { reason: 'no-such-list' }
-	| { reason: 'saved-before'; saved: Entity };
-
-/**
  * Why no session was started: a failure any call can have, the user has no
  * member in the campaign (any more), or nobody can tell which session the start
  * means, with the campaign's latest one, null when it has none
@@ -79,6 +72,20 @@ export type AddEntityFailure =
  */
 export type StartSessionFailure =
 	Failure | { reason: 'not-a-member' } | { reason: 'session-moved-on'; latest: Session | null };
+
+/**
+ * Why an entity was not added: a failure any call can have, the user has no
+ * member in the campaign (any more), the campaign does not have the list or the
+ * session of the first entry (any more), an earlier request with this
+ * `request_id` and other content was saved after all, about the entity `saved`,
+ * or nobody can tell which session the first entry's start means
+ * (docs/design/errors.md).
+ */
+export type AddEntityFailure =
+	| StartSessionFailure
+	| { reason: 'no-such-list' }
+	| { reason: 'no-such-session' }
+	| { reason: 'saved-before'; saved: EntityWithJournal };
 
 /**
  * Why a text was not added to a journal: a failure any call can have, the user
@@ -298,12 +305,16 @@ function notThere(error: unknown): string | undefined {
 		: undefined;
 }
 
-/** The refusals that adding an entity without a first entry has beside those of any call. */
+/** The words of the 404 for a session the campaign does not have: only they tell it from another thing that is not there (docs/design/errors.md, Errors without a type of their own). */
+const NO_SUCH_SESSION = 'There is no such session in this campaign';
+
+/** The refusals that adding an entity has beside those of any call. */
 function refusalToAdd(error: unknown): Exclude<AddEntityFailure, Failure> | undefined {
-	if (isProblem(error, NOT_A_MEMBER)) return { reason: 'not-a-member' };
+	const missing = notThere(error);
+	if (missing === NO_SUCH_SESSION) return { reason: 'no-such-session' };
 	// The campaign in the address was read from the server, and none is ever removed.
-	if (notThere(error) !== undefined) return { reason: 'no-such-list' };
-	return refusalOfReuse(error);
+	if (missing !== undefined) return { reason: 'no-such-list' };
+	return refusalToStart(error) ?? refusalOfReuse(error);
 }
 
 /**
@@ -315,14 +326,16 @@ function refusalToAdd(error: unknown): Exclude<AddEntityFailure, Failure> | unde
 export const SAVE_TIMEOUT = 30_000;
 
 /**
- * Ask the server to add an entity. The same request can be sent again after
- * any failure: it adds the entity once, however often it arrives.
+ * Ask the server to add an entity, with its first entry when it has one, whose
+ * session it starts when that carries a start (docs/design/api.md, An entity with
+ * its first entry). The same request can be sent again after any failure: it adds
+ * the entity once, however often it arrives.
  */
 export function addEntity(
 	api: Api,
 	campaign: string,
 	entity: EntityToAdd
-): Promise<Answer<Read<Entity>, AddEntityFailure>> {
+): Promise<Answer<AddedEntity, AddEntityFailure>> {
 	return answerOf(
 		api.POST('/api/campaigns/{campaign_id}/entities', {
 			params: { path: { campaign_id: campaign } },
@@ -372,11 +385,10 @@ export function startSession(
 
 /** The refusals that adding text has beside those of any call. */
 function refusalToAddText(error: unknown): Exclude<AddTextFailure, Failure> | undefined {
-	// Only the words tell the two apart (docs/design/errors.md, Errors without a type of their own).
 	switch (notThere(error)) {
 		case 'There is no such entity in this campaign':
 			return { reason: 'no-such-entity' };
-		case 'There is no such session in this campaign':
+		case NO_SUCH_SESSION:
 			return { reason: 'no-such-session' };
 		default:
 			return refusalToStart(error) ?? refusalOfReuse(error);
