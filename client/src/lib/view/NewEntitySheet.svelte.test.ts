@@ -151,7 +151,9 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 	});
 
 	it('says why it was not saved, and offers to retry', async () => {
-		const { onsave } = savingSheet(undefined, m.server_unreachable());
+		const { onsave } = savingSheet((unsaved) => {
+			unsaved.problem = { reason: 'unreachable' };
+		}, m.server_unreachable());
 
 		expect(screen.getByRole('alert').textContent.trim()).toBe(
 			`${m.sheet_not_saved()} ${m.server_unreachable()}`

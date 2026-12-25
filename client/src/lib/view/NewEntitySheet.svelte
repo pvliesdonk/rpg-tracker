@@ -16,7 +16,8 @@ SPDX-License-Identifier: MIT
 	 * entity's title and its list. It opens with the title focused, and calls
 	 * onclose when it closes: by Cancel, Esc, a tap on the scrim, or its caller
 	 * once the entity is saved. While it is being saved the sheet says so and
-	 * stays open; when that fails it says why, and Add becomes Retry.
+	 * stays open; when that fails it says why, and Add becomes
+	 * Retry where trying again is the same request.
 	 *
 	 * For a caller that takes a first entry it has a field for it too, with the
 	 * session that entry goes into, or, a while after the latest session started,
@@ -73,6 +74,13 @@ SPDX-License-Identifier: MIT
 	// the user chooses another.
 	const complete = $derived(
 		unsaved.title.trim() !== '' && lists.some((each) => each.id === unsaved.list)
+	);
+
+	// After these two, what is sent next is another request: another entity, or
+	// one for another list.
+	const retries = $derived(
+		unsaved.problem !== undefined &&
+			!['saved-before', 'no-such-list'].includes(unsaved.problem.reason)
 	);
 
 	function focus(element: HTMLElement): void {
@@ -146,7 +154,7 @@ SPDX-License-Identifier: MIT
 				aria-disabled={unsaved.saving}
 				onclick={onsave ?? close}
 			>
-				{notSaved ? m.sheet_retry() : m.sheet_add()}
+				{retries ? m.sheet_retry() : m.sheet_add()}
 			</Button>
 		</div>
 	{/snippet}

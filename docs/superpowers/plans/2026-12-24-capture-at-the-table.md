@@ -231,7 +231,7 @@ The sheet that adds an entity says "Not saved" and why, and retries, since secti
 
 Branch `feat/508-go-on`. Closes #508.
 
-Also the text that was changed after "Not saved" when the first attempt had arrived: show both, and the user chooses. Until then the sheet only says what was saved, and a further Retry adds what is typed as another entity (`saved-before` in `client/src/lib/api/client.ts`, section 8a).
+Also the text that was changed after "Not saved" when the first attempt had arrived: show both, and the user chooses. Until then the sheet only says what was saved, and Add then saves what is typed as another entity (`saved-before` in `client/src/lib/api/client.ts`, section 8a).
 
 ## Correcting and moving (#509 to #513)
 

@@ -781,24 +781,29 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 	});
 
 	it.each([
-		['the login has ended', notLoggedIn, m.not_saved_login_ended()],
-		['the user has no member any more', notAMember, m.not_saved_not_in_roster()],
-		['the list is gone', noSuchList, m.not_saved_no_list()],
+		['the login has ended', notLoggedIn, m.not_saved_login_ended(), m.sheet_retry()],
+		['the user has no member any more', notAMember, m.not_saved_not_in_roster(), m.sheet_retry()],
+		['the list is gone', noSuchList, m.not_saved_no_list(), m.sheet_add()],
 		[
 			'an earlier try had arrived',
 			() => savedBefore({ id: 'mill', list_id: 'quests', title: 'The Mill', summary: '' }),
-			m.not_saved_before({ title: 'The Mill' })
+			m.not_saved_before({ title: 'The Mill' }),
+			m.sheet_add()
 		]
-	])('says in the sheet that it is not saved when %s', async (_, answer, words) => {
-		answeringAdd(saltRoad(), answer);
-		await typeOldMill();
+	])(
+		'says in the sheet that it is not saved when %s, and what to do',
+		async (_, answer, words, action) => {
+			answeringAdd(saltRoad(), answer);
+			await typeOldMill();
 
-		await press(m.sheet_add());
+			await press(m.sheet_add());
 
-		const alert = await screen.findByRole('alert');
-		expect(alert.textContent.trim()).toBe(`${m.sheet_not_saved()} ${words}`);
-		expect(title()).toHaveProperty('value', 'The Old Mill');
-	});
+			const alert = await screen.findByRole('alert');
+			expect(alert.textContent.trim()).toBe(`${m.sheet_not_saved()} ${words}`);
+			expect(screen.getByRole('button', { name: action })).toBeTruthy();
+			expect(title()).toHaveProperty('value', 'The Old Mill');
+		}
+	);
 
 	it('reads the campaign again when a refusal says that it changed, and asks for another list', async () => {
 		const notebook = saltRoad();
@@ -811,7 +816,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 		await vi.waitFor(() => {
 			expect(list()).toHaveProperty('value', '');
 		});
-		expect(screen.getByRole('button', { name: m.sheet_retry() })).toHaveProperty('disabled', true);
+		expect(screen.getByRole('button', { name: m.sheet_add() })).toHaveProperty('disabled', true);
 	});
 
 	it('brings the text and its list back with ＋ after the sheet closed without Cancel', async () => {
