@@ -184,8 +184,12 @@ describe('KeptSheets', { tags: ['small'] }, () => {
 
 		it('leaves nothing once it is saved, and starts afresh', async () => {
 			const page = loaded();
+			const { toSave } = type(page);
 
-			await save(type(page), server('user-zoe', answered));
+			await save(sheetOf(page), server('user-zoe', answered));
+			// The sheet shows it until it has closed.
+			expect(toSave.tried).toBe(false);
+			expect(toSave.arrivedBefore).toBeFalsy();
 			page.letGoOf('user-zoe');
 
 			expect(sessionStorage).toHaveLength(0);
@@ -237,6 +241,53 @@ describe('KeptSheets', { tags: ['small'] }, () => {
 				}
 			}
 		);
+
+		it.each([
+			['had no answer', lost, false],
+			['could not ask who is logged in', lost, true],
+			['found the login ended', notLoggedIn, true],
+			['was still asking who is logged in', () => new Promise<Response>(() => undefined), true]
+		])('remembers after a reload that a save was tried that %s', async (__, answer, atOnce) => {
+			const asked = vi.fn((request: Request) =>
+				Promise.resolve(
+					atOnce || !request.url.endsWith('/api/me')
+						? answer()
+						: Response.json({ id: 'user-zoe', name: 'Zoë', subject: 's' })
+				)
+			);
+			const page = loaded();
+			const never = type(page).toSave.tried;
+			void save(sheetOf(page), {
+				api: createApi({ baseUrl: 'http://api.test', fetch: asked }),
+				sent: []
+			});
+			await vi.waitFor(() => {
+				expect(asked).toHaveBeenCalledTimes(atOnce ? 1 : 2);
+				expect(sheetOf(loaded()).toSave.tried).toBe(true);
+			});
+
+			const sheet = sheetOf(loaded());
+
+			expect([never, sheet.toSave.retries]).toEqual([false, true]);
+			await save(sheet, server('user-zoe', answered));
+			expect(sessionStorage).toHaveLength(0);
+		});
+
+		it('says nothing of a try that never left the page once all is emptied', async () => {
+			const sheet = type(loaded());
+			await save(sheet, {
+				api: createApi({ baseUrl: 'http://api.test', fetch: lost }),
+				sent: []
+			});
+			const { toSave } = sheet;
+			if (sheet.writingOn) sheet.writingOn.text.text = '';
+			else {
+				sheet.title = '';
+				sheet.entry = '';
+			}
+
+			expect([toSave.tried, toSave.problem]).toEqual([false, undefined]);
+		});
 
 		it('is saved in a browser that has no room, and leaves nothing of what that kept before', async () => {
 			type(loaded());
@@ -321,7 +372,7 @@ describe('KeptSheets', { tags: ['small'] }, () => {
 			for (const each of [sheet, sheetOf(loaded())]) {
 				expect(each.writingOn?.entity.id).toBe(before);
 				expect(each.writingOn?.text.text ?? each.entry).toBe('Empty. And dark.');
-				expect(each.toSave.mayHaveArrived).toBe(true);
+				expect([each.toSave.mayHaveArrived, each.toSave.tried]).toEqual([true, true]);
 				expect([each.canWriteOn, each.canAddInstead]).toEqual([false, false]);
 			}
 		});
@@ -639,10 +690,12 @@ describe('KeptSheets', { tags: ['small'] }, () => {
 		it.each([
 			['one that adds an entity', good],
 			['one that was turned', turned]
-		])('takes %s', (_, value) => {
+		])('takes %s, and knows by what was sent that a save was tried', (_, value) => {
 			sessionStorage.setItem(KEY, JSON.stringify(value));
 
-			expect(sheetOf(loaded()).title).toBe('The Old Mill');
+			const sheet = sheetOf(loaded());
+
+			expect([sheet.title, sheet.toSave.tried]).toEqual(['The Old Mill', true]);
 		});
 
 		it.each<[string, unknown]>([
@@ -658,6 +711,7 @@ describe('KeptSheets', { tags: ['small'] }, () => {
 				{ ...good, sent: { ...good.sent, first_entry: { text: 'x' } } }
 			],
 			['an earlier try that is none', { ...good, arrived: true }],
+			['a try that is none', { ...good, tried: 'The Old Mill' }],
 			['no entity to write on', { ...good, writingOn: { text } }],
 			['an entity without an id', { ...good, writingOn: { entity: { ...inn, id: 7 }, text } }],
 			['an entity whose text is none', { ...good, writingOn: { entity: inn, text: 'Dark.' } }]

@@ -81,6 +81,13 @@ const NOT_AGAIN: ReadonlySet<TextProblem['reason']> = new Set<TextProblem['reaso
 	'no-such-session'
 ]);
 
+/** After these what is sent next is another request: one for another session or user. */
+const ANOTHER_REQUEST: ReadonlySet<TextProblem['reason']> = new Set<TextProblem['reason']>([
+	...NOT_AGAIN,
+	'which-session',
+	'another-user'
+]);
+
 /** What a text needs to go on after the page is gone, without being saved twice. */
 export interface TextAsTyped {
 	readonly text: string;
@@ -88,6 +95,8 @@ export interface TextAsTyped {
 	readonly requestId: string;
 	/** What was sent and may have arrived, if anything was. */
 	readonly sent?: TextToAdd | undefined;
+	/** The text of the last try, while no answer said that it was saved. A value kept before this was has only `sent`. */
+	readonly tried?: string | undefined;
 	/** Whether an earlier try did arrive, with another text. */
 	readonly arrived: boolean;
 	/** The moment of the last input, in milliseconds since 1970: which text the user typed last. */
@@ -136,8 +145,8 @@ export class UnsavedText {
 	#arrived = $state(false);
 	#text = $state('');
 	#typedAt = 0;
-	/** The text of the last try, when it never left the page. */
-	#unsent: string | undefined = $state();
+	/** The text of the last try, while no answer said that it was saved, also when it never left the page. */
+	#tried: string | undefined = $state();
 	readonly #keeper: TextKeeper | undefined;
 
 	/**
@@ -166,15 +175,17 @@ export class UnsavedText {
 	}
 
 	/** Go on from what was kept, by an earlier page or another tab. */
-	take({ text, requestId, sent, arrived, typedAt }: TextAsTyped): void {
+	take({ text, requestId, sent, tried, arrived, typedAt }: TextAsTyped): void {
+		const isSame = requestId === this.#requestId;
 		// Why the text before this one was not saved says nothing of the next.
-		if (requestId !== this.#requestId) this.problem = undefined;
+		if (!isSame) this.problem = undefined;
+		// The other tab may not have heard yet that this one tried.
+		this.#tried = tried ?? sent?.text ?? (isSame ? this.#tried : undefined);
 		this.#text = text;
 		this.#requestId = requestId;
 		this.#sent = sent;
 		this.#arrived = arrived;
 		this.#typedAt = typedAt;
-		this.#unsent = undefined;
 		this.kept = true;
 		this.added = undefined;
 	}
@@ -187,16 +198,23 @@ export class UnsavedText {
 		this.#requestId = crypto.randomUUID();
 		this.#sent = undefined;
 		this.#arrived = false;
-		this.#unsent = undefined;
+		this.#tried = undefined;
 		this.kept = undefined;
 		this.problem = undefined;
 	}
 
 	#keep(): void {
+		// Nothing of a text that is emptied can still arrive when none of it was sent, so
+		// that a try of it failed says nothing of what is typed next.
+		if (this.isBlank && !this.#sent && !this.#arrived) {
+			this.#tried = undefined;
+			this.problem = undefined;
+		}
 		this.kept = this.#keeper?.keep({
 			text: this.#text,
 			requestId: this.#requestId,
 			sent: this.#sent,
+			tried: this.#tried,
 			arrived: this.#arrived,
 			typedAt: this.#typedAt
 		});
@@ -207,6 +225,14 @@ export class UnsavedText {
 		return this.#arrived;
 	}
 
+	/**
+	 * Whether a save was tried and no answer said that it was done, also in an earlier
+	 * page: it failed, or the page went before the answer came.
+	 */
+	get tried(): boolean {
+		return this.#tried !== undefined;
+	}
+
 	/** Whether a next try sends again what was sent before, so that nobody has to say which session it is for. */
 	get repeats(): boolean {
 		return this.#sent?.text === this.#text;
@@ -214,7 +240,10 @@ export class UnsavedText {
 
 	/** Whether a next try is of the same text as a try that failed, also one that never left the page. */
 	get retries(): boolean {
-		return this.repeats || this.#unsent === this.#text;
+		if (this.repeats) return true;
+		// Without a reason, as in a page loaded since, by what was tried.
+		const isAnother = this.problem !== undefined && ANOTHER_REQUEST.has(this.problem.reason);
+		return this.#tried === this.#text && !isAnother;
 	}
 
 	/** Which session a next try goes into when it sends again what was sent before; `undefined` for any other try. */
@@ -250,7 +279,6 @@ export class UnsavedText {
 		this.saving = true;
 		this.problem = undefined;
 		this.added = undefined;
-		this.#unsent = undefined;
 		const id = this.#requestId;
 		const request = await this.#request(sessionOfText);
 		if (!request) {
@@ -273,13 +301,14 @@ export class UnsavedText {
 
 	/** Sends a request, unless it cannot go as the user's whose text it is. */
 	async #send(api: Api, campaign: string, entity: string, request: TextToAdd) {
+		this.#catchUp();
+		if (request.request_id !== this.#requestId) return undefined;
+		// Kept from here on, so that a page loaded before the answer says that it was not saved.
+		this.#tried = request.text;
+		this.#keep();
 		const refused = this.#keeper && (await notTheirs(api, this.#keeper.user));
-		if (refused) {
-			// Nothing went, so nothing counts as sent: a next try works out its session again.
-			if (refused.reason !== 'another-user' && request.request_id === this.#requestId)
-				this.#unsent = request.text;
-			return refused;
-		}
+		// Nothing went, so nothing counts as sent: a next try works out its session again.
+		if (refused) return refused;
 		this.#catchUp();
 		return this.#keepSent(request) ? addText(api, campaign, entity, request) : undefined;
 	}
@@ -309,6 +338,7 @@ export class UnsavedText {
 	#confirm(request: TextToAdd): void {
 		if (request.request_id !== this.#requestId) return;
 		this.#sent = undefined;
+		this.#tried = undefined;
 		this.#arrived = false;
 		this.#requestId = crypto.randomUUID();
 		// What was added goes from the field, and what was typed after it stays. Of a
@@ -332,11 +362,13 @@ export class UnsavedText {
 	#fail(problem: TextProblem | undefined, request: TextToAdd): void {
 		if (!problem || request.request_id !== this.#requestId) return;
 		this.problem = problem;
+		this.#tried = request.text;
 		// The value belongs to what was saved then. The user is told so, and a save
 		// they still ask for is of another text.
 		if (problem.reason === 'saved-before') {
 			this.#requestId = crypto.randomUUID();
 			this.#arrived = true;
+			this.#tried = undefined;
 		}
 		if (NOT_AGAIN.has(problem.reason)) this.#sent = undefined;
 		this.#keep();

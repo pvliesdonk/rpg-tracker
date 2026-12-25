@@ -601,6 +601,7 @@ test(
 
 		await page.reload();
 		await expect(field).toHaveValue('Empty.');
+		await expect(panel.getByRole('alert')).toContainText(m.not_saved_unconfirmed());
 		await panel.getByRole('button', { name: m.sheet_retry() }).click();
 
 		await expect(panel.getByRole('status')).toHaveText(/^Added to Session \d+/);
@@ -965,6 +966,7 @@ test(
 		await page.getByRole('button', { name: m.add_entity() }).click();
 		await expect(sheet.getByRole('textbox', { name: m.sheet_title() })).toHaveValue(title);
 		await expect(field).toHaveValue('Empty.');
+		await expect(sheet.getByRole('alert')).toContainText(m.not_saved_unconfirmed());
 		await sheet.getByRole('button', { name: m.sheet_retry() }).click();
 
 		await expect(page.getByText(m.entity_added({ title, list: lists[0].name }))).toBeVisible();

@@ -228,7 +228,9 @@ SPDX-License-Identifier: MIT
 		if (!text || text.isBlank || text.saving) return undefined;
 		if (text.problem) return whyNotAdded(text.problem);
 		// Of a text that an earlier page tried to save: the next try would add it twice.
-		return text.arrivedBefore ? m.not_saved_text_before() : undefined;
+		if (text.arrivedBefore) return m.not_saved_text_before();
+		// Why it failed is not said: that may be over, as an ended login is once this page is read.
+		return text.tried ? m.not_saved_unconfirmed() : undefined;
 	});
 
 	function titleOf(entity: string): string {
@@ -616,18 +618,24 @@ SPDX-License-Identifier: MIT
 		}
 	}
 
-	/** Why what the sheet holds is not saved, if a save failed or an earlier try arrived. */
-	function whyNotInSheet({ problem, writingOn, arrivedBefore }: UnsavedEntity): string | undefined {
+	/** Why what the sheet holds is not saved, if a save failed, also in an earlier page, or an earlier try arrived. */
+	function whyNotInSheet({
+		problem,
+		writingOn,
+		arrivedBefore,
+		tried
+	}: UnsavedEntity): string | undefined {
 		if (writingOn) {
 			const { text, entity } = writingOn;
 			if (text.problem) return whyNotWritten(text.problem, entity.title);
-			return text.arrivedBefore && !text.isBlank
-				? m.not_saved_match_before({ title: entity.title })
-				: undefined;
+			if (text.isBlank) return undefined;
+			if (text.arrivedBefore) return m.not_saved_match_before({ title: entity.title });
+			return text.tried ? m.not_saved_unconfirmed() : undefined;
 		}
 		if (problem) return whyNotSaved(problem);
 		// Also of a try from an earlier page: the next one would add another entity.
-		return arrivedBefore === undefined ? undefined : m.not_saved_before({ title: arrivedBefore });
+		if (arrivedBefore !== undefined) return m.not_saved_before({ title: arrivedBefore });
+		return tried ? m.not_saved_unconfirmed() : undefined;
 	}
 
 	/** The same as the sheet says it, and that the text is kept, for as long as the browser does. */

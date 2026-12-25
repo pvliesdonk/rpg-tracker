@@ -382,21 +382,23 @@ function isKeptText(value: unknown): value is Kept<TextAsTyped> {
 
 function isTextAsTyped(value: unknown): value is TextAsTyped {
 	if (!isRecord(value) || !isRequested(value)) return false;
-	const { text, requestId, sent, arrived } = value;
+	const { text, requestId, sent, tried, arrived } = value;
 	return (
 		isText(text) &&
 		isAbsentOr(sent, (request) => isSentText(request, requestId)) &&
+		isAbsentOr(tried, isText) &&
 		typeof arrived === 'boolean'
 	);
 }
 
 function isKeptSheet(value: unknown): value is EntityAsTyped {
 	if (!isRecord(value) || !isRequested(value)) return false;
-	const { title, list, entry, requestId, sent, arrived, writingOn } = value;
+	const { title, list, entry, requestId, sent, tried, arrived, writingOn } = value;
 	return (
 		[title, list, entry].every(isText) &&
 		([title, entry].some(isFilled) || writingOn !== undefined) &&
 		isAbsentOr(sent, (request) => isSentEntity(request, requestId)) &&
+		isAbsentOr(tried, (was) => typeof was === 'boolean') &&
 		isAbsentOr(arrived, isText) &&
 		isAbsentOr(writingOn, isWritingOn)
 	);

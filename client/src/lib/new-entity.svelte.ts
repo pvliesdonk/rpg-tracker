@@ -54,6 +54,8 @@ export interface EntityAsTyped {
 	readonly requestId: string;
 	/** What was sent and may have arrived, if anything was. */
 	readonly sent?: EntityToAdd | undefined;
+	/** Whether a save was tried and no answer said that it was done. A value kept before this was has only `sent`. */
+	readonly tried?: boolean | undefined;
 	/** The title of the entity that an earlier try did add, with other content, if one did. */
 	readonly arrived?: string | undefined;
 	/** The moment of the last input, in the text for another entity too, in milliseconds since 1970. */
@@ -117,6 +119,8 @@ export class UnsavedEntity {
 	#requestId: string = crypto.randomUUID();
 	/** What was sent and may have arrived, which a next try of the same text sends again, its session included. */
 	#sent: EntityToAdd | undefined = $state.raw();
+	/** Whether a save was tried and no answer said that it was done, also when it never left the page. */
+	#tried = $state(false);
 	/** The title of what an earlier try did add, with other content: that entity is in the notebook, whatever becomes of a next try. */
 	#arrived: string | undefined = $state();
 	readonly #keeper: EntityKeeper | undefined;
@@ -182,11 +186,20 @@ export class UnsavedEntity {
 		return this.#arrived;
 	}
 
+	/**
+	 * Whether a save was tried and no answer said that it was done, also in an earlier
+	 * page: it failed, or the page went before the answer came.
+	 */
+	get tried(): boolean {
+		return this.#tried;
+	}
+
 	/** Whether a next try is the same request as one that failed, also one that never left the page. */
 	get retries(): boolean {
 		if (this.saving) return false;
-		// Without a reason, as in a page loaded since, by what was sent.
-		return this.problem ? !ANOTHER_REQUEST.has(this.problem.reason) : this.#repeats;
+		if (this.problem) return !ANOTHER_REQUEST.has(this.problem.reason);
+		// Without a reason, as in a page loaded since, by what was tried.
+		return this.#tried && this.#arrived === undefined;
 	}
 
 	/** Go on from what was kept, by an earlier page or another tab. */
@@ -196,10 +209,7 @@ export class UnsavedEntity {
 		if (!isSame) this.problem = undefined;
 		this.#title = typed.title;
 		this.#list = typed.list;
-		this.#requestId = typed.requestId;
-		// The other tab may not have heard yet that this one sent it.
-		this.#sent = typed.sent ?? (isSame ? this.#sent : undefined);
-		this.#arrived = typed.arrived;
+		this.#takeTries(typed, isSame);
 		this.#typedAt = typed.typedAt;
 		this.kept = true;
 		if (isSame && (this.saving || this.#writing) && this.toSave.mayHaveArrived)
@@ -210,12 +220,21 @@ export class UnsavedEntity {
 		}
 	}
 
+	/** Takes what became of earlier tries. Of the same entity, the other tab may not have heard yet that this one tried. */
+	#takeTries({ requestId, sent, tried, arrived }: EntityAsTyped, isSame: boolean): void {
+		this.#requestId = requestId;
+		this.#sent = sent ?? (isSame ? this.#sent : undefined);
+		this.#tried = (tried ?? sent !== undefined) || (isSame && this.#tried);
+		this.#arrived = arrived;
+	}
+
 	/** Start afresh, as when another tab saved it or threw it away. The list stays. */
 	drop(): void {
 		this.#title = '';
 		this.#entry = '';
 		this.#requestId = crypto.randomUUID();
 		this.#sent = undefined;
+		this.#tried = false;
 		this.#arrived = undefined;
 		this.#turnTo(undefined);
 		this.kept = undefined;
@@ -234,12 +253,18 @@ export class UnsavedEntity {
 
 	/** Keeps everything that is typed in one go. */
 	#keep(): void {
+		// As for a text: nothing of what is emptied can still arrive when none of it was sent.
+		if (this.isBlank && !this.mayHaveArrived) {
+			this.#tried = false;
+			this.problem = undefined;
+		}
 		this.kept = this.#keeper?.keep({
 			title: this.#title,
 			list: this.#list,
 			entry: this.#entry,
 			requestId: this.#requestId,
 			sent: this.#sent,
+			tried: this.#tried || undefined,
 			arrived: this.#arrived,
 			typedAt: this.#typedAt,
 			writingOn: this.#writingOn &&
@@ -274,8 +299,12 @@ export class UnsavedEntity {
 
 	/** Has the text for the entity that is written on go on from what was kept of it. */
 	#takeText(typed: TextAsTyped): void {
-		const sent = typed.requestId === this.#text?.requestId ? this.#text.sent : undefined;
-		this.#text = { ...typed, sent: typed.sent ?? sent };
+		const own = typed.requestId === this.#text?.requestId ? this.#text : undefined;
+		this.#text = {
+			...typed,
+			sent: typed.sent ?? own?.sent,
+			tried: typed.tried ?? typed.sent?.text ?? own?.tried
+		};
 		this.#writingOn?.text.take(this.#text);
 	}
 
@@ -441,6 +470,9 @@ export class UnsavedEntity {
 			this.#fail(answer, request);
 			return undefined;
 		}
+		// Nothing more to say of earlier tries, while the sheet closes.
+		this.#tried = false;
+		this.#arrived = undefined;
 		// What another tab typed since stays there.
 		if (this.#is(request)) this.discard();
 		const { data, session, session_started } = answer.value;
@@ -478,6 +510,11 @@ export class UnsavedEntity {
 
 	/** Sends a request, unless it cannot go as the user's who typed it, or is not what is here any more. */
 	async #send(api: Api, campaign: string, request: EntityToAdd) {
+		this.#catchUp();
+		if (!this.#stillAdds(request.request_id)) return undefined;
+		// Kept from here on, so that a page loaded before the answer says that it was not saved.
+		this.#tried = true;
+		this.#keep();
 		const refused = this.#keeper && (await notTheirs(api, this.#keeper.user));
 		if (refused) return refused;
 		this.#catchUp();
@@ -508,11 +545,13 @@ export class UnsavedEntity {
 	#fail(problem: EntityProblem | undefined, request: EntityToAdd): void {
 		if (!problem || !this.#stillAdds(request.request_id)) return;
 		this.problem = problem;
+		this.#tried = true;
 		// The value belongs to what was saved then. The user is told so, and a
 		// save they still ask for is of another entity.
 		if (problem.reason === 'saved-before') {
 			this.#requestId = crypto.randomUUID();
 			this.#arrived = problem.saved.title;
+			this.#tried = false;
 		}
 		if (NOT_AGAIN.has(problem.reason)) this.#sent = undefined;
 		this.#keep();

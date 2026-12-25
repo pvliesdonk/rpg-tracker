@@ -1714,15 +1714,58 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			return open(withJournal());
 		};
 
-		it('is in its field again once the page is loaded afresh, with send named Retry when it was sent', async () => {
-			open(withJournal(), () => Promise.reject(new TypeError()));
+		it('is said not to be saved once the page is loaded afresh after a lost answer, and why no longer', async () => {
+			const first = open(withJournal(), () => Promise.reject(new TypeError()));
 			await write('Dark by nine.');
 			await screen.findByRole('alert');
+
+			const second = loadAgain();
+
+			expect((await field()).value).toBe('Dark by nine.');
+			expect(alert()).toBe(notSaved(m.not_saved_unconfirmed()));
+			await press(m.sheet_retry());
+			await vi.waitFor(() => {
+				expect(state()).toBe(m.bar_added({ number: 2 }));
+			});
+			expect(second.sent).toEqual(first.sent);
+			expect(within(screen.getByRole('article')).queryByRole('alert')).toBeNull();
+		});
+
+		it('is said not to be saved on coming back from logging in again, and is sent on Retry', async () => {
+			const notebook = withJournal();
+			const server = serving(notebook);
+			let ended = false;
+			const { sent } = open(notebook, undefined, (request) =>
+				ended ? Promise.resolve(notLoggedIn()) : server(request)
+			);
+			await type('Dark by nine.');
+			ended = true;
+			await press(m.bar_send());
+			await vi.waitFor(() => {
+				expect(alert()).toBe(notSaved(m.login_ended()));
+			});
+
+			login.ended = false;
+			const back = loadAgain();
+
+			await field();
+			expect(alert()).toBe(notSaved(m.not_saved_unconfirmed()));
+			await press(m.sheet_retry());
+			await vi.waitFor(() => {
+				expect(state()).toBe(m.bar_added({ number: 2 }));
+			});
+			expect([sent.length, back.sent.length]).toEqual([0, 1]);
+		});
+
+		it('says nothing of a failure once the page is loaded afresh when it was never sent', async () => {
+			open(withJournal());
+			await type('Dark by nine.');
 
 			loadAgain();
 
 			expect((await field()).value).toBe('Dark by nine.');
-			expect(screen.getByRole('button', { name: m.sheet_retry() })).toBeTruthy();
+			expect(within(screen.getByRole('article')).queryByRole('alert')).toBeNull();
+			expect(screen.getByRole('button', { name: m.bar_send() })).toBeTruthy();
 		});
 
 		it('says after that too that an earlier try did arrive', async () => {
@@ -3031,6 +3074,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			const second = ask(notebook);
 			loadAgain();
 			await tapPlus();
+			expect(await alert()).toBe(notSaved(m.not_saved_unconfirmed()));
 			// Nor is it asked which session, a week later.
 			expect(screen.getByText(m.sheet_session({ number: 2 }))).toBeTruthy();
 			await press(m.sheet_retry());
@@ -3056,6 +3100,35 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			expect(value(m.sheet_title())).toBe('cup');
 			expect(value(m.sheet_first_entry())).toBe('Dark by nine.');
 		});
+
+		it.each([
+			['a new entity', oldMill, typeAll],
+			['a text for an entity that matches', m.sheet_text_not_saved(cup), typeOnInn]
+		])(
+			'says of %s that it is not saved on coming back from logging in again',
+			async (_, line, typeIt) => {
+				let ended = false;
+				const sent = ask(withJournal(), () => (ended ? notLoggedIn() : undefined));
+				await typeIt();
+				ended = true;
+				await press(m.sheet_add());
+				expect(await alert()).toBe(notSaved(m.login_ended()));
+
+				ended = false;
+				login.ended = false;
+				loadAgain();
+
+				expect(await screen.findByText(line)).toBeTruthy();
+				await tapPlus();
+				expect(await alert()).toBe(notSaved(m.not_saved_unconfirmed()));
+				await press(m.sheet_retry());
+				await vi.waitFor(() => {
+					expect(screen.queryByRole('dialog')).toBeNull();
+				});
+				expect(sent).toHaveLength(1);
+				expect(screen.queryByText(line)).toBeNull();
+			}
+		);
 
 		it('says after a reload too that an earlier try did arrive', async () => {
 			const mill = {

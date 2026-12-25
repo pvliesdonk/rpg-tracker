@@ -459,13 +459,13 @@ What is typed in the bar of an entity's panel is still there after a reload, a c
 
 ### 23b. feat(client): keep what is typed in the sheet
 
-Branch `feat/508-keep-sheet`. Refs #508.
+Branch `feat/508-keep-sheet`. Refs #508. Done: [#563](https://github.com/pvliesdonk/whatshisname/pull/563).
 
 The same for the sheet that adds an entity, turned to a match or not. How it works: [The look](../../design/look.md), The sheet, On the front page; what is kept: [threat model](../../design/threat-model.md), Assets, On the phone.
 
 - **`KeptSheets`** (`client/src/lib/kept-texts.svelte.ts`) gives what a user types in the sheet (`ofUser`), what waits in it (`waitingFor`), and lets go of it once it is saved or thrown away (`letGoOf`). One value under `whatshisname.sheet.<user>.new`. It shares everything but the shape with `KeptTexts`, through a class of the module's own. A section that changes the shape loses what was kept before it.
 - **`UnsavedEntity`** keeps itself at each input, with the text for a match as a part of it, and saves both itself (`save`) and that text (`saveText`). `typedAt` stands at the top of the kept value and is that of the text for a match too, so section 25 compares one moment with those of the panels' texts; neither class gives it out yet.
-- **For section 24:** `arrivedBefore` has the title of what an earlier try added, and `mayHaveArrived` says after a reload that a try was made. A try that never left the page leaves no trace of itself, as in the bar.
+- **For section 24:** `arrivedBefore` has the title of what an earlier try added, and `mayHaveArrived` says after a reload that a try was made. What is known after a reload of a try that never left the page: section 24.
 - **For section 25:** the main screen names what waits (`leftInSheet` in `+page.svelte`) and ＋ brings it back; nothing opens the sheet by itself. `openSheet` is what would.
 - **For sections 33 and 35:** what was sent is kept as the request it was and checked when it is read (`isSentEntity`, `isSentText`), so a new field of a request needs a check there.
 - **＋ stays for a user who lost their member** while something waits in the sheet, so `onadd` no longer says that the user may write.
@@ -477,7 +477,13 @@ Branch `feat/508-retry`. Refs #508.
 
 The same request again, so that a retry never saves twice, also after a reload.
 
-The sheet that adds an entity says "Not saved" and why, and retries, since section 8a. The panel's bar does so since section 20, and since section 23 a text sent before a reload goes again as the same request, with send named Retry. Left are saying after a reload that it was not saved, which only an earlier try that arrived does now (`arrivedBefore`), and whatever the owner's rules for retrying ask beyond a button.
+The sheet that adds an entity says "Not saved" and why, and retries, since section 8a. The panel's bar does so since section 20, and since section 23 a text sent before a reload goes again as the same request. This section says after a reload, and after logging in again, that it was not saved. How it works: [The look](../../design/look.md), The panel, Text that is not saved.
+
+- **`tried`** of `UnsavedText` and `UnsavedEntity` says that a save was tried which no answer confirmed. It is kept from just before the page asks who is logged in, because an ended login shows there, before anything is sent. It never counts as sent: `repeats`, `sentFor` and `mayHaveArrived` go by what was sent.
+- **The reason is not kept,** so one sentence serves every cause. A value kept before this section is still read, and `sent` in it says that a save was tried.
+- **The main screen's lines are as they were:** they say that a text is not saved, tried or not.
+- **To confirm by the owner:** the words, "Your last try was not confirmed. You can try again: nothing is added twice."
+- **For section 25:** the alert shows by itself wherever the text is opened, so going on where the user typed last needs nothing for it. An earlier try that arrived comes before `tried` in what is said (`notSaved` and `whyNotInSheet` in `+page.svelte`).
 
 ### 25. feat(client): go on where the user typed last
 
