@@ -213,23 +213,23 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 		list_id: 'places',
 		title: 'The hooded stranger',
 		summary: '',
-		latest_session_number: null
+		latest_session_number: 12
 	};
 	const matches = () =>
 		screen
 			.queryAllByRole('link')
 			.map((link) => [
 				link.getAttribute('href'),
-				...[...link.children].map((part) => part.textContent)
+				...[...link.children].map((part) => part.textContent.replace(/\s+/g, ' ').trim())
 			]);
 
-	it('links to the entities that match in the order given, each with its list, and still adds', async () => {
+	it('links to the entities that match in the order given, each with its list and its latest session if it has one, and still adds', async () => {
 		await matchingSheet([stranger, inn]);
 
 		expect(screen.getByRole('list', { name: m.sheet_matches() })).toBeTruthy();
 		expect(matches()).toEqual([
 			['#/stranger', 'The hooded stranger', 'Quests'],
-			['#/inn', 'The hooded stranger', 'Places']
+			['#/inn', 'The hooded stranger', `Places · ${m.row_latest_session({ number: 12 })}`]
 		]);
 		expect(screen.getByRole('button', { name: m.sheet_add() })).toHaveProperty('disabled', false);
 	});

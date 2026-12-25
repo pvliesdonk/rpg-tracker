@@ -6,7 +6,7 @@ import type { Entity } from '#lib/api/client.ts';
 import type { EntryView } from '#lib/view/types.ts';
 import { sampleCampaign } from './campaign.ts';
 
-const { sessions, lists, entities, latestSessions, journals } = sampleCampaign;
+const { sessions, lists, entities, journals } = sampleCampaign;
 
 /** Every entry of the sample, with the entity whose journal holds it. */
 const allEntries: readonly (readonly [Entity, EntryView])[] = entities.flatMap((entity) =>
@@ -34,21 +34,19 @@ describe('sampleCampaign', { tags: ['small'] }, () => {
 		expect(new Set(entities.map((entity) => entity.id)).size).toBe(entities.length);
 	});
 
-	it('gives a journal and a latest session only to entities it has', () => {
+	it('gives a journal only to entities it has', () => {
 		const ids = entities.map((entity) => entity.id);
-		for (const id of [...Object.keys(journals), ...Object.keys(latestSessions)])
-			expect(ids).toContain(id);
+		for (const id of Object.keys(journals)) expect(ids).toContain(id);
 	});
 
 	it("gives each entity the session of its journal's last entry, or none", () => {
 		for (const { id, latest_session_number } of entities) {
-			expect(latestSessions[id]).toBe(journals[id]?.at(-1)?.session);
-			expect(latest_session_number).toBe(latestSessions[id] ?? null);
+			expect(latest_session_number).toBe(journals[id]?.at(-1)?.session ?? null);
 		}
 	});
 
 	it('gives the entities of all lists together, the latest session written in first', () => {
-		const order = entities.map((entity) => latestSessions[entity.id] ?? 0);
+		const order = entities.map((entity) => entity.latest_session_number ?? 0);
 		expect(order).toEqual(order.toSorted((a, b) => b - a));
 	});
 

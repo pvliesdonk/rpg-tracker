@@ -41,9 +41,6 @@ const entities: Entity[] = [
 	}
 ];
 
-/** The latest sessions; the ferry landing has no entry, and so none. */
-const latestSessions = { inn: 3, village: 1 };
-
 /** An entity's address, as the page would give it. */
 const href = (entity: string): string => `#/sample/${entity}`;
 
@@ -53,7 +50,7 @@ function rows() {
 
 describe("a list's rows", { tags: ['medium'] }, () => {
 	it('shows each entity in the order given, named by the list', () => {
-		render(EntityList, { list: places, entities, latestSessions, href, current: undefined });
+		render(EntityList, { list: places, entities, href, current: undefined });
 
 		expect(rows().map((row) => row.querySelector('.title')?.textContent)).toEqual([
 			'The Bitter Cup',
@@ -63,7 +60,7 @@ describe("a list's rows", { tags: ['medium'] }, () => {
 	});
 
 	it('shows the title, the latest session and the summary of a row', () => {
-		render(EntityList, { list: places, entities, latestSessions, href, current: undefined });
+		render(EntityList, { list: places, entities, href, current: undefined });
 
 		const [inn] = rows();
 		expect(inn?.textContent.replace(/\s+/g, ' ').trim()).toBe(
@@ -72,14 +69,14 @@ describe("a list's rows", { tags: ['medium'] }, () => {
 	});
 
 	it('shows no session and no summary for an entity that has neither', () => {
-		render(EntityList, { list: places, entities, latestSessions, href, current: undefined });
+		render(EntityList, { list: places, entities, href, current: undefined });
 
 		const jetty = rows()[1];
 		expect(jetty?.textContent.trim()).toBe('The ferry landing');
 	});
 
 	it("links each row, the whole of it, to its entity's address", () => {
-		render(EntityList, { list: places, entities, latestSessions, href, current: undefined });
+		render(EntityList, { list: places, entities, href, current: undefined });
 
 		const links = screen.getAllByRole('link');
 		expect(links.map((link) => link.getAttribute('href'))).toEqual([
@@ -92,14 +89,14 @@ describe("a list's rows", { tags: ['medium'] }, () => {
 	});
 
 	it('says that a list with no entities is empty', () => {
-		render(EntityList, { list: places, entities: [], latestSessions, href, current: undefined });
+		render(EntityList, { list: places, entities: [], href, current: undefined });
 
 		expect(screen.queryByRole('list')).toBeNull();
 		expect(screen.getByText(m.list_empty({ list: 'Places' }))).toBeTruthy();
 	});
 
 	it('marks the row of the entity in view, and no other', () => {
-		render(EntityList, { list: places, entities, latestSessions, href, current: entities[1]?.id });
+		render(EntityList, { list: places, entities, href, current: entities[1]?.id });
 
 		const marked = screen.getAllByRole('link').map((link) => link.getAttribute('aria-current'));
 		expect(marked).toEqual(entities.map((_, at) => (at === 1 ? 'page' : null)));
@@ -109,7 +106,6 @@ describe("a list's rows", { tags: ['medium'] }, () => {
 		render(EntityList, {
 			list: places,
 			entities,
-			latestSessions,
 			href,
 			current: undefined,
 			added: 'jetty'
@@ -120,7 +116,7 @@ describe("a list's rows", { tags: ['medium'] }, () => {
 	});
 
 	it('shows a row as text, with no link, while there is no panel to open', () => {
-		render(EntityList, { list: places, entities, latestSessions, current: undefined });
+		render(EntityList, { list: places, entities, current: undefined });
 
 		expect(screen.queryAllByRole('link')).toEqual([]);
 		expect(rows()[0]?.textContent).toContain('The Bitter Cup');
@@ -135,7 +131,7 @@ describe("a list's rows", { tags: ['medium'] }, () => {
 			latest_session_number: null,
 			...written
 		};
-		render(EntityList, { list: places, entities: [plans], latestSessions, current: undefined });
+		render(EntityList, { list: places, entities: [plans], current: undefined });
 
 		expect(screen.getByText(written.title)).toBeTruthy();
 		expect(screen.getByText(written.summary)).toBeTruthy();

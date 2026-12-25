@@ -67,8 +67,6 @@ export interface CampaignView {
 	readonly lists: readonly List[];
 	/** Of all lists together, most recently changed first, as the API gives them. */
 	readonly entities: readonly Entity[];
-	/** By an entity's id, the number of the latest session with an entry; none for an entity without one. */
-	readonly latestSessions: Readonly<Record<string, number>>;
 	/** By an entity's id, its journal's entries in session order; none for an entity without one. */
 	readonly journals: Readonly<Record<string, readonly EntryView[]>>;
 }

@@ -154,21 +154,6 @@
 			"latest_session_number": null
 		}
 	],
-	"latestSessions": {
-		"find-the-ferryman": 3,
-		"bitter-cup": 3,
-		"floodgate-chambers": 3,
-		"old-hesk": 3,
-		"hooded-stranger": 3,
-		"brass-compass": 3,
-		"deep-well": 2,
-		"hesk-boat": 2,
-		"drowned-bell": 2,
-		"salt-tithe": 1,
-		"brackwater": 1,
-		"dorrit-vane": 1,
-		"tithe-law": 1
-	},
 	"journals": {
 		"find-the-ferryman": [
 			{

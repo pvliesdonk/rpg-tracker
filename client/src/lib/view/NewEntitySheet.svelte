@@ -23,8 +23,9 @@ SPDX-License-Identifier: MIT
 	 * Retry where trying again is the same request.
 	 *
 	 * Under the title it shows the entities whose title matches it, if its caller
-	 * looks for them, each a link to that entity. Following one is the caller's to
-	 * close the sheet on. A match never stops Add: two entities may share a title.
+	 * looks for them, each a link to that entity, with its list and its latest
+	 * session, if anyone wrote about it. Following one is the caller's to close the
+	 * sheet on. A match never stops Add: two entities may share a title.
 	 *
 	 * For a caller that takes a first entry it has a field for it too, with the
 	 * session that entry goes into, or, a while after the latest session started,
@@ -93,7 +94,7 @@ SPDX-License-Identifier: MIT
 			!['saved-before', 'no-such-list'].includes(unsaved.problem.reason)
 	);
 
-	// Each match with its list, whose name tells it from another of the same title.
+	// Each match with its list, whose name helps to tell it from another of the same title.
 	// Without one, as when the list is archived, there is no panel to open either.
 	const matching = $derived(
 		(matches?.entities ?? []).flatMap((entity) => {
@@ -147,7 +148,14 @@ SPDX-License-Identifier: MIT
 								<a class="m3-layer" href={matches.href(entity.id)}>
 									<!-- eslint-enable svelte/no-navigation-without-resolve -->
 									<span class="title">{entity.title}</span>
-									<span class="list type-body-medium">{listName}</span>
+									<span class="about type-body-medium">
+										{listName}
+										{#if entity.latest_session_number !== null}
+											<span class="latest">
+												· {m.row_latest_session({ number: entity.latest_session_number })}
+											</span>
+										{/if}
+									</span>
 								</a>
 							</li>
 						{/each}
@@ -279,8 +287,13 @@ SPDX-License-Identifier: MIT
 		outline-offset: -3px;
 	}
 
-	.list {
+	.about {
 		color: var(--m3c-on-surface-variant);
+	}
+
+	/* On the list's line, or whole on the next one after a long name. */
+	.latest {
+		white-space: nowrap;
 	}
 
 	/* Add stays in reach at the foot of the sheet when what is above scrolls, and

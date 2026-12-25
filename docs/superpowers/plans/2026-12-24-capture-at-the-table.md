@@ -351,7 +351,7 @@ Branch `fix/548-sheet-above-keyboard`. Closes [#548](https://github.com/pvliesdo
 
 ### 19. feat(client): show an entity's journal
 
-Branch `feat/507-show-journal`. Refs #507.
+Branch `feat/507-show-journal`. Refs #507. Done: [#553](https://github.com/pvliesdonk/whatshisname/pull/553).
 
 Section 19 was split in two before it was coded: the journal in the panel, and the latest session in the rows and the matches (19b).
 
@@ -368,7 +368,10 @@ The entries of the open entity, read from the API. How it behaves: [The look](..
 
 Branch `feat/507-latest-session`. Refs #507.
 
-`latest_session_number` (section 15b) in each entity's row and at each match in the sheet, where section 9b left it out. The input `latestSessions` of `MainScreen` and `EntityList`, and the sample's map of that name, go.
+`latest_session_number` (section 15b) in each entity's row and at each match in the sheet, where section 9b left it out. The input `latestSessions` of `MainScreen` and `EntityList`, and the sample's map of that name, go. How it looks: [The look](../../design/look.md), Main screen and The sheet.
+
+- **For sections 20 and 21:** the number is each entity's as the campaign was last read, so it changes with the read after a save, as the row's place does.
+- **For section 21:** a match says its list and its session on one line where they fit, and its row is then as high as before (56 px), so the heights of section 18b still hold. After a long list name, or with large text on a narrow phone, the session goes to a line of its own and the row is higher. "Write on it" stands beside them on the canvas and narrows that line, so that comes sooner.
 
 ### 20. feat(client): add to an entity's journal from its panel
 
