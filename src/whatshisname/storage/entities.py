@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy import Connection, RowMapping
 
-    from whatshisname.storage.changes import SentRequest
+    from whatshisname.storage.changes import SentRequest, Write
     from whatshisname.storage.engines import Database
     from whatshisname.storage.reading import Position
 
@@ -136,29 +136,47 @@ def add_entity(
             it added or wrote about.
         sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
     """
-    entity_id = uuid7()
     try:
         with record_change(
             database, user_id=user_id, campaign_id=new.campaign_id, request=request
         ) as write:
-            _check_list(write.connection, new)
-            write.add(
-                ENTITY,
-                {
-                    "id": entity_id,
-                    "campaign_id": new.campaign_id,
-                    "list_id": new.list_id,
-                    "title": new.title,
-                    "summary": new.summary,
-                    "parent_id": None,
-                    "deleted": 0,
-                },
-            )
+            entity_id = add_entity_within(write, new)
     except RequestAlreadySavedError as earlier:
         with database.reader.connect() as connection:
             entity = find_entity_written_by(connection, earlier.number)
             return AddedEntity(entity["id"], already_saved=True)
     return AddedEntity(entity_id, already_saved=False)
+
+
+def add_entity_within(write: Write, new: NewEntity) -> UUID:
+    """Add an entity as part of a change that does more, such as writing its first entry.
+
+    Args:
+        write: The write, in the history of the entity's campaign.
+        new: The entity.
+
+    Returns:
+        Its identifier.
+
+    Raises:
+        NoSuchListError: The campaign has no such list.
+        sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
+    """
+    _check_list(write.connection, new)
+    entity_id = uuid7()
+    write.add(
+        ENTITY,
+        {
+            "id": entity_id,
+            "campaign_id": new.campaign_id,
+            "list_id": new.list_id,
+            "title": new.title,
+            "summary": new.summary,
+            "parent_id": None,
+            "deleted": 0,
+        },
+    )
+    return entity_id
 
 
 def _check_list(connection: Connection, new: NewEntity) -> None:

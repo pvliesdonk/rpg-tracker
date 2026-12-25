@@ -1,6 +1,6 @@
 # API
 
-What the routes under `/api` share, and the resources they serve. It is the built part of the [API design](../superpowers/specs/2026-12-23-api-design.md) (decisions [0015](../decisions/0015-api-resources.md), [0016](../decisions/0016-writes-that-meet-and-repeat.md) and [0018](../decisions/0018-shape-of-a-change.md)): reading, the history too, adding an entity and correcting one, adding text to its journal, and starting a session, by itself or with a text. What fails is in [Errors](errors.md), who may ask in [Login](login.md). The shapes themselves are in the API's description (`/api/openapi.json`, or `/api/docs` for a person), which the client's types are made from ([Architecture](architecture.md), Contract between server and client).
+What the routes under `/api` share, and the resources they serve. It is the built part of the [API design](../superpowers/specs/2026-12-23-api-design.md) (decisions [0015](../decisions/0015-api-resources.md), [0016](../decisions/0016-writes-that-meet-and-repeat.md) and [0018](../decisions/0018-shape-of-a-change.md)): reading, the history too, adding an entity, with a first entry or without one, and correcting one, adding text to its journal, and starting a session, by itself or with a text. What fails is in [Errors](errors.md), who may ask in [Login](login.md). The shapes themselves are in the API's description (`/api/openapi.json`, or `/api/docs` for a person), which the client's types are made from ([Architecture](architecture.md), Contract between server and client).
 
 ## Resources
 
@@ -19,7 +19,7 @@ What the routes under `/api` share, and the resources they serve. It is the buil
 
 | `POST` | Does |
 |---|---|
-| `/api/campaigns/{campaign_id}/entities` | Adds an entity to one of the campaign's lists: `request_id`, `list_id`, `title`, `summary` |
+| `/api/campaigns/{campaign_id}/entities` | Adds an entity to one of the campaign's lists, and its first entry when it has one: `request_id`, `list_id`, `title`, `summary`, `first_entry` (An entity with its first entry, below) |
 | `/api/campaigns/{campaign_id}/entities/{entity_id}/journal/append` | Adds text to the entity's entry for a session, and starts that session when it has to: `request_id`, `session_id` or `start`, `text` (Adding text to a journal, below) |
 | `/api/campaigns/{campaign_id}/sessions/start` | Starts the session that follows another, or gives the one started since: `follows`, `date` (Starting a session: `follows`, below) |
 
@@ -91,7 +91,7 @@ Every read of what the notebook records answers this:
 { "position": "AAECAwQFBgcICQoLDA0ODwAAAAAAAAAB", "data": { "id": "…", "name": "The Salt Road", "…": "…" } }
 ```
 
-`data` is one resource, or an array of them for a collection. A page of the history has a member beside these two (Pages, below), and so has the answer to a text (Adding text to a journal, below). `/api/health`, `/api/me` and `/api/version` have no envelope: the first and the last give nothing the notebook records, and who a user is does not change with the history.
+`data` is one resource, or an array of them for a collection. A page of the history has a member beside these two (Pages, below), and so has the answer to a write that adds an entity or a text (An entity with its first entry and Adding text to a journal, below). `/api/health`, `/api/me` and `/api/version` have no envelope: the first and the last give nothing the notebook records, and who a user is does not change with the history.
 
 ### Positions
 
@@ -183,7 +183,7 @@ A user who has a member there; being a member is the notebook's one permission (
 
 ```python
 @entities_router.post("", status_code=201, responses={...})
-def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...) -> Answer[EntityWithJournal]:
+def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...) -> AnswerToNewEntity:
     with saving():
         added = save_entity(
             database, NewEntity(...), user_id=request.user.user_id,
@@ -193,7 +193,7 @@ def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...)
 ```
 
 - **It says what makes it safe** to meet another write and to arrive twice, in its body (decision [0016](../decisions/0016-writes-that-meet-and-repeat.md)): `request_id` when it adds something, `based_on` when it changes something, `follows` when it starts a session.
-- **Its body is a `RequestBody`** (`whatshisname.api.schemas`), which refuses a field it does not know; one that adds something is an `Addition`, which has the `request_id`, such as `EntityToAdd` and `TextToAdd`, one that changes something a `Correction`, which has the `based_on`, and the one that starts a session `SessionToStart`. That one is also the `start` inside a `TextToAdd`.
+- **Its body is a `RequestBody`** (`whatshisname.api.schemas`), which refuses a field it does not know; one that adds something is an `Addition`, which has the `request_id`, such as `EntityToAdd` and `TextToAdd`, one that changes something a `Correction`, which has the `based_on`, and the one that starts a session `SessionToStart`. That one is also the `start` inside a text. A text for a session is a `TextForSession`: a `TextToAdd` is one, and the `first_entry` of an `EntityToAdd` is another.
 - **The write is a function of `whatshisname.storage`**, with the user of the login session as the one who made the change. What the request names in the notebook, such as a list or a session, is looked at there, in the database transaction of the write.
 - **It answers with the envelope and the resource as it now is**, read after the write in a database transaction of its own. The `position` can so be later than the write's own change, and is true of what is given.
 - **`saving()`** (`whatshisname.api.writes`) answers 503 when SQLite says it cannot do the write now, or no connection comes free: mostly because another write held the database for longer than ten seconds, or its disk is full. The log gets the error, with the statement that failed and nothing of what was sent. Anything else that goes wrong is a 500. After either, and after no answer at all, the client can send the same request again.
@@ -202,11 +202,21 @@ def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...)
 
 - **It is a random UUID the client makes for a text that is not saved yet.** It stays with that text, also when the user edits it or the page is loaded again, and is replaced by a new one once the server has confirmed the save.
 - **The first arrival of a request is answered with 201.** Every later one adds nothing and gets 200 with the resource as it is now, whatever became of the resource and its list.
-- **With another request it is refused**, as [`request-id-reused`](errors.md#request-id-reused), with the entity the first one added or wrote about. That holds between the two kinds of addition as well: a value that added an entity cannot add a text, nor the other way round. It counts per user: the same value from another user is another request.
+- **With another request it is refused**, as [`request-id-reused`](errors.md#request-id-reused), with the entity the first one added or wrote about. That holds between the two kinds of addition as well: a value that added an entity cannot add a text, nor the other way round. The same entity with a first entry and without one are two requests too, and so are two that differ in the first entry only. It counts per user: the same value from another user is another request.
 - **Another request is one that says something else**: `sent_request` hashes the method, the address and the checked body, in one written form. Spaces between the fields, their order and the way an identifier is written make no difference; any change to a text does, a space at its end included. A field the client left out is left out of the hash too, so an optional field that is added to the API later changes no request that is still being repeated.
 - **Only what was saved is remembered**, for good ([Storage](storage.md), A request that arrives twice). After a refusal or a 503 the same `request_id` is still free.
 - **The error `saved-and-removed` of the API design is not built**: it is for a repeat whose resource has been removed since, and nothing removes an entity or an entry.
 - **An archived list takes a new entity.** Nothing can archive a list yet; whether one still takes entities is for [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9).
+
+### An entity with its first entry
+
+`POST /api/campaigns/{campaign_id}/entities` takes a `first_entry` beside the entity's own fields: its `text`, and the session it is for, as either `session_id` or `start`. These three are as in a text for a journal (Adding text to a journal, below): which session they mean, what is refused, and that the text is stored as it was sent.
+
+- **The entity, the entry and the session it starts are one change, or none of them is saved.** An unknown list or session, a blank text, or a start of which nobody can tell which session it means leaves nothing behind, and the `request_id` is still free.
+- **An entity without a first entry leaves `first_entry` out.** Null is a 422, as for `session_id` and `start`: there is one way to say that there is none. It gets no entry, and starts no session.
+- **The answer has `session` and `session_started` beside `data`**, with the meaning they have for a text. Without a first entry `session` is null and `session_started` false, whatever was written about the entity since.
+- **A repeat is recognised by its `request_id` before the list, the session or the start is looked at.** It adds nothing and starts nothing, also when others have started sessions or written in the entry since, and tells the same `session_started` as the first arrival.
+- **In the history it is one change**, which has the entity, the entry and the session when it started one.
 
 ### Adding text to a journal
 
@@ -249,7 +259,7 @@ def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...)
 - **A date is a text such as `2026-12-23`**, `CalendarDate` in `whatshisname.api.schemas`. A number, or a moment, is refused with a 422, where Pydantic by itself would take one for a date ([reference](reference/api-description-tests.md), What it found, and what it reported wrongly).
 - **The server does not judge the date**: it has no "today" to hold it against ([capture flow](../superpowers/specs/2026-12-20-capture-flow.md), section 3). A phone with a wrong clock gives a wrong one. When that lies ahead, every session started before that day gets the same date. No route corrects a session or takes one back yet.
 - **A session gets no title here**, and nothing gives it one yet.
-- **Text can carry a start** in place of its session (Adding text to a journal, above).
+- **Text can carry a start** in place of its session, also the text of an entity's first entry (Adding text to a journal and An entity with its first entry, above).
 - **The front page starts one** from its session sheet ([The look](look.md), The session sheet).
 
 ## What holds the conventions

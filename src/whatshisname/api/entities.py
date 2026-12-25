@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: MIT
 """The routes of a campaign's entities."""
 
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
-from typing import TYPE_CHECKING, Annotated, Final
+from typing import TYPE_CHECKING, Annotated, Any, Final
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
@@ -22,6 +23,7 @@ from whatshisname.api.problems import CHANGED_SINCE, REQUEST_ID_REUSED, ProblemE
 from whatshisname.api.reads import DatabaseDep, answer, position_from_text, position_text
 from whatshisname.api.schemas import (
     Answer,
+    AnswerToNewEntity,
     AnswerWithSession,
     ChangedSince,
     Entity,
@@ -58,12 +60,12 @@ from whatshisname.storage.reading import read_notebook
 from whatshisname.storage.sessions import SessionStart, find_sessions
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Iterable, Iterator
 
     from sqlalchemy import Connection, RowMapping
 
     from whatshisname.storage.engines import Database
-    from whatshisname.storage.entities import Correctable
+    from whatshisname.storage.entities import AddedEntity, Correctable
 
 NO_SUCH_ENTITY: Final = "There is no such entity in this campaign"
 
@@ -96,6 +98,16 @@ def _entity_address(campaign_id: CampaignId, entity_id: EntityId) -> EntityAddre
 entities_router = APIRouter(prefix="/entities")
 """The entities; ``campaign_router`` includes it."""
 
+_REFUSED_ADDITION: Final[dict[str, Any]] = {
+    "model": Annotated[
+        RequestIdReused[EntityWithJournal] | SessionMovedOn, Field(discriminator="type")
+    ],
+    "description": "Another request with this request_id was saved before, and this is "
+    "the entity it added or wrote about; or nobody can tell which session the start "
+    "means, and nothing is saved",
+}
+"""The 409 of a route that adds an entity or a text, in the API's description."""
+
 
 @entities_router.get("")
 def read_entities(campaign_id: CampaignId, database: DatabaseDep) -> Answer[list[Entity]]:
@@ -124,15 +136,13 @@ def read_entity(
     status_code=HTTP_201_CREATED,
     responses={
         HTTP_200_OK: {
-            "model": Answer[EntityWithJournal],
+            "model": AnswerToNewEntity,
             "description": "The same request added it before; this is the entity as it is now",
         },
-        HTTP_404_NOT_FOUND: {"description": "There is no such campaign, or no such list"},
-        HTTP_409_CONFLICT: {
-            "model": RequestIdReused[EntityWithJournal],
-            "description": "Another request with this request_id was saved before; "
-            "this is the entity it added or wrote about",
+        HTTP_404_NOT_FOUND: {
+            "description": "There is no such campaign, no such list, or no such session"
         },
+        HTTP_409_CONFLICT: _REFUSED_ADDITION,
         HTTP_503_SERVICE_UNAVAILABLE: {"description": CANNOT_SAVE},
     },
 )
@@ -142,23 +152,41 @@ def add_entity(
     request: Request,
     response: Response,
     database: DatabaseDep,
-) -> Answer[EntityWithJournal]:
-    """Add an entity to a list of the campaign, once however often the request arrives."""
-    try:
-        with saving():
-            added = save_entity(
-                database,
-                NewEntity(campaign_id, new.list_id, new.title, new.summary),
-                user_id=request.user.user_id,
-                request=sent_request(f"/campaigns/{campaign_id}/entities", new),
+) -> AnswerToNewEntity:
+    """Add an entity to a list of the campaign, once however often the request arrives.
+
+    With a first entry, the entity, the entry and the session it may start are
+    saved together or not at all.
+    """
+    user_id = request.user.user_id
+    entity = NewEntity(campaign_id, new.list_id, new.title, new.summary)
+    sent = sent_request(f"/campaigns/{campaign_id}/entities", new)
+    added: AddedEntity | entries.AddedText
+    with _adding(database, campaign_id, text_at=("body", "first_entry", "text")):
+        if "first_entry" in new.model_fields_set:
+            first_entry = entries.FirstEntry(
+                _session_for(campaign_id, new.first_entry), new.first_entry.text
             )
-    except NoSuchListError as error:
-        raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_LIST) from error
-    except RequestIdReusedError as earlier:
-        raise _refusal_of_another(database, earlier) from earlier
+            added = entries.add_entity_with_first_entry(
+                database, entity, first_entry, user_id=user_id, request=sent
+            )
+        else:
+            added = save_entity(database, entity, user_id=user_id, request=sent)
     if added.already_saved:
         response.status_code = HTTP_200_OK
-    return _read_whole(database, campaign_id, added.entity_id)
+    with read_notebook(database) as reading:
+        campaign = existing_campaign(reading.connection, campaign_id)
+        saved = existing_entity(reading.connection, campaign_id, added.entity_id)
+        session, session_started = None, False
+        if isinstance(added, entries.AddedText):
+            session = session_of(reading.connection, campaign, added.session_id)
+            session_started = added.session_started
+        return AnswerToNewEntity(
+            position=position_text(reading.position),
+            data=_with_journal(reading.connection, campaign, saved),
+            session=session,
+            session_started=session_started,
+        )
 
 
 @entities_router.patch(
@@ -211,14 +239,7 @@ def correct_entity(
         HTTP_404_NOT_FOUND: {
             "description": "There is no such campaign, no such entity, or no such session"
         },
-        HTTP_409_CONFLICT: {
-            "model": Annotated[
-                RequestIdReused[EntityWithJournal] | SessionMovedOn, Field(discriminator="type")
-            ],
-            "description": "Another request with this request_id was saved before, and this is "
-            "the entity it added or wrote about; or nobody can tell which session the start "
-            "means, and nothing is saved",
-        },
+        HTTP_409_CONFLICT: _REFUSED_ADDITION,
         HTTP_503_SERVICE_UNAVAILABLE: {"description": CANNOT_SAVE},
     },
 )
@@ -234,29 +255,15 @@ def add_text(
     The session is one that is there, or the one that the text's own start means.
     """
     campaign_id, entity_id = address.campaign_id, address.entity_id
-    try:
-        with saving():
-            added = entries.add_text(
-                database,
-                entries.TextToAdd(campaign_id, entity_id, _session_for(campaign_id, new), new.text),
-                user_id=request.user.user_id,
-                request=sent_request(
-                    f"/campaigns/{campaign_id}/entities/{entity_id}/journal/append", new
-                ),
-            )
-    except NoSuchEntityError as error:
-        raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_ENTITY) from error
-    except NoSuchSessionError as error:
-        raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_SESSION) from error
-    except SessionMovedOnError as error:
-        raise refusal_of_a_start(database, campaign_id) from error
-    except BlankTextError as error:
-        # As the pattern of the text refuses any other blank one.
-        raise RequestValidationError(
-            [{"type": "string_pattern_mismatch", "loc": ("body", "text")}]
-        ) from error
-    except RequestIdReusedError as earlier:
-        raise _refusal_of_another(database, earlier) from earlier
+    with _adding(database, campaign_id, text_at=("body", "text")):
+        added = entries.add_text(
+            database,
+            entries.TextToAdd(campaign_id, entity_id, _session_for(campaign_id, new), new.text),
+            user_id=request.user.user_id,
+            request=sent_request(
+                f"/campaigns/{campaign_id}/entities/{entity_id}/journal/append", new
+            ),
+        )
     if added.already_saved:
         response.status_code = HTTP_200_OK
     with read_notebook(database) as reading:
@@ -268,6 +275,42 @@ def add_text(
             session=session_of(reading.connection, campaign, added.session_id),
             session_started=added.session_started,
         )
+
+
+@contextmanager
+def _adding(database: Database, campaign_id: UUID, *, text_at: tuple[str, ...]) -> Iterator[None]:
+    """Answer each refusal of a write that adds an entity, a text or both.
+
+    Args:
+        database: The open database.
+        campaign_id: The campaign in the address.
+        text_at: Where in the request the text for an entry is.
+
+    Raises:
+        HTTPException: The campaign lacks what the request names, or the
+            database could not be written.
+        ProblemError: The ``request_id`` was used, or nobody can tell which
+            session a start means.
+        RequestValidationError: The text is blank.
+    """
+    try:
+        with saving():
+            yield
+    except NoSuchListError as error:
+        raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_LIST) from error
+    except NoSuchEntityError as error:
+        raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_ENTITY) from error
+    except NoSuchSessionError as error:
+        raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_SESSION) from error
+    except SessionMovedOnError as error:
+        raise refusal_of_a_start(database, campaign_id) from error
+    except BlankTextError as error:
+        # As the pattern of the text refuses any other blank one.
+        raise RequestValidationError(
+            [{"type": "string_pattern_mismatch", "loc": text_at}]
+        ) from error
+    except RequestIdReusedError as earlier:
+        raise _refusal_of_another(database, earlier) from earlier
 
 
 def _session_for(campaign_id: UUID, text: TextForSession) -> UUID | SessionStart:

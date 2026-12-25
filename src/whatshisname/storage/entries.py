@@ -16,7 +16,7 @@ from sqlalchemy import exists, select
 
 from whatshisname.domain.entries import with_text_added, writers
 from whatshisname.storage.changes import RequestAlreadySavedError, record_change
-from whatshisname.storage.entities import NoSuchEntityError, find_entity
+from whatshisname.storage.entities import NoSuchEntityError, add_entity_within, find_entity
 from whatshisname.storage.history import MEMBER_OF_ITS_USER
 from whatshisname.storage.sessions import SessionStart, start_session_within
 from whatshisname.storage.tables import (
@@ -37,6 +37,7 @@ if TYPE_CHECKING:
     from whatshisname.domain.sessions import Session
     from whatshisname.storage.changes import SentRequest, Write
     from whatshisname.storage.engines import Database
+    from whatshisname.storage.entities import NewEntity
 
 
 class NoSuchSessionError(Exception):
@@ -62,10 +63,25 @@ class TextToAdd:
 
 
 @dataclass(frozen=True)
-class AddedText:
-    """What became of a request to add text.
+class FirstEntry:
+    """What a user writes about an entity as they add it.
 
     Attributes:
+        session: The session the entry is for, or the start of one in the
+            entity's campaign, as in ``TextToAdd``.
+        text: The text, stored as it is.
+    """
+
+    session: UUID | SessionStart
+    text: str
+
+
+@dataclass(frozen=True)
+class AddedText:
+    """What became of a request to add text, with the entity it is about or by itself.
+
+    Attributes:
+        entity_id: The entity it is about.
         entry_id: The entry the text is in.
         session_id: The session that entry is for.
         session_started: Whether the request started that session, at its first
@@ -73,6 +89,7 @@ class AddedText:
         already_saved: Whether an earlier arrival of the same request added it.
     """
 
+    entity_id: UUID
     entry_id: UUID
     session_id: UUID
     session_started: bool
@@ -147,6 +164,58 @@ def add_text(
     except RequestAlreadySavedError as earlier:
         return _find_added_text(database, earlier.number, already_saved=True)
     # Text always changes its entry, so there is a change.
+    number = cast("int", write.number)
+    return _find_added_text(database, number, already_saved=False)
+
+
+def add_entity_with_first_entry(
+    database: Database,
+    new: NewEntity,
+    first_entry: FirstEntry,
+    *,
+    user_id: UUID,
+    request: SentRequest,
+) -> AddedText:
+    """Add an entity and what is written about it at once, however often the request arrives.
+
+    The entity, its entry and the session that the entry may start are one
+    change: when any of them is refused, none is there.
+
+    Args:
+        database: The open database.
+        new: The entity.
+        first_entry: The text, and the session it is for.
+        user_id: The user who adds them. That they may is for the caller to know.
+        request: What recognises the request when it arrives again.
+
+    Returns:
+        The entity, its entry, the session of that, whether the request
+        started that one, and whether an earlier arrival of it added them.
+
+    Raises:
+        whatshisname.storage.entities.NoSuchListError: The campaign has no such
+            list. Looked at before the entry.
+        NoSuchSessionError: The campaign has no such session.
+        whatshisname.domain.sessions.SessionMovedOnError: Nobody can tell
+            which session the start means.
+        whatshisname.domain.entries.BlankTextError: There is no text in the
+            entry. Only looked at once the session is there.
+        RequestIdReusedError: Another request of the user's with the same
+            identifier was saved, as for ``add_text``.
+        sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
+    """
+    campaign_id = new.campaign_id
+    try:
+        with record_change(
+            database, user_id=user_id, campaign_id=campaign_id, request=request
+        ) as write:
+            entity_id = add_entity_within(write, new)
+            add_text_within(
+                write, TextToAdd(campaign_id, entity_id, first_entry.session, first_entry.text)
+            )
+    except RequestAlreadySavedError as earlier:
+        return _find_added_text(database, earlier.number, already_saved=True)
+    # An entity is always new, so there is a change.
     number = cast("int", write.number)
     return _find_added_text(database, number, already_saved=False)
 
@@ -229,6 +298,7 @@ def _find_added_text(database: Database, change_number: int, *, already_saved: b
         # Of a session, such a change can only have made it.
         started = select(exists().where(SESSION_VERSION.c.change_number == change_number))
         return AddedText(
+            entry["entity_id"],
             entry["id"],
             entry["session_id"],
             session_started=connection.execute(started).scalar_one(),

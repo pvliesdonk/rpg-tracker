@@ -191,6 +191,19 @@ class AnswerWithSession(Answer[EntityWithJournal]):
     session_started: bool
 
 
+class AnswerToNewEntity(Answer[EntityWithJournal]):
+    """What adding an entity answers: the entity as it now is, and where its first entry went.
+
+    ``session`` is the one of the first entry the request had, null when it
+    had none. ``session_started`` says whether the request started it, also
+    when it is answered again; false without a first entry, and for a session
+    it named or that someone else had started already.
+    """
+
+    session: Session | None
+    session_started: bool
+
+
 class CampaignValue(BaseModel):
     """What was recorded of a campaign."""
 
@@ -381,17 +394,6 @@ class Correction(RequestBody):
     )
 
 
-class EntityToAdd(Addition):
-    """An entity to add to a list of the campaign's.
-
-    ``title`` holds more than spaces. ``summary`` is one line, or empty for none.
-    """
-
-    list_id: UUID
-    title: Title
-    summary: Summary
-
-
 class EntityToCorrect(Correction):
     """What to correct about an entity. A field left out stays as it is, and none can be null."""
 
@@ -445,6 +447,24 @@ class TextToAdd(Addition, TextForSession):
     It has either ``session_id`` or ``start``, never both. ``text`` holds more
     than spaces and line breaks.
     """
+
+
+class EntityToAdd(Addition):
+    """An entity to add to a list of the campaign's, with a first entry or without one.
+
+    ``title`` holds more than spaces. ``summary`` is one line, or empty for none.
+    """
+
+    list_id: UUID
+    title: Title
+    summary: Summary
+    # The default is never read: only a first entry that was sent is.
+    first_entry: TextForSession = Field(
+        default=TextForSession.model_construct(text=""),
+        description="What is written about it at once, for one session: saved together with "
+        "the entity or not at all. Left out when there is none",
+        json_schema_extra=_without_default,
+    )
 
 
 class Problem(BaseModel):

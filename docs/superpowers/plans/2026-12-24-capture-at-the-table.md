@@ -325,7 +325,7 @@ Branch `feat/506-append`. Refs #506. Done: [#549](https://github.com/pvliesdonk/
 
 ### 17. feat(api): start a session with the text that needs one
 
-Branch `feat/506-start-with-text`. Refs #506.
+Branch `feat/506-start-with-text`. Refs #506. Done: [#550](https://github.com/pvliesdonk/whatshisname/pull/550).
 
 One change for both: a text names its session by `session_id`, or carries a `start` with `follows` and `date`. How it answers: [API](../../design/api.md), Adding text to a journal; how it is written: [Storage](../../design/storage.md), Adding text to an entry.
 
@@ -336,6 +336,11 @@ One change for both: a text names its session by `session_id`, or carries a `sta
 ### 18. feat(api): add an entity with its first entry
 
 Branch `feat/506-first-entry`. Closes #506.
+
+An entity can carry its `first_entry`, a `TextForSession` as section 17 made it; entity, entry and session are one change. How it answers: [API](../../design/api.md), An entity with its first entry; how it is written: [Storage](../../design/storage.md), Adding text to an entry.
+
+- **For section 21:** `first_entry` is left out when there is none; null is refused. The answer has `session` and `session_started` as that of a text has, with `session` null for an entity without a first entry. `addEntity` in `client.ts` still gives back a `Read`, and `refusalToAdd` does not know what a first entry adds: the 409 `session-moved-on`, and a 404 for a session there is not, which it would take for an unknown list. Only the `detail` tells those two apart. `serving()` in `client/tests/support/campaign.ts` does not look at a first entry yet.
+- **For section 33:** `_adding` in `whatshisname.api.entities` turns each refusal of a write that adds into its answer, for both routes. `find_entity_written_by` still finds one entity for each of today's changes.
 
 ### 19. feat(client): show an entity's journal
 

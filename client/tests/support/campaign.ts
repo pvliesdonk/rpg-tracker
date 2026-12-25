@@ -130,9 +130,11 @@ async function add(request: Request, notebook: Notebook): Promise<Response> {
 		latest_session_number: null
 	};
 	notebook.entities = [entity, ...notebook.entities];
-	const body: Schemas['Answer_EntityWithJournal_'] = {
+	const body: Schemas['AnswerToNewEntity'] = {
 		position: 'position-5',
-		data: { ...entity, journal: [] }
+		data: { ...entity, journal: [] },
+		session: null,
+		session_started: false
 	};
 	return Response.json(body, { status: 201 });
 }
