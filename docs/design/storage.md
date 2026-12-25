@@ -266,7 +266,7 @@ What is asked of the tables is in functions beside what writes them, such as `fi
 
 `find_entities` in `whatshisname.storage.entities` gives a campaign's entities with the number of each one's last change, the largest among its versions, and has the domain put them in order ([API](api.md), Resources). That number is worked out as it is read and stored nowhere else. It is one query, however many entities there are; the primary key of `entity_version`, an entity and then a change, finds each number without an index of its own.
 
-The titles that match what a user types ([API](api.md), Titles that match) are found in Python, among all that `find_entities` gives: no table and no index is kept for it. The [storage design](../superpowers/specs/2026-12-22-storage-design.md), section 8, plans FTS5 tables for text search and would use them for this too; one campaign has hundreds of titles, for which they are not needed. Reading and matching took about 3 ms with 300 entities and 28 ms with 3,000, on a development machine, 25 December 2026. Search, which also looks in every entry, still needs those tables.
+The titles that match what a user types ([API](api.md), Titles that match) are found in Python, among all that `find_entities` gives: no table and no index is kept for it. The [storage design](../superpowers/specs/2026-12-22-storage-design.md), section 8, plans FTS5 tables for text search and would use them for this too; one campaign has hundreds of titles, for which they are not needed. Reading and matching took about 4 ms with 300 entities and 34 ms with 3,000, on a development machine, 25 December 2026. Search, which also looks in every entry, still needs those tables.
 
 ### Reading the history
 

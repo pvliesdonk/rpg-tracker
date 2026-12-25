@@ -44,7 +44,7 @@ def test_equally_good_matches_keep_their_order() -> None:
         ("éow", "Eowyn"),  # and of what was typed
         ("old mi", "The Old Mill"),  # several words, the last unfinished
         ("  old   mi ", "Old Mill"),  # spaces typed too many
-        ("o'br", "O\u2019Brien"),  # a straight apostrophe for a curly one
+        ("old ", "Oldfield"),  # the last word is unfinished, whatever follows it
         ("half elf", "The half-elf"),  # a space for a hyphen
         ("???", "???"),  # nothing but signs
     ],
@@ -60,6 +60,33 @@ def test_it_matches_however_it_is_written(typed: str, title: str) -> None:
 @pytest.mark.small
 def test_a_word_starts_after_any_sign(title: str) -> None:
     assert matches("art", "Bart", title) == [title, "Bart"]
+
+
+# Straight, curly either way, a backtick, an acute accent, three letters that look
+# like one, a prime and the full-width form.
+@pytest.mark.parametrize(
+    "apostrophe", list("'\u2019\u2018\u201b`\u00b4\u02bc\u02bb\u02b9\u2032\uff07")
+)
+@pytest.mark.small
+def test_an_apostrophe_may_be_another_one_or_left_out(apostrophe: str) -> None:
+    title = f"Bryn{apostrophe}s rest"
+
+    assert matches("bryn's re", title) == [title]
+    assert matches("bryns re", title) == [title]
+    assert matches(f"bryn{apostrophe}s re", "Bryn's rest", "Bryns rest") == [
+        "Bryn's rest",
+        "Bryns rest",
+    ]
+
+
+@pytest.mark.small
+def test_what_follows_an_apostrophe_is_still_a_word() -> None:
+    assert matches("thar", "Lothar", "K'thar") == ["K'thar", "Lothar"]
+
+
+@pytest.mark.small
+def test_only_an_apostrophe_may_be_left_out() -> None:
+    assert matches("halfelf", "Half-elf", "Half elf", "Half 'elf'") == []
 
 
 @pytest.mark.small

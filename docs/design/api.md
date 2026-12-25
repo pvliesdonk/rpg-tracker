@@ -44,7 +44,8 @@ The client reads the campaigns, the lists, the entities and the members ([The lo
 
 - **The best come first**: the titles that start with what was typed, then those with a later word that starts with it, then the others that contain it. Of equally good ones the most recently changed comes first, as in every list. The rule is `best_matches_first` in `whatshisname.domain.matching`.
 - **Case and accents make no difference**, by `fold` in `whatshisname.domain.text`. What `fold` does with some letters, such as the ø that it leaves apart from o, is [#43](https://github.com/pvliesdonk/whatshisname/issues/43)'s.
-- **A word is a run of letters and digits**, so "O'Brien" is two. What stands between words makes no difference either: "o'br" finds a title with a curly apostrophe, and "half elf" finds "The half-elf". What was typed may have several words, beside each other in the title, of which the last may be unfinished: "old mi" finds "The Old Mill".
+- **A word is a run of letters and digits.** What stands between words makes no difference either: "half elf" finds "The half-elf". What was typed may have several words, beside each other in the title, of which the last always counts as unfinished: "old mi" finds "The Old Mill", and "old" with a space after it, which a phone's keyboard adds by itself, still finds "Oldfield".
+- **An apostrophe inside a word may be left out**, and may be a straight one, a curly one or another sign that keyboards give for it: "millers" and "miller's" both find "Miller's rest". What follows it also counts as a word, so "brien" finds "O'Brien" as well as "obrien" does.
 - **A text without a letter or a digit is looked for as it is**, so "???" finds the entity that is called that.
 - **A blank text matches nothing**, and so does one of accents alone, or none sent.
 - **An answer has at most 20**, `MOST_MATCHES` in `whatshisname.api.title_matches`, and does not say whether there are more. Typing on narrows them.
