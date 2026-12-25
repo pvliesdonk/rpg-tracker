@@ -3,7 +3,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { m } from '#lib/paraglide/messages.js';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { NOT_LOGGED_IN } from '../tests/support/problems.ts';
 import {
 	giveEntities,
@@ -446,6 +446,60 @@ test(
 		await expect(page.getByRole('link', { name: title })).toBeAttached();
 		await page.reload();
 		await expect(page.getByRole('link', { name: title })).toBeAttached();
+	}
+);
+
+/** A row's ground, and whether it has the bar of one just added beside an open panel. */
+async function drawn(row: Locator): Promise<{ ground: string; bar: boolean }> {
+	return row.evaluate((element) => {
+		const { backgroundColor, boxShadow } = getComputedStyle(element);
+		return { ground: backgroundColor, bar: boxShadow !== 'none' };
+	});
+}
+
+test(
+	'an entity added to a list out of view is seen at the top of it, highlighted, beside an open panel too',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 500 });
+		const [first, second] = (await servedCampaign(page.request)).lists;
+		if (!second) throw new Error('the campaign has one list');
+		const entity = (id: string, list_id: string) => ({ id, list_id, title: id, summary: '' });
+		const before = [
+			entity('Opened', second.id),
+			...Array.from({ length: 30 }, (_, at) => entity(`Place ${String(at)}`, second.id))
+		];
+		await giveEntities(page, before);
+		await page.goto('/#/Opened');
+		await expect(page.getByRole('article', { name: 'Opened' })).toBeVisible();
+		const opened = await drawn(page.getByRole('link', { name: 'Opened' }));
+		const plain = await drawn(page.getByRole('link', { name: 'Place 0' }));
+		expect(opened).not.toEqual(plain);
+		// Far down in the second list, with the first one in view.
+		await page.getByRole('link', { name: 'Place 29' }).scrollIntoViewIfNeeded();
+		await page.locator('label').filter({ hasText: first.name }).click();
+		await expect(page.getByText(m.list_empty({ list: first.name }))).toBeInViewport();
+		await page.getByRole('button', { name: m.add_entity() }).click();
+		const sheet = page.getByRole('dialog', { name: m.sheet_heading() });
+		await sheet.getByRole('textbox', { name: m.sheet_title() }).fill('Added');
+		await sheet.getByRole('combobox', { name: m.sheet_list() }).selectOption(second.id);
+		const added = entity('Added', second.id);
+		await giveEntities(page, [added, ...before]);
+		await page.route('**/api/campaigns/*/entities', (route) =>
+			route.request().method() === 'POST'
+				? route.fulfill({ status: 201, json: { position: 'a-position', data: added } })
+				: route.fallback()
+		);
+
+		await sheet.getByRole('button', { name: m.sheet_add() }).click();
+
+		// First, since it is highlighted for a time only.
+		const row = page.getByRole('link', { name: 'Added' });
+		expect(await drawn(row)).toEqual({ ground: opened.ground, bar: true });
+		await expect(page.getByRole('radio', { name: second.name })).toBeChecked();
+		await expect(row).toBeInViewport();
+		await expect(page.getByRole('button', { name: m.add_entity() })).toBeFocused();
+		await expect.poll(() => drawn(row)).toEqual(plain);
 	}
 );
 

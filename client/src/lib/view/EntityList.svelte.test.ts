@@ -87,6 +87,20 @@ describe("a list's rows", { tags: ['medium'] }, () => {
 		expect(marked).toEqual(entities.map((_, at) => (at === 1 ? 'page' : null)));
 	});
 
+	it('highlights the row of the entity just added, and no other', () => {
+		render(EntityList, {
+			list: places,
+			entities,
+			latestSessions,
+			href,
+			current: undefined,
+			added: 'jetty'
+		});
+
+		const marked = screen.getAllByRole('link').map((link) => 'added' in link.dataset);
+		expect(marked).toEqual([false, true, false]);
+	});
+
 	it('shows a row as text, with no link, while there is no panel to open', () => {
 		render(EntityList, { list: places, entities, latestSessions, current: undefined });
 

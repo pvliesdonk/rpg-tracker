@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Entity, List } from '#lib/api/client.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { mediaQueries } from '../../../tests/support/media.ts';
-import MainScreen from './MainScreen.svelte';
+import MainScreen, { HIGHLIGHT_TIME } from './MainScreen.svelte';
 
 const lists: List[] = [
 	{ id: 'quests', name: 'Quests', place: 1, has_checkbox: true, archived: false },
@@ -252,5 +252,184 @@ describe('the main screen', { tags: ['medium'] }, () => {
 		});
 
 		expect(screen.getByRole('radio', { name: 'Quests' })).toHaveProperty('checked', true);
+	});
+
+	describe('when an entity was just added', () => {
+		const mill: Entity = { id: 'mill', list_id: 'places', title: 'The Old Mill', summary: '' };
+		const ferry: Entity = { id: 'ferry', list_id: 'places', title: 'The Ferry', summary: '' };
+
+		// As above: any to ESLint, a number to svelte-check.
+		const highlightTime = HIGHLIGHT_TIME as number;
+
+		beforeEach(() => {
+			vi.useFakeTimers();
+		});
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		/** The ids of the rows highlighted as just added, in any list. */
+		const highlighted = () =>
+			[...document.querySelectorAll<HTMLElement>('[data-added]')].map(
+				(row) => row.dataset['entity']
+			);
+		const inView = (name: string) => panelOf(name)?.inert === false;
+
+		/** The screen with Quests in view, after ＋ was chosen there. */
+		async function choosePlus(current?: string) {
+			const screenShown = render(MainScreen, {
+				href,
+				lists,
+				entities,
+				onadd: vi.fn(),
+				current
+			});
+			await fireEvent.click(screen.getByRole('radio', { name: 'Quests' }));
+			await fireEvent.click(screen.getByRole('button', { name: m.add_entity() }));
+			return screenShown;
+		}
+
+		it('brings its list into view, at its top, and highlights its row once the row is there', async () => {
+			const { rerender } = await choosePlus();
+			await rerender({ added: 'mill' });
+			expect(inView('Quests')).toBe(true);
+			await vi.advanceTimersByTimeAsync(highlightTime);
+			const scrollTo = vi.fn();
+			const places = panelOf('Places');
+			if (places) places.scrollTo = scrollTo;
+
+			await rerender({ entities: [mill, ...entities] });
+
+			expect(screen.getByRole('radio', { name: 'Places' })).toHaveProperty('checked', true);
+			expect(inView('Places')).toBe(true);
+			expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0 });
+			expect(highlighted()).toEqual(['mill']);
+		});
+
+		it('ends the highlight after its time, whatever is read meanwhile, and does not bring it back', async () => {
+			const { rerender } = await choosePlus();
+			await rerender({ added: 'mill', entities: [mill, ...entities] });
+			await vi.advanceTimersByTimeAsync(highlightTime - 1);
+			await rerender({ entities: [mill, ...entities] });
+			expect(highlighted()).toEqual(['mill']);
+
+			await vi.advanceTimersByTimeAsync(1);
+			expect(highlighted()).toEqual([]);
+
+			await fireEvent.click(screen.getByRole('radio', { name: 'Quests' }));
+			await rerender({ entities: [mill, ...entities] });
+			expect(highlighted()).toEqual([]);
+			expect(inView('Quests')).toBe(true);
+		});
+
+		it.each([
+			['before its time is over', highlightTime - 1],
+			['after it', highlightTime]
+		])(
+			'does not show it a second time when a read lacks its row %s and a later one has it',
+			async (_, time) => {
+				const { rerender } = await choosePlus();
+				await rerender({ added: 'mill', entities: [mill, ...entities] });
+				await vi.advanceTimersByTimeAsync(time);
+				await rerender({ entities });
+				const scrollTo = vi.fn();
+				const places = panelOf('Places');
+				if (places) places.scrollTo = scrollTo;
+
+				await rerender({ entities: [mill, ...entities] });
+
+				expect(highlighted()).toEqual([]);
+				expect(scrollTo).not.toHaveBeenCalled();
+			}
+		);
+
+		it('highlights the second of two added quickly for its whole time, and the first no more', async () => {
+			const { rerender } = await choosePlus();
+			await rerender({ added: 'mill', entities: [mill, ...entities] });
+			await vi.advanceTimersByTimeAsync(highlightTime - 1);
+			await fireEvent.click(screen.getByRole('button', { name: m.add_entity() }));
+			await rerender({ added: undefined });
+			expect(highlighted()).toEqual([]);
+
+			await rerender({ added: 'ferry', entities: [ferry, mill, ...entities] });
+			await vi.advanceTimersByTimeAsync(highlightTime - 1);
+
+			expect(highlighted()).toEqual(['ferry']);
+		});
+
+		it.each([
+			[
+				'chosen a tab',
+				() => fireEvent.click(screen.getByRole('radio', { name: 'Quests' })),
+				undefined
+			],
+			[
+				'put a finger on the lists, as a swipe starts',
+				() => fireEvent.pointerDown(screen.getByRole('list', { name: 'Quests' })),
+				undefined
+			],
+			[
+				'scrolled the lists with a wheel',
+				() => fireEvent.wheel(screen.getByRole('list', { name: 'Quests' })),
+				undefined
+			],
+			[
+				'gone on with the keyboard',
+				() => fireEvent.keyDown(screen.getByRole('link', { name: 'Find the ferryman' })),
+				undefined
+			],
+			['opened an entity', () => Promise.resolve(true), 'ferryman']
+		])('leaves the list in view when the user has since %s', async (_, goOn, current) => {
+			const { rerender } = await choosePlus();
+			await goOn();
+			await rerender({ current });
+
+			await rerender({ added: 'mill', entities: [mill, ...entities] });
+
+			expect(inView('Quests')).toBe(true);
+			expect(highlighted()).toEqual(['mill']);
+		});
+
+		it('brings its list into view beside an open panel too, with the row of that entity marked', async () => {
+			const { rerender } = await choosePlus('ferryman');
+
+			await rerender({ added: 'mill', entities: [mill, ...entities] });
+
+			expect(inView('Places')).toBe(true);
+			expect(highlighted()).toEqual(['mill']);
+			expect(document.querySelector('[aria-current="page"]')?.textContent).toContain(
+				'Find the ferryman'
+			);
+		});
+
+		it('leaves no timer behind when the screen goes', async () => {
+			const { rerender, unmount } = await choosePlus();
+			const before = vi.getTimerCount();
+			await rerender({ added: 'mill', entities: [mill, ...entities] });
+			expect(vi.getTimerCount()).toBe(before + 1);
+
+			unmount();
+
+			expect(vi.getTimerCount()).toBe(before);
+		});
+
+		it('leaves keyboard focus where it is', async () => {
+			const { rerender } = await choosePlus();
+			const plus = screen.getByRole('button', { name: m.add_entity() });
+			plus.focus();
+
+			await rerender({ added: 'mill', entities: [mill, ...entities] });
+
+			expect(document.activeElement).toBe(plus);
+		});
+
+		it('shows nothing of one in a list that is not shown', async () => {
+			const { rerender } = await choosePlus();
+
+			await rerender({ added: 'mill', entities: [{ ...mill, list_id: 'gone' }, ...entities] });
+
+			expect(inView('Quests')).toBe(true);
+			expect(highlighted()).toEqual([]);
+		});
 	});
 });

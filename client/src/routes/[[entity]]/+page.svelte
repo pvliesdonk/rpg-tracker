@@ -291,6 +291,7 @@ SPDX-License-Identifier: MIT
 					entities={content.entities.data}
 					href={(entity: string) => resolve('/[[entity]]', { entity })}
 					current={shown?.id}
+					added={added?.id}
 					{...content.member && { onadd: openSheet }}
 				/>
 			{:else if !login.ended && reader.failed}

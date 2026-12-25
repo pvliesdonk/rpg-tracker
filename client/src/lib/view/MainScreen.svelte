@@ -2,6 +2,17 @@
 SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 SPDX-License-Identifier: MIT
 -->
+<script module lang="ts">
+	/**
+	 * How long the row of an entity just added is highlighted, in milliseconds.
+	 * Its list may first scroll into view, which the browser times: 0.2 to 0.9
+	 * seconds where it was measured, in Chromium and WebKit. The user looks up
+	 * from the sheet at the bottom of the window. That leaves about two seconds
+	 * to see it; it is gone before it could pass for a choice.
+	 */
+	export const HIGHLIGHT_TIME = 3000;
+</script>
+
 <script lang="ts">
 	import iconAdd from '@ktibow/iconset-material-symbols/add';
 	import { FAB, VariableTabs } from 'm3-svelte';
@@ -20,7 +31,9 @@ SPDX-License-Identifier: MIT
 	 * opens on the first list, and fills the height it is given. ＋ in its
 	 * bottom trailing corner asks to add an entity, if the caller can. Each row
 	 * links to its entity's panel, if the caller has one; the row of the entity
-	 * in view is marked, and its list comes into view.
+	 * in view is marked, and its list comes into view. So does the list of an
+	 * entity just added, at its top and with the new row highlighted for a
+	 * moment, unless the user has gone on with something else here.
 	 */
 	let {
 		lists,
@@ -28,6 +41,7 @@ SPDX-License-Identifier: MIT
 		latestSessions = {},
 		href,
 		current,
+		added,
 		onadd
 	}: {
 		/**
@@ -43,6 +57,11 @@ SPDX-License-Identifier: MIT
 		href?: (entity: string) => string;
 		/** The id of the entity whose panel is in view, if any. */
 		current?: string | undefined;
+		/**
+		 * The id of the entity the user just added, which may not be among
+		 * `entities` yet; none once they go on.
+		 */
+		added?: string | undefined;
 		/**
 		 * Called when ＋ is chosen, to add an entity, with the id of the list in
 		 * view; without it there is no ＋.
@@ -85,10 +104,65 @@ SPDX-License-Identifier: MIT
 		untrack(() => {
 			const before = seen;
 			seen = now;
+			if (now.entity !== before?.entity) wentOn = true;
 			if (now.list !== undefined && (now.entity !== before?.entity || chosen === before?.list))
 				chooseTab(now.list);
 		});
 	});
+
+	// The entity just added, once its row is there: the read that brings it can
+	// come late or fail. Reads after that one change nothing here.
+	const arrived = $derived(
+		entities.some(({ id, list_id }) => id === added && lists.some((list) => list.id === list_id))
+			? added
+			: undefined
+	);
+	/** The entity last highlighted, once that has ended: it is not shown a second time. */
+	let faded: string | undefined = $state();
+	const highlighted = $derived(arrived === faded ? undefined : arrived);
+
+	$effect(() => {
+		if (highlighted === undefined) return;
+		const entity = highlighted;
+		untrack(() => {
+			showAtTop(entity);
+		});
+		const timer = setTimeout(() => {
+			faded = entity;
+		}, HIGHLIGHT_TIME);
+		return () => {
+			clearTimeout(timer);
+			faded = entity;
+		};
+	});
+
+	/**
+	 * Whether the user has done something on this screen since ＋ was last
+	 * chosen: then nothing is brought into view over what they do.
+	 */
+	let wentOn = false;
+
+	// What a person does here, on the way down, so before ＋'s own onclick. The
+	// sheet is not part of this screen.
+	function noticeUser(element: HTMLElement): () => void {
+		const noticed = () => {
+			wentOn = true;
+		};
+		const signs = ['pointerdown', 'click', 'wheel', 'keydown'];
+		for (const sign of signs)
+			element.addEventListener(sign, noticed, { capture: true, passive: true });
+		return () => {
+			for (const sign of signs) element.removeEventListener(sign, noticed, { capture: true });
+		};
+	}
+
+	/** Brings an entity's list into view, scrolled to its top, where a new row is. */
+	function showAtTop(entity: string): void {
+		const list = entities.find((each) => each.id === entity)?.list_id;
+		if (wentOn || list === undefined) return;
+		chooseTab(list);
+		row?.children[lists.findIndex((each) => each.id === list)]?.scrollTo({ top: 0 });
+	}
 
 	// Other lists, or the same in another order: the chosen one, or the first if
 	// that is gone, is in view at once, whatever the row was scrolled to.
@@ -151,7 +225,7 @@ SPDX-License-Identifier: MIT
 </script>
 
 {#if selected}
-	<div class={{ 'main-screen': true, 'with-add': onadd !== undefined }}>
+	<div class={{ 'main-screen': true, 'with-add': onadd !== undefined }} {@attach noticeUser}>
 		<!-- VariableTabs moves its indicator by script, which the theme's
 		     reduced-motion rule does not reach. -->
 		<div {@attach stillUnderReducedMotion}>
@@ -169,7 +243,14 @@ SPDX-License-Identifier: MIT
 				     scrollable-region-focusable). -->
 				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 				<section class="panel" inert={list.id !== selected.id} tabindex="0">
-					<EntityList {list} entities={entitiesIn(list)} {latestSessions} {href} {current} />
+					<EntityList
+						{list}
+						entities={entitiesIn(list)}
+						{latestSessions}
+						{href}
+						{current}
+						added={highlighted}
+					/>
 				</section>
 			{/each}
 		</div>
@@ -180,6 +261,7 @@ SPDX-License-Identifier: MIT
 					icon={iconAdd}
 					aria-label={m.add_entity()}
 					onclick={() => {
+						wentOn = false;
 						onadd(selected.id);
 					}}
 				/>

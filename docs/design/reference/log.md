@@ -3,6 +3,7 @@
 ## 2026-12-25
 
 - For #503: added [holding a modal dialog open while something is saved](closing-a-dialog.md), from the HTML, Fetch and DOM standards and MDN's compatibility data, and runs in Chromium 161 and WebKit 27.2. What Android's Back does on a real phone stays unverified.
+- For #503: [checking the quality floor in a browser](quality-floor-checks.md) says that axe gives no answer while Playwright's clock is paused, observed in Chromium 161 and WebKit 27.2, and how the checks see what shows for a time only. Its other claims were not looked at again.
 
 ## 2026-12-24
 

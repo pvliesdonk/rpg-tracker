@@ -86,6 +86,23 @@ export async function smallFields(page: Page): Promise<string[]> {
 }
 
 /**
+ * Keeps a timer of a second or more from ever ending, from the page's next load, so that what the
+ * page shows for a time stays for the checks, which could outlast it. That holds every such
+ * setTimeout, of which the client has one, the highlight of an entity just added; m3-svelte's
+ * ripple ends in less, and giving up a save is no setTimeout but AbortSignal.timeout. Not
+ * Playwright's clock: axe
+ * never ends while that is paused (docs/design/reference/quality-floor-checks.md, Where this
+ * project departs from the subject).
+ */
+export async function holdLongTimers(page: Page): Promise<void> {
+	await page.addInitScript(() => {
+		const start = window.setTimeout.bind(window);
+		window.setTimeout = ((run: () => void, delay = 0, ...given: unknown[]) =>
+			delay < 1000 ? start(run, delay, ...given) : 0) as typeof window.setTimeout;
+	});
+}
+
+/**
  * Waits until every animation on the page that is playing towards an end has reached it, so what
  * is drawn is its end state. One that repeats for ever, as a spinner does, and one that is paused
  * would never end, and are not waited for.

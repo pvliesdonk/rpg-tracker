@@ -13,14 +13,17 @@ SPDX-License-Identifier: MIT
 	 * summary on one line and its latest session. The rows are in the order the
 	 * entities are given; nothing here sorts them. Each row is a link to its
 	 * entity's panel, at the address `href` gives it, and plain text without
-	 * `href`. The row of the entity in view, if it is in this list, is marked.
+	 * `href`. The row of the entity in view, if it is in this list, is marked,
+	 * and so is the row of an entity just added, in another way while an entity
+	 * is in view.
 	 */
 	let {
 		list,
 		entities,
 		latestSessions,
 		href,
-		current
+		current,
+		added
 	}: {
 		/** The list to show, for its name. */
 		list: List;
@@ -32,6 +35,8 @@ SPDX-License-Identifier: MIT
 		href?: ((entity: string) => string) | undefined;
 		/** The id of the entity whose panel is in view, if any. */
 		current: string | undefined;
+		/** The id of the entity to highlight as just added, if any. */
+		added?: string | undefined;
 	} = $props();
 </script>
 
@@ -56,9 +61,10 @@ SPDX-License-Identifier: MIT
 				{#if href}
 					<!-- eslint-disable svelte/no-navigation-without-resolve -- href is the caller's, which passes an address from resolve() -->
 					<a
-						class="entity m3-layer"
+						class={{ 'entity m3-layer': true, 'beside-panel': current !== undefined }}
 						href={href(entity.id)}
 						data-entity={entity.id}
+						data-added={entity.id === added ? '' : undefined}
 						aria-current={entity.id === current ? 'page' : undefined}
 					>
 						<!-- eslint-enable svelte/no-navigation-without-resolve -->
@@ -104,13 +110,20 @@ SPDX-License-Identifier: MIT
 		outline-offset: -3px;
 	}
 
-	/* The row of the entity in view, in the colour the canvas gives a marked row. */
-	a[aria-current='page'] {
+	/* The row of the entity in view, and the one of an entity just added, in the
+	   colour the canvas gives a marked row. */
+	a:is([aria-current='page'], [data-added]) {
 		background-color: var(--m3c-secondary-container);
 	}
 
-	a[aria-current='page'] > * {
+	a:is([aria-current='page'], [data-added]) > * {
 		color: var(--m3c-on-secondary-container);
+	}
+
+	/* Beside a panel both can show at once: a bar tells the one just added from
+	   the one whose panel is open. */
+	.beside-panel[data-added] {
+		box-shadow: inset 0.375rem 0 0 var(--m3c-primary);
 	}
 
 	/* A long title wraps, and a word too long for the row breaks. */
