@@ -3,12 +3,13 @@
 
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen } from '@testing-library/svelte';
+import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Answer, User, VersionInfo } from '#lib/api/client.ts';
 import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
+import { saltRoad, serving } from '../../tests/support/campaign.ts';
 import { notLoggedIn } from '../../tests/support/problems.ts';
 import Page from './+page.svelte';
 
@@ -30,26 +31,104 @@ const answered = Promise.resolve<Answer<VersionInfo>>({
 });
 
 describe('the page', { tags: ['medium'] }, () => {
+	beforeEach(() => {
+		// m3-svelte's tabs move their indicator with element.animate, which jsdom has not got.
+		Element.prototype.animate = vi.fn();
+		vi.stubEnv('VITE_API_BASE_URL', 'http://api.test');
+		vi.stubGlobal('fetch', serving(saltRoad()));
+	});
 	afterEach(() => {
+		// @ts-expect-error -- jsdom's Element has no animate of its own; the stub goes with the test.
+		delete Element.prototype.animate;
 		login.ended = false;
 		login.loggedOut = false;
 		vi.unstubAllGlobals();
 		vi.unstubAllEnvs();
 	});
 
-	it('shows its title from the message catalogue', () => {
+	it("is headed by the notebook's name until the campaign is read, and then by the campaign's", async () => {
 		renderWith(answered);
 
 		const heading = screen.getByRole('heading', { level: 1 });
 		expect(heading.textContent).toBe('Whatshisname');
-		expect(heading.textContent).toBe(m.app_title());
+		await vi.waitFor(() => {
+			expect(heading.textContent).toBe('The Salt Road');
+		});
 	});
 
-	it('lists the purse totals of its example', () => {
+	it("opens on the campaign's first list, with its lists in use as tabs", async () => {
 		renderWith(answered);
 
-		const lines = screen.getAllByRole('listitem').map((item) => item.textContent);
-		expect(lines).toEqual(['9 gp', '5 sp', '40 cp']);
+		const tabs = await screen.findAllByRole('radio');
+		expect(tabs.map((tab) => tab.getAttribute('value'))).toEqual(['quests', 'places']);
+		expect(screen.getByRole('radio', { name: 'Quests' })).toHaveProperty('checked', true);
+		const quests = within(screen.getByRole('list', { name: 'Quests' }));
+		expect(quests.getAllByRole('listitem').map((row) => row.textContent.trim())).toEqual([
+			'Find the ferryman'
+		]);
+	});
+
+	it('shows no control for what it cannot do yet: no row is a link, and there is no ＋', async () => {
+		renderWith(answered);
+		await screen.findByText('Find the ferryman');
+
+		expect(screen.queryAllByRole('link')).toEqual([]);
+		expect(screen.queryByRole('button', { name: m.add_entity() })).toBeNull();
+	});
+
+	it('says it is reading the campaign until the server answers', () => {
+		vi.stubGlobal('fetch', () => new Promise(() => undefined));
+		renderWith(answered);
+
+		expect(screen.getByText(m.campaign_reading())).toBeTruthy();
+		expect(screen.queryByRole('alert')).toBeNull();
+	});
+
+	// Each reason has its words where the menu says why there is no version.
+	it('says the campaign could not be read, and why', async () => {
+		vi.stubGlobal('fetch', () => Promise.reject(new TypeError('refused')));
+		renderWith(answered);
+
+		const alert = await screen.findByRole('alert');
+		expect(alert.textContent).toContain(`${m.campaign_not_read()} ${m.server_unreachable()}`);
+		expect(screen.queryByText(m.campaign_reading())).toBeNull();
+	});
+
+	it('reads the campaign again when asked to try again, and puts focus where it then shows', async () => {
+		let down = true;
+		vi.stubGlobal(
+			'fetch',
+			serving(saltRoad(), () => (down ? new Response(null, { status: 503 }) : undefined))
+		);
+		renderWith(answered);
+		const again = await screen.findByRole('button', { name: m.campaign_try_again() });
+		down = false;
+		again.focus();
+
+		await fireEvent.click(again);
+
+		expect(await screen.findByText('Find the ferryman')).toBeTruthy();
+		expect(screen.queryByRole('alert')).toBeNull();
+		await vi.waitFor(() => {
+			expect(document.activeElement).toBe(screen.getByRole('main'));
+		});
+	});
+
+	it('keeps Try again and its focus while it reads and when that fails too, which it says anew', async () => {
+		vi.stubGlobal('fetch', () => Promise.reject(new TypeError('refused')));
+		renderWith(answered);
+		const again = await screen.findByRole('button', { name: m.campaign_try_again() });
+		const firstAlert = screen.getByRole('alert');
+		again.focus();
+
+		await fireEvent.click(again);
+
+		expect(screen.getByText(m.campaign_reading())).toBeTruthy();
+		expect(screen.queryByRole('alert')).toBeNull();
+		expect(document.activeElement).toBe(again);
+		// A new alert, not the old one: that is what a screen reader announces.
+		expect(await screen.findByRole('alert')).not.toBe(firstAlert);
+		expect(document.activeElement).toBe(again);
 	});
 
 	it('says it is asking the server until the server answers', () => {
@@ -91,15 +170,21 @@ describe('the page', { tags: ['medium'] }, () => {
 	});
 
 	it('leaves an ended login to the layout, naming no error and no name', async () => {
+		vi.stubGlobal('fetch', () => Promise.resolve(notLoggedIn()));
 		const ended = Promise.resolve<Answer<never>>({ ok: false, reason: 'login-ended' });
 		renderWith(ended, ended);
-		await ended;
+		await vi.waitFor(() => {
+			expect(login.ended).toBe(true);
+		});
+		flushSync();
 
 		const texts = [
 			screen.getByRole('status', inMenu),
 			...screen.getAllByRole('paragraph', inMenu)
 		].map((p) => p.textContent.trim());
 		expect(texts.filter((text) => text !== '')).toEqual([]);
+		expect(screen.queryByRole('alert')).toBeNull();
+		expect(screen.queryByRole('button', { name: m.campaign_try_again() })).toBeNull();
 	});
 
 	it('stops naming who is logged in once a later call finds the login ended', async () => {
@@ -152,6 +237,28 @@ describe('the page', { tags: ['medium'] }, () => {
 		});
 		expect(asked).toEqual([['POST', '/api/logout']]);
 		expect(screen.queryByText('Logged in as Zoë')).toBeNull();
+	});
+
+	it('takes the campaign off the screen once someone has logged out', async () => {
+		renderWith(answered);
+		await screen.findByText('Find the ferryman');
+
+		login.ended = true;
+		login.loggedOut = true;
+		flushSync();
+
+		expect(screen.queryByText('Find the ferryman')).toBeNull();
+		expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(m.app_title());
+	});
+
+	it('keeps the campaign on the screen when the login ends on its own', async () => {
+		renderWith(answered);
+		await screen.findByText('Find the ferryman');
+
+		login.ended = true;
+		flushSync();
+
+		expect(screen.getByText('Find the ferryman')).toBeTruthy();
 	});
 
 	it('says logging out is not possible when this login has no logout', async () => {
@@ -212,12 +319,14 @@ describe('the page', { tags: ['medium'] }, () => {
 	});
 });
 
-/** Answer every call with what `answer` makes, keeping each call's method and path. */
+/** Answer the logout with what `answer` makes, keeping each call's method and path. */
 function answerLogOut(answer: () => Response): string[][] {
-	vi.stubEnv('VITE_API_BASE_URL', 'http://api.test');
 	const asked: string[][] = [];
+	const campaign = serving(saltRoad());
 	vi.stubGlobal('fetch', (request: Request) => {
-		asked.push([request.method, new URL(request.url).pathname]);
+		const { pathname } = new URL(request.url);
+		if (pathname !== '/api/logout') return campaign(request);
+		asked.push([request.method, pathname]);
 		return Promise.resolve(answer());
 	});
 	return asked;

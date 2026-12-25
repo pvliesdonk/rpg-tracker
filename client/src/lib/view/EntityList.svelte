@@ -12,8 +12,8 @@ SPDX-License-Identifier: MIT
 	 * A list's rows, as the main screen shows them: each entity's title, its
 	 * summary on one line and its latest session. The rows are in the order the
 	 * entities are given; nothing here sorts them. Each row is a link to its
-	 * entity's panel, at the address `href` gives it. The row of the entity in
-	 * view, if it is in this list, is marked.
+	 * entity's panel, at the address `href` gives it, and plain text without
+	 * `href`. The row of the entity in view, if it is in this list, is marked.
 	 */
 	let {
 		list,
@@ -28,8 +28,8 @@ SPDX-License-Identifier: MIT
 		entities: readonly Entity[];
 		/** By an entity's id, the number of its latest session; none where there is none to show. */
 		latestSessions: Readonly<Record<string, number>>;
-		/** The address of an entity's panel, given the entity's id. */
-		href: (entity: string) => string;
+		/** The address of an entity's panel, given the entity's id; none while there is no panel to open. */
+		href?: ((entity: string) => string) | undefined;
 		/** The id of the entity whose panel is in view, if any. */
 		current: string | undefined;
 	} = $props();
@@ -42,14 +42,7 @@ SPDX-License-Identifier: MIT
 		{#each entities as entity (entity.id)}
 			{const latestSession = $derived(latestSessions[entity.id])}
 			<li>
-				<!-- eslint-disable svelte/no-navigation-without-resolve -- href is the caller's, which passes an address from resolve() -->
-				<a
-					class="m3-layer"
-					href={href(entity.id)}
-					data-entity={entity.id}
-					aria-current={entity.id === current ? 'page' : undefined}
-				>
-					<!-- eslint-enable svelte/no-navigation-without-resolve -->
+				{#snippet row()}
 					<span class="title">{entity.title}</span>
 					{#if latestSession !== undefined}
 						<span class="session type-label-medium">
@@ -59,7 +52,21 @@ SPDX-License-Identifier: MIT
 					{#if entity.summary}
 						<span class="summary type-body-medium">{entity.summary}</span>
 					{/if}
-				</a>
+				{/snippet}
+				{#if href}
+					<!-- eslint-disable svelte/no-navigation-without-resolve -- href is the caller's, which passes an address from resolve() -->
+					<a
+						class="entity m3-layer"
+						href={href(entity.id)}
+						data-entity={entity.id}
+						aria-current={entity.id === current ? 'page' : undefined}
+					>
+						<!-- eslint-enable svelte/no-navigation-without-resolve -->
+						{@render row()}
+					</a>
+				{:else}
+					<div class="entity">{@render row()}</div>
+				{/if}
 			</li>
 		{/each}
 	</ul>
@@ -77,10 +84,10 @@ SPDX-License-Identifier: MIT
 		margin-inline: var(--row-inset, 0);
 	}
 
-	/* The whole row is the link: the title and the session on the first line,
-	   the summary under them. m3-svelte's state layer tints it under a pointer
+	/* The whole row is the link, if it is one: the title and the session on the
+	   first line, the summary under them. m3-svelte's state layer tints it under a pointer
 	   and a press. */
-	a {
+	.entity {
 		display: grid;
 		grid-template-columns: 1fr auto;
 		column-gap: 1rem;

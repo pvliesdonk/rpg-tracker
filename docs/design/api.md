@@ -23,7 +23,7 @@ What the routes under `/api` share, and the resources they serve. It is the buil
 |---|---|
 | `/api/campaigns/{campaign_id}/entities/{entity_id}` | Corrects an entity's `title`, its `summary` or both: `based_on` and the fields it changes |
 
-The client does not use them yet.
+The client reads the campaigns, the lists and the entities ([The look](look.md), Main screen). It uses none of the others yet, and writes nothing.
 
 - **Everything in a campaign has its address under that campaign.** A campaign there is not gives a 404 on every one of them, with the `detail` "There is no such campaign". An entity that is not in the campaign of the address is a 404 too, also when another campaign has it, with the `detail` "There is no such entity in this campaign". An identifier that is no UUID gives a 422.
 - **An identifier is a UUID as text.** A client reads nothing from it.

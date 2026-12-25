@@ -13,8 +13,19 @@ import type { components, paths } from '#lib/api/generated/schema.ts';
 
 export type VersionInfo = components['schemas']['VersionInfo'];
 export type User = components['schemas']['User'];
+export type Campaign = components['schemas']['Campaign'];
 export type List = components['schemas']['List'];
 export type Entity = components['schemas']['Entity'];
+
+/**
+ * What a read of the campaign's data gives. `position` says up to which change
+ * the data is true: a text to keep beside it and hand back, not to read
+ * (docs/design/api.md).
+ */
+export interface Read<T> {
+	readonly position: string;
+	readonly data: T;
+}
 
 /**
  * Why there is no usable answer: the login has ended (the server answered
@@ -129,6 +140,27 @@ export function readVersion(api: Api): Promise<Answer<VersionInfo>> {
 /** Ask the server who is logged in. */
 export function readCurrentUser(api: Api): Promise<Answer<User>> {
 	return answerOf(api.GET('/api/me'));
+}
+
+/** Ask the server for every campaign, the oldest first. */
+export function readCampaigns(api: Api): Promise<Answer<Read<Campaign[]>>> {
+	return answerOf(api.GET('/api/campaigns'));
+}
+
+/** Ask the server for a campaign's lists, in their order, the archived ones too. */
+export function readLists(api: Api, campaign: string): Promise<Answer<Read<List[]>>> {
+	return answerOf(
+		api.GET('/api/campaigns/{campaign_id}/lists', { params: { path: { campaign_id: campaign } } })
+	);
+}
+
+/** Ask the server for a campaign's entities, of all lists together, most recently changed first. */
+export function readEntities(api: Api, campaign: string): Promise<Answer<Read<Entity[]>>> {
+	return answerOf(
+		api.GET('/api/campaigns/{campaign_id}/entities', {
+			params: { path: { campaign_id: campaign } }
+		})
+	);
 }
 
 /**

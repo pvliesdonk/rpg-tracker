@@ -86,4 +86,21 @@ describe("a list's rows", { tags: ['medium'] }, () => {
 		const marked = screen.getAllByRole('link').map((link) => link.getAttribute('aria-current'));
 		expect(marked).toEqual(entities.map((_, at) => (at === 1 ? 'page' : null)));
 	});
+
+	it('shows a row as text, with no link, while there is no panel to open', () => {
+		render(EntityList, { list: places, entities, latestSessions, current: undefined });
+
+		expect(screen.queryAllByRole('link')).toEqual([]);
+		expect(rows()[0]?.textContent).toContain('The Bitter Cup');
+		expect(rows()[0]?.textContent).toContain('The only inn.');
+	});
+
+	it('shows markup in a title or a summary as the text it is', () => {
+		const written = { title: '<b>Bold</b> plans', summary: '<img src=x onerror=alert(1)>' };
+		const plans: Entity = { id: 'plans', list_id: 'places', ...written };
+		render(EntityList, { list: places, entities: [plans], latestSessions, current: undefined });
+
+		expect(screen.getByText(written.title)).toBeTruthy();
+		expect(screen.getByText(written.summary)).toBeTruthy();
+	});
 });

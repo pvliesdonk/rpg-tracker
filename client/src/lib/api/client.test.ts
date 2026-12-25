@@ -3,7 +3,16 @@
 
 import { describe, expect, it } from 'vitest';
 import { notLoggedIn } from '../../../tests/support/problems.ts';
-import { createApi, logOut, readCurrentUser, readVersion } from './client.ts';
+import { POSITIONS, saltRoad, serving } from '../../../tests/support/campaign.ts';
+import {
+	createApi,
+	logOut,
+	readCampaigns,
+	readCurrentUser,
+	readEntities,
+	readLists,
+	readVersion
+} from './client.ts';
 
 const BASE = 'http://api.test';
 
@@ -97,6 +106,26 @@ describe('readCurrentUser', { tags: ['small'] }, () => {
 		const answer = await readCurrentUser(createApi({ baseUrl: BASE, fetch: server.fetch }));
 
 		expect(answer).toEqual({ ok: false, reason: 'login-ended' });
+	});
+});
+
+describe('the reads of a campaign', { tags: ['small'] }, () => {
+	// Their failures are told apart as readVersion's are: all go through one helper.
+	it('give what the server has, whole and in its order, with its position', async () => {
+		const notebook = saltRoad();
+		const api = createApi({ baseUrl: BASE, fetch: serving(notebook) });
+
+		const answers = [
+			await readCampaigns(api),
+			await readLists(api, 'salt-road'),
+			await readEntities(api, 'salt-road')
+		];
+
+		expect(answers).toEqual([
+			{ ok: true, value: { position: POSITIONS.campaigns, data: notebook.campaigns } },
+			{ ok: true, value: { position: POSITIONS.lists, data: notebook.lists } },
+			{ ok: true, value: { position: POSITIONS.entities, data: notebook.entities } }
+		]);
 	});
 });
 

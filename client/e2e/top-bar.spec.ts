@@ -6,14 +6,16 @@
 
 import { m } from '#lib/paraglide/messages.js';
 import { expect, test } from '@playwright/test';
+import { servedCampaign } from './campaign.ts';
 
 test(
 	'the menu opens from the top bar and holds who is logged in, the version and Log out',
 	{ tag: '@large' },
-	async ({ page }) => {
+	async ({ page, request }) => {
+		const campaign = await servedCampaign(request);
 		await page.goto('/');
 		const name = page.getByText(m.me_logged_in({ name: 'browser-test' }));
-		await expect(page.getByRole('heading', { level: 1 })).toHaveText(m.app_title());
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText(campaign.name);
 		await expect(name).toBeHidden();
 
 		await page.getByRole('button', { name: m.menu() }).click();
