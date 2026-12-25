@@ -84,6 +84,11 @@ POSITION_UNKNOWN: Final = (
 )
 """The type of a read of the history from an unknown position. It never changes."""
 
+SESSION_MOVED_ON: Final = (
+    "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#session-moved-on"
+)
+"""The type of a start when nobody can tell which session it means. It never changes."""
+
 _SCHEMA_REF: Final = "#/components/schemas/"
 _FASTAPI_ERROR_SCHEMAS: Final = ("HTTPValidationError", "ValidationError")
 

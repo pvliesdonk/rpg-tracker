@@ -68,6 +68,7 @@ _CONFIG: Final = {
         "positions": {
             "values": [known.POSITION] * 4 + [known.EARLIER_POSITION, known.FOREIGN_POSITION]
         },
+        "sessions": {"values": [str(known.SESSION_ID)]},
         "typed": {"values": ["hood", "aldric"]},
         "cursors": {
             "values": [
@@ -84,6 +85,7 @@ _CONFIG: Final = {
         "body.list_id": {"dictionary": "lists", "probability": 0.9},
         "body.request_id": {"dictionary": "used_request_ids", "probability": 0.05},
         "body.based_on": {"dictionary": "positions", "probability": 0.9},
+        "body.follows": {"dictionary": "sessions", "probability": 0.5},
         "query.after": {"dictionary": "positions", "probability": 0.9},
         "query.cursor": {"dictionary": "cursors", "probability": 0.9},
         # Most made-up texts match no title, and an answer without one shows no entity.

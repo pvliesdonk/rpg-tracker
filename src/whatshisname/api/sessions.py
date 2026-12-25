@@ -1,20 +1,33 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""The route that serves a campaign's sessions (``docs/design/api.md``)."""
+"""The routes that serve a campaign's sessions and start one (``docs/design/api.md``)."""
 
 from typing import TYPE_CHECKING
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request, Response
+from starlette.status import (
+    HTTP_200_OK,
+    HTTP_201_CREATED,
+    HTTP_409_CONFLICT,
+    HTTP_503_SERVICE_UNAVAILABLE,
+)
 
 from whatshisname.api.campaigns import CampaignId, existing_campaign
-from whatshisname.api.reads import DatabaseDep, answer
-from whatshisname.api.schemas import Answer, Session
-from whatshisname.domain.sessions import asks_from, number_sessions
+from whatshisname.api.problems import SESSION_MOVED_ON, ProblemError
+from whatshisname.api.reads import DatabaseDep, answer, position_text
+from whatshisname.api.schemas import Answer, Session, SessionMovedOn, SessionToStart
+from whatshisname.api.writes import CANNOT_SAVE, saving
+from whatshisname.domain.sessions import SessionMovedOnError, asks_from, number_sessions
 from whatshisname.storage.reading import read_notebook
-from whatshisname.storage.sessions import find_sessions
+from whatshisname.storage.sessions import SessionStart, find_sessions
+from whatshisname.storage.sessions import start_session as save_start
 
 if TYPE_CHECKING:
+    from uuid import UUID
+
     from sqlalchemy import Connection, RowMapping
+
+    from whatshisname.storage.engines import Database
 
 sessions_router = APIRouter()
 """The sessions; ``campaign_router`` includes it."""
@@ -26,6 +39,51 @@ def read_sessions(campaign_id: CampaignId, database: DatabaseDep) -> Answer[list
     with read_notebook(database) as reading:
         campaign = existing_campaign(reading.connection, campaign_id)
         return answer(reading.position, sessions_of(reading.connection, campaign))
+
+
+@sessions_router.post(
+    "/sessions/start",
+    status_code=HTTP_201_CREATED,
+    responses={
+        HTTP_200_OK: {
+            "model": Answer[Session],
+            "description": "It was started before; this is the session as it is now",
+        },
+        HTTP_409_CONFLICT: {
+            "model": SessionMovedOn,
+            "description": "Nobody can tell which session it means; none is started",
+        },
+        HTTP_503_SERVICE_UNAVAILABLE: {"description": CANNOT_SAVE},
+    },
+)
+def start_session(
+    campaign_id: CampaignId,
+    start: SessionToStart,
+    request: Request,
+    response: Response,
+    database: DatabaseDep,
+) -> Answer[Session]:
+    """Start the session that follows another, or give the one that was started since."""
+    try:
+        with saving():
+            started = save_start(
+                database,
+                SessionStart(campaign_id, start.follows, start.date),
+                user_id=request.user.user_id,
+            )
+    except SessionMovedOnError as error:
+        raise _refusal_of_a_start(database, campaign_id) from error
+    if started.already_started:
+        response.status_code = HTTP_200_OK
+    with read_notebook(database) as reading:
+        campaign = existing_campaign(reading.connection, campaign_id)
+        # Not the last one: another can have been started since the write.
+        [session] = [
+            each
+            for each in sessions_of(reading.connection, campaign)
+            if each.id == started.session_id
+        ]
+        return answer(reading.position, session)
 
 
 def sessions_of(connection: Connection, campaign: RowMapping) -> list[Session]:
@@ -50,3 +108,20 @@ def sessions_of(connection: Connection, campaign: RowMapping) -> list[Session]:
         )
         for each in sessions
     ]
+
+
+def _refusal_of_a_start(database: Database, campaign_id: UUID) -> ProblemError:
+    """Refuse a start of which nobody can tell which session it means, and show the latest."""
+    with read_notebook(database) as reading:
+        sessions = sessions_of(
+            reading.connection, existing_campaign(reading.connection, campaign_id)
+        )
+        return ProblemError(
+            SessionMovedOn(
+                type=SESSION_MOVED_ON,
+                title="Nobody can tell which session this start means",
+                status=HTTP_409_CONFLICT,
+                position=position_text(reading.position),
+                data=sessions[-1] if sessions else None,
+            )
+        )

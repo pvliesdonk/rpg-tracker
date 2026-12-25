@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""What tests read from the notebook's database, past what they test."""
+"""What tests do with the notebook's database, past what they test."""
 
 import sqlite3
 from contextlib import closing, contextmanager
@@ -37,6 +37,17 @@ def statements(database: Database) -> Iterator[list[str]]:
         yield sent
     finally:
         event.remove(database.reader, "before_cursor_execute", note)
+
+
+@contextmanager
+def another_writing(database: Database, path: Path) -> Iterator[None]:
+    """Hold the database, whose file is at ``path``, as a write of someone else's does."""
+    with database.writer.connect() as connection:
+        # The pool gives this connection again; it then does not wait ten seconds.
+        connection.exec_driver_sql("PRAGMA busy_timeout = 0")
+    with closing(sqlite3.connect(path, isolation_level=None)) as another:
+        another.execute("BEGIN IMMEDIATE")
+        yield
 
 
 def read_generation(path: Path) -> bytes:

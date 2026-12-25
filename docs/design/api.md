@@ -1,6 +1,6 @@
 # API
 
-What the routes under `/api` share, and the resources they serve. It is the built part of the [API design](../superpowers/specs/2026-12-23-api-design.md) (decisions [0015](../decisions/0015-api-resources.md), [0016](../decisions/0016-writes-that-meet-and-repeat.md) and [0018](../decisions/0018-shape-of-a-change.md)): reading, the history too, adding an entity and correcting one. What fails is in [Errors](errors.md), who may ask in [Login](login.md). The shapes themselves are in the API's description (`/api/openapi.json`, or `/api/docs` for a person), which the client's types are made from ([Architecture](architecture.md), Contract between server and client).
+What the routes under `/api` share, and the resources they serve. It is the built part of the [API design](../superpowers/specs/2026-12-23-api-design.md) (decisions [0015](../decisions/0015-api-resources.md), [0016](../decisions/0016-writes-that-meet-and-repeat.md) and [0018](../decisions/0018-shape-of-a-change.md)): reading, the history too, adding an entity and correcting one, and starting a session. What fails is in [Errors](errors.md), who may ask in [Login](login.md). The shapes themselves are in the API's description (`/api/openapi.json`, or `/api/docs` for a person), which the client's types are made from ([Architecture](architecture.md), Contract between server and client).
 
 ## Resources
 
@@ -20,6 +20,7 @@ What the routes under `/api` share, and the resources they serve. It is the buil
 | `POST` | Does |
 |---|---|
 | `/api/campaigns/{campaign_id}/entities` | Adds an entity to one of the campaign's lists: `request_id`, `list_id`, `title`, `summary` |
+| `/api/campaigns/{campaign_id}/sessions/start` | Starts the session that follows another, or gives the one started since: `follows`, `date` (Starting a session: `follows`, below) |
 
 | `PATCH` | Does |
 |---|---|
@@ -105,7 +106,7 @@ Every read of what the notebook records answers this:
 - **`made_by` is null when the notebook itself made the change**, such as the one that made the campaign and its lists. `name` is what that user's member in the campaign is called now, an archived one too, or null when they have none there. It is the one part of a change that can differ between two readings.
 - **`things` has every thing the change touched**, also in the history of one entity: first by `kind`, in the order campaign, list, member, entity, session, and then in the order the things were added.
 - **`value` is the whole thing as the change left it**, with the names and forms the resources have. It has what is recorded and nothing worked out, which a later change would make untrue. The thing's `id` stands beside it, and its campaign is the one in the address.
-- **A session has its `date`, its `title` (null for none) and its `place`** among the campaign's sessions of that date. Its number is worked out, so it is not here: a session added before it later would change it. Nothing makes a session yet ([#504](https://github.com/pvliesdonk/whatshisname/issues/504)).
+- **A session has its `date`, its `title` (null for none) and its `place`** among the campaign's sessions of that date. Its number is worked out, so it is not here: a session added before it later would change it.
 - **`changed` names the members of `value` that differ from the version before**, all of them for a new thing. A thing that was `removed` has the `value` it had before, and so nothing in `changed`.
 - **A client passes over a `kind` it does not know**: later parts of the notebook add kinds.
 - **What a request to add something was recognised by is not shown** (Adding: `request_id`, below).
@@ -166,8 +167,8 @@ def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...)
     ...
 ```
 
-- **It says what makes it safe** to meet another write and to arrive twice, in its body (decision [0016](../decisions/0016-writes-that-meet-and-repeat.md)): `request_id` when it adds something, `based_on` when it changes something, `follows` when it starts a session. The first two are built.
-- **Its body is a `RequestBody`** (`whatshisname.api.schemas`), which refuses a field it does not know; one that adds something is an `Addition`, which has the `request_id`, and one that changes something a `Correction`, which has the `based_on`.
+- **It says what makes it safe** to meet another write and to arrive twice, in its body (decision [0016](../decisions/0016-writes-that-meet-and-repeat.md)): `request_id` when it adds something, `based_on` when it changes something, `follows` when it starts a session.
+- **Its body is a `RequestBody`** (`whatshisname.api.schemas`), which refuses a field it does not know; one that adds something is an `Addition`, which has the `request_id`, one that changes something a `Correction`, which has the `based_on`, and the one that starts a session `SessionToStart`.
 - **The write is a function of `whatshisname.storage`**, with the user of the login session as the one who made the change. What the request names in the notebook, such as a list, is looked at there, in the database transaction of the write.
 - **It answers with the envelope and the resource as it now is**, read after the write in a database transaction of its own. The `position` can so be later than the write's own change, and is true of what is given.
 - **`saving()`** (`whatshisname.api.writes`) answers 503 when SQLite says it cannot do the write now, or no connection comes free: mostly because another write held the database for longer than ten seconds, or its disk is full. The log gets the error, with the statement that failed and nothing of what was sent. Anything else that goes wrong is a 500. After either, and after no answer at all, the client can send the same request again.
@@ -191,11 +192,30 @@ def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...)
 - **With an unknown position every field that differs is refused**, with a 409 like any other: the server cannot tell what the user had seen.
 - **An entity's list, its parent, done and deleting are not corrected here yet**; a request that names one is a 422.
 
+### Starting a session: `follows`
+
+`POST /api/campaigns/{campaign_id}/sessions/start` takes `follows`, the `id` of the latest session the client knows, or null when it knows of none, and `date`, the date on the phone that starts it. Which session a start means, and the date a new one gets, is in [Storage](storage.md), Starting a session.
+
+| The start | Is answered with |
+|---|---|
+| makes the next session | 201 |
+| means a session that is there already, such as one another phone started a moment before | 200; no change is recorded |
+| can mean several, or follows a session the campaign does not have | 409, [`session-moved-on`](errors.md#session-moved-on), with the latest session, or null when there is none |
+
+- **The 201 and the 200 give the session as the campaign's sessions do**, with its number, its date and `asks_from`. Only the status tells whether it was there already. It can be long over, since a start says nothing of how long ago the client read: `date` and `asks_from` show that.
+- **The session given is the one the start means**, also when another was started after it before the answer was read. Its `asks_from` is then null, as on every session but the latest.
+- **It carries no `request_id`**: a start that arrives twice finds the session it made the first time. When yet another session was started in between, it is refused, and nothing is lost, since it holds no text.
+- **`follows` has to be sent, also as null.** A client that left it out by mistake would otherwise ask for the campaign's first session.
+- **A date is a text such as `2026-12-23`**, `CalendarDate` in `whatshisname.api.schemas`. A number, or a moment, is refused with a 422, where Pydantic by itself would take one for a date ([reference](reference/api-description-tests.md), What it found, and what it reported wrongly).
+- **The server does not judge the date**: it has no "today" to hold it against ([capture flow](../superpowers/specs/2026-12-20-capture-flow.md), section 3). A phone with a wrong clock gives a wrong one. When that lies ahead, every session started before that day gets the same date. No route corrects a session or takes one back yet.
+- **A session gets no title here**, and nothing gives it one yet.
+- **No screen starts one yet** ([#505](https://github.com/pvliesdonk/whatshisname/issues/505)).
+
 ## What holds the conventions
 
 Tests go over every route, and each has a second test that shows it finds a departure:
 
-- `tests/api/test_conventions.py`: every name is `snake_case`; every read has the envelope, or is listed there with a reason; every route in a campaign gives a 404 for a campaign there is not; every route that may change something asks for a member, or is listed there with a reason, as logging out is; every one of those says in its body what makes it safe, and has a `request_id` when it answers 201, or is listed likewise; no body takes a field the description does not name; and only `/api/me` has a subject or an issuer in an answer, errors included.
+- `tests/api/test_conventions.py`: every name is `snake_case`; every read has the envelope, or is listed there with a reason; every route in a campaign gives a 404 for a campaign there is not; every route that may change something asks for a member, or is listed there with a reason, as logging out is; every one of those says in its body what makes it safe, and has a `request_id` when it answers 201, or is listed likewise, as starting a session is, whose repeat `follows` tells; no body takes a field the description does not name; and only `/api/me` has a subject or an issuer in an answer, errors included.
 - `tests/api/test_route_errors.py`: every error is the one described, and a query parameter the description does not name is refused ([Errors](errors.md)).
 - `tests/api/test_app.py`: every route is under `/api`.
 - `tests/api/test_generated_requests.py`: every answer is one the description has, to requests that Schemathesis makes up from the description ([Testing](testing.md), Tests generated from the API's description). The second tests here are of its two own checks: that the status is listed, and that enough requests succeed.

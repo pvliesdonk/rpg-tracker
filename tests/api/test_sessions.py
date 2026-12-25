@@ -1,26 +1,35 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""Tests of the route that serves a campaign's sessions.
+"""Tests of the routes that serve a campaign's sessions and start one.
 
-The rules of their order, their numbers and the 20 hours are in
-``tests/domain/test_sessions.py``.
+The rules of their order, their numbers, the 20 hours and which session a
+start means are in ``tests/domain/test_sessions.py``; what a start writes, also
+beside another one, is in ``tests/storage/test_sessions.py``.
 """
 
 from datetime import UTC, date, datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
+from uuid import UUID, uuid7
 
 import pytest
 
+from scripts.developer_server import DEVELOPER_ISSUER
 from tests.fakes.clock import FakeWallClock
 from tests.support.campaigns import add_another_campaign, add_session
+from tests.support.database import another_writing, rows
+from whatshisname.api import sessions
+from whatshisname.api.problems import INVALID_REQUEST, PROBLEM_MEDIA_TYPE, SESSION_MOVED_ON
 from whatshisname.api.reads import position_text
+from whatshisname.api.writes import CANNOT_SAVE
 from whatshisname.storage.changes import record_change
 from whatshisname.storage.reading import read_notebook
-from whatshisname.storage.sessions import SessionStart, start_session
-from whatshisname.storage.tables import SESSION
+from whatshisname.storage.sessions import SessionStart, StartedSession, start_session
+from whatshisname.storage.tables import CHANGE, SESSION
 from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     import httpx2
 
     from whatshisname.storage.engines import Database
@@ -99,3 +108,126 @@ async def test_a_session_gets_the_number_its_campaign_said_it_would(
 
         latest = (await notebook_client.get(f"{address}/sessions")).json()["data"][-1]
         assert (latest["id"], latest["number"]) == (str(follows), expected)
+
+
+TONIGHT = {"follows": None, "date": "2026-12-23"}
+"""A start from a phone that knows of no session."""
+
+
+async def test_a_start_gives_the_session_as_the_others_show_it(
+    notebook: Database, writer: httpx2.AsyncClient, campaign_id: UUID
+) -> None:
+    address = f"/api/campaigns/{campaign_id}/sessions"
+
+    response = await writer.post(f"{address}/start", json=TONIGHT)
+
+    assert response.status_code == 201
+    started = response.json()
+    assert (started["data"]["number"], started["data"]["date"]) == (1, "2026-12-23")
+    assert started["data"]["asks_from"] is not None
+    every = (await writer.get(address)).json()
+    assert every == {"position": started["position"], "data": [started["data"]]}
+    alice = find_or_add_user(notebook, issuer=DEVELOPER_ISSUER, subject="alice")
+    assert rows(notebook, CHANGE)[-1]["user_id"] == alice
+
+
+async def test_a_start_that_follows_the_latest_session_starts_the_next(
+    writer: httpx2.AsyncClient, campaign_id: UUID
+) -> None:
+    address = f"/api/campaigns/{campaign_id}/sessions/start"
+    first = (await writer.post(address, json=TONIGHT)).json()["data"]
+
+    second = await writer.post(address, json={**TONIGHT, "follows": first["id"]})
+
+    assert (second.status_code, second.json()["data"]["number"]) == (201, 2)
+
+
+async def test_a_session_that_was_started_already_is_given_with_a_200(
+    writer: httpx2.AsyncClient, campaign_id: UUID
+) -> None:
+    address = f"/api/campaigns/{campaign_id}/sessions/start"
+    first = await writer.post(address, json=TONIGHT)
+
+    again = await writer.post(address, json={**TONIGHT, "date": "2026-12-24"})
+
+    assert again.status_code == 200
+    # The same position: no change was recorded.
+    assert again.json() == first.json()
+
+
+async def test_a_start_is_answered_with_its_own_session_when_another_followed_at_once(
+    writer: httpx2.AsyncClient, campaign_id: UUID, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def start_two(database: Database, start: SessionStart, *, user_id: UUID) -> StartedSession:
+        started = start_session(database, start, user_id=user_id)
+        following = SessionStart(start.campaign_id, started.session_id, start.date)
+        start_session(database, following, user_id=user_id)
+        return started
+
+    # Nothing else can come between the write of a request and its read.
+    monkeypatch.setattr(sessions, "save_start", start_two)
+    response = await writer.post(f"/api/campaigns/{campaign_id}/sessions/start", json=TONIGHT)
+
+    assert response.status_code == 201
+    assert (response.json()["data"]["number"], response.json()["data"]["asks_from"]) == (1, None)
+
+
+async def test_a_start_from_too_long_ago_is_refused_with_the_latest_session(
+    writer: httpx2.AsyncClient, campaign_id: UUID
+) -> None:
+    address = f"/api/campaigns/{campaign_id}/sessions"
+    first = (await writer.post(f"{address}/start", json=TONIGHT)).json()["data"]
+    await writer.post(f"{address}/start", json={**TONIGHT, "follows": first["id"]})
+    before = (await writer.get(address)).json()
+
+    refused = await writer.post(f"{address}/start", json=TONIGHT)
+
+    assert refused.status_code == 409
+    assert refused.headers["content-type"] == PROBLEM_MEDIA_TYPE
+    assert refused.json() == {
+        "type": SESSION_MOVED_ON,
+        "title": "Nobody can tell which session this start means",
+        "status": 409,
+        "position": before["position"],
+        "data": before["data"][-1],
+    }
+    assert (await writer.get(address)).json() == before
+
+
+async def test_a_refusal_in_a_campaign_without_a_session_has_none(
+    writer: httpx2.AsyncClient, campaign_id: UUID
+) -> None:
+    refused = await writer.post(
+        f"/api/campaigns/{campaign_id}/sessions/start", json={**TONIGHT, "follows": str(uuid7())}
+    )
+    assert (refused.status_code, refused.json()["data"]) == (409, None)
+
+
+@pytest.mark.parametrize(
+    ("body", "place"),
+    [
+        ({"date": "2026-12-23"}, "follows"),
+        ({**TONIGHT, "date": 0}, "date"),
+        ({**TONIGHT, "date": "2026-12-23T00:00:00"}, "date"),
+        ({**TONIGHT, "date": "2026-02-30"}, "date"),
+    ],
+    ids=["nothing it follows", "a number", "a moment", "a day that does not exist"],
+)
+async def test_a_start_that_does_not_fit_is_refused(
+    writer: httpx2.AsyncClient, campaign_id: UUID, body: dict[str, Any], place: str
+) -> None:
+    response = await writer.post(f"/api/campaigns/{campaign_id}/sessions/start", json=body)
+    assert response.json()["type"] == INVALID_REQUEST
+    assert [mistake["place"] for mistake in response.json()["errors"]] == [["body", place]]
+
+
+async def test_a_start_the_database_cannot_take_can_be_sent_again(
+    notebook: Database, writer: httpx2.AsyncClient, campaign_id: UUID, tmp_path: Path
+) -> None:
+    address = f"/api/campaigns/{campaign_id}/sessions/start"
+    with another_writing(notebook, tmp_path / "notebook.db"):
+        busy = await writer.post(address, json=TONIGHT)
+    retried = await writer.post(address, json=TONIGHT)
+
+    assert (busy.status_code, busy.json()["detail"]) == (503, CANNOT_SAVE)
+    assert retried.status_code == 201
