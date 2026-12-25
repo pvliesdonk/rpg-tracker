@@ -25,8 +25,8 @@ export const NOT_LOGGED_IN = {
 };
 
 /** What the server answers to an entity whose `request_id` came before with other content, which added `saved`. */
-export function savedBefore(saved: components['schemas']['Entity']): Response {
-	const problem: components['schemas']['RequestIdReused_Entity_'] = {
+export function savedBefore(saved: components['schemas']['EntityWithJournal']): Response {
+	const problem: components['schemas']['RequestIdReused_EntityWithJournal_'] = {
 		type: 'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#request-id-reused',
 		title: 'Another request with this request_id was saved before',
 		status: 409,

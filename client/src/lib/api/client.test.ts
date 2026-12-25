@@ -320,7 +320,7 @@ describe('addEntity', { tags: ['small'] }, () => {
 	});
 
 	it('gives the entity as the server has it', async () => {
-		const body = { position: 'p', data: { ...toAdd, id: 'old-mill' } };
+		const body = { position: 'p', data: { ...toAdd, id: 'old-mill', journal: [] } };
 		const server = answering(() => Response.json(body, { status: 201 }));
 
 		const answer = await addEntity(
@@ -332,7 +332,7 @@ describe('addEntity', { tags: ['small'] }, () => {
 		expect(answer).toEqual({ ok: true, value: body });
 	});
 
-	const earlier = { id: 'mill', list_id: 'places', title: 'The Mill', summary: '' };
+	const earlier = { id: 'mill', list_id: 'places', title: 'The Mill', summary: '', journal: [] };
 	it.each([
 		['the user has no member', notAMember, { reason: 'not-a-member' }],
 		['the campaign has no such list', noSuchList, { reason: 'no-such-list' }],

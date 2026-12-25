@@ -1432,7 +1432,8 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 		['the list is gone', noSuchList, m.not_saved_no_list(), m.sheet_add()],
 		[
 			'an earlier try had arrived',
-			() => savedBefore({ id: 'mill', list_id: 'quests', title: 'The Mill', summary: '' }),
+			() =>
+				savedBefore({ id: 'mill', list_id: 'quests', title: 'The Mill', summary: '', journal: [] }),
 			m.not_saved_before({ title: 'The Mill' }),
 			m.sheet_add()
 		]

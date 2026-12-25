@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 """The routes of a campaign's entities."""
 
+from dataclasses import asdict
 from typing import TYPE_CHECKING, Annotated, Final
 from uuid import UUID
 
@@ -23,10 +24,12 @@ from whatshisname.api.schemas import (
     Entity,
     EntityToAdd,
     EntityToCorrect,
+    EntityWithJournal,
     RefusedEntityFields,
     RequestIdReused,
 )
 from whatshisname.api.writes import CANNOT_SAVE, saving, sent_request
+from whatshisname.domain.sessions import number_sessions
 from whatshisname.storage.changes import RequestIdReusedError
 from whatshisname.storage.entities import (
     CORRECTABLE,
@@ -41,7 +44,9 @@ from whatshisname.storage.entities import (
 )
 from whatshisname.storage.entities import add_entity as save_entity
 from whatshisname.storage.entities import correct_entity as save_correction
+from whatshisname.storage.entries import find_journal
 from whatshisname.storage.reading import read_notebook
+from whatshisname.storage.sessions import find_sessions
 
 if TYPE_CHECKING:
     from sqlalchemy import Connection, RowMapping
@@ -77,12 +82,9 @@ def read_entities(campaign_id: CampaignId, database: DatabaseDep) -> Answer[list
 )
 def read_entity(
     campaign_id: CampaignId, entity_id: EntityId, database: DatabaseDep
-) -> Answer[Entity]:
-    """Give one entity of the campaign."""
-    with read_notebook(database) as reading:
-        existing_campaign(reading.connection, campaign_id)
-        entity = existing_entity(reading.connection, campaign_id, entity_id)
-        return answer(reading.position, Entity.model_validate(entity))
+) -> Answer[EntityWithJournal]:
+    """Give one entity of the campaign, with its journal in the order of the sessions."""
+    return _read_whole(database, campaign_id, entity_id)
 
 
 @entities_router.post(
@@ -90,12 +92,12 @@ def read_entity(
     status_code=HTTP_201_CREATED,
     responses={
         HTTP_200_OK: {
-            "model": Answer[Entity],
+            "model": Answer[EntityWithJournal],
             "description": "The same request added it before; this is the entity as it is now",
         },
         HTTP_404_NOT_FOUND: {"description": "There is no such campaign, or no such list"},
         HTTP_409_CONFLICT: {
-            "model": RequestIdReused[Entity],
+            "model": RequestIdReused[EntityWithJournal],
             "description": "Another request with this request_id added an entity before",
         },
         HTTP_503_SERVICE_UNAVAILABLE: {"description": CANNOT_SAVE},
@@ -107,7 +109,7 @@ def add_entity(
     request: Request,
     response: Response,
     database: DatabaseDep,
-) -> Answer[Entity]:
+) -> Answer[EntityWithJournal]:
     """Add an entity to a list of the campaign, once however often the request arrives."""
     try:
         with saving():
@@ -123,9 +125,7 @@ def add_entity(
         raise _refusal_of_another(database, earlier) from earlier
     if added.already_saved:
         response.status_code = HTTP_200_OK
-    with read_notebook(database) as reading:
-        entity = existing_entity(reading.connection, campaign_id, added.entity_id)
-        return answer(reading.position, Entity.model_validate(entity))
+    return _read_whole(database, campaign_id, added.entity_id)
 
 
 @entities_router.patch(
@@ -145,7 +145,7 @@ def correct_entity(
     correction: EntityToCorrect,
     request: Request,
     database: DatabaseDep,
-) -> Answer[Entity]:
+) -> Answer[EntityWithJournal]:
     """Correct an entity's title or summary, unless someone else did since the user read it."""
     fields: dict[Correctable, str] = {
         name: getattr(correction, name)
@@ -164,9 +164,7 @@ def correct_entity(
         raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_ENTITY) from error
     except ChangedSinceError as changed:
         raise _refusal_to_overwrite(changed) from changed
-    with read_notebook(database) as reading:
-        entity = existing_entity(reading.connection, campaign_id, entity_id)
-        return answer(reading.position, Entity.model_validate(entity))
+    return _read_whole(database, campaign_id, entity_id)
 
 
 def existing_entity(connection: Connection, campaign_id: UUID, entity_id: UUID) -> RowMapping:
@@ -189,17 +187,42 @@ def existing_entity(connection: Connection, campaign_id: UUID, entity_id: UUID) 
     return entity
 
 
+def _read_whole(
+    database: Database, campaign_id: UUID, entity_id: UUID
+) -> Answer[EntityWithJournal]:
+    """Answer with one entity as it is now, or with a 404."""
+    with read_notebook(database) as reading:
+        campaign = existing_campaign(reading.connection, campaign_id)
+        entity = existing_entity(reading.connection, campaign_id, entity_id)
+        return answer(reading.position, _with_journal(reading.connection, campaign, entity))
+
+
+def _with_journal(
+    connection: Connection, campaign: RowMapping, entity: RowMapping
+) -> EntityWithJournal:
+    """Give an entity of the campaign with the entries of its journal, both as storage has them."""
+    sessions = find_sessions(connection, campaign["id"])
+    numbers = number_sessions(sessions, first=campaign["first_session_number"])
+    journal = [
+        {**asdict(entry), "session_number": numbers[entry.session_id]}
+        for entry in find_journal(connection, entity["id"], sessions)
+    ]
+    return EntityWithJournal.model_validate({**entity, "journal": journal})
+
+
 def _refusal_of_another(database: Database, earlier: RequestIdReusedError) -> ProblemError:
     """Refuse a request with the identifier of another, and show what that one added."""
     with read_notebook(database) as reading:
         entity = find_entity_added_by(reading.connection, earlier.number)
+        # The first request can have been in another campaign.
+        campaign = existing_campaign(reading.connection, entity["campaign_id"])
         return ProblemError(
-            RequestIdReused[Entity](
+            RequestIdReused[EntityWithJournal](
                 type=REQUEST_ID_REUSED,
                 title="Another request with this request_id was saved before",
                 status=HTTP_409_CONFLICT,
                 position=position_text(reading.position),
-                data=Entity.model_validate(entity),
+                data=_with_journal(reading.connection, campaign, entity),
             )
         )
 

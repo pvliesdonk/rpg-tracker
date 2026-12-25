@@ -3,23 +3,28 @@
 """The entries of an entity's journal.
 
 What adding text does when others add too is in ``docs/design/storage.md``,
-Adding text to an entry.
+Adding text to an entry; how a journal is read, in Reading a journal there.
 """
 
+from collections import defaultdict
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid7
 
 from sqlalchemy import select
 
-from whatshisname.domain.entries import with_text_added
+from whatshisname.domain.entries import with_text_added, writers
 from whatshisname.storage.changes import RequestAlreadySavedError, record_change
 from whatshisname.storage.entities import NoSuchEntityError, find_entity
-from whatshisname.storage.tables import ENTRY, ENTRY_VERSION, SESSION
+from whatshisname.storage.history import MEMBER_OF_ITS_USER
+from whatshisname.storage.tables import CHANGE, ENTRY, ENTRY_VERSION, MEMBER, SESSION
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+
     from sqlalchemy import Connection, RowMapping
 
+    from whatshisname.domain.sessions import Session
     from whatshisname.storage.changes import SentRequest, Write
     from whatshisname.storage.engines import Database
 
@@ -56,6 +61,37 @@ class AddedText:
 
     entry_id: UUID
     already_saved: bool
+
+
+@dataclass(frozen=True)
+class Writer:
+    """A user who wrote an entry.
+
+    Attributes:
+        user_id: The user.
+        name: What the member of that user is called in the campaign now;
+            None when they have none there.
+    """
+
+    user_id: UUID
+    name: str | None
+
+
+@dataclass(frozen=True)
+class JournalEntry:
+    """An entry, with who wrote it.
+
+    Attributes:
+        id: Its identifier.
+        session_id: The session it is for.
+        text: Its text, as it is stored.
+        written_by: Each user who wrote it, in the order in which they first did.
+    """
+
+    id: UUID
+    session_id: UUID
+    text: str
+    written_by: Sequence[Writer]
 
 
 def add_text(
@@ -179,3 +215,54 @@ def find_entry_written_by(connection: Connection, change_number: int) -> RowMapp
     """
     touched = select(ENTRY_VERSION.c.id).where(ENTRY_VERSION.c.change_number == change_number)
     return connection.execute(select(ENTRY).where(ENTRY.c.id.in_(touched))).mappings().one()
+
+
+def find_journal(
+    connection: Connection, entity_id: UUID, sessions: Sequence[Session]
+) -> list[JournalEntry]:
+    """Find the entries of an entity's journal, in the order of their sessions.
+
+    Args:
+        connection: What to read with.
+        entity_id: The entity's identifier.
+        sessions: All sessions of the entity's campaign, in their order.
+
+    Returns:
+        The entries, the one for the latest session last; none when nobody
+        wrote about the entity.
+    """
+    found = connection.execute(select(ENTRY).where(ENTRY.c.entity_id == entity_id)).mappings()
+    entries = {each["session_id"]: each for each in found}
+    written_by = _find_writers(connection, entity_id)
+    return [
+        JournalEntry(
+            id=entry["id"],
+            session_id=session.id,
+            text=entry["text"],
+            written_by=written_by[entry["id"]],
+        )
+        for session in sessions
+        if (entry := entries.get(session.id)) is not None
+    ]
+
+
+def _find_writers(connection: Connection, entity_id: UUID) -> Mapping[UUID, Sequence[Writer]]:
+    """Find who wrote each entry of an entity's journal, by the entry."""
+    statement = (
+        select(ENTRY.c.id, CHANGE.c.user_id, MEMBER.c.name)
+        .select_from(ENTRY)
+        .join(ENTRY_VERSION, ENTRY_VERSION.c.id == ENTRY.c.id)
+        .join(CHANGE, CHANGE.c.number == ENTRY_VERSION.c.change_number)
+        .outerjoin(MEMBER, MEMBER_OF_ITS_USER)
+        .where(ENTRY.c.entity_id == entity_id)
+        .order_by(CHANGE.c.number)
+    )
+    changed_by: defaultdict[UUID, list[UUID | None]] = defaultdict(list)
+    names: dict[UUID | None, str | None] = {}
+    for entry_id, user_id, name in connection.execute(statement):
+        changed_by[entry_id].append(user_id)
+        names[user_id] = name
+    return {
+        entry_id: [Writer(user_id, names[user_id]) for user_id in writers(users)]
+        for entry_id, users in changed_by.items()
+    }

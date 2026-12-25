@@ -12,7 +12,7 @@ What the routes under `/api` share, and the resources they serve. It is the buil
 | `/api/campaigns/{campaign_id}/members` | The campaign's members in the order they were added, the archived ones too: `id`, `name`, `user_id`, `archived` |
 | `/api/campaigns/{campaign_id}/sessions` | The campaign's sessions in their order, the latest last: `id`, `number`, `date`, `title`, `asks_from` |
 | `/api/campaigns/{campaign_id}/entities` | The campaign's entities, whatever their list, the most recently changed first: `id`, `list_id`, `title`, `summary` |
-| `/api/campaigns/{campaign_id}/entities/{entity_id}` | One entity |
+| `/api/campaigns/{campaign_id}/entities/{entity_id}` | One entity with its journal: the same fields, and `journal`, its entries in the order of their sessions: `id`, `session_id`, `session_number`, `text`, `written_by` (A journal, below) |
 | `/api/campaigns/{campaign_id}/title_matches` | The entities whose title matches `typed`, the best first: at most 20 (Titles that match, below) |
 | `/api/campaigns/{campaign_id}/changes` | The campaign's history, in pages: every change (The history, below) |
 | `/api/campaigns/{campaign_id}/entities/{entity_id}/changes` | The changes that touched one entity, in pages |
@@ -43,6 +43,28 @@ The client reads the campaigns, the lists, the entities, the members and the ses
 - **Every user who is logged in reads every campaign** ([threat model](threat-model.md), What users can and cannot expect). Nobody has to be a member to read, only to change something (Who may change something in a campaign, below). The entity that [`request-id-reused`](errors.md#request-id-reused) shows can so be in any campaign. Whatever limits reading to a user's own campaigns has to limit that answer too: the user may have lost their member in the campaign of the first request since.
 - **A member names their user by `user_id`**, the user's identifier in the database, or null for a member who never logs in. A user has at most one member in a campaign, so a `user_id` is there at most once. It is the `id` that `/api/me` gives that user, so a client finds the member of its own user in this list. A user can write when there is one and it is not archived (Who may change something in a campaign, below).
 - **The login service's subject for a user is on one answer**, `/api/me`, to that user only ([Login](login.md), Telling the client). The issuer is on none.
+
+### A journal
+
+An entity comes with its journal wherever it comes alone: at its own address, in the answer to a write that adds or corrects it, and in [`request-id-reused`](errors.md#request-id-reused). The entities of a campaign, and the titles that match, come without. No route writes an entry yet ([#506](https://github.com/pvliesdonk/whatshisname/issues/506)), so every journal is an empty array so far.
+
+```json
+"journal": [
+  {
+    "id": "…",
+    "session_id": "…",
+    "session_number": 12,
+    "text": "Asked for the miller.\n\nPaid in salt.",
+    "written_by": [{ "user_id": "…", "name": "Anna" }, { "user_id": "…", "name": null }]
+  }
+]
+```
+
+- **The entries are in the order of their sessions**, the latest last. A session without an entry is left out.
+- **`session_number` is the session's number now**, worked out as the sessions give it (Resources, above). The session's date and title are with the sessions.
+- **`text` is exactly what is stored**, spaces and line breaks at its ends included. An empty line in it starts a paragraph.
+- **`written_by` has each user who changed the entry once**, by adding to it or by correcting it, in the order in which they first did. It is worked out from the history ([Storage](storage.md), Reading a journal). What the notebook itself changed names nobody.
+- **Its `name` follows the rule of a change's `made_by`** (A change, below): what that user's member in the campaign is called now, an archived one too, or null when they have none there. A client says something of its own for null, so that somebody is not left out unseen.
 
 ### Titles that match
 

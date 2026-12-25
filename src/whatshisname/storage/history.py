@@ -34,6 +34,14 @@ A versions table in a campaign points at its change together with its campaign,
 so ``user_version``, which has none, is not among them.
 """
 
+MEMBER_OF_ITS_USER: Final = and_(
+    MEMBER.c.campaign_id == CHANGE.c.campaign_id, MEMBER.c.user_id == CHANGE.c.user_id
+)
+"""What joins a change to the member its user has in its campaign, an archived one too.
+
+A user may have none there, so the join is an outer one.
+"""
+
 _NO_FIELDS: Final = frozenset({"id", "campaign_id", "change_number", "removed"})
 """The columns that say which version of which thing it is, and not what is recorded of it."""
 
@@ -130,16 +138,13 @@ def read_changes(
 
 def _find_changes(connection: Connection, stretch: Stretch, limit: int) -> Sequence[RowMapping]:
     """Find the changes themselves, with the name of who made each."""
-    its_member = and_(
-        MEMBER.c.campaign_id == CHANGE.c.campaign_id, MEMBER.c.user_id == CHANGE.c.user_id
-    )
-    source, number = CHANGE.outerjoin(MEMBER, its_member), CHANGE.c.number
+    source, number = CHANGE.outerjoin(MEMBER, MEMBER_OF_ITS_USER), CHANGE.c.number
     if stretch.entity_id is not None:
         # The versions of one entity are in the order of their changes in an
         # index of their own, so nothing else is looked through.
         number = ENTITY_VERSION.c.change_number
         source = ENTITY_VERSION.join(CHANGE, number == CHANGE.c.number).outerjoin(
-            MEMBER, its_member
+            MEMBER, MEMBER_OF_ITS_USER
         )
     # By name: what is kept of the request is no part of the history.
     statement = (
