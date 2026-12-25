@@ -480,7 +480,7 @@ test(
 );
 
 test(
-	'a tap on the match whose panel is open beside the list closes the sheet and leaves the panel',
+	'a tap on the match whose panel is open beside the list closes the sheet and gives the panel focus',
 	{ tag: '@large' },
 	async ({ page }) => {
 		await page.setViewportSize({ width: 1280, height: 800 });
@@ -498,7 +498,7 @@ test(
 		await sheet.getByRole('link', { name: /The Old Mill/ }).click();
 
 		await expect(sheet).toHaveCount(0);
-		await expect(panel).toBeVisible();
+		await expect(panel).toBeFocused();
 	}
 );
 
@@ -509,7 +509,9 @@ test(
 	'with twenty matches, the title and Add are on screen above an on-screen keyboard, and each match can be reached',
 	{ tag: '@large' },
 	async ({ page, browserName }) => {
-		test.skip(browserName !== 'chromium', "WebKit has no DevTools protocol in Playwright's hands");
+		// Skipped in WebKit, which has no DevTools protocol in Playwright, and nothing
+		// else there makes the visual viewport smaller than the window.
+		test.skip(browserName !== 'chromium', "asks Chromium's DevTools protocol");
 		const [list] = (await servedCampaign(page.request)).lists;
 		await giveMatches(
 			page,

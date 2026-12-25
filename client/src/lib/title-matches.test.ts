@@ -57,10 +57,13 @@ describe('the titles that match what is typed', { tags: ['small'] }, () => {
 		expect(asked).toEqual(['ferry']);
 	});
 
-	it('are asked for up to the longest text the server takes', async () => {
+	it.each([
+		['letters', 'a'],
+		['characters that take two units of a string each', '😀']
+	])('are asked for up to the longest text the server takes, in %s', async (_, character) => {
 		const { matches, asked } = matchesFrom(serving(saltRoad()));
 
-		matches.ask('salt-road', 'a'.repeat(LONGEST_TYPED));
+		matches.ask('salt-road', character.repeat(LONGEST_TYPED));
 		await vi.advanceTimersByTimeAsync(TYPING_PAUSE);
 
 		expect(asked).toHaveLength(1);

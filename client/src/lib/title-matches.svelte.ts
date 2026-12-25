@@ -10,7 +10,7 @@ import { readTitleMatches, type Api, type Entity } from '#lib/api/client.ts';
 /** How long typing pauses, in milliseconds, before the server is asked. */
 export const TYPING_PAUSE = 250;
 
-/** The longest text the server takes. It counts code points, never more than `length` does. */
+/** The longest text the server takes, in Unicode code points. */
 export const LONGEST_TYPED = 200;
 
 /** Asks the server which titles match while a text is typed, and holds what it last answered. */
@@ -38,17 +38,23 @@ export class TitleMatches {
 	 * nothing waits for them.
 	 */
 	ask(campaign: string, typed: string): void {
-		this.#giveUp();
-		if (typed.trim() === '' || typed.length > LONGEST_TYPED) {
-			this.entities = [];
+		if (typed.trim() === '' || Array.from(typed).length > LONGEST_TYPED) {
+			this.stop();
 			return;
 		}
+		this.#giveUp();
 		const given = new AbortController();
 		const wait = setTimeout(() => void this.#read(campaign, typed, given.signal), TYPING_PAUSE);
 		this.#giveUp = () => {
 			clearTimeout(wait);
 			given.abort();
 		};
+	}
+
+	/** Look for nothing any more: give up what was asked last, and have nothing match. */
+	stop(): void {
+		this.#giveUp();
+		this.entities = [];
 	}
 
 	async #read(campaign: string, typed: string, givenUp: AbortSignal): Promise<void> {

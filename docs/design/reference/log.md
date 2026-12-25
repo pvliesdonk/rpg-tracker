@@ -2,7 +2,7 @@
 
 ## 2026-12-25
 
-- For #503: [moving between a screen and an entity's panel](sveltekit-hash-navigation.md) says when `onNavigate` runs, from SvelteKit 3.5.3's types, and that it also runs for a link to the present address, observed in Chromium and WebKit. Its other claims were not re-read, so its `verified` date stays.
+- For #503: [moving between a screen and an entity's panel](sveltekit-hash-navigation.md) says when `onNavigate` and a function it returns run and when SvelteKit takes focus away, from the types and the client source of SvelteKit 3.5.3, and that `onNavigate` also runs for a link to the present address, observed in Chromium and WebKit. Its other claims were not re-read, so its `verified` date stays.
 - For #503: added [holding a modal dialog open while something is saved](closing-a-dialog.md), from the HTML, Fetch and DOM standards and MDN's compatibility data, and runs in Chromium 161 and WebKit 27.2. What Android's Back does on a real phone stays unverified.
 - For #503: [checking the quality floor in a browser](quality-floor-checks.md) says that axe gives no answer while Playwright's clock is paused, observed in Chromium 161 and WebKit 27.2, and how the checks see what shows for a time only. Its other claims were not looked at again.
 

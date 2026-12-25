@@ -51,11 +51,15 @@ SPDX-License-Identifier: MIT
 	// Before the page is at the entity's address, so that it knows by then that an
 	// entity it does not have may still come.
 	onNavigate(({ to }) => {
-		if (to?.params?.entity === undefined) return;
+		if (to?.params?.entity === undefined) return undefined;
 		added = undefined;
 		// A match in it was followed. What is typed stays, for ＋.
 		if (!inSheet?.saving) sheet?.close();
 		read();
+		// A panel takes focus as it opens. One that is open already is given it, once
+		// SvelteKit has taken it from what was followed.
+		const isOpen = to.params.entity === params.entity;
+		return isOpen ? () => openPanel?.takeFocus() : undefined;
 	});
 
 	// Someone who logs out leaves nothing of the campaign on the screen. A login
@@ -141,11 +145,12 @@ SPDX-License-Identifier: MIT
 	// that comes first, nor once the login has ended, when it could only refuse.
 	$effect(() => {
 		const typed = inSheet;
-		const looksFor = typed && !typed.saving && !typed.problem && !login.ended;
-		matches.ask(campaignId ?? '', looksFor ? typed.title : '');
+		if (campaignId !== undefined && typed && !typed.saving && !typed.problem && !login.ended)
+			matches.ask(campaignId, typed.title);
+		else matches.stop();
 	});
 	$effect(() => () => {
-		matches.ask('', '');
+		matches.stop();
 	});
 
 	function outOfDate(problem: AddEntityFailure | undefined): boolean {

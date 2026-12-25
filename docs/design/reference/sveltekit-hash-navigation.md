@@ -51,7 +51,8 @@ The main screen and an entity's panel are one page at two addresses: `#/` and `#
 ### Before a navigation changes the page
 
 - `onNavigate` runs its callbacks right before a client-side navigation changes the page, and never for the first load. [source: kit-types] (`onNavigate`, `OnNavigate`, whose `type` excludes `enter`) So the page can start a read there, and knows of it when it first renders the new address.
-- It also runs for a link to the address the page is already at: opening the entity whose panel was already open closed the sheet. [observed: Chromium and WebKit, 2026-12-25] Held by `client/e2e/page.spec.ts`, "a tap on the match whose panel is open beside the list closes the sheet and leaves the panel".
+- It also runs for a link to the address the page is already at: following a match whose panel was already open closed the sheet, as the page does in `onNavigate`. [observed: Chromium and WebKit, 2026-12-25] Held by `client/e2e/page.spec.ts`, "a tap on the match whose panel is open beside the list closes the sheet and gives the panel focus".
+- After those callbacks SvelteKit takes focus from whatever has it, before the page changes, also when the address stays the same. A function that a callback returns runs once the page has changed and focus was reset. [source: kit-client] (`blur_active_element`, `run_on_navigate_callbacks`, `finish_navigation`) Focus given to an open panel in the callback itself was gone after the navigation; given in the returned function it stayed. [observed: the same test, Chromium and WebKit, 2026-12-25]
 
 ### Replacing the history entry
 
