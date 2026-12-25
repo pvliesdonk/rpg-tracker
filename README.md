@@ -4,7 +4,7 @@ Whatshisname: a self-hosted, shared notebook for a tabletop roleplaying group, k
 
 ## Status
 
-Nothing is released, and there is no notebook to use yet. The server logs users in and keeps a campaign with its lists, members, sessions and entities. Its API reads all of these, adds and corrects entities, adds text to their journals, and starts sessions. The client shows the campaign's lists, entities and latest session and each entity's journal, adds an entity with a first entry, adds text to an entity's journal, and starts the next session. It has the other screens for writing at the table, but only on a sample campaign that saves nothing. Connecting those comes next: the [roadmap](docs/design/roadmap.md), Capture at the table.
+Nothing is released, and there is no notebook to use yet. The server logs users in and keeps a campaign with its lists, members, sessions and entities. Its API reads all of these, adds and corrects entities, adds text to their journals, and starts sessions. The client shows the campaign's lists, entities and latest session and each entity's journal, adds an entity with a first entry, adds text to an entity's journal, also from the sheet that adds an entity, and starts the next session. It has the other screens for writing at the table, but only on a sample campaign that saves nothing. Connecting those comes next: the [roadmap](docs/design/roadmap.md), Capture at the table.
 
 ## Where to look
 

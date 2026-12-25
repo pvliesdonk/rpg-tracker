@@ -5,27 +5,29 @@ SPDX-License-Identifier: MIT
 <script lang="ts">
 	// m3-svelte's state layer, the m3-layer class its own list items take.
 	import 'm3-svelte/etc/layer';
-	import { Button, Select, TextField, TextFieldMultiline } from 'm3-svelte';
+	import { Button, Select, TextField } from 'm3-svelte';
 	import { tick } from 'svelte';
 	import type { Entity, List } from '#lib/api/client.ts';
-	import { UnsavedEntity } from '#lib/new-entity.svelte.ts';
+	import { UnsavedEntity, type EntityProblem } from '#lib/new-entity.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
-	import SessionQuestion from './SessionQuestion.svelte';
 	import Sheet from './Sheet.svelte';
+	import SheetEntry from './SheetEntry.svelte';
 	import type { SessionView } from './types.ts';
 
 	/**
 	 * The sheet that ＋ opens to add an entity (capture flow, section 2): the
 	 * entity's title and its list. It opens with the title focused, and calls
 	 * onclose when it closes: by Cancel, Esc, a tap on the scrim, or its caller
-	 * once the entity is saved. While it is being saved the sheet says so and
+	 * once what is typed is saved. While it is being saved the sheet says so and
 	 * stays open; when that fails it says why, and Add becomes
 	 * Retry where trying again is the same request.
 	 *
 	 * Under the title it shows the entities whose title matches it, if its caller
-	 * looks for them, each a link to that entity, with its list and its latest
-	 * session, if anyone wrote about it. Following one is the caller's to close the
-	 * sheet on. A match never stops Add: two entities may share a title.
+	 * looks for them, each with its list and its latest session, if anyone wrote
+	 * about it. A tap on one turns the sheet into writing on that entity, with the
+	 * first entry typed so far as the text, and a button turns it back; so it shows
+	 * none without a field for a text. A match never stops Add: two entities may
+	 * share a title.
 	 *
 	 * For a caller that takes a first entry it has a field for it too, with the
 	 * session that entry goes into, or, a while after the latest session started,
@@ -53,13 +55,13 @@ SPDX-License-Identifier: MIT
 		unsaved?: UnsavedEntity;
 		/** Why the last save failed, in the user's words, if it did. */
 		notSaved?: string | undefined;
-		/** The entities whose title matches the one typed, the best first, and the address of an entity's panel, given its id. */
-		matches?: { entities: readonly Entity[]; href: (entity: string) => string };
-		/** The number of the session a first entry goes into, if that is known. */
+		/** The entities whose title matches the one typed, the best first. */
+		matches?: readonly Entity[];
+		/** The number of the session the text goes into, if that is known. */
 		session?: number | undefined;
-		/** The latest session and the next one's number, when a first entry asks which it goes into. */
+		/** The latest session and the next one's number, when a text asks which it goes into. */
 		asks?: { latest: SessionView; next: number } | undefined;
-		/** Called with the session new entries go into once the question is answered; without it there is no first entry. */
+		/** Called with the session new entries go into once the question is answered; without it there is no field for a text. */
 		onanswer?: ((session: number) => void) | undefined;
 		/** Called to save what is typed, after which the caller closes the sheet; without it Add closes it. */
 		onsave?: () => void;
@@ -71,14 +73,16 @@ SPDX-License-Identifier: MIT
 
 	let sheet: { close: () => void } | undefined;
 
-	/** Closes the sheet, as once the entity is saved. */
+	/** Closes the sheet, as once what is typed is saved. */
 	export function close(): void {
 		sheet?.close();
 	}
 
-	// Whether the question was answered here, so the first entry takes focus
-	// in place of the button that went.
-	let answered = $state(false);
+	/** The entity the sheet writes on, if it does not add one, and the text for it. */
+	const writingOn = $derived(unsaved.writingOn);
+	const heading = $derived(
+		writingOn ? m.sheet_heading_write_on({ title: writingOn.entity.title }) : m.sheet_heading()
+	);
 
 	// A list that a read found gone is no choice: the field is then empty, and
 	// the user chooses another.
@@ -88,7 +92,7 @@ SPDX-License-Identifier: MIT
 
 	// After these, what is sent next is another request: another entity, or one for
 	// another list or another session.
-	const ANOTHER_REQUEST = [
+	const ANOTHER_REQUEST: readonly EntityProblem['reason'][] = [
 		'saved-before',
 		'no-such-list',
 		'no-such-session',
@@ -99,56 +103,90 @@ SPDX-License-Identifier: MIT
 		unsaved.problem !== undefined && !ANOTHER_REQUEST.includes(unsaved.problem.reason)
 	);
 
-	// Each match with its list, whose name helps to tell it from another of the same title.
-	// Without one, as when the list is archived, there is no panel to open either.
+	function listName(entity: Entity): string | undefined {
+		return lists.find((each) => each.id === entity.list_id)?.name;
+	}
+
+	// Without a list to name, as when it is archived, no screen shows the entity.
+	// Without a field for a text there is nothing to write on one with.
 	const matching = $derived(
-		(matches?.entities ?? []).flatMap((entity) => {
-			const its = lists.find((each) => each.id === entity.list_id);
-			return its ? [{ entity, listName: its.name }] : [];
-		})
+		onanswer ? (matches ?? []).filter((entity) => listName(entity) !== undefined) : []
 	);
 
-	const matchesId = $props.id();
+	const id = $props.id();
+	const matchesId = `${id}-matches`;
+	const headingId = `${id}-heading`;
 	let titled: HTMLElement | undefined = $state();
 
 	// A new answer can take away the match that has keyboard focus, or move it,
 	// which loses its focus too.
 	$effect.pre(() => {
-		const addresses = matching.map(({ entity }) => matches?.href(entity.id));
+		// Read first, so that this runs again whenever they change.
+		if (matching.length === 0 && !titled) return;
 		const focused = document.activeElement;
-		if (!(focused instanceof HTMLAnchorElement) || !titled?.contains(focused)) return;
-		const stays = addresses.includes(focused.getAttribute('href') ?? '');
+		if (!(focused instanceof HTMLButtonElement) || !titled?.contains(focused)) return;
 		void tick().then(() => {
 			if (document.activeElement !== document.body) return;
-			(stays ? focused : titled?.querySelector('input'))?.focus();
+			(focused.isConnected ? focused : titled?.querySelector('input'))?.focus();
 		});
 	});
 
-	/** Whether Add waits for the answer to the question. */
-	const waits = $derived(asks !== undefined && unsaved.hasEntry);
-
-	// Above a phone's keyboard the sheet scrolls, and what comes into it can stand
-	// under Cancel and Add, or push the field someone types in there: the question
-	// once Add waits for it, why the save failed, and the matches.
-	let question: HTMLElement | undefined = $state();
-	let reason: HTMLElement | undefined = $state();
+	let firstEntry: { keepFieldInSight: () => void } | undefined = $state();
+	// The matches push what stands under them down.
 	$effect(() => {
-		const comesIn = waits ? question : reason;
-		// Read first, so that this runs again when they change, whatever else comes in.
-		if (matching.length === 0 && !comesIn) return;
-		comesIn?.scrollIntoView({ block: 'nearest' });
-		const focused = document.activeElement;
-		if (focused?.matches('input, textarea') && titled?.closest('dialog')?.contains(focused))
-			focused.scrollIntoView({ block: 'nearest' });
+		if (matching.length > 0) firstEntry?.keepFieldInSight();
 	});
 
-	function focus(element: HTMLElement): void {
-		element.focus();
+	function cancel(): void {
+		oncancel?.();
+		close();
 	}
 </script>
 
-<Sheet bind:this={sheet} heading={m.sheet_heading()} held={unsaved.saving} {onclose}>
-	{#snippet children(close: () => void)}
+{#snippet about(entity: Entity)}
+	<span class="about type-body-medium">
+		{listName(entity)}
+		{#if entity.latest_session_number !== null}
+			<span class="latest">
+				· {m.row_latest_session({ number: entity.latest_session_number })}
+			</span>
+		{/if}
+	</span>
+{/snippet}
+
+<Sheet bind:this={sheet} {heading} held={unsaved.toSave.saving} {onclose}>
+	{#if writingOn}
+		{const { entity, text } = $derived(writingOn)}
+		<div class="written-on">
+			<p>{@render about(entity)}</p>
+			<Button
+				variant="text"
+				disabled={!unsaved.canAddInstead}
+				onclick={() => {
+					unsaved.addInstead();
+				}}
+			>
+				{m.sheet_add_instead()}
+			</Button>
+		</div>
+		<!-- What the field that takes focus is described by, so that a screen reader
+		     says what the sheet has turned into: it reads no heading that changes. -->
+		<p id={headingId} hidden>{heading}</p>
+		<SheetEntry
+			label={m.bar_label()}
+			bind:text={text.text}
+			saving={text.saving}
+			{notSaved}
+			{session}
+			{asks}
+			{onanswer}
+			action={text.repeats && !text.saving ? m.sheet_retry() : m.sheet_add()}
+			ready={text.text.trim() !== '' && (session !== undefined || text.repeats)}
+			oncancel={cancel}
+			onsave={onsave ?? close}
+			field={{ autofocus: true, 'aria-describedby': headingId }}
+		/>
+	{:else}
 		<!-- What is being saved cannot be changed meanwhile: the change would be lost. -->
 		<div class={{ titled: true, 'with-entry': onanswer !== undefined }} bind:this={titled}>
 			<TextField
@@ -165,21 +203,21 @@ SPDX-License-Identifier: MIT
 				</p>
 				{#if matching.length > 0}
 					<ul aria-labelledby={matchesId}>
-						{#each matching as { entity, listName } (entity.id)}
+						{#each matching as entity (entity.id)}
 							<li>
-								<!-- eslint-disable svelte/no-navigation-without-resolve -- href is the caller's, which passes an address from resolve() -->
-								<a class="m3-layer" href={matches.href(entity.id)}>
-									<!-- eslint-enable svelte/no-navigation-without-resolve -->
-									<span class="title">{entity.title}</span>
-									<span class="about type-body-medium">
-										{listName}
-										{#if entity.latest_session_number !== null}
-											<span class="latest">
-												· {m.row_latest_session({ number: entity.latest_session_number })}
-											</span>
-										{/if}
+								<button
+									type="button"
+									class="match m3-layer"
+									onclick={() => {
+										unsaved.writeOn(entity);
+									}}
+								>
+									<span class="words">
+										<span class="title">{entity.title}</span>
+										{@render about(entity)}
 									</span>
-								</a>
+									<span class="write type-label-large">{m.sheet_write_on()}</span>
+								</button>
 							</li>
 						{/each}
 					</ul>
@@ -193,71 +231,24 @@ SPDX-License-Identifier: MIT
 			options={lists.map((option) => ({ text: option.name, value: option.id }))}
 			width="100%"
 		/>
-		{#if onanswer}
-			<TextFieldMultiline
-				label={m.sheet_first_entry()}
-				bind:value={unsaved.entry}
-				readonly={unsaved.saving}
-				{@attach answered ? focus : undefined}
-			/>
-			{#if asks}
-				<div bind:this={question}>
-					<SessionQuestion
-						latest={asks.latest}
-						next={asks.next}
-						onanswer={(number: number) => {
-							answered = true;
-							onanswer(number);
-						}}
-					/>
-				</div>
-			{:else if session !== undefined}
-				<p class="session type-body-medium">{m.sheet_session({ number: session })}</p>
-			{/if}
-		{/if}
-		{#if notSaved}
-			<!-- A new alert for each failure, so that each is announced. -->
-			<p class="not-saved type-body-medium" role="alert" bind:this={reason}>
-				<strong>{m.sheet_not_saved()}</strong>
-				{notSaved}
-			</p>
-		{/if}
-		<div class="actions">
-			<!-- Kept while it is empty, so that what it says is announced. -->
-			<p class="saving type-body-medium" role="status">
-				{#if unsaved.saving}{m.sheet_saving()}{/if}
-			</p>
-			<!-- What is on its way to the server cannot be called back. -->
-			<Button
-				variant="text"
-				disabled={unsaved.saving}
-				onclick={() => {
-					oncancel?.();
-					close();
-				}}
-			>
-				{m.sheet_cancel()}
-			</Button>
-			<!-- Not disabled while it saves, which would take its focus; saving again
-			     does nothing then. -->
-			<Button
-				variant="filled"
-				disabled={!complete || waits}
-				aria-disabled={unsaved.saving}
-				onclick={onsave ?? close}
-			>
-				{retries ? m.sheet_retry() : m.sheet_add()}
-			</Button>
-		</div>
-	{/snippet}
+		<SheetEntry
+			bind:this={firstEntry}
+			label={m.sheet_first_entry()}
+			bind:text={unsaved.entry}
+			saving={unsaved.saving}
+			{notSaved}
+			{session}
+			{asks}
+			{onanswer}
+			action={retries ? m.sheet_retry() : m.sheet_add()}
+			ready={complete}
+			oncancel={cancel}
+			onsave={onsave ?? close}
+		/>
+	{/if}
 </Sheet>
 
 <style>
-	.session {
-		margin: 0;
-		color: var(--m3c-on-surface-variant);
-	}
-
 	/* --rest is what the sheet's other parts take of its height: the heading, the
 	   title, the list, the buttons and the space between them, and with a first
 	   entry that field in its least height and the session's line. */
@@ -302,24 +293,55 @@ SPDX-License-Identifier: MIT
 		list-style: none;
 	}
 
-	a {
+	/* Its words stand beside "Write on it", or above it where they would be left less
+	   than 8rem, as with large text on a narrow phone. */
+	.match {
 		box-sizing: border-box;
 		display: flex;
-		flex-direction: column;
-		justify-content: center;
+		flex-wrap: wrap;
+		align-items: center;
+		column-gap: 0.75rem;
+		width: 100%;
 		min-height: 3.5rem;
 		padding: 0.375rem 1rem;
+		border: none;
 		border-radius: var(--m3-shape-medium);
 		background-color: var(--m3c-surface-container-high);
 		color: var(--m3c-on-surface);
-		text-decoration: none;
+		font: inherit;
+		text-align: start;
 		overflow-wrap: anywhere;
+		cursor: pointer;
+	}
+
+	.words {
+		display: flex;
+		flex: 1 1 8rem;
+		flex-direction: column;
+		min-width: 0;
+	}
+
+	.write {
+		color: var(--m3c-primary);
 	}
 
 	/* Inside the row, whose list would clip a ring around it. */
-	a:focus-visible {
+	.match:focus-visible {
 		outline: 3px solid var(--m3c-secondary);
 		outline-offset: -3px;
+	}
+
+	/* Which entity is written on, and the way back to adding one. */
+	.written-on {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0 0.5rem;
+	}
+
+	.written-on p {
+		margin: 0;
 	}
 
 	.about {
@@ -329,53 +351,5 @@ SPDX-License-Identifier: MIT
 	/* On the list's line, or whole on the next one after a long name. */
 	.latest {
 		white-space: nowrap;
-	}
-
-	/* Add stays in reach at the foot of the sheet when what is above scrolls, and
-	   where the sheet is higher than what it holds. */
-	.actions {
-		/* No more than the gap above it, so that its ground covers nothing at rest. */
-		--head: calc(0.75rem - min(0.25rem, var(--sheet-tight)));
-		--foot: max(0.75rem, env(safe-area-inset-bottom) - var(--visible-bottom, 0px));
-
-		position: sticky;
-		bottom: 0;
-		display: flex;
-		flex-grow: 1;
-		flex-wrap: wrap;
-		align-content: end;
-		align-items: center;
-		justify-content: flex-end;
-		gap: 0.5rem;
-		margin-block: calc(-1 * var(--head)) calc(-1 * var(--foot) - min(0.75rem, var(--sheet-tight)));
-		padding-block: var(--head) var(--foot);
-		background-color: var(--m3c-surface-container-low);
-	}
-
-	/* A field is as wide as the sheet, and no wider with large text on a narrow
-	   phone: m3-svelte gives it 15rem at least. */
-	:global(dialog):has(.actions) :global(.m3-container:has(> :is(input, textarea))) {
-		min-width: 0;
-	}
-
-	/* A field scrolled into view stops above it. */
-	:global(dialog):has(.actions) {
-		scroll-padding-bottom: 5rem;
-	}
-
-	/* As the canvas draws it: "New entity, not saved". */
-	.not-saved {
-		margin: 0;
-		padding: 0.75rem 1rem;
-		border-radius: var(--m3-shape-medium);
-		background-color: var(--m3c-surface-container-highest);
-		/* A long title of an entity saved before breaks. */
-		overflow-wrap: anywhere;
-	}
-
-	.saving {
-		flex: 1;
-		margin: 0;
-		color: var(--m3c-on-surface-variant);
 	}
 </style>

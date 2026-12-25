@@ -69,6 +69,13 @@ export class JournalReader {
 /** Why a text is not saved: its save failed, or the user has yet to say which session it goes into. */
 export type TextProblem = AddTextFailure | { reason: 'which-session' };
 
+/** After these what was sent last is not saved, and is out of date, so it is not sent again as it was. */
+const NOT_AGAIN: ReadonlySet<TextProblem['reason']> = new Set<TextProblem['reason']>([
+	'saved-before',
+	'session-moved-on',
+	'no-such-session'
+]);
+
 /** What is typed to add to one entity's journal, and what became of saving it. */
 export class UnsavedText {
 	/** The text, as it is typed, also while a save is under way. */
@@ -87,10 +94,22 @@ export class UnsavedText {
 	#requestId = crypto.randomUUID();
 	/** What was sent and may have arrived, which a next try of the same text sends again, its session included. */
 	#sent: TextToAdd | undefined = $state.raw();
+	/** Whether an earlier try did arrive, with another text: that one is in the journal, whatever becomes of a next try. */
+	#arrived = $state(false);
 
 	/** Whether a next try sends again what was sent before, so that nobody has to say which session it is for. */
 	get repeats(): boolean {
 		return this.#sent?.text === this.text;
+	}
+
+	/** Which session a next try goes into when it sends again what was sent before; `undefined` for any other try. */
+	get sentFor(): SessionOfText | undefined {
+		return this.repeats ? this.#sent : undefined;
+	}
+
+	/** Whether a try that seemed to fail arrived or may have, so that the text may be in the journal already. */
+	get mayHaveArrived(): boolean {
+		return (this.#arrived || this.#sent !== undefined) && this.problem?.reason !== 'no-such-entity';
 	}
 
 	/**
@@ -129,6 +148,7 @@ export class UnsavedText {
 		const { session, session_started } = answer.value;
 		this.added = { session: session.number, wasThere: 'start' in request && !session_started };
 		this.#sent = undefined;
+		this.#arrived = false;
 		this.#requestId = crypto.randomUUID();
 		// What was added goes from the field, and what was typed after it stays. Of a
 		// text changed in the middle meanwhile, everything stays: nothing typed is lost.
@@ -151,9 +171,10 @@ export class UnsavedText {
 		this.problem = problem;
 		// The value belongs to what was saved then. The user is told so, and a save
 		// they still ask for is of another text.
-		if (problem.reason === 'saved-before') this.#requestId = crypto.randomUUID();
-		// These say that nothing was saved, and that the session it was for is out of date.
-		if (['saved-before', 'session-moved-on', 'no-such-session'].includes(problem.reason))
-			this.#sent = undefined;
+		if (problem.reason === 'saved-before') {
+			this.#requestId = crypto.randomUUID();
+			this.#arrived = true;
+		}
+		if (NOT_AGAIN.has(problem.reason)) this.#sent = undefined;
 	}
 }

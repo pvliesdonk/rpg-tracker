@@ -131,7 +131,7 @@ SPDX-License-Identifier: MIT
 	   buttons no longer fit together. The factor makes --sheet-tight, 0 from 30rem
 	   on, larger than any length it is compared with as soon as it is less: a media
 	   query cannot see the visual viewport. */
-	.sheet:has(:global(input)) {
+	.sheet:has(:global(:is(input, textarea))) {
 		--sheet-tight: max(0px, (30rem - var(--on-screen)) * 999);
 	}
 
