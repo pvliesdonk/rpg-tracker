@@ -98,8 +98,9 @@ Every read of what the notebook records answers this:
 
 - **`position` is the change's own**: up to it, and with it, the history is as it was just after the change.
 - **`made_by` is null when the notebook itself made the change**, such as the one that made the campaign and its lists. `name` is what that user's member in the campaign is called now, an archived one too, or null when they have none there. It is the one part of a change that can differ between two readings.
-- **`things` has every thing the change touched**, also in the history of one entity: first by `kind`, in the order campaign, list, member, entity, and then in the order the things were added.
+- **`things` has every thing the change touched**, also in the history of one entity: first by `kind`, in the order campaign, list, member, entity, session, and then in the order the things were added.
 - **`value` is the whole thing as the change left it**, with the names and forms the resources have. It has what is recorded and nothing worked out, which a later change would make untrue. The thing's `id` stands beside it, and its campaign is the one in the address.
+- **A session has its `date`, its `title` (null for none) and its `place`** among the campaign's sessions of that date. Its number is worked out, so it is not here: a session added before it later would change it. Nothing makes a session yet ([#504](https://github.com/pvliesdonk/whatshisname/issues/504)).
 - **`changed` names the members of `value` that differ from the version before**, all of them for a new thing. A thing that was `removed` has the `value` it had before, and so nothing in `changed`.
 - **A client passes over a `kind` it does not know**: later parts of the notebook add kinds.
 - **What a request to add something was recognised by is not shown** (Adding: `request_id`, below).

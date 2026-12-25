@@ -1,12 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""How an identifier and a moment are stored, and what refuses any other form.
+"""How an identifier, a moment and a date are stored, and what refuses any other form.
 
 Decision record 0010 has the forms; ``docs/design/reference/sqlite-values.md``
 how SQLite and Python behave here.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING, override
 from uuid import UUID
 
@@ -71,6 +71,23 @@ class Moment(TypeDecorator[datetime]):
         return None if value is None else datetime.fromisoformat(value)
 
 
+class CalendarDate(TypeDecorator[date]):
+    """A date without a time or a time zone, stored as its text: ``2026-12-23``."""
+
+    impl = Text
+    cache_ok = True
+
+    @override
+    def process_bind_param(self, value: date | None, dialect: Dialect) -> str | None:
+        """Turn a date into its text."""
+        return None if value is None else value.isoformat()
+
+    @override
+    def process_result_value(self, value: str | None, dialect: Dialect) -> date | None:
+        """Turn the text back into a date."""
+        return None if value is None else date.fromisoformat(value)
+
+
 def identifier_column(name: str, *, nullable: bool = False) -> Column[UUID]:
     """Declare a column that holds an identifier, with the CHECK that says so.
 
@@ -103,5 +120,23 @@ def moment_column(name: str) -> Column[datetime]:
         name,
         Moment,
         CheckConstraint(f"{name} IS strftime('%Y-%m-%dT%H:%M:%fZ', {name})", name=name),
+        nullable=False,
+    )
+
+
+def date_column(name: str) -> Column[date]:
+    """Declare a column that holds a date, with the CHECK that says so.
+
+    Args:
+        name: The column's name.
+
+    Returns:
+        The column.
+    """
+    # IS and not =, as for a moment.
+    return Column(
+        name,
+        CalendarDate,
+        CheckConstraint(f"{name} IS strftime('%Y-%m-%d', {name})", name=name),
         nullable=False,
     )

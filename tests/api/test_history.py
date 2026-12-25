@@ -7,13 +7,14 @@ Which changes a part of it has, whole and in which order, is in
 route, in ``test_conventions.py``.
 """
 
+from datetime import date
 from typing import TYPE_CHECKING, Any, get_args
 from uuid import UUID, uuid7
 
 import pytest
 
 from tests.fakes.clock import FakeWallClock
-from tests.support.campaigns import add_another_campaign, add_member
+from tests.support.campaigns import add_another_campaign, add_member, add_session
 from tests.support.database import rows
 from whatshisname.api.changes import CHANGES_ON_A_PAGE
 from whatshisname.api.entities import NO_SUCH_ENTITY
@@ -150,6 +151,27 @@ async def test_a_change_says_who_made_it_when_and_what_it_left(
     }
     assert ISSUER not in response.text
     assert "anna-at-the-login" not in response.text
+
+
+@pytest.mark.medium
+@pytest.mark.anyio
+async def test_a_session_has_its_date_and_no_number(
+    notebook: Database, notebook_client: httpx2.AsyncClient, campaign_id: UUID
+) -> None:
+    session_id = add_session(notebook, campaign_id, on=date(2026, 12, 3))
+
+    response = await notebook_client.get(f"/api/campaigns/{campaign_id}/changes")
+
+    # A session added before it later would make a number untrue.
+    assert response.json()["data"][0]["things"] == [
+        {
+            "kind": "session",
+            "id": str(session_id),
+            "removed": False,
+            "changed": ["date", "title", "place"],
+            "value": {"date": "2026-12-03", "title": None, "place": 1},
+        }
+    ]
 
 
 @pytest.mark.medium

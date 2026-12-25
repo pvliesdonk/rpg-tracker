@@ -1,10 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""The one form of an identifier and of a moment, and what SQLite refuses."""
+"""The one form of an identifier, of a moment and of a date, and what SQLite refuses."""
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta, timezone
 from typing import TYPE_CHECKING
 from uuid import UUID
 
@@ -13,7 +13,7 @@ from sqlalchemy import MetaData, Table, create_engine, insert, select
 from sqlalchemy.exc import IntegrityError, OperationalError, StatementError
 
 from whatshisname.storage.tables import METADATA
-from whatshisname.storage.values import identifier_column, moment_column
+from whatshisname.storage.values import date_column, identifier_column, moment_column
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -29,6 +29,12 @@ VALUES = Table(
     moment_column("moment"),
     sqlite_strict=True,
 )
+DATES = Table(
+    "day",
+    MetaData(naming_convention=METADATA.naming_convention),
+    date_column("date"),
+    sqlite_strict=True,
+)
 ID = UUID("0198f0c2-7b1a-7c3d-8e4f-5a6b7c8d9e0f")
 MOMENT = datetime(2026, 12, 23, 20, 14, 7, 312000, tzinfo=UTC)
 TEXT = "2026-12-23T20:14:07.312Z"
@@ -36,10 +42,11 @@ TEXT = "2026-12-23T20:14:07.312Z"
 
 @pytest.fixture
 def connection() -> Iterator[Connection]:
-    """A connection to a database in memory that has the table."""
+    """A connection to a database in memory that has the tables."""
     engine = create_engine("sqlite://")
     with engine.connect() as opened:
         VALUES.create(opened)
+        DATES.create(opened)
         yield opened
     engine.dispose()
 
@@ -106,3 +113,25 @@ def test_sqlite_refuses_the_word_now_for_a_moment(connection: Connection) -> Non
 def test_sqlite_refuses_an_identifier_of_another_length(connection: Connection) -> None:
     with pytest.raises(IntegrityError, match="ck_value_id"):
         connection.exec_driver_sql("INSERT INTO value VALUES (?, ?)", (ID.bytes[:15], TEXT))
+
+
+def test_a_date_is_stored_as_its_text_and_read_back(connection: Connection) -> None:
+    connection.execute(insert(DATES).values(date=date(2026, 12, 3)))
+
+    assert connection.exec_driver_sql("SELECT date FROM day").scalar() == "2026-12-03"
+    assert connection.scalar(select(DATES.c.date)) == date(2026, 12, 3)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        pytest.param("2026-12-3", id="a digit short"),
+        pytest.param(TEXT, id="a moment"),
+        pytest.param("2026-02-30", id="no such day"),
+        # What strftime answers null to, which a CHECK with = would let through.
+        pytest.param("yesterday", id="no date"),
+    ],
+)
+def test_sqlite_refuses_a_date_in_another_form(connection: Connection, text: str) -> None:
+    with pytest.raises(IntegrityError, match="ck_day_date"):
+        connection.exec_driver_sql("INSERT INTO day VALUES (?)", (text,))
