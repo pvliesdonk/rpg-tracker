@@ -9,16 +9,25 @@ which session each journal comes to, in The latest session of each entity.
 
 from collections import defaultdict
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 from uuid import UUID, uuid7
 
-from sqlalchemy import select
+from sqlalchemy import exists, select
 
 from whatshisname.domain.entries import with_text_added, writers
 from whatshisname.storage.changes import RequestAlreadySavedError, record_change
 from whatshisname.storage.entities import NoSuchEntityError, find_entity
 from whatshisname.storage.history import MEMBER_OF_ITS_USER
-from whatshisname.storage.tables import CHANGE, ENTITY, ENTRY, ENTRY_VERSION, MEMBER, SESSION
+from whatshisname.storage.sessions import SessionStart, start_session_within
+from whatshisname.storage.tables import (
+    CHANGE,
+    ENTITY,
+    ENTRY,
+    ENTRY_VERSION,
+    MEMBER,
+    SESSION,
+    SESSION_VERSION,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -41,13 +50,14 @@ class TextToAdd:
     Attributes:
         campaign_id: The campaign of both.
         entity_id: The entity whose journal it goes in.
-        session_id: The session whose entry it goes in.
+        session: The session whose entry it goes in, or the start of one in
+            the same campaign, which decides which session that is.
         text: The text, stored as it is.
     """
 
     campaign_id: UUID
     entity_id: UUID
-    session_id: UUID
+    session: UUID | SessionStart
     text: str
 
 
@@ -57,10 +67,15 @@ class AddedText:
 
     Attributes:
         entry_id: The entry the text is in.
+        session_id: The session that entry is for.
+        session_started: Whether the request started that session, at its first
+            arrival; not when it named the session, or found it started already.
         already_saved: Whether an earlier arrival of the same request added it.
     """
 
     entry_id: UUID
+    session_id: UUID
+    session_started: bool
     already_saved: bool
 
 
@@ -107,12 +122,15 @@ def add_text(
         request: What recognises the request when it arrives again.
 
     Returns:
-        The entry, and whether the text was in it already.
+        The entry, its session, whether the request started that one, and
+        whether an earlier arrival of it added the text.
 
     Raises:
         whatshisname.storage.entities.NoSuchEntityError: The campaign has no
             such entity.
         NoSuchSessionError: The campaign has no such session.
+        whatshisname.domain.sessions.SessionMovedOnError: Nobody can tell
+            which session the start means.
         whatshisname.domain.entries.BlankTextError: There is no text in it.
             Only looked at once the entity and the session are there.
         RequestIdReusedError: Another request of the user's with the same
@@ -125,16 +143,19 @@ def add_text(
         with record_change(
             database, user_id=user_id, campaign_id=addition.campaign_id, request=request
         ) as write:
-            entry_id = add_text_within(write, addition)
+            add_text_within(write, addition)
     except RequestAlreadySavedError as earlier:
-        with database.reader.connect() as connection:
-            entry = find_entry_written_by(connection, earlier.number)
-            return AddedText(entry["id"], already_saved=True)
-    return AddedText(entry_id, already_saved=False)
+        return _find_added_text(database, earlier.number, already_saved=True)
+    # Text always changes its entry, so there is a change.
+    number = cast("int", write.number)
+    return _find_added_text(database, number, already_saved=False)
 
 
-def add_text_within(write: Write, addition: TextToAdd) -> UUID:
-    """Add text as part of a change that does more, such as starting its session.
+def add_text_within(write: Write, addition: TextToAdd) -> None:
+    """Add text as part of a change that does more, such as adding its entity.
+
+    The entry it goes in, the journal's one for that session, is made when
+    there is none. A start of a session is part of the same change.
 
     What the entry holds is read in the write's database transaction, so no
     other addition comes between, and the entity and the session may be ones
@@ -144,61 +165,75 @@ def add_text_within(write: Write, addition: TextToAdd) -> UUID:
         write: The write, in the history of the addition's campaign.
         addition: The text, and where it goes.
 
-    Returns:
-        The entry: the journal's one for that session, made when there was none.
-
     Raises:
         whatshisname.storage.entities.NoSuchEntityError: The campaign has no
             such entity.
         NoSuchSessionError: The campaign has no such session.
+        whatshisname.domain.sessions.SessionMovedOnError: Nobody can tell
+            which session the start means.
         whatshisname.domain.entries.BlankTextError: There is no text in it.
             Only looked at once the entity and the session are there.
         sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
     """
-    _check_place(write.connection, addition)
-    entry = _find_entry_for(write.connection, addition)
+    if find_entity(write.connection, addition.campaign_id, addition.entity_id) is None:
+        message = "the campaign has no such entity"
+        raise NoSuchEntityError(message)
+    session_id = _settle_session(write, addition)
+    entry = _find_entry_for(write.connection, addition.entity_id, session_id)
     text = with_text_added("" if entry is None else entry["text"], addition.text)
     if entry is not None:
-        entry_id: UUID = entry["id"]
-        write.change(ENTRY, {"id": entry_id, "text": text})
-        return entry_id
-    entry_id = uuid7()
+        write.change(ENTRY, {"id": entry["id"], "text": text})
+        return
     write.add(
         ENTRY,
         {
-            "id": entry_id,
+            "id": uuid7(),
             "campaign_id": addition.campaign_id,
             "entity_id": addition.entity_id,
-            "session_id": addition.session_id,
+            "session_id": session_id,
             "text": text,
         },
     )
-    return entry_id
 
 
-def _check_place(connection: Connection, addition: TextToAdd) -> None:
-    """Raise when the entity or the session is not one of the campaign's.
+def _settle_session(write: Write, addition: TextToAdd) -> UUID:
+    """Tell which session the text is for, and start that one when it has to be.
 
-    The table refuses it too, without saying which of its keys was broken.
+    Raises:
+        NoSuchSessionError: It names one the campaign does not have. The table
+            refuses that too, without saying which of its keys was broken.
+        whatshisname.domain.sessions.SessionMovedOnError: Nobody can tell
+            which session the start means.
     """
-    campaign_id = addition.campaign_id
-    if find_entity(connection, campaign_id, addition.entity_id) is None:
-        message = "the campaign has no such entity"
-        raise NoSuchEntityError(message)
+    if isinstance(addition.session, SessionStart):
+        return start_session_within(write, addition.session).session_id
     session = select(SESSION.c.id).where(
-        SESSION.c.campaign_id == campaign_id, SESSION.c.id == addition.session_id
+        SESSION.c.campaign_id == addition.campaign_id, SESSION.c.id == addition.session
     )
-    if connection.scalar(session) is None:
+    if write.connection.scalar(session) is None:
         message = "the campaign has no such session"
         raise NoSuchSessionError(message)
+    return addition.session
 
 
-def _find_entry_for(connection: Connection, addition: TextToAdd) -> RowMapping | None:
+def _find_entry_for(connection: Connection, entity_id: UUID, session_id: UUID) -> RowMapping | None:
     """Find the entry the text goes in; None when it is still to be made."""
-    entry = select(ENTRY).where(
-        ENTRY.c.entity_id == addition.entity_id, ENTRY.c.session_id == addition.session_id
-    )
+    entry = select(ENTRY).where(ENTRY.c.entity_id == entity_id, ENTRY.c.session_id == session_id)
     return connection.execute(entry).mappings().one_or_none()
+
+
+def _find_added_text(database: Database, change_number: int, *, already_saved: bool) -> AddedText:
+    """Tell from its change what became of a text, so that a repeat is told the same."""
+    with database.reader.connect() as connection:
+        entry = find_entry_written_by(connection, change_number)
+        # Of a session, such a change can only have made it.
+        started = select(exists().where(SESSION_VERSION.c.change_number == change_number))
+        return AddedText(
+            entry["id"],
+            entry["session_id"],
+            session_started=connection.execute(started).scalar_one(),
+            already_saved=already_saved,
+        )
 
 
 def find_entry_written_by(connection: Connection, change_number: int) -> RowMapping:

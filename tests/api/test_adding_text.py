@@ -4,8 +4,10 @@
 
 How added text joins what is there, and who wrote an entry:
 ``tests/domain/test_entries.py``. What becomes of two additions at the same
-moment, and which entity and session are refused:
-``tests/storage/test_entries.py``. That only a member writes:
+moment, also when both start a session, that a text goes into the session
+started since, that a refused one starts none, and which entity and session
+are refused: ``tests/storage/test_entries.py``. Which session a start means:
+``tests/domain/test_sessions.py``. That only a member writes:
 ``test_membership.py`` and ``test_conventions.py``.
 """
 
@@ -19,9 +21,14 @@ from scripts.developer_server import DEVELOPER_ISSUER
 from tests.support.campaigns import add_entity_in, add_session
 from tests.support.database import another_writing, rows
 from whatshisname.api.entities import NO_SUCH_ENTITY, NO_SUCH_SESSION
-from whatshisname.api.problems import INVALID_REQUEST, PROBLEM_MEDIA_TYPE, REQUEST_ID_REUSED
+from whatshisname.api.problems import (
+    INVALID_REQUEST,
+    PROBLEM_MEDIA_TYPE,
+    REQUEST_ID_REUSED,
+    SESSION_MOVED_ON,
+)
 from whatshisname.api.writes import CANNOT_SAVE
-from whatshisname.storage.tables import ENTITY, ENTRY, LIST
+from whatshisname.storage.tables import CHANGE, ENTITY, ENTRY, LIST
 from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
@@ -71,7 +78,12 @@ async def test_text_is_added_after_what_the_entry_holds(
             "written_by": [{"user_id": str(alice), "name": "Alice"}],
         }
     ]
-    assert second.json() == (await writer.get(mill)).json()
+    [session] = (await writer.get(f"{mill.partition('/entities/')[0]}/sessions")).json()["data"]
+    assert second.json() == {
+        **(await writer.get(mill)).json(),
+        "session": session,
+        "session_started": False,
+    }
 
 
 async def test_the_same_request_again_adds_nothing_and_gives_the_entity_as_it_is_now(
@@ -164,6 +176,97 @@ async def test_blank_text_is_refused(
     assert response.json()["errors"] == [
         {"place": ["body", "text"], "kind": "string_pattern_mismatch"}
     ]
+    assert rows(notebook, ENTRY) == []
+
+
+def starting(text: dict[str, Any], follows: str | None) -> dict[str, Any]:
+    """The same text with a new request_id, and a start in place of its session."""
+    kept = {name: value for name, value in text.items() if name != "session_id"}
+    start = {"follows": follows, "date": "2026-12-24"}
+    return {**kept, "request_id": str(uuid7()), "start": start}
+
+
+async def test_text_starts_its_session_and_a_repeat_is_answered_the_same_after_later_ones(
+    notebook: Database, writer: httpx2.AsyncClient, mill: str, creaking: dict[str, Any]
+) -> None:
+    sessions = f"{mill.partition('/entities/')[0]}/sessions"
+    text = starting(creaking, creaking["session_id"])
+
+    first = await writer.post(f"{mill}/journal/append", json=text)
+
+    assert first.status_code == 201
+    session = first.json()["session"]
+    assert first.json()["session_started"] is True
+    assert (session["number"], session["date"]) == (2, "2026-12-24")
+    assert (await writer.get(sessions)).json()["data"][-1] == session
+    [entry] = first.json()["data"]["journal"]
+    assert (entry["session_id"], entry["text"]) == (session["id"], creaking["text"])
+
+    follows = session["id"]
+    for _ in range(2):
+        start = {"follows": follows, "date": "2026-12-24"}
+        follows = (await writer.post(f"{sessions}/start", json=start)).json()["data"]["id"]
+    before = rows(notebook, CHANGE)
+    again = await writer.post(f"{mill}/journal/append", json=text)
+
+    assert again.status_code == 200
+    # The session as it is now: no longer the latest, so no entry asks about it.
+    assert again.json()["session"] == {**session, "asks_from": None}
+    assert again.json()["session_started"] is True
+    assert again.json()["data"] == first.json()["data"]
+    assert rows(notebook, CHANGE) == before
+
+
+async def test_text_whose_start_can_mean_several_is_refused_with_the_latest_session(
+    notebook: Database,
+    writer: httpx2.AsyncClient,
+    campaign_id: UUID,
+    mill: str,
+    creaking: dict[str, Any],
+) -> None:
+    latest = add_session(notebook, campaign_id, on=date(2026, 12, 24))
+    before = rows(notebook, CHANGE)
+
+    refused = await writer.post(f"{mill}/journal/append", json=starting(creaking, None))
+
+    assert (refused.status_code, refused.json()["type"]) == (409, SESSION_MOVED_ON)
+    assert refused.json()["data"]["id"] == str(latest)
+    assert (rows(notebook, ENTRY), rows(notebook, CHANGE)) == ([], before)
+
+
+START = {"follows": None, "date": "2026-12-24"}
+
+
+@pytest.mark.parametrize(
+    ("said", "place"),
+    [
+        ({}, ["body"]),
+        ({"session_id": str(uuid7()), "start": START}, ["body"]),
+        ({"session_id": str(uuid7()), "start": None}, ["body", "start"]),
+        ({"session_id": None}, ["body", "session_id"]),
+        ({"start": {"date": "2026-12-24"}}, ["body", "start", "follows"]),
+    ],
+    ids=[
+        "neither",
+        "both",
+        "a null start beside it",
+        "a null session",
+        "no follows",
+    ],
+)
+async def test_a_text_says_its_session_in_exactly_one_way(
+    notebook: Database,
+    writer: httpx2.AsyncClient,
+    mill: str,
+    said: dict[str, Any],
+    place: list[str],
+) -> None:
+    body = {"request_id": str(uuid7()), "text": "It creaks.", **said}
+
+    response = await writer.post(f"{mill}/journal/append", json=body)
+
+    assert (response.status_code, response.json()["type"]) == (422, INVALID_REQUEST)
+    assert [mistake["place"] for mistake in response.json()["errors"]] == [place]
     assert rows(notebook, ENTRY) == []
 
 

@@ -72,18 +72,14 @@ def start_session(
                 user_id=request.user.user_id,
             )
     except SessionMovedOnError as error:
-        raise _refusal_of_a_start(database, campaign_id) from error
+        raise refusal_of_a_start(database, campaign_id) from error
     if started.already_started:
         response.status_code = HTTP_200_OK
     with read_notebook(database) as reading:
         campaign = existing_campaign(reading.connection, campaign_id)
-        # Not the last one: another can have been started since the write.
-        [session] = [
-            each
-            for each in sessions_of(reading.connection, campaign)
-            if each.id == started.session_id
-        ]
-        return answer(reading.position, session)
+        return answer(
+            reading.position, session_of(reading.connection, campaign, started.session_id)
+        )
 
 
 def sessions_of(connection: Connection, campaign: RowMapping) -> list[Session]:
@@ -110,8 +106,31 @@ def sessions_of(connection: Connection, campaign: RowMapping) -> list[Session]:
     ]
 
 
-def _refusal_of_a_start(database: Database, campaign_id: UUID) -> ProblemError:
-    """Refuse a start of which nobody can tell which session it means, and show the latest."""
+def session_of(connection: Connection, campaign: RowMapping, session_id: UUID) -> Session:
+    """Give the session a write was about, which need not be the latest by now.
+
+    Args:
+        connection: What the route reads with.
+        campaign: The campaign, as storage has it.
+        session_id: One of its sessions.
+
+    Returns:
+        The session, as the campaign's sessions have it.
+    """
+    [session] = [each for each in sessions_of(connection, campaign) if each.id == session_id]
+    return session
+
+
+def refusal_of_a_start(database: Database, campaign_id: UUID) -> ProblemError:
+    """Refuse a start of which nobody can tell which session it means, and show the latest.
+
+    Args:
+        database: The open database.
+        campaign_id: The campaign of the start.
+
+    Returns:
+        The refusal, for the route to raise.
+    """
     with read_notebook(database) as reading:
         sessions = sessions_of(
             reading.connection, existing_campaign(reading.connection, campaign_id)

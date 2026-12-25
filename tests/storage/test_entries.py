@@ -29,6 +29,7 @@ from tests.support.campaigns import (
 )
 from tests.support.database import a_request, rows, statements
 from whatshisname.domain.entries import BlankTextError
+from whatshisname.domain.sessions import SessionMovedOnError
 from whatshisname.storage.changes import RequestIdReusedError, SentRequest, record_change
 from whatshisname.storage.engines import open_database
 from whatshisname.storage.entities import (
@@ -44,13 +45,12 @@ from whatshisname.storage.entries import (
     Writer,
     add_text,
     add_text_within,
-    find_entry_written_by,
     find_journal,
     find_latest_sessions,
 )
 from whatshisname.storage.history import Stretch, read_changes
 from whatshisname.storage.revisions import apply_revisions
-from whatshisname.storage.sessions import SessionStart, find_sessions, start_session_within
+from whatshisname.storage.sessions import SessionStart, find_sessions
 from whatshisname.storage.tables import (
     CHANGE,
     ENTITY,
@@ -258,7 +258,7 @@ def test_the_first_text_makes_the_entry_in_a_change_of_the_users(
             "id": added.entry_id,
             "campaign_id": creaking.campaign_id,
             "entity_id": creaking.entity_id,
-            "session_id": creaking.session_id,
+            "session_id": creaking.session,
             "text": " It creaks. \n",
         }
     ]
@@ -278,7 +278,7 @@ def test_more_text_goes_in_that_entry_and_in_no_other(
         for addition in (
             creaking,
             replace(creaking, entity_id=stranger),
-            replace(creaking, session_id=later),
+            replace(creaking, session=later),
         )
     )
 
@@ -286,7 +286,8 @@ def test_more_text_goes_in_that_entry_and_in_no_other(
         database, replace(creaking, text="It burns."), user_id=anna, request=a_request()
     )
 
-    assert again == AddedText(first, already_saved=False)
+    tonight = rows(database, SESSION)[0]["id"]
+    assert again == AddedText(first, tonight, session_started=False, already_saved=False)
     assert {each["id"]: each["text"] for each in rows(database, ENTRY)} == {
         first: " It creaks. \n\n\nIt burns.",
         **dict.fromkeys(others, " It creaks. \n"),
@@ -312,7 +313,8 @@ def test_two_members_who_add_at_once_both_keep_their_text_in_the_order_of_the_wr
     assert {first, second} == set(typed.values())
     [entry] = rows(database, ENTRY)
     assert entry["text"] == f"{first}\n\n{second}"
-    assert answers == [AddedText(entry["id"], already_saved=False)] * 2
+    into = AddedText(entry["id"], entry["session_id"], session_started=False, already_saved=False)
+    assert answers == [into] * 2
     assert [each["text"] for each in rows(database, ENTRY_VERSION)] == [first, entry["text"]]
 
 
@@ -325,10 +327,10 @@ def test_a_repeat_adds_nothing_and_gives_the_entry_also_after_others_added(
     before = rows(database, CHANGE)
 
     # As if the session were no longer there: it is not looked at.
-    gone = replace(creaking, session_id=uuid7())
+    gone = replace(creaking, session=uuid7())
     repeats = [add_text(database, gone, user_id=anna, request=request) for _ in range(2)]
 
-    assert repeats == [AddedText(first.entry_id, already_saved=True)] * 2
+    assert repeats == [replace(first, already_saved=True)] * 2
     assert rows(database, CHANGE) == before
     [entry] = rows(database, ENTRY)
     assert entry["text"] == " It creaks. \n\n\nIt burns."
@@ -354,7 +356,7 @@ def test_the_entity_another_request_wrote_about_can_be_found_from_the_refusal(
 
 
 @pytest.mark.parametrize(
-    ("unknown", "refusal"), [("entity_id", NoSuchEntityError), ("session_id", NoSuchSessionError)]
+    ("unknown", "refusal"), [("entity_id", NoSuchEntityError), ("session", NoSuchSessionError)]
 )
 def test_an_entity_or_session_of_no_or_another_campaign_is_refused_and_the_request_forgotten(
     database: Database,
@@ -366,7 +368,7 @@ def test_an_entity_or_session_of_no_or_another_campaign_is_refused_and_the_reque
     another = add_another_campaign(database, 1)
     elsewhere = {
         "entity_id": add_entity_in(database, another),
-        "session_id": add_session(database, another, on=TONIGHT),
+        "session": add_session(database, another, on=TONIGHT),
     }
     request = a_request()
 
@@ -391,21 +393,108 @@ def test_blank_text_makes_no_entry(database: Database, creaking: TextToAdd, anna
     assert rows(database, CHANGE) == before
 
 
+def starting_after(addition: TextToAdd, follows: UUID | None) -> TextToAdd:
+    """The same text, for the session that follows this one."""
+    return replace(addition, session=SessionStart(addition.campaign_id, follows, TONIGHT))
+
+
 def test_text_and_the_session_it_starts_are_one_change(
     database: Database, creaking: TextToAdd, anna: UUID
 ) -> None:
-    start = SessionStart(creaking.campaign_id, creaking.session_id, TONIGHT)
-    with record_change(
-        database, user_id=anna, campaign_id=creaking.campaign_id, request=a_request()
-    ) as write:
-        started = start_session_within(write, start)
-        entry_id = add_text_within(write, replace(creaking, session_id=started.session_id))
+    [tonight] = rows(database, SESSION)
+    changes = len(rows(database, CHANGE))
 
-    assert write.number is not None
-    assert rows(database, SESSION_VERSION)[-1]["change_number"] == write.number
-    with database.reader.connect() as connection:
-        entry = find_entry_written_by(connection, write.number)
-    assert (entry["id"], entry["session_id"]) == (entry_id, started.session_id)
+    added = add_text(
+        database, starting_after(creaking, tonight["id"]), user_id=anna, request=a_request()
+    )
+
+    [_, made] = rows(database, SESSION)
+    [entry] = rows(database, ENTRY)
+    assert added == AddedText(entry["id"], made["id"], session_started=True, already_saved=False)
+    assert (entry["session_id"], entry["text"]) == (made["id"], creaking.text)
+    assert len(rows(database, CHANGE)) == changes + 1
+    [version] = rows(database, ENTRY_VERSION)
+    assert version["change_number"] == rows(database, SESSION_VERSION)[-1]["change_number"]
+
+
+def test_text_goes_into_the_one_session_started_since(
+    database: Database, creaking: TextToAdd, anna: UUID
+) -> None:
+    [tonight] = rows(database, SESSION)
+
+    added = add_text(database, starting_after(creaking, None), user_id=anna, request=a_request())
+
+    assert (added.session_id, added.session_started) == (tonight["id"], False)
+    assert rows(database, SESSION) == [tonight]
+    assert [each["session_id"] for each in rows(database, ENTRY)] == [tonight["id"]]
+
+
+def test_two_texts_at_once_that_start_the_same_session_make_one_and_both_stay(
+    database: Database, creaking: TextToAdd, anna: UUID
+) -> None:
+    [tonight] = rows(database, SESSION)
+    together = Barrier(2)
+
+    def arrive(text: str) -> AddedText:
+        """Add this text for the session after tonight's."""
+        addition = replace(starting_after(creaking, tonight["id"]), text=text)
+        together.wait(timeout=30)
+        return add_text(database, addition, user_id=anna, request=a_request())
+
+    with ThreadPoolExecutor(2) as threads:
+        answers = list(threads.map(arrive, ("It creaks.", "It burns.")))
+
+    [_, made] = rows(database, SESSION)
+    [entry] = rows(database, ENTRY)
+    assert entry["session_id"] == made["id"]
+    assert sorted(entry["text"].split("\n\n")) == ["It burns.", "It creaks."]
+    assert sorted(answers, key=lambda each: each.session_started) == [
+        AddedText(entry["id"], made["id"], session_started=started, already_saved=False)
+        for started in (False, True)
+    ]
+
+
+def test_a_repeat_starts_nothing_and_says_what_the_first_did_also_after_others_started(
+    database: Database, creaking: TextToAdd, anna: UUID
+) -> None:
+    [tonight] = rows(database, SESSION)
+    starting = starting_after(creaking, tonight["id"])
+    request, another = a_request(), a_request()
+    first = add_text(database, starting, user_id=anna, request=request)
+    for place in (3, 4):
+        add_session(database, creaking.campaign_id, on=TONIGHT, place=place)
+    before = rows(database, CHANGE)
+
+    # As a new request it is refused now: nobody can tell which session it means.
+    with pytest.raises(SessionMovedOnError):
+        add_text(database, starting, user_id=anna, request=another)
+    again = add_text(database, starting, user_id=anna, request=request)
+
+    assert first.session_started
+    assert again == replace(first, already_saved=True)
+    assert rows(database, CHANGE) == before
+
+
+@pytest.mark.parametrize(
+    ("wrong", "refusal"),
+    [({"entity_id": uuid7()}, NoSuchEntityError), ({"text": " "}, BlankTextError)],
+    ids=["an unknown entity", "blank"],
+)
+def test_a_text_that_is_refused_starts_no_session(
+    database: Database,
+    creaking: TextToAdd,
+    anna: UUID,
+    wrong: dict[str, Any],
+    refusal: type[Exception],
+) -> None:
+    before = rows(database, SESSION)
+    starting = replace(starting_after(creaking, before[0]["id"]), **wrong)
+    request = a_request()
+
+    with pytest.raises(refusal):
+        add_text(database, starting, user_id=anna, request=request)
+
+    assert rows(database, SESSION) == before
 
 
 def test_an_entity_and_its_first_entry_are_one_change(
@@ -439,7 +528,8 @@ def journal(database: Database, campaign_id: UUID, entity_id: UUID) -> list[Jour
 def test_a_journal_has_the_entries_of_its_entity_in_the_order_of_the_sessions(
     database: Database, creaking: TextToAdd, anna: UUID
 ) -> None:
-    campaign_id, mill, tonight = creaking.campaign_id, creaking.entity_id, creaking.session_id
+    campaign_id, mill = creaking.campaign_id, creaking.entity_id
+    tonight = rows(database, SESSION)[0]["id"]
     # Added after tonight's, and before it in the campaign's order.
     missed = add_session(database, campaign_id, on=date(2026, 12, 16))
     later = add_session(database, campaign_id, on=TONIGHT, place=2)
@@ -447,7 +537,7 @@ def test_a_journal_has_the_entries_of_its_entity_in_the_order_of_the_sessions(
     entries = {
         session_id: add_text(
             database,
-            replace(creaking, session_id=session_id),
+            replace(creaking, session=session_id),
             user_id=anna,
             request=a_request(),
         ).entry_id
@@ -497,7 +587,7 @@ def test_a_longer_journal_takes_no_more_queries(
         journal(database, creaking.campaign_id, creaking.entity_id)
     for place in range(2, 6):
         another = add_session(database, creaking.campaign_id, on=TONIGHT, place=place)
-        addition = replace(creaking, session_id=another)
+        addition = replace(creaking, session=another)
         for _ in range(2):
             add_text(database, addition, user_id=anna, request=a_request())
 

@@ -4,10 +4,17 @@
 
 import re
 from datetime import date, datetime
-from typing import Annotated, Any, Final, Literal
+from typing import Annotated, Any, Final, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, BeforeValidator, Field, PlainSerializer
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    PlainSerializer,
+    model_validator,
+)
 from pydantic.json_schema import SkipJsonSchema
 
 from whatshisname.storage.values import moment_text
@@ -170,6 +177,18 @@ class Session(BaseModel):
     date: date
     title: str | None
     asks_from: Moment | None
+
+
+class AnswerWithSession(Answer[EntityWithJournal]):
+    """What a write of text answers: the entity as it now is, and where the text went.
+
+    ``session`` is the one whose entry the text is in. ``session_started`` says
+    whether the request started it, also when it is answered again; false for
+    a session it named, or that someone else had started already.
+    """
+
+    session: Session
+    session_started: bool
 
 
 class CampaignValue(BaseModel):
@@ -373,16 +392,6 @@ class EntityToAdd(Addition):
     summary: Summary
 
 
-class TextToAdd(Addition):
-    """Text to add to an entity's entry for a session. It goes after what is there.
-
-    ``text`` holds more than spaces and line breaks.
-    """
-
-    session_id: UUID = Field(description="One of the campaign's sessions, whose entry it goes in")
-    text: EntryText
-
-
 class EntityToCorrect(Correction):
     """What to correct about an entity. A field left out stays as it is, and none can be null."""
 
@@ -398,6 +407,44 @@ class SessionToStart(RequestBody):
         description="The latest session the client knows; null when it knows of none"
     )
     date: CalendarDate = Field(description="The date on the phone that starts it, not a UTC date")
+
+
+class TextForSession(RequestBody):
+    """Text for a session's entry, with either the session or a start of it."""
+
+    model_config = ConfigDict(
+        json_schema_extra={"oneOf": [{"required": ["session_id"]}, {"required": ["start"]}]}
+    )
+
+    # The defaults are never read: only the one of the two that was sent is.
+    session_id: UUID = Field(
+        default=UUID(int=0),
+        description="One of the campaign's sessions, whose entry it goes in",
+        json_schema_extra=_without_default,
+    )
+    start: SessionToStart = Field(
+        default=SessionToStart.model_construct(follows=None, date=date.min),
+        description="In place of session_id: a start of the session whose entry it goes in, "
+        "saved together with the text or not at all",
+        json_schema_extra=_without_default,
+    )
+    text: EntryText
+
+    @model_validator(mode="after")
+    def _has_one_of_the_two(self) -> Self:
+        """Refuse a text that says neither or both."""
+        if len(self.model_fields_set & {"session_id", "start"}) != 1:
+            message = "not exactly one of session_id and start"
+            raise ValueError(message)
+        return self
+
+
+class TextToAdd(Addition, TextForSession):
+    """Text to add to an entity's entry for a session. It goes after what is there.
+
+    It has either ``session_id`` or ``start``, never both. ``text`` holds more
+    than spaces and line breaks.
+    """
 
 
 class Problem(BaseModel):
