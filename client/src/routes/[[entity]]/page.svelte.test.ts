@@ -677,6 +677,10 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 	const tapPlus = async () =>
 		fireEvent.click(await screen.findByRole('button', { name: m.add_entity() }));
 
+	/** The titles of the rows highlighted as just added. */
+	const added = () =>
+		[...document.querySelectorAll('[data-added]')].map((row) => row.textContent.trim());
+
 	/** The page, with the sheet open and the Old Mill typed in it. */
 	async function typeOldMill(): Promise<void> {
 		renderWith(answered);
@@ -717,11 +721,15 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 		await fireEvent.change(list(), { target: { value: 'places' } });
 		await press(m.sheet_add());
 		await screen.findByText(m.entity_added({ title: 'The Old Mill', list: 'Places' }));
+		// Its row comes with the read after it, and brings its list into view.
+		await screen.findByRole('link', { name: 'The Old Mill' });
+		expect(added()).toEqual(['The Old Mill']);
 
 		await tapPlus();
 
 		expect(title()).toHaveProperty('value', '');
-		expect(list()).toHaveProperty('value', 'quests');
+		expect(list()).toHaveProperty('value', 'places');
+		expect(added()).toEqual([]);
 		expect(
 			screen.queryByText(m.entity_added({ title: 'The Old Mill', list: 'Places' }))
 		).toBeNull();
@@ -760,6 +768,55 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			screen.getByText(m.entity_added({ title: 'The Old Mill', list: 'Quests' }))
 		).toBeTruthy();
 		expect(sheet()).toBeNull();
+	});
+
+	it('shows its row once Try again has read the campaign after all', async () => {
+		let down = false;
+		vi.stubGlobal(
+			'fetch',
+			serving(saltRoad(), (_, request) => {
+				if (request.method === 'POST') down = true;
+				else if (down) return new Response(null, { status: 503 });
+				return undefined;
+			})
+		);
+		await typeOldMill();
+		await fireEvent.change(list(), { target: { value: 'places' } });
+		await press(m.sheet_add());
+		await screen.findByText(`${m.campaign_behind()} ${m.server_error({ status: 503 })}`);
+		expect(screen.getByRole('radio', { name: 'Quests' })).toHaveProperty('checked', true);
+		const said = screen.getByText(m.entity_added({ title: 'The Old Mill', list: 'Places' }));
+
+		down = false;
+		await press(m.campaign_try_again());
+
+		await vi.waitFor(() => {
+			expect(added()).toEqual(['The Old Mill']);
+		});
+		expect(screen.getByRole('radio', { name: 'Places' })).toHaveProperty('checked', true);
+		// The same line as before, so that it is not announced a second time.
+		expect(said.isConnected).toBe(true);
+	});
+
+	it('leaves the list chosen while the sheet was closed on a save under way', async () => {
+		const answer = Promise.withResolvers<undefined>();
+		const server = serving(saltRoad());
+		vi.stubGlobal('fetch', async (request: Request) => {
+			if (request.method === 'POST') await answer.promise;
+			return server(request);
+		});
+		await typeOldMill();
+		await press(m.sheet_add());
+		// As a phone's Back does, twice in a row.
+		(sheet() as HTMLDialogElement).close();
+		await fireEvent.click(screen.getByRole('radio', { name: 'Places' }));
+
+		answer.resolve(undefined);
+
+		await vi.waitFor(() => {
+			expect(added()).toEqual(['The Old Mill']);
+		});
+		expect(screen.getByRole('radio', { name: 'Places' })).toHaveProperty('checked', true);
 	});
 
 	it('stays open with the text when it cannot be saved, says why, and saves it on Retry', async () => {

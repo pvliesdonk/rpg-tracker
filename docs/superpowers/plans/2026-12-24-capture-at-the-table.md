@@ -108,7 +108,7 @@ Section 8 was split in two before it was coded, being past the size limit; the n
 
 ### 8a. feat(client): add an entity from the sheet
 
-Branch `feat/503-add-entity`. Refs #503.
+Branch `feat/503-add-entity`. Refs #503. Done: [#529](https://github.com/pvliesdonk/whatshisname/pull/529).
 
 Saves with a `request_id` and closes when the server has confirmed. Only Cancel throws the text away. How it behaves: [The look](../../design/look.md), The sheet.
 
@@ -123,8 +123,12 @@ Branch `feat/503-show-added`. Refs #503.
 
 Brings the list the entity went into into view and highlights its row, in `secondary-container`, as the canvas draws the top row of `Main`.
 
-- **Held for a time as state,** not as a CSS animation: the theme ends every animation at once under reduced motion.
-- **What is there:** the page has the entity in `added` after a save, and says "Added “…” to …" until ＋ is tapped or an entity is opened. The row comes with the read that follows, which can fail.
+How it behaves: [The look](../../design/look.md), Main screen.
+
+- **For later sections:** `MainScreen` takes the id of the entity just added (`added`), and acts once its row is there. The next ＋ therefore starts on the list the last entity went into.
+- **What counts as going on** is counted from the last tap on ＋. A section that adds an entity without ＋ (33 and 36, from a mention) gets the highlight, but its list only if nothing was touched on the main screen since.
+- **On a tablet** the highlight has a bar beside an open panel, since the open entity's row has the same colour.
+- **In a browser test** the highlight lasts 3 seconds. `holdLongTimers` in `client/e2e/floor.ts` keeps it for the quality floor's checks.
 
 ### 9. feat(client): show the entities that match a title being typed
 

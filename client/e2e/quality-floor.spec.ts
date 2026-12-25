@@ -13,6 +13,7 @@ import { allowCopying } from './clipboard.ts';
 import {
 	accessibilityProblems,
 	focusWithoutRing,
+	holdLongTimers,
 	movingUnderReducedMotion,
 	settled,
 	smallFields,
@@ -50,18 +51,22 @@ async function chooseList(page: Page, name: string): Promise<void> {
 	await settled(page);
 }
 
+const TWO_ENTITIES = [
+	{
+		id: 'hooded-stranger',
+		title: 'The hooded stranger',
+		summary: 'Tall, grey cloak, pays in old coins.'
+	},
+	{ id: 'old-mill', title: 'The Old Mill', summary: '' }
+];
+
 /** Opens the front page on the campaign, with two entities in its first list. */
 async function openCampaign(page: Page): Promise<void> {
 	const [first] = (await servedCampaign(page.request)).lists;
-	await giveEntities(page, [
-		{
-			id: 'hooded-stranger',
-			list_id: first.id,
-			title: 'The hooded stranger',
-			summary: 'Tall, grey cloak, pays in old coins.'
-		},
-		{ id: 'old-mill', list_id: first.id, title: 'The Old Mill', summary: '' }
-	]);
+	await giveEntities(
+		page,
+		TWO_ENTITIES.map((each) => ({ ...each, list_id: first.id }))
+	);
 	await page.goto('/');
 	await expect(page.getByRole('list', { name: first.name })).toBeVisible();
 	await settled(page);
@@ -87,9 +92,13 @@ async function copyWithoutMember(page: Page): Promise<void> {
 	await settled(page);
 }
 
-/** Asks for an entity to be added on the front page, and has `answer` decide what becomes of that. */
-async function addEntity(page: Page, answer: (route: Route) => unknown): Promise<void> {
-	await openCampaign(page);
+/** Asks for an entity to be added on the front page, once `open` has opened it, and has `answer` decide what becomes of that. */
+async function addEntity(
+	page: Page,
+	answer: (route: Route) => unknown,
+	open: (page: Page) => Promise<void> = openCampaign
+): Promise<void> {
+	await open(page);
 	await page.route('**/api/campaigns/*/entities', (route) =>
 		route.request().method() === 'POST' ? answer(route) : route.fallback()
 	);
@@ -103,6 +112,26 @@ async function addEntity(page: Page, answer: (route: Route) => unknown): Promise
 async function atRest(page: Page): Promise<void> {
 	await expect(page.locator('.active-ripple')).toHaveCount(0);
 	await settled(page);
+}
+
+/** Adds an entity on the page `open` opens, whose row then stays highlighted. */
+async function seeAdded(page: Page, open: (page: Page) => Promise<void>): Promise<void> {
+	const [list] = (await servedCampaign(page.request)).lists;
+	const data = { id: 'ferry', list_id: list.id, title: 'The Ferry', summary: 'By the inn.' };
+	await holdLongTimers(page);
+	const answer = async (route: Route) => {
+		await giveEntities(page, [
+			data,
+			...TWO_ENTITIES.map((each) => ({ ...each, list_id: list.id }))
+		]);
+		await route.fulfill({ status: 201, json: { position: 'a-position', data } });
+	};
+	await addEntity(page, answer, open);
+	await expect(page.locator('a[data-added]')).toHaveText(/The Ferry/);
+	await expect(
+		page.getByText(m.entity_added({ title: 'The Ferry', list: list.name }))
+	).toBeVisible();
+	await atRest(page);
 }
 
 const STATES: State[] = [
@@ -148,17 +177,9 @@ const STATES: State[] = [
 		}
 	},
 	{
-		name: 'the main screen saying that an entity was added',
+		name: 'the main screen saying that an entity was added, its row highlighted',
 		reach: async (page) => {
-			const [list] = (await servedCampaign(page.request)).lists;
-			const data = { id: 'ferry', list_id: list.id, title: 'The Ferry', summary: '' };
-			await addEntity(page, (route) =>
-				route.fulfill({ status: 201, json: { position: 'a-position', data } })
-			);
-			await expect(
-				page.getByText(m.entity_added({ title: 'The Ferry', list: list.name }))
-			).toBeVisible();
-			await atRest(page);
+			await seeAdded(page, openCampaign);
 		}
 	},
 	{
@@ -417,6 +438,12 @@ const TABLET_STATES: State[] = [
 		reach: openCampaign
 	},
 	{ name: "a tablet with one of the campaign's entities chosen", reach: openEntity },
+	{
+		name: 'a tablet with an entity chosen and another just added, both rows marked',
+		reach: async (page) => {
+			await seeAdded(page, openEntity);
+		}
+	},
 	{
 		name: 'a tablet with an entity chosen, to a user without a member who copied their identifier',
 		reach: copyWithoutMember
