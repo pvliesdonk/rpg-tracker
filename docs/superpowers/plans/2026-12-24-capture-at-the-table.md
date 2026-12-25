@@ -168,7 +168,7 @@ Branch `feat/504-session-table`. Refs #504. Done: [#534](https://github.com/pvli
 
 ### 10b. feat(storage): start the session that follows another
 
-Branch `feat/504-follow-session`. Refs #504.
+Branch `feat/504-follow-session`. Refs #504. Done: [#535](https://github.com/pvliesdonk/whatshisname/pull/535).
 
 The rules in `whatshisname.domain`, free of the database: the order of the sessions, their numbers counted from the campaign's `first_session_number`, the 20 hours as a named constant, and the date rule. The start itself in `whatshisname.storage`, in one database transaction.
 
@@ -197,7 +197,12 @@ How it behaves: [Storage](../../design/storage.md), Starting a session.
 
 Branch `feat/504-read-sessions`. Refs #504.
 
-With each session's number and date, and the moment from which a new entry asks. The history has sessions since section 10a.
+With each session's number and date, and the moment from which a new entry asks. The history has sessions since section 10a. How it answers: [API](../../design/api.md), Resources.
+
+- **`GET /api/campaigns/{campaign_id}/sessions`** gives every session, the latest last: `id`, `number`, `date`, `title`, `asks_from`. `asks_from` is null on all but the latest. A campaign without a session gives an empty array.
+- **For section 12:** `sessions_of(connection, campaign)` in `whatshisname.api.sessions` gives them in that shape. A start answers with its session, found there by its `id` and not by being the last: another can be started between the write and the read that answers it, and `asks_from` is then null. The refusal answers with the last one, if there is any.
+- **For section 13:** the client has no call for this route yet, and `types.ts` still has the sample's shapes. `entrySession` and `askSession` follow from `asks_from` and the phone's clock.
+- **Also for section 13:** the number in "Start session N+1" is the campaign's `next_session_number`, on both routes that give a campaign, also when it has no session. The client adds nothing up. `CampaignReader` reads the campaigns before the rest, so a session started between the two is among the sessions and not yet in that number, until the next read.
 
 ### 12. feat(api): start a session
 

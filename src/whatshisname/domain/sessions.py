@@ -67,6 +67,19 @@ def number_sessions(sessions: Sequence[Session], *, first: int) -> Mapping[UUID,
     return {each.id: number for number, each in enumerate(sessions, start=first)}
 
 
+def next_session_number(sessions: Sequence[Session], *, first: int) -> int:
+    """Work out the number a session started now gets, which comes after every other one.
+
+    Args:
+        sessions: All of the campaign's sessions.
+        first: The number the campaign gives its first session.
+
+    Returns:
+        The number after the latest session's; ``first`` when there is none.
+    """
+    return first + len(sessions)
+
+
 def asks_from(latest: Session) -> dt.datetime:
     """Tell from which moment a new entry asks whether it is still the same session.
 

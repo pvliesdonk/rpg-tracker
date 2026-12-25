@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// The shapes the screens take as input for what the API does not serve yet: the
-// sessions and the journals' entries. A list and an entity come in the API's own
-// types (#lib/api/client.ts). What all of these carry that is worked out, such
-// as a session's number or who wrote an entry, the server works out; the client
-// works out nothing from them, so a second interface built beside this one can
-// rely on the same answers (the look's design page, section 10).
+// The shapes the screens take as input for what the client does not read from the
+// API yet: the sessions and the journals' entries. A list and an entity come in
+// the API's own types (#lib/api/client.ts). What all of these carry that is
+// worked out, such as a session's number or who wrote an entry, the server works
+// out; the client works out nothing from them, so a second interface built beside
+// this one can rely on the same answers (the look's design page, section 10).
 
 import type { Entity, List } from '#lib/api/client.ts';
 
@@ -55,8 +55,9 @@ export interface CampaignView {
 	 */
 	readonly askSession?: number;
 	/**
-	 * The number a session started now takes, as the server works it out: the
-	 * one after the latest, or 1 for a campaign with none.
+	 * The number a session started now gets, as the server works it out: the
+	 * one after the latest, or the campaign's first for one with none. The API
+	 * gives it as the campaign's next_session_number.
 	 */
 	readonly nextSession: number;
 	/** In the campaign's order, as the API gives them. */

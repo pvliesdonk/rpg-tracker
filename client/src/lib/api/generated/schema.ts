@@ -279,6 +279,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/campaigns/{campaign_id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Sessions
+         * @description Give the campaign's sessions in their order, the latest last.
+         */
+        get: operations["read_sessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -341,9 +361,22 @@ export interface components {
             /** Data */
             data: components["schemas"]["Member"][];
         };
+        /** Answer[list[Session]] */
+        Answer_list_Session__: {
+            /**
+             * Position
+             * @description Up to which change the data is true: a text to keep and hand back, not to read
+             */
+            position: string;
+            /** Data */
+            data: components["schemas"]["Session"][];
+        };
         /**
          * Campaign
          * @description A campaign of the group's.
+         *
+         *     ``next_session_number`` is the number a session started now gets: the one
+         *     after the latest session's, or ``first_session_number`` when there is none.
          */
         Campaign: {
             /**
@@ -357,6 +390,8 @@ export interface components {
             archived: boolean;
             /** First Session Number */
             first_session_number: number;
+            /** Next Session Number */
+            next_session_number: number;
         };
         /**
          * CampaignValue
@@ -633,6 +668,34 @@ export interface components {
             /** Position */
             position: string;
             data: components["schemas"]["Entity"];
+        };
+        /**
+         * Session
+         * @description A session of a campaign's. The sessions come in their order, the latest last.
+         *
+         *     ``number`` is its place in that order, counted from the campaign's
+         *     ``first_session_number``. ``title`` is null for one without a title.
+         *     ``asks_from`` is the moment from which a new entry asks whether it still
+         *     goes into this session, that moment included; null on every session but
+         *     the latest.
+         */
+        Session: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Title */
+            title: string | null;
+            /** Asks From */
+            asks_from: string | null;
         };
         /**
          * SessionValue
@@ -1792,6 +1855,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Answer_list_Entity__"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotLoggedIn"];
+                };
+            };
+            /** @description There is no such campaign */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+        };
+    };
+    read_sessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_list_Session__"];
                 };
             };
             /** @description Not logged in */

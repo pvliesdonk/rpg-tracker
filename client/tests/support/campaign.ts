@@ -36,7 +36,13 @@ export const POSITIONS = {
 export function saltRoad(): Notebook {
 	return {
 		campaigns: [
-			{ id: 'salt-road', name: 'The Salt Road', archived: false, first_session_number: 1 }
+			{
+				id: 'salt-road',
+				name: 'The Salt Road',
+				archived: false,
+				first_session_number: 1,
+				next_session_number: 1
+			}
 		],
 		lists: [
 			{ id: 'quests', name: 'Quests', place: 1, has_checkbox: true, archived: false },

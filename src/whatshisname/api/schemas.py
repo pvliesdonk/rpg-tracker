@@ -64,12 +64,17 @@ class Page[Data](Answer[list[Data]]):
 
 
 class Campaign(BaseModel):
-    """A campaign of the group's."""
+    """A campaign of the group's.
+
+    ``next_session_number`` is the number a session started now gets: the one
+    after the latest session's, or ``first_session_number`` when there is none.
+    """
 
     id: UUID
     name: str
     archived: bool
     first_session_number: int
+    next_session_number: int
 
 
 class List(BaseModel):
@@ -108,6 +113,23 @@ class Entity(BaseModel):
 
 Moment = Annotated[datetime, PlainSerializer(moment_text, when_used="json")]
 """A moment, in UTC and to the millisecond: ``2026-12-23T20:14:07.312Z``."""
+
+
+class Session(BaseModel):
+    """A session of a campaign's. The sessions come in their order, the latest last.
+
+    ``number`` is its place in that order, counted from the campaign's
+    ``first_session_number``. ``title`` is null for one without a title.
+    ``asks_from`` is the moment from which a new entry asks whether it still
+    goes into this session, that moment included; null on every session but
+    the latest.
+    """
+
+    id: UUID
+    number: int
+    date: date
+    title: str | None
+    asks_from: Moment | None
 
 
 class CampaignValue(BaseModel):
