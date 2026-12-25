@@ -32,8 +32,9 @@ frontmatter of every page and of this bundle.
   changing the manifest, its icons or their links.
 - [What a browser app sees when its login ends](browser-login-failure-modes.md):
   `fetch`, `EventSource` and `WebSocket` on a refusal or a redirect,
-  long-lived connections, home-screen web apps, and the device grant. Read
-  it before changing how the client reports an expired login or adding live
+  long-lived connections, home-screen web apps, and the device grant; and
+  which events say that a page is shown again. Read it before changing how
+  the client reports an expired login, when it reads again, or adding live
   updates.
 - [Resuming a server-sent event stream, and FastAPI's built-in support for it](server-sent-events-resume.md):
   the `id` field and `Last-Event-ID`, what a reload keeps, how a server says

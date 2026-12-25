@@ -7,6 +7,7 @@ SPDX-License-Identifier: MIT
 	import iconEdit from '@ktibow/iconset-material-symbols/edit-outline';
 	import iconMore from '@ktibow/iconset-material-symbols/more-vert';
 	import { Button, Icon } from 'm3-svelte';
+	import { onMount } from 'svelte';
 	import type { Entity } from '#lib/api/client.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import EntryBar from './EntryBar.svelte';
@@ -66,10 +67,13 @@ SPDX-License-Identifier: MIT
 
 	const adds = $derived(onanswer !== undefined && (session !== undefined || asks !== undefined));
 
-	// Focus on the panel itself as it opens, without scrolling it.
-	function takeFocus(panel: HTMLElement): void {
-		panel.focus({ preventScroll: true });
+	let panel: HTMLElement | undefined;
+
+	/** Gives keyboard focus to the panel itself, as when it opens, without scrolling it. */
+	export function takeFocus(): void {
+		panel?.focus({ preventScroll: true });
 	}
+	onMount(takeFocus);
 </script>
 
 <!-- The panel takes focus when it opens, so a screen reader starts at its
@@ -78,7 +82,7 @@ SPDX-License-Identifier: MIT
 	class={{ panel: true, 'with-bar': adds, beside }}
 	aria-labelledby={titleId}
 	tabindex="-1"
-	{@attach takeFocus}
+	bind:this={panel}
 >
 	{#if !beside || onedit !== undefined || onmore !== undefined}
 		<header>

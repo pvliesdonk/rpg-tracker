@@ -4,7 +4,7 @@
 import { m } from '#lib/paraglide/messages.js';
 import { expect, test, type Page } from '@playwright/test';
 import { NOT_LOGGED_IN } from '../tests/support/problems.ts';
-import { giveEntities, servedCampaign } from './campaign.ts';
+import { giveEntities, giveLists, returnToPage, servedCampaign } from './campaign.ts';
 
 /** Opens the top bar's menu, which holds who is logged in, the version and Log out. */
 async function openMenu(page: Page): Promise<void> {
@@ -277,5 +277,129 @@ test(
 		await expect(page.getByRole('link', { name: m.login_again() })).toBeVisible();
 		await expect(page.getByText(m.me_logged_in({ name: 'browser-test' }))).toHaveCount(0);
 		await expect(page.getByRole('button', { name: m.log_out() })).toHaveCount(0);
+	}
+);
+
+test(
+	'reading the campaign again leaves the user where they were: the list, its scroll and the focused row',
+	{ tag: '@large' },
+	async ({ page, request }) => {
+		const [, second] = (await servedCampaign(request)).lists;
+		if (!second) throw new Error('the campaign has one list');
+		const entities = Array.from({ length: 30 }, (_, index) => ({
+			id: `entity-${String(index)}`,
+			list_id: second.id,
+			title: `Entity ${String(index)}`,
+			summary: ''
+		}));
+		await giveEntities(page, entities);
+		await page.goto('/');
+		await page.locator('label').filter({ hasText: second.name }).click();
+		const row = page.getByRole('link', { name: 'Entity 20', exact: true });
+		await row.focus();
+		await expect(row).toBeInViewport();
+		const list = page.locator('section:not([inert])');
+		const scrolled = await list.evaluate((element) => element.scrollTop);
+		expect(scrolled).toBeGreaterThan(0);
+
+		// Someone changed an entity further down, now first, and the focused one's neighbours moved.
+		const [last, ...others] = entities.toReversed();
+		if (!last) throw new Error('there is no last entity');
+		await giveEntities(page, [{ ...last, title: 'The last, renamed' }, ...others]);
+		await returnToPage(page);
+
+		await expect(page.getByRole('link', { name: 'The last, renamed' })).toBeAttached();
+		await expect(row).toBeFocused();
+		await expect(page.getByRole('radio', { name: second.name })).toBeChecked();
+		expect(await list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+	}
+);
+
+test(
+	'when the list in view is gone after a read, the first list is in view under its tab',
+	{ tag: '@large' },
+	async ({ page, request }) => {
+		const { lists } = await servedCampaign(request);
+		const [first, second, third] = lists;
+		if (!second || !third) throw new Error('the campaign has fewer than three lists');
+		await giveEntities(page, []);
+		await page.goto('/');
+		const inView = page.locator('section:not([inert])');
+		const place = async () => (await inView.boundingBox())?.x;
+		await page.locator('label').filter({ hasText: third.name }).click();
+		await expect(inView).toContainText(m.list_empty({ list: third.name }));
+		await expect.poll(place).toBe(0);
+
+		// One before it goes: the chosen list stays in view.
+		await giveLists(
+			page,
+			lists.filter((list) => list !== second)
+		);
+		await returnToPage(page);
+		await expect(page.getByRole('radio')).toHaveCount(lists.length - 1);
+		await expect(page.getByRole('radio', { name: third.name })).toBeChecked();
+		await expect(inView).toContainText(m.list_empty({ list: third.name }));
+		await expect.poll(place).toBe(0);
+
+		// It goes itself.
+		await giveLists(
+			page,
+			lists.filter((list) => list !== second && list !== third)
+		);
+		await returnToPage(page);
+		await expect(page.getByRole('radio')).toHaveCount(lists.length - 2);
+		await expect(page.getByRole('radio', { name: first.name })).toBeChecked();
+		await expect(inView).toContainText(m.list_empty({ list: first.name }));
+		await expect.poll(place).toBe(0);
+	}
+);
+
+test(
+	'the campaign is read as the notebook opens and when an entity is opened, not on going back',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const list = await giveOldMill(page);
+		let reads = 0;
+		page.on('request', (request) => {
+			if (new URL(request.url()).pathname.endsWith('/api/campaigns')) reads += 1;
+		});
+		const panel = page.getByRole('article', { name: 'The Old Mill' });
+		await page.goto('/#/old-mill');
+		await expect(panel).toBeVisible();
+		expect(reads).toBe(1);
+
+		await page.getByRole('button', { name: m.panel_back({ list: list.name }) }).click();
+		await expect(panel).toHaveCount(0);
+		expect(reads).toBe(1);
+
+		await page.getByRole('link', { name: /The Old Mill/ }).click();
+		await expect(panel).toBeVisible();
+		await expect.poll(() => reads).toBe(2);
+
+		await page.goBack();
+		await expect(panel).toHaveCount(0);
+		await page.waitForLoadState('networkidle');
+		expect(reads).toBe(2);
+	}
+);
+
+test(
+	'what may be missing is said above an open panel, where Try again can be reached',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await giveOldMill(page);
+		await page.goto('/#/old-mill');
+		const panel = page.getByRole('article', { name: 'The Old Mill' });
+		await expect(panel).toBeVisible();
+		await page.route('**/api/campaigns', (route) => route.abort('connectionrefused'));
+		await returnToPage(page);
+		await expect(page.getByText(m.campaign_behind())).toBeVisible();
+		await page.unroute('**/api/campaigns');
+
+		// A click a panel over the button would catch.
+		await page.getByRole('button', { name: m.campaign_try_again() }).click();
+
+		await expect(page.getByText(m.campaign_behind())).toHaveCount(0);
+		await expect(panel).toBeFocused();
 	}
 );

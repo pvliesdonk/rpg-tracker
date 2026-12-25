@@ -26,7 +26,10 @@ export function endLoginByLoggingOut(): void {
 
 /**
  * Call `check` each time the document is shown again: a tab switched back
- * to, or a phone's browser brought back to the foreground. Nothing is asked
+ * to, a phone's browser brought back to the foreground, or a page the browser
+ * restores from its back/forward cache, which fires this event as well as
+ * `pageshow`, so one return is one call
+ * (docs/design/reference/browser-login-failure-modes.md). Nothing is asked
  * while the page is out of view, and there is no timer.
  *
  * @returns A function that stops listening.

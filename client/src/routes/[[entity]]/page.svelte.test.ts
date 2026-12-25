@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Answer, User, VersionInfo } from '#lib/api/client.ts';
 import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
-import { saltRoad, serving } from '../../../tests/support/campaign.ts';
+import { saltRoad, serving, type Notebook } from '../../../tests/support/campaign.ts';
 import { mediaQueries } from '../../../tests/support/media.ts';
 import { arrive, navigation, resetNavigation, state } from '../../../tests/support/navigation.ts';
 import { notLoggedIn } from '../../../tests/support/problems.ts';
@@ -67,6 +67,7 @@ describe('the page', { tags: ['medium'] }, () => {
 		delete Element.prototype.scrollTo;
 		login.ended = false;
 		login.loggedOut = false;
+		vi.restoreAllMocks();
 		vi.unstubAllGlobals();
 		vi.unstubAllEnvs();
 	});
@@ -207,6 +208,132 @@ describe('the page', { tags: ['medium'] }, () => {
 		// A new alert, not the old one: that is what a screen reader announces.
 		expect(await screen.findByRole('alert')).not.toBe(firstAlert);
 		expect(document.activeElement).toBe(again);
+	});
+
+	it('shows what others wrote when the user returns to the page', async () => {
+		const notebook = saltRoad();
+		vi.stubGlobal('fetch', serving(notebook));
+		renderAt('inn');
+		const panel = await screen.findByRole('article', { name: 'The Bitter Cup' });
+		renameInn(notebook, 'The Sweet Cup');
+
+		returnToThePage();
+
+		// In the same panel, which keeps its focus.
+		expect(await screen.findByRole('article', { name: 'The Sweet Cup' })).toBe(panel);
+		expect(document.activeElement).toBe(panel);
+	});
+
+	it('reads the campaign once as it opens, and again when an entity is opened', async () => {
+		const reads = countingReads(saltRoad());
+		const { rerender } = renderAt('inn');
+		arrive({ from: null, type: 'enter' });
+		await screen.findByRole('article');
+		expect(reads()).toBe(1);
+
+		await rerender({ params: {} });
+		arrive({ from: { ...state.page, params: { entity: 'inn' } }, type: 'popstate', delta: -1 });
+		expect(reads()).toBe(1);
+
+		await rerender({ params: { entity: 'ferryman' } });
+		arrive({ from: state.page, type: 'link' });
+		expect(reads()).toBe(2);
+	});
+
+	it('reads nothing once the login has ended', async () => {
+		const reads = countingReads(saltRoad());
+		const { rerender } = renderWith(answered);
+		await screen.findByText('Find the ferryman');
+		login.ended = true;
+		flushSync();
+
+		returnToThePage();
+		await rerender({ params: { entity: 'inn' } });
+		arrive({ from: state.page, type: 'link' });
+
+		expect(reads()).toBe(1);
+		// What was read before still opens.
+		expect(screen.getByRole('article', { name: 'The Bitter Cup' })).toBeTruthy();
+	});
+
+	it('says what may be missing when it cannot be read again, over what it goes on showing', async () => {
+		const server = failingAtWill();
+		renderWith(answered);
+		await screen.findByText('Find the ferryman');
+		server.down = true;
+
+		returnToThePage();
+
+		const said = await screen.findByText(
+			`${m.campaign_behind()} ${m.server_error({ status: 503 })}`
+		);
+		expect(said.closest('[aria-live]')?.getAttribute('aria-live')).toBe('polite');
+		expect(screen.getByText('Find the ferryman')).toBeTruthy();
+		expect(screen.queryByText(m.campaign_not_read())).toBeNull();
+	});
+
+	it('takes that away once a read succeeds, and gives the open panel the focus of Try again', async () => {
+		const server = failingAtWill();
+		renderAt('inn');
+		const panel = await screen.findByRole('article');
+		server.down = true;
+		returnToThePage();
+		const again = await screen.findByRole('button', { name: m.campaign_try_again() });
+		server.down = false;
+		again.focus();
+
+		await fireEvent.click(again);
+
+		// Both stay while it reads.
+		expect(screen.getByText(m.campaign_reading())).toBeTruthy();
+		expect(document.activeElement).toBe(again);
+		await vi.waitFor(() => {
+			expect(screen.queryByRole('button', { name: m.campaign_try_again() })).toBeNull();
+		});
+		expect(screen.queryByText(m.campaign_reading())).toBeNull();
+		await vi.waitFor(() => {
+			expect(document.activeElement).toBe(panel);
+		});
+	});
+
+	it.each([
+		['its entity', (notebook: Notebook) => (notebook.entities = [])],
+		[
+			"its entity's list",
+			(notebook: Notebook) =>
+				(notebook.lists = notebook.lists.filter((list) => list.id !== 'places'))
+		]
+	])(
+		'closes the panel when %s is gone, says so, and moves its focus to the lists',
+		async (_, take) => {
+			const notebook = saltRoad();
+			vi.stubGlobal('fetch', serving(notebook));
+			renderAt('inn');
+			(await screen.findByRole('button', { name: m.panel_back({ list: 'Places' }) })).focus();
+			take(notebook);
+
+			returnToThePage();
+
+			expect(await screen.findByText(m.entity_not_there())).toBeTruthy();
+			expect(screen.queryByRole('article')).toBeNull();
+			await vi.waitFor(() => {
+				expect(document.activeElement).toBe(screen.getByRole('main'));
+			});
+		}
+	);
+
+	it('leaves focus alone when a read takes away nothing that had it', async () => {
+		const notebook = saltRoad();
+		vi.stubGlobal('fetch', serving(notebook));
+		renderWith(answered);
+		await screen.findByText('Find the ferryman');
+		expect(document.activeElement).toBe(document.body);
+		notebook.entities = [];
+
+		returnToThePage();
+
+		expect(await screen.findByText(m.list_empty({ list: 'Quests' }))).toBeTruthy();
+		expect(document.activeElement).toBe(document.body);
 	});
 
 	it('says it is asking the server until the server answers', () => {
@@ -408,6 +535,42 @@ describe('the page', { tags: ['medium'] }, () => {
 		expect(screen.queryByRole('alert')).toBeNull();
 	});
 });
+
+/** The browser shows the page again, as when a phone comes back to it. */
+function returnToThePage(): void {
+	vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+	document.dispatchEvent(new Event('visibilitychange'));
+}
+
+/** Another user gives the inn another title. */
+function renameInn(notebook: Notebook, title: string): void {
+	notebook.entities = notebook.entities.map((entity) =>
+		entity.id === 'inn' ? { ...entity, title } : entity
+	);
+}
+
+/** Serve the campaign, and tell how many times it was read. */
+function countingReads(notebook: Notebook): () => number {
+	let reads = 0;
+	vi.stubGlobal(
+		'fetch',
+		serving(notebook, (path) => {
+			if (path === '/api/campaigns') reads += 1;
+			return undefined;
+		})
+	);
+	return () => reads;
+}
+
+/** Serve a campaign, except while the server is down. */
+function failingAtWill(): { down: boolean } {
+	const server = { down: false };
+	vi.stubGlobal(
+		'fetch',
+		serving(saltRoad(), () => (server.down ? new Response(null, { status: 503 }) : undefined))
+	);
+	return server;
+}
 
 /** Answer the logout with what `answer` makes, keeping each call's method and path. */
 function answerLogOut(answer: () => Response): string[][] {

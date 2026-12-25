@@ -42,3 +42,17 @@ export async function giveEntities(
 	const json: Schemas['Answer_list_Entity__'] = { position: 'a-position', data: [...entities] };
 	await page.route('**/api/campaigns/*/entities', (route) => route.fulfill({ json }));
 }
+
+/** Answers this page's read of the campaign's lists with these, in this order. */
+export async function giveLists(page: Page, lists: readonly Schemas['List'][]): Promise<void> {
+	const json: Schemas['Answer_list_List__'] = { position: 'a-position', data: [...lists] };
+	await page.route('**/api/campaigns/*/lists', (route) => route.fulfill({ json }));
+}
+
+/**
+ * Tells the page that it is shown again, as when the user returns to it. Sent
+ * by hand: a headless browser keeps the page visible.
+ */
+export async function returnToPage(page: Page): Promise<void> {
+	await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+}

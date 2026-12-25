@@ -53,7 +53,7 @@ The start page shows the campaign's lists and entities in place of the example c
 
 ### 4. feat(client): open an entity from its row
 
-Branch `feat/502-entity-panel`. Refs #502.
+Branch `feat/502-entity-panel`. Refs #502. Done: [#525](https://github.com/pvliesdonk/whatshisname/pull/525).
 
 The panel over the list on a phone and beside it on a tablet, with an address of its own. No journal, and no control that does nothing.
 
@@ -70,6 +70,13 @@ The panel over the list on a phone and beside it on a tablet, with an address of
 Branch `feat/502-read-again`. Closes #502 and #369.
 
 On returning to the notebook and on opening an entity. When the list in view is gone, the first list shows and the row follows its tab ([#369](https://github.com/pvliesdonk/whatshisname/issues/369)).
+
+- **For later sections:** `read()` in the front page is the one way to read the campaign again; call it after each save. It does nothing once the login has ended.
+- **Content changes in place:** the open panel stays the same element while its entity is there, so what is typed in it stays. It closes when a read finds the entity or its list gone, and takes a field's text with it: sections 20 and 23 to 26 meet that. Nothing in this milestone removes either.
+- **A field that starts from read content** (sections 26 and 31) must copy it once and not follow it.
+- **Focus:** the page gives it back after a read when a row moved or went. A sheet opened over the page needs nothing for that while it keeps its own focus.
+- **When a read fails** over what is shown, a line above everything says so (`reader.failed`). A save that failed is another thing, and is said where the text is (section 24).
+- **Left out, a refactoring:** `href` of `MainScreen` can still be required, and `EntityList`'s row without a link can go (section 4).
 
 ## Who the user is (#514, #515)
 

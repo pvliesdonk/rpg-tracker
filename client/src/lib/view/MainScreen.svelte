@@ -57,25 +57,49 @@ SPDX-License-Identifier: MIT
 
 	// The list of the entity in view, if it is one of those shown. It comes into
 	// view when that entity changes, so its marked row shows and can take focus.
+	// If the entity moves to another list, that one follows only when the list it
+	// left is in view: a list chosen since stays.
 	const currentList = $derived.by(() => {
 		const entity = entities.find((each) => each.id === current);
 		return lists.find((list) => list.id === entity?.list_id)?.id;
 	});
 
 	// The entity in view's list, or else the first, until a tab or a swipe
-	// chooses another, and the first again if the chosen list is gone. Chosen
+	// chooses another, and the first if the chosen list is gone. Chosen
 	// from the start, so the row opens on it before any effect runs.
 	let chosen: string | undefined = $state(untrack(() => currentList));
 	let selected = $derived(lists.find((list) => list.id === chosen) ?? lists[0]);
 
 	let row: HTMLElement | undefined;
 	const panelScroll = new PanelScroll();
+
+	const order = $derived(lists.map((list) => list.id).join(' '));
 	$effect(() => {
-		if (currentList !== undefined)
-			untrack(() => {
-				chooseTab(currentList);
-			});
+		if (order) untrack(settle);
 	});
+
+	/** The entity last seen in view, and its list then. */
+	let seen: { entity: string | undefined; list: string | undefined } | undefined;
+	$effect(() => {
+		const now = { entity: current, list: currentList };
+		untrack(() => {
+			const before = seen;
+			seen = now;
+			if (now.list !== undefined && (now.entity !== before?.entity || chosen === before?.list))
+				chooseTab(now.list);
+		});
+	});
+
+	// Other lists, or the same in another order: the chosen one, or the first if
+	// that is gone, is in view at once, whatever the row was scrolled to.
+	function settle(): void {
+		if (!selected) return;
+		chosen = selected.id;
+		panelScroll.release();
+		const panel = lists.findIndex((list) => list.id === chosen);
+		if (row && row.scrollLeft !== panel * row.clientWidth)
+			row.scrollTo({ left: panel * row.clientWidth, behavior: 'instant' });
+	}
 
 	/**
 	 * Gives keyboard focus to an entity's row, as when its panel closes. A row
