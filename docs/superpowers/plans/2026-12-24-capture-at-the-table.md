@@ -431,12 +431,12 @@ A tap on a match turns the sheet into writing on that entity, as the owner decid
 
 ### 22. docs(reference): how a browser keeps text that is not saved
 
-Branch `docs/508-kept-text`. Refs #508.
+Branch `docs/508-kept-text`. Refs #508. Done: [#561](https://github.com/pvliesdonk/whatshisname/pull/561).
 
 By the `researching-references` skill, from primary sources. The comment on #508 is working notes. The page is [how a browser keeps text that is not saved](../../design/reference/kept-text.md).
 
 - **For section 23, the storage:** `localStorage`. `sessionStorage` does not outlive a closed tab or the end of Chrome on Android, and an IndexedDB write begun as the page goes can be lost. SvelteKit's `snapshot` rests on `sessionStorage`; do not use both for one field.
-- **For section 23, when to write:** at each input. It costs a fraction of a millisecond on a desktop computer, and nothing fires before a crash. Write again when the page is hidden only if an input can have been missed.
+- **For section 23, when to write:** at each input. It costs a fraction of a millisecond on a desktop computer, and nothing fires before a crash. The change to `hidden` is the last event a page can rely on, but writing again then adds nothing: each input was written before it.
 - **For section 23, a refusal:** reading the property can throw, and so can `setItem`; `SessionChoice` catches both. Private browsing, a full disk and a later deletion do not show. `navigator.storage.persist()` does not help. After 7 days without a visit Safari may delete the text by its documentation, and after 30 by its source; the agreed 7 stay.
 - **For section 23, who can read it:** every application on the same host, also when the notebook has a path prefix, and whoever uses the browser next. The threat model says so for the answer about the session (T26); it has to say so for the text.
 - **For section 23, the code:** the module that keeps the text names the page, and so should `session-choice.svelte.ts`. Section 22 changed nothing under `client/`.
