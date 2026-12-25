@@ -180,7 +180,7 @@ The rules in `whatshisname.domain`, free of the database: the order of the sessi
   | exactly one | means that one, and makes none |
   | two or more, or the campaign has no session as named | is refused with the latest session (`session-moved-on`) |
 
-- **The new session comes last**: on the starting phone's date or, when that is before the latest session's, on the latest session's date; and last among the sessions of its date.
+- **The new session comes last**: on the starting phone's date or, when that is before the latest session's, on the latest session's date; and last among the sessions of its date. The start counts its `place` from 1, since the table takes any whole number.
 - **Two starts at the same moment** that follow the same session make one, tested with two threads as in `tests/storage/test_entities.py`.
 
 ### 11. feat(api): read the campaign's sessions
