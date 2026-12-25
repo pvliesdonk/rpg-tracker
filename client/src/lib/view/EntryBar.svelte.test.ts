@@ -4,7 +4,9 @@
 // @vitest-environment jsdom
 
 import { fireEvent, render, screen } from '@testing-library/svelte';
+import { flushSync } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { UnsavedText } from '#lib/journal.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { FakeVisualViewport } from '../../../tests/support/viewport.ts';
 import EntryBar from './EntryBar.svelte';
@@ -39,7 +41,7 @@ describe("the bar that adds to tonight's entry", { tags: ['medium'] }, () => {
 		expect(send().disabled).toBe(false);
 	});
 
-	it('clears the field on send', async () => {
+	it('clears the field on send for a caller that saves nothing', async () => {
 		render(EntryBar, { session: 13, asks: undefined, onanswer: vi.fn() });
 		await fireEvent.input(field(), { target: { value: 'Found his coat.' } });
 
@@ -81,5 +83,68 @@ describe("the bar that adds to tonight's entry", { tags: ['medium'] }, () => {
 
 		expect(onanswer).toHaveBeenCalledExactlyOnceWith(3);
 		expect(document.activeElement).toBe(field());
+	});
+
+	/** The bar for a caller that saves, with a text typed in it. */
+	function saving(problem?: string) {
+		const text = new UnsavedText();
+		text.text = 'Found his coat.';
+		const onsave = vi.fn();
+		const props = { text, session: 13, asks: undefined, onanswer: vi.fn(), onsave };
+		return { ...render(EntryBar, { ...props, notSaved: problem }), text, onsave };
+	}
+
+	it('leaves the text to a caller that saves, and gives the field focus, so that the keyboard stays', async () => {
+		const { onsave } = saving();
+		send().focus();
+
+		await fireEvent.click(send());
+
+		expect(onsave).toHaveBeenCalledOnce();
+		expect(field().value).toBe('Found his coat.');
+		expect(document.activeElement).toBe(field());
+	});
+
+	it('says while it is being saved that it is, and lets the user type on', () => {
+		const { text } = saving();
+
+		text.saving = true;
+		flushSync();
+
+		expect(screen.getByRole('status').textContent.trim()).toBe(m.sheet_saving());
+		expect(field().readOnly || field().disabled).toBe(false);
+		expect(send().getAttribute('aria-disabled')).toBe('true');
+		expect(send().disabled).toBe(false);
+	});
+
+	it.each([
+		['', false, m.bar_added({ number: 13 })],
+		[' and that it was started before', true, m.bar_added_was_there({ number: 13 })]
+	])('says which session it went into%s, until the user types', async (_, wasThere, words) => {
+		const { text } = saving();
+		text.text = '';
+		text.added = { session: 13, wasThere };
+		flushSync();
+		expect(screen.getByRole('status').textContent.trim()).toBe(words);
+
+		await fireEvent.input(field(), { target: { value: 'H' } });
+
+		expect(screen.getByRole('status').textContent.trim()).toBe('');
+	});
+
+	it('says why it was not saved over the text, which can be sent again', () => {
+		saving('The server did not answer.');
+
+		expect(screen.getByRole('alert').textContent).toContain('The server did not answer.');
+		expect(field().value).toBe('Found his coat.');
+		expect(send().disabled).toBe(false);
+	});
+
+	it('waits to send while it is not known which session the text goes into', () => {
+		const text = new UnsavedText();
+		text.text = 'Found his coat.';
+		render(EntryBar, { text, session: undefined, asks: undefined, onanswer: vi.fn() });
+
+		expect(send().disabled).toBe(true);
 	});
 });

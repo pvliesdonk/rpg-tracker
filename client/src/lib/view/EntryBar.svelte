@@ -5,6 +5,7 @@ SPDX-License-Identifier: MIT
 <script lang="ts">
 	import iconSend from '@ktibow/iconset-material-symbols/send';
 	import { Button, Icon } from 'm3-svelte';
+	import { UnsavedText } from '#lib/journal.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import SessionQuestion from './SessionQuestion.svelte';
 	import type { SessionView } from './types.ts';
@@ -18,30 +19,44 @@ SPDX-License-Identifier: MIT
 	 * (capture flow, section 3); send waits for the answer, and the answer gives
 	 * the field focus. It keeps to the visual viewport, so a phone's on-screen
 	 * keyboard does not cover it (docs/design/reference/on-screen-keyboard.md).
-	 * Sending clears the field and saves nothing yet: saving comes with Capture
-	 * at the table (#3).
+	 *
+	 * Sending gives the field focus, so that the keyboard stays, and leaves the
+	 * text to its caller. While it is being saved the user can type on. The line
+	 * under the field says that it saves, and which session it went into; what
+	 * went wrong stands above the field, which then still has the text.
 	 */
 	let {
+		text = new UnsavedText(),
+		notSaved,
 		session,
 		asks,
-		onanswer
+		onanswer,
+		onsave
 	}: {
-		/** The number of the session tonight's entry is in, unless the bar asks which. */
+		/** What is typed, which the caller saves and keeps; without it, it goes with the bar. */
+		text?: UnsavedText | undefined;
+		/** Why the last save failed, in the user's words, if it did. */
+		notSaved?: string | undefined;
+		/** The number of the session tonight's entry is in, if that is known: without it send waits. */
 		session: number | undefined;
 		/** The latest session and the next one's number, when the bar asks which. */
 		asks: { latest: SessionView; next: number } | undefined;
 		/** Called with the session new entries go into once the question is answered. */
 		onanswer: (session: number) => void;
+		/** Called to save what is typed; without it send clears the field. */
+		onsave?: (() => void) | undefined;
 	} = $props();
 
-	let text = $state('');
+	let field: HTMLTextAreaElement | undefined;
 	// Whether the question was answered here, so the field takes focus in place
 	// of the button that went: the field's attachment re-runs when this flips,
 	// and focuses it then.
 	let answered = $state(false);
 
 	function send(): void {
-		text = '';
+		field?.focus();
+		if (onsave) onsave();
+		else text.text = '';
 	}
 
 	function focus(element: HTMLElement): void {
@@ -55,8 +70,9 @@ SPDX-License-Identifier: MIT
 </script>
 
 <div class="bar" {@attach aboveKeyboard}>
-	{#if asks}
-		<div class="question">
+	<!-- Kept while it is empty, so that a question that comes while the panel is open is announced. -->
+	<div class="question" aria-live="polite">
+		{#if asks}
 			<SessionQuestion
 				latest={asks.latest}
 				next={asks.next}
@@ -65,25 +81,48 @@ SPDX-License-Identifier: MIT
 					onanswer(number);
 				}}
 			/>
-		</div>
+		{/if}
+	</div>
+	{#if notSaved}
+		<!-- A new alert for each failure, so that each is announced. -->
+		<p class="not-saved type-body-medium" role="alert">
+			<strong>{m.sheet_not_saved()}</strong>
+			{notSaved}
+		</p>
 	{/if}
 	<textarea
+		bind:this={field}
 		rows="1"
 		aria-label={m.bar_label()}
 		placeholder={session === undefined
 			? m.bar_placeholder_asking()
 			: m.bar_placeholder({ number: session })}
-		bind:value={text}
+		bind:value={text.text}
+		oninput={() => {
+			text.added = undefined;
+		}}
 		{@attach answered ? focus : undefined}></textarea>
+	<!-- Not disabled while it saves; sending again does nothing then. -->
 	<Button
 		variant="filled"
 		iconType="full"
-		aria-label={m.bar_send()}
-		disabled={text.trim() === '' || asks !== undefined}
+		aria-label={text.repeats && !text.saving ? m.sheet_retry() : m.bar_send()}
+		disabled={text.text.trim() === '' || (session === undefined && !text.repeats)}
+		aria-disabled={text.saving}
 		onclick={send}
 	>
 		<Icon icon={iconSend} />
 	</Button>
+	<!-- Kept while it is empty, so that what it says is announced. -->
+	<p class="state type-label-medium" role="status">
+		{#if text.saving}
+			{m.sheet_saving()}
+		{:else if text.added?.wasThere}
+			{m.bar_added_was_there({ number: text.added.session })}
+		{:else if text.added}
+			{m.bar_added({ number: text.added.session })}
+		{/if}
+	</p>
 </div>
 
 <style>
@@ -91,33 +130,68 @@ SPDX-License-Identifier: MIT
 	   screen while the journal scrolls under it, clear of the phone's home bar;
 	   on the on-screen keyboard, which covers the home bar, it takes no room
 	   for it.
-	   In the panel's flow, so the journal ends above it however tall it grows.
-	   The question, when there is one, spans the bar above the field and send. */
+	   In the panel's flow, so the journal ends above it however tall it grows,
+	   and never higher than the panel or what is on screen, within which it
+	   then scrolls;
+	   what scrolls by itself would shrink in that flow to make room.
+	   The question and what went wrong span the bar above the field and send,
+	   and the line of its state below them, in what would be its padding. */
 	.bar {
 		position: sticky;
 		inset-block-end: var(--visible-bottom, 0);
+		flex-shrink: 0;
 		margin-block-start: auto;
 		display: grid;
 		grid-template-columns: 1fr auto;
+		/* A row gives no height away: a field drawn in less would lie under the question. */
+		grid-auto-rows: max-content;
 		align-items: end;
-		gap: 0.75rem 0.5rem;
+		column-gap: 0.5rem;
+		box-sizing: border-box;
+		max-height: min(100%, var(--visible-height, 100dvh));
+		overflow-y: auto;
 		padding: 0.75rem var(--panel-inset, 1rem)
-			calc(1.25rem + max(0px, env(safe-area-inset-bottom) - var(--visible-bottom, 0px)));
+			calc(0.125rem + max(0px, env(safe-area-inset-bottom) - var(--visible-bottom, 0px)));
 		/* The panel's pane gives its own colour and inset beside the list. */
 		background-color: var(--bar-background, var(--m3c-surface-container));
 	}
 
-	.question {
+	.question,
+	.not-saved,
+	.state {
 		grid-column: 1 / -1;
 	}
 
+	.question:not(:empty),
+	.not-saved {
+		margin-block-end: 0.75rem;
+	}
+
+	/* As the sheet that adds an entity says it. */
+	.not-saved {
+		margin-block-start: 0;
+		padding: 0.75rem 1rem;
+		border-radius: var(--m3-shape-medium);
+		background-color: var(--m3c-surface-container-highest);
+		color: var(--m3c-on-surface);
+	}
+
+	.state {
+		min-height: 1rem;
+		margin: 0.125rem 0 0;
+		padding-inline: 1.25rem;
+		color: var(--m3c-on-surface-variant);
+	}
+
 	/* A pill as tall as one line and its padding, growing with what is typed up
-	   to five lines, where browsers size a field to its content. */
+	   to five lines, where browsers size a field to its content, and with little
+	   on screen, as above a keyboard, to three tenths of that: it leaves the
+	   journal some room. */
 	textarea {
 		min-width: 0;
 		box-sizing: border-box;
 		min-height: 3.5rem;
-		max-height: 9.5rem;
+		max-height: clamp(3.5rem, 0.3 * var(--visible-height, 100dvh), 9.5rem);
 		padding: 1rem 1.25rem;
 		border: none;
 		border-radius: var(--m3-shape-extra-large);

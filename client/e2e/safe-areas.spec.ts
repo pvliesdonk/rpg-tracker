@@ -153,15 +153,15 @@ test(
 		await page.goto('/#/sample/find-the-ferryman');
 		const devtools = await withSafeAreas(page, PORTRAIT);
 
-		// 1.25rem of its own, and the home indicator's 34 px.
-		await expect.poll(() => barPaddingBottom(page)).toBe('54px');
+		// 0.125rem of its own under the line of its state, and the home indicator's 34 px.
+		await expect.poll(() => barPaddingBottom(page)).toBe('36px');
 
 		// Page scale 2 halves the visual viewport, as a phone's keyboard does
 		// (docs/design/reference/on-screen-keyboard.md): the bar sits on it, and
 		// the keyboard covers the home indicator.
 		await devtools.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2 });
 		await page.waitForFunction(() => window.visualViewport?.scale === 2);
-		await expect.poll(() => barPaddingBottom(page)).toBe('20px');
+		await expect.poll(() => barPaddingBottom(page)).toBe('2px');
 
 		await devtools.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
 		await page.goto('/#/sample');

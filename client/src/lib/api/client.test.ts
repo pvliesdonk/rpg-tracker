@@ -3,7 +3,9 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import {
+	noSuchEntity,
 	noSuchList,
+	noSuchSession,
 	notAMember,
 	notLoggedIn,
 	savedBefore,
@@ -21,6 +23,7 @@ import {
 	type EntityToAdd,
 	type User,
 	addEntity,
+	addText,
 	createApi,
 	logOut,
 	readCampaigns,
@@ -493,6 +496,83 @@ describe('startSession', { tags: ['small'] }, () => {
 
 		expect(await answer).toEqual({ ok: false, reason: 'unreachable' });
 		expect(timeout).toHaveBeenCalledExactlyOnceWith(SAVE_TIMEOUT);
+		timeout.mockRestore();
+	});
+});
+
+describe('addText', { tags: ['small'] }, () => {
+	const session: Session = {
+		id: 'fourth',
+		number: 4,
+		date: '2026-12-25',
+		title: null,
+		asks_from: '2026-12-26T15:00:00.000Z'
+	};
+	const mill = {
+		id: 'mill',
+		list_id: 'places',
+		title: 'The Mill',
+		summary: '',
+		latest_session_number: 4,
+		journal: []
+	};
+	const toAdd = { request_id: 'r', text: 'Closed.\nAgain.', session_id: 'fourth' };
+	const append = (fetch: (request: Request) => Promise<Response>) =>
+		addText(createApi({ baseUrl: BASE, fetch }), 'salt-road', 'mill', toAdd);
+
+	it("posts the text to the entity's journal and gives the answer, with where it went", async () => {
+		const body = { position: 'p', data: mill, session, session_started: false };
+		const server = answering(() => Response.json(body, { status: 201 }));
+
+		expect(await append(server.fetch)).toEqual({ ok: true, value: body });
+
+		const [request] = server.requests;
+		expect([request?.method, request?.url]).toEqual([
+			'POST',
+			'http://api.test/api/campaigns/salt-road/entities/mill/journal/append'
+		]);
+		expect(await request?.json()).toEqual(toAdd);
+	});
+
+	it.each([
+		['the user has no member', notAMember, { reason: 'not-a-member' }],
+		['the campaign has no such entity', noSuchEntity, { reason: 'no-such-entity' }],
+		['the campaign has no such session', noSuchSession, { reason: 'no-such-session' }],
+		[
+			'nobody can tell which session its start means',
+			() => sessionMovedOn(session),
+			{ reason: 'session-moved-on', latest: session }
+		],
+		[
+			'an earlier try with other content was saved',
+			() => savedBefore(mill),
+			{ reason: 'saved-before', saved: mill }
+		],
+		['the login has ended', notLoggedIn, { reason: 'login-ended' }],
+		[
+			'something in front of the server knows no such address',
+			() => new Response('Not Found', { status: 404 }),
+			{ reason: 'status', status: 404 }
+		]
+	])('says when %s', async (_, response, failure) => {
+		expect(await append(answering(response).fetch)).toEqual({ ok: false, ...failure });
+	});
+
+	it('gives up on a server that never answers', async () => {
+		const clock = new AbortController();
+		const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(clock.signal);
+
+		const answer = append(
+			(request) =>
+				new Promise((_, reject) => {
+					request.signal.addEventListener('abort', () => {
+						reject(request.signal.reason as Error);
+					});
+				})
+		);
+		clock.abort(new DOMException('signal timed out', 'TimeoutError'));
+
+		expect(await answer).toEqual({ ok: false, reason: 'unreachable' });
 		timeout.mockRestore();
 	});
 });

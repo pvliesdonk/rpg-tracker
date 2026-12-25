@@ -5,6 +5,7 @@ SPDX-License-Identifier: MIT
 <script lang="ts">
 	import { Button } from 'm3-svelte';
 	import { onMount, tick, untrack } from 'svelte';
+	import { SvelteMap } from 'svelte/reactivity';
 	import { onNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import EntityPanel from '#lib/view/EntityPanel.svelte';
@@ -21,15 +22,17 @@ SPDX-License-Identifier: MIT
 		logOut,
 		type AddEntityFailure,
 		type Entity,
+		type EntityWithJournal,
 		type Failure,
 		type Session,
+		type SessionOfText,
 		type StartSessionFailure
 	} from '#lib/api/client.ts';
 	import { CampaignReader, takesEntries } from '#lib/campaign.svelte.ts';
 	import { apiBaseUrl } from '#lib/config.ts';
 	import { endLogin, endLoginByLoggingOut, login, onShownAgain } from '#lib/login.svelte.ts';
 	import { UnsavedEntity } from '#lib/new-entity.svelte.ts';
-	import { JournalReader } from '#lib/journal.svelte.ts';
+	import { JournalReader, UnsavedText, type TextProblem } from '#lib/journal.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { SessionStart, sessionsNow, type LatestFromStart } from '#lib/session-start.svelte.ts';
 	import { TitleMatches } from '#lib/title-matches.svelte.ts';
@@ -45,8 +48,8 @@ SPDX-License-Identifier: MIT
 	const reader = new CampaignReader(api);
 
 	/**
-	 * The moment what the session sheet says is true at: when it was opened, or
-	 * when the user returned to it, which can be days later.
+	 * The moment what the page says of the latest session is true at: at most a
+	 * minute ago, or when the user returned to it, which can be days later.
 	 */
 	let now = $state.raw(new Date());
 
@@ -63,6 +66,15 @@ SPDX-License-Identifier: MIT
 	onMount(() => {
 		read();
 		return onShownAgain(document, read);
+	});
+	// A panel or a sheet can stay open past the moment from which a new entry asks.
+	onMount(() => {
+		const clock = setInterval(() => {
+			now = new Date();
+		}, 60_000);
+		return () => {
+			clearInterval(clock);
+		};
 	});
 	// Before the page is at the entity's address, so that it knows by then that an
 	// entity it does not have may still come.
@@ -125,6 +137,153 @@ SPDX-License-Identifier: MIT
 	});
 	let openSessionSheet: { close: () => void } | undefined = $state();
 
+	/** How long the answer which session a new entry goes into holds: 20 hours (capture flow, section 3). */
+	const ANSWER_HOLDS = 20 * 60 * 60 * 1000;
+	/** The user's answer: the number of the session, and the latest session it was asked about. */
+	let answer: { number: number; latest: string; until: number } | undefined = $state.raw();
+	/** The number of the session a new entry goes into now; none while the user has yet to say which, or it is not known. */
+	const entrySession = $derived.by(() => {
+		if (!latestSession) return nextSession;
+		if (answer?.latest === latestSession.id && now.getTime() < answer.until) return answer.number;
+		return takesEntries(latestSession, now) ? latestSession.number : undefined;
+	});
+	const asks = $derived(
+		latestSession && entrySession === undefined && nextSession !== undefined
+			? { latest: latestSession, next: nextSession }
+			: undefined
+	);
+
+	/** Keeps the answer to the question, for whatever is written next. */
+	function answerSession(number: number): void {
+		if (latestSession)
+			answer = { number, latest: latestSession.id, until: Date.now() + ANSWER_HOLDS };
+		if (text?.problem?.reason === 'which-session') text.problem = undefined;
+	}
+
+	/** How long a text waits for the read of the campaign before it starts a session, in milliseconds. A start sent without it still finds the session another user started. */
+	const READ_BEFORE_START = 5000;
+
+	/**
+	 * Which session a text saved now goes into, if the user need not say. Before
+	 * one is started, the campaign is read again: another user may have started it.
+	 */
+	async function sessionOfText(): Promise<SessionOfText | undefined> {
+		now = new Date();
+		const starts = entrySession !== undefined && entrySession !== latestSession?.number;
+		if (starts && !login.ended) {
+			const waited = new Promise((resolve) => setTimeout(resolve, READ_BEFORE_START));
+			await Promise.race([reader.read(), waited]);
+		}
+		if (entrySession === undefined) return undefined;
+		if (latestSession?.number === entrySession) return { session_id: latestSession.id };
+		return { start: { follows: latestSession?.id ?? null, date: dateOn(new Date()) } };
+	}
+
+	/** By an entity's id, the text about it that was sent and is not saved, also while its panel is closed. */
+	const sentTexts = new SvelteMap<string, UnsavedText>();
+	/** What is typed in the open panel. One that was never sent goes with the panel (#508). */
+	const text = $derived.by(() => {
+		const entity = openEntity;
+		if (entity === undefined) return undefined;
+		return untrack(() => sentTexts.get(entity)) ?? new UnsavedText();
+	});
+	const notSaved = $derived(
+		text?.problem && text.text.trim() !== '' ? whyNotAdded(text.problem) : undefined
+	);
+	/** The entities whose text is not saved, and whose panel is not open to say so. */
+	const leftUnsaved = $derived(
+		(content?.entities.data ?? []).filter(({ id }) => {
+			const left = id === openEntity ? undefined : sentTexts.get(id);
+			return left?.problem !== undefined && left.text.trim() !== '';
+		})
+	);
+
+	/**
+	 * Saves the text about an entity, and shows it in the journal when that is still
+	 * open. The campaign is read again then, for the entity's row and the sessions,
+	 * and when a refusal says that what this page shows is out of date.
+	 */
+	async function saveText(text: UnsavedText, entity: string, campaign: string): Promise<void> {
+		sentTexts.set(entity, text);
+		const saved = await text.save(api, campaign, entity, sessionOfText);
+		if (saved) {
+			sentTexts.delete(entity);
+			// News when the text started it, or found it started. One that is over has no `asks_from`.
+			if (saved.session.asks_from !== null && saved.session.id !== latestSession?.id)
+				showLatest(saved.session);
+			await showJournal(saved.data);
+			read();
+		} else if (text.problem) await learnFrom(text.problem);
+	}
+
+	/** Takes what a refusal of a text says that this page did not know. */
+	async function learnFrom(problem: TextProblem): Promise<void> {
+		switch (problem.reason) {
+			case 'saved-before':
+				await showJournal(problem.saved);
+				break;
+			case 'session-moved-on':
+				showLatest(problem.latest ?? undefined);
+				break;
+			case 'not-a-member':
+			case 'no-such-session':
+				break;
+			default:
+				return;
+		}
+		read();
+	}
+
+	/** Shows the journal a write answered with, at its end, when its entity's panel is open. */
+	async function showJournal({ id, journal: written }: EntityWithJournal): Promise<void> {
+		if (id !== openEntity) return;
+		journal?.take(written);
+		await tick();
+		openPanel?.showEnd();
+	}
+
+	/**
+	 * What the open panel gets for its bar: nothing for a user without a member,
+	 * but for a text that is on its way or was refused for just that.
+	 */
+	const bar = $derived.by(() => {
+		const campaign = campaignId;
+		const entity = openEntity;
+		const unsaved = text;
+		if (campaign === undefined || entity === undefined || !unsaved) return {};
+		if (!content?.member && !unsaved.saving && notSaved === undefined) return {};
+		return {
+			text: unsaved,
+			notSaved,
+			session: entrySession,
+			asks: unsaved.repeats ? undefined : asks,
+			onanswer: answerSession,
+			onsave: () => void saveText(unsaved, entity, campaign)
+		};
+	});
+
+	/** What to say in the bar of a text that is not saved. */
+	function whyNotAdded(problem: TextProblem): string | undefined {
+		switch (problem.reason) {
+			case 'login-ended':
+				return m.not_saved_login_ended();
+			case 'not-a-member':
+				return m.not_saved_not_in_roster();
+			case 'no-such-entity':
+				return m.not_saved_no_entity();
+			case 'saved-before':
+				return m.not_saved_text_before();
+			case 'session-moved-on':
+			case 'no-such-session':
+			case 'which-session':
+				return entrySession === undefined
+					? m.not_saved_which_session()
+					: m.not_saved_moved_on({ number: entrySession });
+			default:
+				return whyFailed(problem);
+		}
+	}
+
 	function openSession(): void {
 		now = new Date();
 		if (!sessionSheet) return;
@@ -160,12 +319,17 @@ SPDX-License-Identifier: MIT
 	 * started; of a start that settled otherwise it says what became of it.
 	 */
 	function takeLatest(start: SessionStart, latest: Session | undefined): void {
-		if (reader.content) latestFromStart = { content: reader.content, latest };
+		showLatest(latest);
 		if (!start.settled && sessionSheet?.start === start) {
 			sessionSheet.start = undefined;
 			openSessionSheet?.close();
 		}
 		read();
+	}
+
+	/** Has the page show this as the campaign's latest session, or none, until it is read again. */
+	function showLatest(latest: Session | undefined): void {
+		if (reader.content) latestFromStart = { content: reader.content, latest };
 	}
 
 	/** What to say in the session sheet of a start that failed. */
@@ -186,8 +350,8 @@ SPDX-License-Identifier: MIT
 	let mainElement: HTMLElement | undefined = $state();
 	/** The main screen, for giving a row focus again. */
 	let mainScreen: { focusRow: (entity: string) => void } | undefined = $state();
-	/** The open panel, if any, for giving it focus again. */
-	let openPanel: { takeFocus: () => void } | undefined = $state();
+	/** The open panel, if any, for giving it focus again and scrolling it. */
+	let openPanel: { takeFocus: () => void; showEnd: () => void } | undefined = $state();
 
 	// New content can take away what has keyboard focus (a row, the panel, Try
 	// again), or move it, which loses its focus too. So can a journal, and a
@@ -458,6 +622,11 @@ SPDX-License-Identifier: MIT
 					<p class="notice">{m.session_start_failed({ number: sessionSheet.start.number })}</p>
 				{/if}
 			</div>
+			<div aria-live="polite">
+				{#each leftUnsaved as { id, title } (id)}
+					<p class="notice">{m.text_not_saved({ title })}</p>
+				{/each}
+			</div>
 			{#if content}
 				<!-- ＋ stays when the login ends by itself, since it brings back what was
 				     typed; the sheet then says that nothing can be saved. -->
@@ -485,13 +654,14 @@ SPDX-License-Identifier: MIT
 		beside: boolean,
 		onback: () => void
 	)}
-		<!-- No field, no Edit, no More and no Correct: each comes with what it does (#507, #509, #511, #513). -->
+		<!-- No Edit, no More and no Correct: each comes with what it does (#509, #511, #513). -->
 		<EntityPanel
 			bind:this={openPanel}
 			{entity}
 			{entries}
 			{aboutJournal}
 			{listName}
+			{...bar}
 			{beside}
 			{onback}
 		/>
@@ -507,7 +677,7 @@ SPDX-License-Identifier: MIT
 		follows={latestSession?.id ?? null}
 		bind:start={sessionSheet.start}
 		today={dateOn(now)}
-		takesEntries={latestSession !== undefined && takesEntries(latestSession, now)}
+		takesEntries={latestSession !== undefined && entrySession === latestSession.number}
 		notStarted={sessionSheet.start?.problem && whyNotStarted(sessionSheet.start.problem)}
 		onstart={content.member &&
 			((start: SessionStart) => {

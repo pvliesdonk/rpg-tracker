@@ -12,6 +12,7 @@ import { entry } from '../tests/support/campaign.ts';
 import { NOT_LOGGED_IN, sessionMovedOn } from '../tests/support/problems.ts';
 import {
 	answerStart,
+	answerText,
 	giveEntities,
 	giveJournal,
 	giveMatches,
@@ -153,6 +154,65 @@ const JOURNALS: State[] = [
 					entry(at + 1, `Session ${String(at + 1)}, he was there.`)
 				)
 			)
+	}
+];
+
+/** Opens an entity's panel, writes in its bar, and has `answer` decide what becomes of that. */
+async function writeText(page: Page, answer: (route: Route) => unknown): Promise<void> {
+	await openEntity(page);
+	await answerText(page, answer);
+	await page.getByRole('textbox', { name: m.bar_label() }).fill('He left his cloak.\nIt is wet.');
+	await page.getByRole('button', { name: m.bar_send() }).click();
+}
+
+/** Leaves a text that could not be saved. */
+async function failToWrite(page: Page): Promise<void> {
+	await writeText(page, (route) => route.abort('connectionrefused'));
+	await expect(page.getByRole('article').getByRole('alert')).toBeVisible();
+	await atRest(page);
+}
+
+/** What the bar of an entity's panel shows, on a phone and on a tablet. */
+const WRITINGS: State[] = [
+	{
+		name: "an entity's panel whose bar asks a while after the latest session, with text in it",
+		reach: async (page) => {
+			await openEntity(page);
+			await giveSessions(page, [{ ...latestSession(3), asks_from: '2026-12-06T00:00:00.000Z' }]);
+			await returnToPage(page);
+			await expect(page.getByRole('button', { name: m.session_add({ number: 3 }) })).toBeVisible();
+			await page.getByRole('textbox', { name: m.bar_label() }).fill('He left his cloak.');
+		}
+	},
+	{
+		name: "an entity's panel with text in its bar being saved",
+		reach: async (page) => {
+			// Never answered.
+			await writeText(page, () => undefined);
+			await expect(page.getByText(m.sheet_saving())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{ name: "an entity's panel with a text that was not saved", reach: failToWrite },
+	{
+		name: "an entity's panel once a text was added",
+		reach: async (page) => {
+			const [list] = (await servedCampaign(page.request)).lists;
+			const data = { ...TWO_ENTITIES[0], list_id: list.id };
+			const journal = [entry(3, 'He left his cloak.\nIt is wet.', ['Zoë'])];
+			await writeText(page, (route) =>
+				route.fulfill({
+					json: {
+						position: 'a-position',
+						data: { ...data, journal },
+						session: latestSession(3),
+						session_started: false
+					}
+				})
+			);
+			await expect(page.getByText(m.bar_added({ number: 3 }))).toBeVisible();
+			await atRest(page);
+		}
 	}
 ];
 
@@ -342,6 +402,19 @@ const STATES: State[] = [
 	{ name: "the campaign's first list", reach: openCampaign },
 	{ name: "the panel of one of the campaign's entities", reach: (page) => openEntity(page) },
 	...JOURNALS,
+	...WRITINGS,
+	{
+		name: 'the main screen saying that a text is not saved',
+		reach: async (page) => {
+			const [list] = (await servedCampaign(page.request)).lists;
+			await failToWrite(page);
+			await page.getByRole('button', { name: m.panel_back({ list: list.name }) }).click();
+			await expect(
+				page.getByText(m.text_not_saved({ title: 'The hooded stranger' }))
+			).toBeVisible();
+			await atRest(page);
+		}
+	},
 	{ name: "the sheet of the campaign's latest session", reach: openSession },
 	{
 		name: 'the sheet with entities that match the title',
@@ -649,7 +722,10 @@ const TABLET_STATES: State[] = [
 		name: "a tablet with one of the campaign's entities chosen",
 		reach: (page) => openEntity(page)
 	},
-	...JOURNALS.map(({ name, reach }) => ({ name: `a tablet with ${name}`, reach })),
+	...[...JOURNALS, ...WRITINGS].map(({ name, reach }) => ({
+		name: `a tablet with ${name}`,
+		reach
+	})),
 	{ name: "a tablet with the sheet of the campaign's latest session", reach: openSession },
 	{
 		name: 'a tablet with an entity chosen and another just added, both rows marked',

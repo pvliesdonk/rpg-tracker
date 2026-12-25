@@ -9,12 +9,14 @@ import { entry } from '../tests/support/campaign.ts';
 import { NOT_LOGGED_IN } from '../tests/support/problems.ts';
 import {
 	answerStart,
+	answerText,
 	giveEntities,
 	giveJournal,
 	giveLists,
 	giveMatches,
 	giveMembers,
 	giveSessions,
+	haveSession,
 	latestSession,
 	returnToPage,
 	servedCampaign,
@@ -121,24 +123,25 @@ test(
 	}
 );
 
-// The one test that starts a session on the real server. Nothing removes a session, and every
-// test shares the database, this one in the other engine too: what depends on a session gives
-// the page its own (giveSessions). The other engine's start can come between this one's read
-// and its start, which then finds that session (200). It is never refused: that takes two.
+// The one test that starts a session on the real server, after the first (haveSession). Nothing
+// removes a session, and every test shares the database, this one in the other engine too: what
+// depends on a session gives the page its own (giveSessions). The other engine's start can come
+// between this one's read and its start, which then finds that session (200). It is never
+// refused: that takes two.
 test(
 	'a session started from the sheet is in the notebook, on the date of the phone',
 	{ tag: '@large' },
 	async ({ page }) => {
+		await haveSession(page.request, (await servedCampaign(page.request)).id);
 		await page.goto('/');
 		await page
 			.getByRole('banner')
-			.getByRole('button', { name: /session \d+$/i })
+			.getByRole('button', { name: /^Session \d+$/ })
 			.click();
 		const question = page.getByRole('heading', { name: /^Start session \d+\?$/ });
 		const start = page.getByRole('dialog').getByRole('button', { name: /^Start session \d+$/ });
 		await expect(page.getByRole('dialog')).toBeVisible();
-		// With no session yet the sheet is on its question at once.
-		if (!(await question.isVisible())) await start.click();
+		await start.click();
 		await expect(question).toBeVisible();
 		const answered = page.waitForResponse('**/api/campaigns/*/sessions/start');
 
@@ -334,7 +337,7 @@ test(
 );
 
 test(
-	'beside the list a long journal scrolls by the keyboard, though it holds no control',
+	'beside the list a long journal scrolls by the keyboard, which reaches it before its bar',
 	{ tag: '@large' },
 	async ({ page }) => {
 		await page.setViewportSize({ width: 1280, height: 800 });
@@ -356,6 +359,192 @@ test(
 		await page.keyboard.press('End');
 
 		await expect.poll(() => panel.evaluate((each) => each.scrollTop)).toBeGreaterThan(0);
+	}
+);
+
+/** A journal longer than any window here, of the Old Mill, whose last entry is in session 20. */
+const LONG_JOURNAL = Array.from({ length: 20 }, (_, at) =>
+	entry(at + 1, `The wheel turned ${String(at + 1)} times.`, ['Zoë'])
+);
+
+const mill = (page: Page) => page.getByRole('article', { name: 'The Old Mill' });
+const barField = (page: Page) => mill(page).getByRole('textbox', { name: m.bar_label() });
+
+test(
+	'what is written in a panel is at once in sight at the end of its journal, above the bar, and the field keeps focus',
+	{ tag: '@large' },
+	async ({ page }) => {
+		// What a keyboard left of the page on the owner's phone (#548).
+		await page.setViewportSize({ width: 411, height: 334 });
+		const list = await giveOldMill(page, LONG_JOURNAL);
+		const session = latestSession(20);
+		await giveSessions(page, [session]);
+		await answerText(page, async (route) => {
+			const { text } = route.request().postDataJSON() as Schemas['TextToAdd'];
+			const journal = [
+				...LONG_JOURNAL.slice(0, -1),
+				entry(20, `The wheel turned 20 times.\n\n${text}`, ['Zoë', TESTS_USER])
+			];
+			await giveOldMill(page, journal);
+			await route.fulfill({
+				json: {
+					position: 'a-position',
+					data: {
+						id: 'old-mill',
+						list_id: list.id,
+						title: 'The Old Mill',
+						summary: '',
+						latest_session_number: 20,
+						journal
+					},
+					session,
+					session_started: false
+				}
+			});
+		});
+		await page.goto('/#/old-mill');
+		await expect(mill(page).getByText('The wheel turned 20 times.')).toBeAttached();
+		const field = barField(page);
+		await field.click();
+		// Enter breaks the line, as on a phone; the button sends.
+		await page.keyboard.type('It stopped.');
+		await page.keyboard.press('Enter');
+		await page.keyboard.type('Nobody touched it.');
+
+		await mill(page).getByRole('button', { name: m.bar_send() }).click();
+
+		const written = mill(page).getByText(/It stopped\.\s+Nobody touched it\./);
+		await expect(written).toBeInViewport({ ratio: 1 });
+		await expect(field).toHaveValue('');
+		await expect(field).toBeFocused();
+		await expect(mill(page).getByRole('status')).toHaveText(m.bar_added({ number: 20 }));
+		const [text, bar] = [await written.boundingBox(), await field.locator('..').boundingBox()];
+		if (!text || !bar) throw new Error('the text or the bar has no box');
+		expect(text.y + text.height).toBeLessThanOrEqual(bar.y);
+	}
+);
+
+/** The windows the bar has to do in: above a keyboard, the narrowest phone, a phone on its side, and beside the list. */
+const WINDOWS = [
+	{ width: 411, height: 334 },
+	{ width: 320, height: 640 },
+	{ width: 800, height: 360 },
+	{ width: 1280, height: 800 }
+];
+/** What can stand above the bar's field: nothing, the question, or why a text is not saved. */
+const ABOVE_FIELD: Record<string, (page: Page) => Promise<void>> = {
+	'with a long text': async (page) => {
+		await giveSessions(page, [latestSession(20)]);
+	},
+	'that asks': async (page) => {
+		await giveSessions(page, [{ ...latestSession(20), asks_from: '2026-12-06T00:00:00.000Z' }]);
+	},
+	'that says why a text is not saved': async (page) => {
+		await giveSessions(page, [latestSession(20)]);
+		await answerText(page, (route) => route.abort('connectionrefused'));
+	}
+};
+
+for (const [what, give] of Object.entries(ABOVE_FIELD))
+	test(
+		`the bar ${what} leaves some of a long journal in sight, and at 200 % text still shows all of itself`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await giveOldMill(page, LONG_JOURNAL);
+			await give(page);
+			await page.goto('/#/old-mill');
+			const field = barField(page);
+			await field.fill(Array.from({ length: 9 }, (_, at) => `Line ${String(at)}`).join('\n'));
+			const send = field.locator('..').locator('> button');
+			if (what.includes('not saved')) {
+				await send.click();
+				await expect(mill(page).getByRole('alert')).toBeVisible();
+			}
+			/** The boxes of the panel, its bar and the bar's parts from top to bottom, but for the button beside the field. */
+			const boxes = () =>
+				field.evaluate((element) => {
+					const bar = element.parentElement;
+					const panel = bar?.closest('article');
+					if (!bar || !panel) throw new Error('the field is in no bar in a panel');
+					const box = (each: Element) => {
+						const { top, bottom } = each.getBoundingClientRect();
+						return { top: Math.round(top), bottom: Math.round(bottom) };
+					};
+					return {
+						panel: box(panel),
+						bar: box(bar),
+						parts: [...bar.querySelectorAll('.question button, [role=alert], textarea')].map(box),
+						hidden: bar.scrollHeight - bar.clientHeight
+					};
+				});
+
+			const at = ({ width, height }: { width: number; height: number }) =>
+				`${String(width)} × ${String(height)}`;
+			for (const size of WINDOWS) {
+				await page.setViewportSize(size);
+				await expect
+					.poll(async () => {
+						const { panel, bar, hidden } = await boxes();
+						return { atFoot: bar.bottom === panel.bottom, hidden, left: bar.top - panel.top >= 64 };
+					}, at(size))
+					.toEqual({ atFoot: true, hidden: 0, left: true });
+			}
+
+			await page.evaluate(() => {
+				document.documentElement.style.fontSize = '200%';
+			});
+			// It may have to scroll by itself now, inside the panel, and nothing in it lies over the next.
+			for (const size of WINDOWS) {
+				await page.setViewportSize(size);
+				await expect
+					.poll(
+						async () => {
+							const { panel, bar, parts } = await boxes();
+							const text = parts.at(-1);
+							return {
+								inside: bar.top >= panel.top && bar.bottom <= panel.bottom,
+								apart: parts.slice(0, -1).every(({ bottom }) => text && bottom <= text.top)
+							};
+						},
+						`${at(size)} at 200 %`
+					)
+					.toEqual({ inside: true, apart: true });
+				await send.scrollIntoViewIfNeeded();
+				// But for the hair the pane's rounded corner takes.
+				await expect(send, `${at(size)} at 200 %`).toBeInViewport({ ratio: 0.99 });
+			}
+		}
+	);
+
+// The one test that writes in a journal on the real server, in an entity of its own and in the
+// session there is: it starts none, which could have another test's start refused.
+test(
+	"a text written in an entity's panel is in the notebook, in the session the bar names",
+	{ tag: '@large' },
+	async ({ page }) => {
+		const { id, lists } = await servedCampaign(page.request);
+		await haveSession(page.request, id);
+		const headers = { 'X-Requested-With': 'whatshisname' };
+		// A title of its own: the entity stays in the database every test shares.
+		const title = `The Old Mill ${randomUUID()}`;
+		const added = await page.request.post(`/api/campaigns/${id}/entities`, {
+			headers,
+			data: { request_id: randomUUID(), list_id: lists[0].id, title, summary: '' }
+		});
+		const entity = ((await added.json()) as Schemas['Answer_EntityWithJournal_']).data.id;
+		await page.goto(`/#/${entity}`);
+		const panel = page.getByRole('article', { name: title });
+
+		await panel.getByRole('textbox', { name: m.bar_label() }).fill('Empty.\nSince the flood.');
+		await panel.getByRole('button', { name: m.bar_send() }).click();
+
+		// Which session is the other tests' and the other engine's to say too.
+		await expect(panel.getByRole('status')).toHaveText(/^Added to Session \d+/);
+		await expect(panel.getByRole('heading', { level: 3 })).toHaveText(
+			new RegExp(`^Session \\d+ · ${TESTS_USER}$`, 'i')
+		);
+		await page.reload();
+		await expect(panel.getByText(/Empty\.\s+Since the flood\./)).toBeVisible();
 	}
 );
 

@@ -366,7 +366,7 @@ The entries of the open entity, read from the API. How it behaves: [The look](..
 
 ### 19b. feat(client): show each entity's latest session
 
-Branch `feat/507-latest-session`. Refs #507.
+Branch `feat/507-latest-session`. Refs #507. Done: [#555](https://github.com/pvliesdonk/whatshisname/pull/555).
 
 `latest_session_number` (section 15b) in each entity's row and at each match in the sheet, where section 9b left it out. The input `latestSessions` of `MainScreen` and `EntityList`, and the sample's map of that name, go. How it looks: [The look](../../design/look.md), Main screen and The sheet.
 
@@ -377,7 +377,24 @@ Branch `feat/507-latest-session`. Refs #507.
 
 Branch `feat/507-write-in-panel`. Refs #507.
 
-With the question a while later, and its answer kept on the phone.
+A member writes in the bar at the foot of an entity's panel, with the question a while later. The open page keeps the answer; keeping it on the phone is section 20b. Together they would pass six files and two behaviours, writing and storing something on the phone. How it works: [The look](../../design/look.md), The panel and Asking a while later.
+
+- **`UnsavedText`** (`src/lib/journal.svelte.ts`) is a text on its way to one journal, with its `request_id` and what a next try sends. `JournalReader.take` shows the journal a write's answer gives, over a read under way. `addText` (`src/lib/api/client.ts`) is the call.
+- **Which session** a new entry goes into, `entrySession`, whether to ask, `asks`, and what a text sends for it, `sessionOfText`, are in the front page. Section 21 needs the same for the sheet's first entry; section 20b takes them out of the page first.
+- **`request_id` stays when a text is edited,** until a save is confirmed or the server says it was used, as the API's design has it. The same text goes again as the same request, its session included, also hours later: nobody has decided yet whether such a start may still begin a session (section 10b).
+- **For sections 23 to 25:** a text that was sent and is not saved outlives its panel, in the page's memory (`sentTexts`), and the main screen says so. One that was typed and never sent goes with its panel without a word, by Back, by another entity and by a reload. That is what #508 is for. What is kept on the phone belongs to one user, and another can log in on it.
+- **For section 24:** the bar says "Not saved." and why, and names send "Retry", as the sheet does. That section has the general case, and can take it over.
+- **An open panel or sheet follows the clock** to the minute, so what depends on `asks_from` need not look at it by itself, but for a save, which does.
+
+### 20b. feat(client): keep the answer about the session on the phone
+
+Branch `feat/507-keep-answer`. Refs #507.
+
+The answer "add to this session" outlasts a reload, for at most 20 hours from the moment it was given (capture flow, section 3).
+
+- Kept with the `id` of the latest session it was asked about and the moment it ends, as the page's `answer` has it now, so it holds for no later session. An answer "start the next session" that no text has followed yet is one too.
+- `ANSWER_HOLDS`, `answer`, `entrySession` and `asks` move from the front page into a module of their own first, which section 21 uses as well.
+- The first thing about a campaign that the client keeps on the phone, so it extends the [threat model](../../design/threat-model.md): what is kept, for how long, and what becomes of it at a logout and for another user on the same phone. A browser that refuses storage asks again, and nothing else fails.
 
 ### 21. feat(client): write a first entry while adding an entity
 
