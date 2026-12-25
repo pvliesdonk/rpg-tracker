@@ -276,7 +276,8 @@ export class UnsavedText {
 		const refused = this.#keeper && (await notTheirs(api, this.#keeper.user));
 		if (refused) {
 			// Nothing went, so nothing counts as sent: a next try works out its session again.
-			if (refused.reason !== 'another-user') this.#unsent = request.text;
+			if (refused.reason !== 'another-user' && request.request_id === this.#requestId)
+				this.#unsent = request.text;
 			return refused;
 		}
 		this.#catchUp();
@@ -292,7 +293,11 @@ export class UnsavedText {
 		if (news) this.take(news);
 	}
 
-	/** Keeps a request before it goes, so that a page loaded before the answer sends the same again. Gives false, and it is not to go, when another tab saved it or threw it away. */
+	/**
+	 * Keeps a request before it goes, so that a page loaded before the answer sends the same again.
+	 *
+	 * @returns Whether it is to go: not once another tab saved it or threw it away.
+	 */
 	#keepSent(request: TextToAdd): boolean {
 		if (request.request_id !== this.#requestId) return false;
 		this.#sent = request;

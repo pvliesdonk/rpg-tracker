@@ -516,6 +516,25 @@ describe('KeptTexts', { tags: ['small'] }, () => {
 			expect([here.of(inn).text, here.of(inn).problem]).toEqual(['Dark.', undefined]);
 		});
 
+		it('takes a text for a new one when it is the same as one that was saved there while this tab got no answer', async () => {
+			const { here, there, hear, typeThere } = tabs();
+			typeThere('Closed.');
+			const text = here.of(inn);
+			const api = createApi({
+				baseUrl: 'http://api.test',
+				fetch: async () => {
+					await save(there, server('user-zoe', answered));
+					hear();
+					return lost();
+				}
+			});
+			await text.save(api, 'salt-road', 'inn', intoThird);
+
+			text.text = 'Closed.';
+
+			expect(text.retries).toBe(false);
+		});
+
 		it('says no longer where its last text went once the one after it is saved there', async () => {
 			const { here, there, hear } = tabs();
 			here.of(inn).text = 'Closed.';
