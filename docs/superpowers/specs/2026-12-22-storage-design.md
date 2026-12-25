@@ -165,7 +165,7 @@ Derived tables hold nothing that is not worked out from the tables of record. Th
 - **Text search** (Q17). Only FTS5 ignores accents without an extension, and no SQLite mechanism maps one letter to two, such as ß to ss ([`sqlite-text-search.md`](../../design/reference/sqlite-text-search.md)). So:
   - one normalising function in Python, used for every indexed text and every query: case folded, decomposed (NFKD), combining marks dropped;
   - a `search_document` table holding the normalised current text of each title, summary, entry and transaction, with the thing it comes from;
-  - two FTS5 tables over it with `search_document` as their external content: one with the `unicode61` tokenizer, for "starts with" and "a word starts with", and one with `trigram`, for "contains". The mention popup's order ([flow page](2026-12-20-capture-flow.md), section 4) is the union of the three, each row in its best tier;
+  - two FTS5 tables over it with `search_document` as their external content: one with the `unicode61` tokenizer, for "starts with" and "a word starts with", and one with `trigram`, for "contains". The mention popup's order ([flow page](2026-12-20-capture-flow.md), section 4) is the union of the three, each row in its best tier. (Agent's note, 25 December 2026: the titles that match what is typed are found in Python for now, by the same order; [Storage](../../design/storage.md), Reading, has why);
   - only current text is indexed. The history keeps every earlier text, so earlier versions are not searched;
   - user input never reaches `MATCH` raw: it is quoted.
 - **Mentions.** A `mention` table, one row for each mention token in a current text: the text's thing and the entity named. It answers "Mentioned in", and is rebuilt from the texts.

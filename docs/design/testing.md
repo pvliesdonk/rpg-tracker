@@ -179,9 +179,10 @@ carries `{ tag: '@large' }`; nothing checks that it does ([#108](https://github.
   changes reach `client/`, `src/`, the lockfiles or `client/e2e/`,
   `AGENTS.md` asks for them locally (Hard PR Acceptance Gates, 7). The
   client's coverage run leaves large tests out (`--tags-filter='!large'`).
-- Property tests of the project's own are not adopted yet: the [foundation design](../superpowers/specs/2026-12-13-repo-foundation-design.md) (section 7) adopts them with
-  the first domain rules. Hypothesis is installed, since Schemathesis is
-  built on it (below).
+- Property tests come with the domain rules, as the [foundation design](../superpowers/specs/2026-12-13-repo-foundation-design.md) (section 7)
+  has it, where a rule holds for any input. The first is in
+  `tests/domain/test_matching.py`: a title is found at every moment while it is
+  typed. They use Hypothesis with its own settings.
 
 ## Tests generated from the API's description
 

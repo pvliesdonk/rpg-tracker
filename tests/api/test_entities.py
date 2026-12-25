@@ -1,12 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""Tests of the routes that serve a campaign's entities, add one and correct one.
+"""Tests of the routes that serve a campaign's entities, add one, correct one and match titles.
 
 That an unknown campaign is a 404 on every route is in
 ``test_conventions.py``; that only a member writes, in ``test_membership.py``;
 what of a request is recognised when it arrives again, in ``test_writes.py``
 and ``tests/storage/test_entities.py``; and which correction is refused, in the
-last of those.
+last of those. Which titles match, and how well: ``tests/domain/test_matching.py``.
 """
 
 import sqlite3
@@ -28,6 +28,7 @@ from whatshisname.api.problems import (
     REQUEST_ID_REUSED,
 )
 from whatshisname.api.reads import position_text
+from whatshisname.api.title_matches import LONGEST_TYPED, MOST_MATCHES
 from whatshisname.api.writes import CANNOT_SAVE
 from whatshisname.storage.changes import SentRequest, record_change
 from whatshisname.storage.entities import NewEntity, add_entity
@@ -113,6 +114,70 @@ async def test_an_entity_is_found_in_its_own_campaign_only(
     response = await notebook_client.get(f"/api/campaigns/{campaign_id}/entities/{elsewhere}")
 
     assert (response.status_code, response.json()["detail"]) == (404, NO_SUCH_ENTITY)
+
+
+async def test_the_matches_come_from_every_list_the_best_first_then_the_last_changed(
+    notebook: Database, notebook_client: httpx2.AsyncClient, campaign_id: UUID
+) -> None:
+    write_down(notebook, campaign_id, "Miller's rest")
+    write_down(notebook, campaign_id, "The Old Mill", "Burnt down", place=2)
+    write_down(notebook, campaign_id, "The brass key", "Opens the mill")
+    write_down(notebook, campaign_id, "The Water Mill")
+    write_down(notebook, add_another_campaign(notebook, 1), "Mill road")
+    address = f"/api/campaigns/{campaign_id}"
+
+    every = (await notebook_client.get(f"{address}/entities")).json()
+    response = await notebook_client.get(f"{address}/title_matches", params={"typed": "mill"})
+
+    water_mill, _key, old_mill, rest = every["data"]
+    assert response.status_code == 200
+    assert response.json() == {"position": every["position"], "data": [rest, water_mill, old_mill]}
+    # What was typed is in the address, which a cache would keep.
+    assert response.headers["cache-control"] == "no-store"
+
+
+async def test_one_answer_has_the_best_matches_only(
+    notebook: Database, notebook_client: httpx2.AsyncClient, campaign_id: UUID
+) -> None:
+    write_down(notebook, campaign_id, "Goblin king")
+    for _ in range(MOST_MATCHES):
+        write_down(notebook, campaign_id, "A goblin")
+
+    response = await notebook_client.get(
+        f"/api/campaigns/{campaign_id}/title_matches", params={"typed": "goblin"}
+    )
+
+    titles = [each["title"] for each in response.json()["data"]]
+    assert titles == ["Goblin king"] + ["A goblin"] * (MOST_MATCHES - 1)
+
+
+@pytest.mark.parametrize("params", [{}, {"typed": ""}, {"typed": "x" * LONGEST_TYPED}])
+async def test_a_text_that_matches_nothing_gets_an_empty_answer(
+    notebook: Database,
+    notebook_client: httpx2.AsyncClient,
+    campaign_id: UUID,
+    params: dict[str, str],
+) -> None:
+    write_down(notebook, campaign_id, "The Old Mill")
+
+    response = await notebook_client.get(
+        f"/api/campaigns/{campaign_id}/title_matches", params=params
+    )
+
+    assert (response.status_code, response.json()["data"]) == (200, [])
+
+
+async def test_a_text_that_is_too_long_is_refused_and_not_repeated(
+    notebook_client: httpx2.AsyncClient, campaign_id: UUID
+) -> None:
+    response = await notebook_client.get(
+        f"/api/campaigns/{campaign_id}/title_matches",
+        params={"typed": "x" * (LONGEST_TYPED + 1)},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["errors"] == [{"place": ["query", "typed"], "kind": "string_too_long"}]
+    assert "xx" not in response.text
 
 
 @pytest.fixture
