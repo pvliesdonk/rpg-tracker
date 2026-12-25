@@ -322,6 +322,27 @@ describe('the main screen', { tags: ['medium'] }, () => {
 			expect(inView('Quests')).toBe(true);
 		});
 
+		it.each([
+			['before its time is over', highlightTime - 1],
+			['after it', highlightTime]
+		])(
+			'does not show it a second time when a read lacks its row %s and a later one has it',
+			async (_, time) => {
+				const { rerender } = await choosePlus();
+				await rerender({ added: 'mill', entities: [mill, ...entities] });
+				await vi.advanceTimersByTimeAsync(time);
+				await rerender({ entities });
+				const scrollTo = vi.fn();
+				const places = panelOf('Places');
+				if (places) places.scrollTo = scrollTo;
+
+				await rerender({ entities: [mill, ...entities] });
+
+				expect(highlighted()).toEqual([]);
+				expect(scrollTo).not.toHaveBeenCalled();
+			}
+		);
+
 		it('highlights the second of two added quickly for its whole time, and the first no more', async () => {
 			const { rerender } = await choosePlus();
 			await rerender({ added: 'mill', entities: [mill, ...entities] });

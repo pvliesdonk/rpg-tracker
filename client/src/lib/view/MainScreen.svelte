@@ -117,13 +117,13 @@ SPDX-License-Identifier: MIT
 			? added
 			: undefined
 	);
-	/** The entity whose highlight has had its time. */
+	/** The entity last highlighted, once that has ended: it is not shown a second time. */
 	let faded: string | undefined = $state();
 	const highlighted = $derived(arrived === faded ? undefined : arrived);
 
 	$effect(() => {
-		if (arrived === undefined) return;
-		const entity = arrived;
+		if (highlighted === undefined) return;
+		const entity = highlighted;
 		untrack(() => {
 			showAtTop(entity);
 		});
@@ -132,6 +132,7 @@ SPDX-License-Identifier: MIT
 		}, HIGHLIGHT_TIME);
 		return () => {
 			clearTimeout(timer);
+			faded = entity;
 		};
 	});
 
