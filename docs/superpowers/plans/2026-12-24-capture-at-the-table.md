@@ -216,7 +216,7 @@ Branch `feat/504-start-session`. Closes #504. Done: [#538](https://github.com/pv
 
 ### 13a. feat(client): show the latest session
 
-Branch `feat/505-show-session`. Refs #505.
+Branch `feat/505-show-session`. Refs #505. Done: [#539](https://github.com/pvliesdonk/whatshisname/pull/539).
 
 The session button in the front page's bar and the sheet it opens, without a Start. How it behaves: [The look](../../design/look.md), The session sheet.
 
@@ -239,6 +239,11 @@ Start on the front page's sheet, saved after its one confirmation, and what a me
 - **Only a member** gets Start: leave out `onstart` for everyone else.
 - **No session yet:** the canvas and the pages leave open what the bar shows. For a member the session button's place holds "Start session 1", with the campaign's `next_session_number`, which opens the same sheet on its question; for a user without a member nothing (agent's call, open to the owner). Check that the member can still be going while the sheet is open.
 - **Whether the sheet is open** is `sessionSheet` in the front page, which is there only while `hasSessionButton` holds and starts closed whenever that comes to hold. Now that is whether there is a session. With "Start session 1" in the bar it has to become whether the bar has either button: otherwise there is nothing to open on while the campaign has no session.
+- **For sections 17, 20 and 21:** `sessionsNow` in `client/src/lib/session-start.svelte.ts` gives the latest session and the number of the next one. The front page has them as `latestSession` and `nextSession`, which is `undefined` for a user without a member and while the number is not known: then no "Start session N" is offered, and a question that needs it has to wait for a read. `takeLatest` in the front page takes what a start's answer says of the latest session and reads again.
+- **`SessionStart`** holds a start without text and sends its first date again. A start with text has a `request_id`, so its repeat is recognised by that (section 17), and the text goes with it.
+- **The refusal** is `session-moved-on` in `StartSessionFailure`, with `latest` or null; `wasThere` tells 200 from 201. A write of text answers 201 either way, so section 17 has to say it in the body, and sections 20 and 21 say which session the text went into.
+- **In tests** `serving()` starts sessions as the server does, `addSession` in `client/tests/support/campaign.ts` is another user's start, and `sessionMovedOn()` the refusal. In a browser test `giveSessions` gives the campaign's next number too, and `answerStart` answers the start.
+- **One browser test starts a session on the real server,** so any other may find none, session 1 or session 2 there. A test that looks at a session, or measures the bar, gives its own.
 - **Browser tests** answer the start themselves, except one that starts a real session: every test shares the database, and nothing removes a session. Quality floor: the question, saving, not saved, moved on, and the bar without a session.
 
 ## Journals and entries (#506, #507)

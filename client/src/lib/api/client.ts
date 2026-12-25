@@ -19,6 +19,7 @@ export type Entity = components['schemas']['Entity'];
 export type Member = components['schemas']['Member'];
 export type Session = components['schemas']['Session'];
 export type EntityToAdd = components['schemas']['EntityToAdd'];
+export type SessionToStart = components['schemas']['SessionToStart'];
 
 /**
  * What a read of the campaign's data gives. `position` says up to which change
@@ -59,6 +60,21 @@ export type AddEntityFailure =
 	| { reason: 'not-a-member' }
 	| { reason: 'no-such-list' }
 	| { reason: 'saved-before'; saved: Entity };
+
+/**
+ * Why no session was started: a failure any call can have, the user has no
+ * member in the campaign (any more), or nobody can tell which session the start
+ * means, with the campaign's latest one, null when it has none
+ * (docs/design/errors.md, session-moved-on).
+ */
+export type StartSessionFailure =
+	Failure | { reason: 'not-a-member' } | { reason: 'session-moved-on'; latest: Session | null };
+
+/** The session a start means, and whether it was there before the start arrived. */
+export interface StartedSession {
+	readonly session: Session;
+	readonly wasThere: boolean;
+}
 
 export interface ApiOptions {
 	/** Where the API is, without the /api prefix: '.' for beside the page, under its prefix. */
@@ -265,6 +281,43 @@ export function addEntity(
 			signal: AbortSignal.timeout(SAVE_TIMEOUT)
 		}),
 		refusalToAdd
+	);
+}
+
+const SESSION_MOVED_ON: components['schemas']['SessionMovedOn']['type'] =
+	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#session-moved-on';
+
+/** The refusals that starting a session has beside those of any call. */
+function refusalToStart(error: unknown): Exclude<StartSessionFailure, Failure> | undefined {
+	if (isProblem(error, NOT_A_MEMBER)) return { reason: 'not-a-member' };
+	if (isProblem<components['schemas']['SessionMovedOn']>(error, SESSION_MOVED_ON))
+		return { reason: 'session-moved-on', latest: error.data };
+	return undefined;
+}
+
+/**
+ * Ask the server to start the session that follows another. The same start can
+ * be sent again after no answer or a 503: it then finds the session it started
+ * before (docs/design/api.md, Starting a session).
+ */
+export function startSession(
+	api: Api,
+	campaign: string,
+	start: SessionToStart
+): Promise<Answer<StartedSession, StartSessionFailure>> {
+	const call = api.POST('/api/campaigns/{campaign_id}/sessions/start', {
+		params: { path: { campaign_id: campaign } },
+		body: start,
+		signal: AbortSignal.timeout(SAVE_TIMEOUT)
+	});
+	return answerOf(
+		// Only the status tells a session that was there already, 200, from a new one, 201.
+		call.then(({ data, error, response }) => ({
+			error,
+			response,
+			...(data && { data: { session: data.data, wasThere: response.status === 200 } })
+		})),
+		refusalToStart
 	);
 }
 

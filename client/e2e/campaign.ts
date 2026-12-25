@@ -6,7 +6,7 @@
 // every test shares one database, also those of the other engine: an entity one
 // of them adds shows in the others, at any moment.
 
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, Page, Route } from '@playwright/test';
 import type { components } from '#lib/api/generated/schema.ts';
 
 /** The developer's fixed name the tests' servers run with, a member by scripts/developer_roster.toml. */
@@ -75,13 +75,34 @@ export async function giveMembers(
 	await page.route('**/api/campaigns/*/members', (route) => route.fulfill({ json }));
 }
 
-/** Answers this page's read of the campaign's sessions with these, the latest last. */
+/**
+ * Answers this page's read of the campaign's sessions with these, the latest last,
+ * and its read of the campaign with the number of the next one: both change in the
+ * database all tests share, as soon as one of them starts a session.
+ */
 export async function giveSessions(
 	page: Page,
 	sessions: readonly Schemas['Session'][]
 ): Promise<void> {
 	const json: Schemas['Answer_list_Session__'] = { position: 'a-position', data: [...sessions] };
 	await page.route('**/api/campaigns/*/sessions', (route) => route.fulfill({ json }));
+	const { position, data } = (await (
+		await page.request.get('/api/campaigns')
+	).json()) as Schemas['Answer_list_Campaign__'];
+	const last = sessions.at(-1);
+	const campaigns: Schemas['Answer_list_Campaign__'] = {
+		position,
+		data: data.map((each) => ({
+			...each,
+			next_session_number: last ? last.number + 1 : each.first_session_number
+		}))
+	};
+	await page.route('**/api/campaigns', (route) => route.fulfill({ json: campaigns }));
+}
+
+/** Has `answer` decide what becomes of this page's starts of a session, so that none reaches the server. */
+export async function answerStart(page: Page, answer: (route: Route) => unknown): Promise<void> {
+	await page.route('**/api/campaigns/*/sessions/start', answer);
 }
 
 /** A latest session on 5 December 2026, which new entries go into for as long as these tests last. */

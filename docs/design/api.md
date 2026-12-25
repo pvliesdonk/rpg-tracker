@@ -209,7 +209,7 @@ def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...)
 - **A date is a text such as `2026-12-23`**, `CalendarDate` in `whatshisname.api.schemas`. A number, or a moment, is refused with a 422, where Pydantic by itself would take one for a date ([reference](reference/api-description-tests.md), What it found, and what it reported wrongly).
 - **The server does not judge the date**: it has no "today" to hold it against ([capture flow](../superpowers/specs/2026-12-20-capture-flow.md), section 3). A phone with a wrong clock gives a wrong one. When that lies ahead, every session started before that day gets the same date. No route corrects a session or takes one back yet.
 - **A session gets no title here**, and nothing gives it one yet.
-- **No screen starts one yet** ([#505](https://github.com/pvliesdonk/whatshisname/issues/505)).
+- **The front page starts one** from its session sheet ([The look](look.md), The session sheet).
 
 ## What holds the conventions
 

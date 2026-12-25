@@ -20,13 +20,16 @@ SPDX-License-Identifier: MIT
 		logOut,
 		type AddEntityFailure,
 		type Entity,
-		type Failure
+		type Failure,
+		type Session,
+		type StartSessionFailure
 	} from '#lib/api/client.ts';
 	import { CampaignReader, takesEntries } from '#lib/campaign.svelte.ts';
 	import { apiBaseUrl } from '#lib/config.ts';
 	import { endLogin, endLoginByLoggingOut, login, onShownAgain } from '#lib/login.svelte.ts';
 	import { UnsavedEntity } from '#lib/new-entity.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
+	import { SessionStart, sessionsNow, type LatestFromStart } from '#lib/session-start.svelte.ts';
 	import { TitleMatches } from '#lib/title-matches.svelte.ts';
 	import type { PageProps } from './$types';
 
@@ -75,25 +78,88 @@ SPDX-License-Identifier: MIT
 	// that ends on its own does: what was being read stays, under the layout's notice.
 	const content = $derived(login.loggedOut ? undefined : reader.content);
 
-	const latestSession = $derived(content?.latestSession);
-	const hasSessionButton = $derived(latestSession !== undefined);
+	/** What a start's answer said of the latest session, until the campaign is read again. */
+	let latestFromStart: LatestFromStart | undefined = $state.raw();
+	const sessions = $derived(content && sessionsNow(content, latestFromStart));
+	const latestSession = $derived(sessions?.latest);
+	/** The number of the session this user can start, if they can and it is known. */
+	const nextSession = $derived(content?.member && sessions?.next);
+	/** What the bar's session button names: the latest session or, to who can start it, the first one. */
+	const inBar = $derived.by(() => {
+		if (latestSession) return { number: latestSession.number };
+		return nextSession === undefined ? undefined : { number: nextSession, toStart: true };
+	});
+	const hasSessionButton = $derived(inBar !== undefined);
 	/**
-	 * Whether the session sheet is open, which there is only while the bar has its
-	 * button. A button that comes back starts closed, so a sheet that went with it
-	 * does not open by itself later.
+	 * Whether the session sheet is open, and the start it asks about or tries. Both
+	 * are there only while the bar has its button. A button that comes back starts
+	 * closed and with no start, so nothing opens or is sent by itself later.
 	 */
 	const sessionSheet = $derived.by(() => {
-		const sheet = $state({ open: false });
+		const sheet: { open: boolean; start: SessionStart | undefined } = $state({
+			open: false,
+			start: undefined
+		});
 		return hasSessionButton ? sheet : undefined;
 	});
+	let openSessionSheet: { close: () => void } | undefined = $state();
 
 	function openSession(): void {
 		now = new Date();
-		if (sessionSheet) sessionSheet.open = true;
+		if (!sessionSheet) return;
+		// With no session yet there is only the question to show.
+		if (!latestSession && nextSession !== undefined)
+			sessionSheet.start ??= new SessionStart(null, nextSession);
+		sessionSheet.open = true;
+	}
+
+	/** Leaves the start, unless it is on its way. One that seemed to fail may have arrived: a read shows it. */
+	function leaveStart(): void {
+		const left = sessionSheet?.start;
+		if (!sessionSheet || !left || left.saving) return;
+		sessionSheet.start = undefined;
+		if (left.problem) read();
 	}
 
 	function closeSession(): void {
 		if (sessionSheet) sessionSheet.open = false;
+		leaveStart();
+	}
+
+	/** Sends the start. The campaign is read again when the user turns out to have no member. */
+	async function startSession(start: SessionStart, campaign: string): Promise<void> {
+		const told = await start.send(api, campaign);
+		if (told) takeLatest(start, told.latest);
+		else if (start.problem?.reason === 'not-a-member') read();
+	}
+
+	/**
+	 * Shows the latest session as a start's answer has it, and reads the campaign
+	 * again, for the number of the next one. The sheet closes once a session was
+	 * started; of a start that settled otherwise it says what became of it.
+	 */
+	function takeLatest(start: SessionStart, latest: Session | undefined): void {
+		if (reader.content) latestFromStart = { content: reader.content, latest };
+		if (!start.settled && sessionSheet?.start === start) {
+			sessionSheet.start = undefined;
+			openSessionSheet?.close();
+		}
+		read();
+	}
+
+	/** What to say in the session sheet of a start that failed. */
+	function whyNotStarted(problem: StartSessionFailure): string | undefined {
+		switch (problem.reason) {
+			case 'login-ended':
+				return m.login_ended();
+			case 'not-a-member':
+				return m.not_saved_not_in_roster();
+			case 'session-moved-on':
+				// The sheet shows that session instead.
+				return undefined;
+			default:
+				return whyFailed(problem);
+		}
 	}
 
 	let mainElement: HTMLElement | undefined = $state();
@@ -262,10 +328,9 @@ SPDX-License-Identifier: MIT
 	onleft={(entity: string) => mainScreen?.focusRow(entity)}
 >
 	{#snippet top()}
-		<!-- No session button while the campaign has no session. -->
 		<TopBar
 			title={content?.campaign.name ?? m.app_title()}
-			session={latestSession && { number: latestSession.number, onopen: openSession }}
+			session={inBar && { ...inBar, onopen: openSession }}
 			menuLabel={m.menu()}
 		>
 			{#snippet menu(menuId)}
@@ -343,6 +408,14 @@ SPDX-License-Identifier: MIT
 					<p class="notice">{m.entity_not_saved({ title: unsaved.title })}</p>
 				{/if}
 			</div>
+			<!-- Only when the sheet went while the start was on its way, as Android's Back
+			     can close it. The bar's button opens it again on what went wrong. Nothing of a
+			     start that settled otherwise: the bar has the latest session, and the sheet says why. -->
+			<div aria-live="polite">
+				{#if sessionSheet && !sessionSheet.open && sessionSheet.start?.problem && !sessionSheet.start.settled}
+					<p class="notice">{m.session_start_failed({ number: sessionSheet.start.number })}</p>
+				{/if}
+			</div>
 			{#if content}
 				<!-- ＋ stays when the login ends by itself, since it brings back what was
 				     typed; the sheet then says that nothing can be saved. -->
@@ -375,13 +448,22 @@ SPDX-License-Identifier: MIT
 	{/snippet}
 </MainAndPanel>
 
-{#if sessionSheet?.open && content && latestSession}
-	<!-- No Start: that comes with what it does (#505). -->
+{#if sessionSheet?.open && content}
+	{const campaign = $derived(content.campaign.id)}
 	<SessionSheet
+		bind:this={openSessionSheet}
 		session={latestSession}
-		next={content.campaign.next_session_number}
+		next={nextSession}
+		follows={latestSession?.id ?? null}
+		bind:start={sessionSheet.start}
 		today={dateOn(now)}
-		takesEntries={takesEntries(latestSession, now)}
+		takesEntries={latestSession !== undefined && takesEntries(latestSession, now)}
+		notStarted={sessionSheet.start?.problem && whyNotStarted(sessionSheet.start.problem)}
+		onstart={content.member &&
+			((start: SessionStart) => {
+				void startSession(start, campaign);
+			})}
+		oncancel={leaveStart}
 		onclose={closeSession}
 	/>
 {/if}

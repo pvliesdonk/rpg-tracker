@@ -204,6 +204,7 @@ describe("the sample's page", { tags: ['medium'] }, () => {
 		await fireEvent.click(sheet.getByRole('button', { name: m.session_start({ number: next }) }));
 		await fireEvent.click(sheet.getByRole('button', { name: m.session_start({ number: next }) }));
 
+		expect(screen.queryByRole('dialog')).toBeNull();
 		expect(screen.getByRole('textbox', { name: m.bar_label() }).getAttribute('placeholder')).toBe(
 			m.bar_placeholder({ number: next })
 		);
