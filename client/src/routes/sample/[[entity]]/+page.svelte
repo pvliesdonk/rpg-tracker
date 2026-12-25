@@ -31,6 +31,7 @@ SPDX-License-Identifier: MIT
 	// The latest session, which the top bar names: the last, as the server orders them.
 	const latest = sampleCampaign.sessions.at(-1);
 	let sessionOpen = $state(false);
+	let sessionSheet: { close: () => void } | undefined = $state();
 
 	// This phone's answer: the session its new entries go into, chosen by the
 	// question a while after the latest session started or by a start from the
@@ -115,12 +116,14 @@ SPDX-License-Identifier: MIT
 
 {#if sessionOpen && latest}
 	<SessionSheet
+		bind:this={sessionSheet}
 		session={latest}
 		next={sampleCampaign.nextSession}
 		today={dateOn(new Date())}
 		takesEntries={entryTo === latest.number}
 		onstart={() => {
 			answer = sampleCampaign.nextSession;
+			sessionSheet?.close();
 		}}
 		onclose={() => {
 			sessionOpen = false;

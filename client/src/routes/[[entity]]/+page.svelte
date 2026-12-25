@@ -409,9 +409,10 @@ SPDX-License-Identifier: MIT
 				{/if}
 			</div>
 			<!-- Only when the sheet went while the start was on its way, as Android's Back
-			     can close it. The bar's button opens it again on what went wrong. -->
+			     can close it. The bar's button opens it again on what went wrong. Nothing of a
+			     start that settled otherwise: the bar has the latest session, and the sheet says why. -->
 			<div aria-live="polite">
-				{#if sessionSheet && !sessionSheet.open && sessionSheet.start?.problem}
+				{#if sessionSheet && !sessionSheet.open && sessionSheet.start?.problem && !sessionSheet.start.settled}
 					<p class="notice">{m.session_start_failed({ number: sessionSheet.start.number })}</p>
 				{/if}
 			</div>

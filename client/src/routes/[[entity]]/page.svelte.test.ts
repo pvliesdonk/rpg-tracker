@@ -831,7 +831,7 @@ describe('starting a session on the page', { tags: ['medium'] }, () => {
 	 */
 	async function ask(
 		notebook: Notebook,
-		answer: () => Response | Promise<Response> | undefined = () => undefined
+		answer: () => Response | undefined | Promise<Response | undefined> = () => undefined
 	): Promise<unknown[]> {
 		const sent: unknown[] = [];
 		const server = serving(notebook);
@@ -1020,7 +1020,7 @@ describe('starting a session on the page', { tags: ['medium'] }, () => {
 		const sent = await ask(afterTwoSessions(), () => {
 			if (!first) return undefined;
 			first = false;
-			return answer.promise as Promise<Response>;
+			return answer.promise;
 		});
 		await press(m.session_start({ number: 3 }));
 		// As Android's second Back closes it.
@@ -1036,6 +1036,51 @@ describe('starting a session on the page', { tags: ['medium'] }, () => {
 		await press(m.sheet_retry());
 		await inBar(m.session_name({ number: 3 }));
 		expect(sent[1]).toEqual(sent[0]);
+	});
+
+	it('says nothing of a failure when the campaign had moved on and the sheet went meanwhile', async () => {
+		const answer = Promise.withResolvers<undefined>();
+		const notebook = afterTwoSessions();
+		await ask(notebook, async () => {
+			await answer.promise;
+			return undefined;
+		});
+		await press(m.session_start({ number: 3 }));
+		// As Android's second Back closes it.
+		screen.getByRole<HTMLDialogElement>('dialog').close();
+		flushSync();
+		addSession(notebook, '2026-12-29');
+		addSession(notebook, '2026-12-30');
+
+		answer.resolve(undefined);
+
+		const button = await inBar(m.session_name({ number: 4 }));
+		expect(screen.queryByText(m.session_start_failed({ number: 3 }))).toBeNull();
+		await fireEvent.click(button);
+		expect(sheet().getByText(m.session_moved_on())).toBeTruthy();
+	});
+
+	it('keeps the sheet open while a start that failed is tried again', async () => {
+		const answer = Promise.withResolvers<undefined>();
+		let first = true;
+		await ask(afterTwoSessions(), async () => {
+			if (first) {
+				first = false;
+				return new Response(null, { status: 503 });
+			}
+			await answer.promise;
+			return undefined;
+		});
+		await press(m.session_start({ number: 3 }));
+		await sheet().findByRole('alert');
+
+		await press(m.sheet_retry());
+
+		expect(sheet().getByText(m.sheet_saving())).toBeTruthy();
+		expect(sheet().queryByRole('alert')).toBeNull();
+		answer.resolve(undefined);
+		await inBar(m.session_name({ number: 3 }));
+		expect(screen.queryByRole('dialog')).toBeNull();
 	});
 
 	it('leaves nothing that opens or sends later when the user logs out during a start', async () => {

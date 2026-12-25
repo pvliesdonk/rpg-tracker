@@ -19,12 +19,12 @@ SPDX-License-Identifier: MIT
 	 * removed. The question keeps to the session it was asked about, whatever the
 	 * caller reads meanwhile.
 	 *
-	 * Confirming calls onstart. A caller that saves the start keeps the sheet
-	 * open: it says so and is held meanwhile, says why when that fails, with Retry,
-	 * and goes back to the latest session when the start turned out to mean one
-	 * that was there or none. The caller closes it once a session was started.
-	 * Without a save, confirming closes it. It calls onclose when it closes: by
-	 * Close, a start, Esc or a tap on the scrim.
+	 * Confirming calls onstart, and the caller closes the sheet once a session was
+	 * started: at once, or after saving the start. While that is under way the
+	 * sheet says so and is held. It says why when that fails, with Retry, and goes
+	 * back to the latest session when the start turned out to mean one that was
+	 * there or none. It calls onclose when it closes: by Close, its caller, Esc or
+	 * a tap on the scrim.
 	 */
 	let {
 		session,
@@ -102,11 +102,6 @@ SPDX-License-Identifier: MIT
 		// With no session there is nothing to go back to.
 		if (!session) close();
 	}
-
-	function confirm(confirmed: SessionStart): void {
-		onstart?.(confirmed);
-		if (!confirmed.saving) close();
-	}
 </script>
 
 <Sheet bind:this={sheet} {heading} held={asked?.saving ?? false} {onclose}>
@@ -134,7 +129,7 @@ SPDX-License-Identifier: MIT
 				variant="filled"
 				aria-disabled={asked.saving}
 				onclick={() => {
-					confirm(asked);
+					onstart?.(asked);
 				}}
 			>
 				{asked.problem ? m.sheet_retry() : m.session_start({ number: asked.number })}

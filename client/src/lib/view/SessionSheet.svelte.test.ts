@@ -143,7 +143,7 @@ describe('the session sheet', { tags: ['medium'] }, () => {
 		expect(onclose).not.toHaveBeenCalled();
 	});
 
-	it('says the start once it is confirmed, and only then, and closes', async () => {
+	it('says the start once it is confirmed, and only then, and leaves closing to its caller', async () => {
 		const onstart = vi.fn();
 		const onclose = vi.fn();
 		const dialog = sheet({ onstart, onclose });
@@ -152,8 +152,8 @@ describe('the session sheet', { tags: ['medium'] }, () => {
 		await fireEvent.click(screen.getByRole('button', { name: m.session_start({ number: 4 }) }));
 
 		expect(onstart).toHaveBeenCalledOnce();
-		expect(dialog.hasAttribute('open')).toBe(false);
-		expect(onclose).toHaveBeenCalledOnce();
+		expect(dialog.hasAttribute('open')).toBe(true);
+		expect(onclose).not.toHaveBeenCalled();
 	});
 
 	it('keeps asking about the session it was asked about when a later one comes', async () => {
