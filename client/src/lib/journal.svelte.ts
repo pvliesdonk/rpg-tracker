@@ -169,6 +169,11 @@ export class UnsavedText {
 		this.#keep();
 	}
 
+	/** The moment of the last input, in milliseconds since 1970: which text the user typed last. */
+	get typedAt(): number {
+		return this.#typedAt;
+	}
+
 	/** Whether there is nothing to save: blanks are nothing. */
 	get isBlank(): boolean {
 		return this.#text.trim() === '';

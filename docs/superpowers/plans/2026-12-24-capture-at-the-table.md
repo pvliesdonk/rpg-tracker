@@ -3,7 +3,7 @@
 Status: agent-authored, 24 December 2026. Milestone [Capture at the table](https://github.com/pvliesdonk/whatshisname/milestone/3): its sixteen `ready` issues, [#502](https://github.com/pvliesdonk/whatshisname/issues/502) to [#517](https://github.com/pvliesdonk/whatshisname/issues/517), as one stack (the `stacking-prs` skill). What each issue asks for and what the owner decided stands on the issue; how it works, in the [capture flow](../specs/2026-12-20-capture-flow.md) (section 12 wins over the rest), the [API design](../specs/2026-12-23-api-design.md), the [storage design](../specs/2026-12-22-storage-design.md) and the [model page](../specs/2026-12-19-domain-model.md). This page only divides the work.
 
 - **The order** follows GitHub's issue dependencies. Where they leave a choice, what the API gains stands directly below the screen that uses it, so that a shape the screen proves wrong is near.
-- **[#518](https://github.com/pvliesdonk/whatshisname/issues/518) is not here**: the owner times capture against paper. It waits for #508, so it can be done once the stack is merged up to section 25.
+- **[#518](https://github.com/pvliesdonk/whatshisname/issues/518) is not here**: the owner times capture against paper. It waits for #508, so it can be done once the stack is merged up to section 25b.
 - **Sizes** are an estimate against the `shipping-prs` skill's limits. A section that turns out bigger is split before it is coded, and this page changes with it.
 - **One subagent builds each pull request** and answers its hosted review. The next one starts when it is settled.
 - **A section is marked done in the pull request above it**, since a commit on a settled branch would restack everything above.
@@ -409,7 +409,7 @@ The sheet on the front page takes a first entry, saves it with the entity in one
 - **The sheet scrolls** the field that has focus back into sight when matches, the question or a failure come in. Whatever a later section adds to it above the field has to do the same (`NewEntitySheet.svelte`), and `client/e2e/page.spec.ts` checks it on four sizes of screen.
 - **For section 23b:** the title, the list, the first entry, the `request_id` and what was sent with it belong together. The sheet's words for an ended login, to copy the text first, are true of the first entry too until then.
 - **For section 24:** `ANOTHER_REQUEST` in `NewEntitySheet.svelte` lists after which failures the button stays Add.
-- **For section 25:** after an earlier try that arrived, the sheet still only says so, and Add saves what is typed as another entity, first entry included. The refusal has the entity with its journal (`saved`), so both texts can be shown.
+- **For section 25b:** after an earlier try that arrived, the sheet still only says so, and Add saves what is typed as another entity, first entry included. The refusal has the entity with its journal (`saved`), so both texts can be shown.
 - **For section 33:** a first entry goes to the server through `UnsavedEntity.save`, not `addText`, so what a text's mentions create has to go through both.
 
 ### 21b. feat(client): write on an entity that matches, from the sheet
@@ -423,7 +423,7 @@ A tap on a match turns the sheet into writing on that entity, as the owner decid
 - **`SheetEntry.svelte`** is the foot of both sheets: the field, the session or the question, the failure, Cancel and the button that saves. What a later section changes about a text in the sheet goes there. The sheet's texts are not in the page's `keptTexts`, which has those of the panels.
 - **For section 23b:** a turned sheet has more to keep: the entity it writes on, its text, and that text's `request_id` and what was sent, beside the title and the list to go back to. An entity can have two texts at once, one in its panel and one in the sheet.
 - **For section 24:** the page says a failed text of the sheet in a line of its own, which sends the user to ＋, and one of a panel in another, which sends them to the panel.
-- **For section 25:** an earlier try that arrived is said in the sheet in words only, as in the panel; the refusal has the journal (`saved`), so both texts can be shown. ＋ brings a turned sheet back turned.
+- **For section 25b:** an earlier try that arrived is said in the sheet in words only, as in the panel; the refusal has the journal (`saved`), so both texts can be shown. ＋ brings a turned sheet back turned.
 - **For section 33:** a text written on a match goes through `addText`, as the panel's does.
 - **For section 35:** `@` in the sheet has to work in both fields of `SheetEntry`: the first entry and the text for a match.
 
@@ -466,14 +466,14 @@ The same for the sheet that adds an entity, turned to a match or not. How it wor
 - **`KeptSheets`** (`client/src/lib/kept-texts.svelte.ts`) gives what a user types in the sheet (`ofUser`), what waits in it (`waitingFor`), and lets go of it once it is saved or thrown away (`letGoOf`). One value under `whatshisname.sheet.<user>.new`. It shares everything but the shape with `KeptTexts`, through a class of the module's own. A section that changes the shape loses what was kept before it.
 - **`UnsavedEntity`** keeps itself at each input, with the text for a match as a part of it, and saves both itself (`save`) and that text (`saveText`). `typedAt` stands at the top of the kept value and is that of the text for a match too, so section 25 compares one moment with those of the panels' texts; neither class gives it out yet.
 - **For section 24:** `arrivedBefore` has the title of what an earlier try added, and `mayHaveArrived` says after a reload that a try was made. What is known after a reload of a try that never left the page: section 24.
-- **For section 25:** the main screen names what waits (`leftInSheet` in `+page.svelte`) and ＋ brings it back; nothing opens the sheet by itself. `openSheet` is what would.
+- **For section 25:** the main screen names what waits (`leftInSheet` in `+page.svelte`) and ＋ brings it back; until section 25 nothing opens the sheet by itself.
 - **For sections 33 and 35:** what was sent is kept as the request it was and checked when it is read (`isSentEntity`, `isSentText`), so a new field of a request needs a check there.
 - **＋ stays for a user who lost their member** while something waits in the sheet, so `onadd` no longer says that the user may write.
 - **To confirm by the owner:** the main screen names what waits in the sheet also when it was never sent; the words for a first entry without a title; ＋ for a user who lost their member; and that Add saves nothing when another tab has made something else of the sheet, and shows that.
 
 ### 24. feat(client): say that a save failed and offer to retry
 
-Branch `feat/508-retry`. Refs #508.
+Branch `feat/508-retry`. Refs #508. Done: [#566](https://github.com/pvliesdonk/whatshisname/pull/566).
 
 The same request again, so that a retry never saves twice, also after a reload.
 
@@ -487,11 +487,27 @@ The sheet that adds an entity says "Not saved" and why, and retries, since secti
 
 ### 25. feat(client): go on where the user typed last
 
-Branch `feat/508-go-on`. Closes #508.
+Branch `feat/508-go-on`. Refs #508.
 
-Each kept text has the moment of its last input, `typedAt`, which nothing reads yet: the latest of `waitingOf` is where the user typed last (section 23), or the sheet's (section 23b).
+After a reload, in a new tab or on logging in again the notebook opens on the text the user typed last, in its field. The cases, and what is open to the owner: [The look](../../design/look.md), The panel, Text that is not saved, "The notebook opens where the user typed last".
 
-Also the text that was changed after "Not saved" when the first attempt had arrived: show both, and the user chooses. Until then the sheet only says what was saved, and Add then saves what is typed as another entity (`saved-before` in `client/src/lib/api/client.ts`, section 8a).
+- **`lastTyped`** (`client/src/lib/kept-texts.svelte.ts`) compares `typedAt` of the panels' texts and of the sheet. `goOn` in `+page.svelte` acts on it, once in each page, after the first read of the campaign that succeeds. Until then nothing of the campaign shows (`hasOpened`), so a test that loads `#/` with something kept is taken elsewhere.
+- **`beside`** is new in what is kept of the sheet: the address it was opened at. A value without it is still read.
+- **An address that names an entity wins** over the text typed last elsewhere. So a link from another part of the notebook (sections 34 and 35) needs nothing for it.
+- **It is a navigation of the page's own,** which adds an entry to the history and does not read the campaign again.
+- **To confirm by the owner:** that a text goes on opening the notebook however long it has waited; that a reload on one entity's panel stays there when the user typed last about another; that a second tab opens on the text the first one types.
+- **For section 37:** going back from `#/sample` makes the notebook's page anew, which counts as opening it.
+
+### 25b. feat(client): let the user choose between the saved text and the changed one
+
+Branch `feat/508-both-texts`. Closes #508.
+
+The text was changed after "Not saved" and the first attempt had arrived. The notebook then says so, shows both, and the user chooses. Until then the panel says that an earlier try is in the journal, and sending again adds the changed text to it; the sheet says what was saved, and Add saves what is typed as another entity (section 8a).
+
+- **What the server gives:** the refusal `saved-before` has what was saved, `saved`, with the entity and its journal (`client/src/lib/api/client.ts`). An entry is all that was written in a session, so `saved` does not say which words of it that try added.
+- **What is kept:** of a text only that an earlier try arrived (`arrived`), and of the sheet the title of what it added. The words that arrived are in `sent` until the refusal takes them away (`NOT_AGAIN`). To show both after a reload they have to be kept with it, which changes the shape of what is kept, its checks (`isTextAsTyped`, `isKeptSheet`) and the threat model's rows.
+- **Where it is said now:** `notSaved` and `whyNotInSheet` in `+page.svelte`, from `arrivedBefore`. Going on where the user typed last opens the text there, so the choice shows by itself.
+- **What each choice does is not settled.** Nothing corrects an entry or an entity before sections 26 to 31, so the choice is between adding the changed text too and leaving it; for the owner.
 
 ## Correcting and moving (#509 to #513)
 

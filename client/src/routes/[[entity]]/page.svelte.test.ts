@@ -1757,6 +1757,193 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			expect([sent.length, back.sent.length]).toEqual([0, 1]);
 		});
 
+		describe('opens a page loaded afresh', () => {
+			/** The page loaded afresh at an address, whose own navigation goes where it is told to. */
+			function loadAt(entity?: string) {
+				cleanup();
+				const page = entity === undefined ? renderWith(answered) : renderAt(entity);
+				navigation.goto.mockImplementation(async (...[to]: unknown[]) => {
+					// SvelteKit's too changes the page only later.
+					await Promise.resolve();
+					const id = String(to).slice('#/'.length);
+					leaveFor(id);
+					await page.rerender({ params: { entity: id } });
+				});
+				return page;
+			}
+			const typeAgain = async () => {
+				open(withJournal());
+				await type('Dark by nine.');
+			};
+			/** Serves the campaign once `until` is there, and tells when the members are answered, the last of a read. */
+			function answeringMembers(notebook: Notebook, until?: Promise<undefined>) {
+				const server = serving(notebook);
+				const answered = vi.fn();
+				vi.stubGlobal('fetch', async (request: Request) => {
+					await until;
+					const answer = await server(request);
+					if (request.url.endsWith('/members')) answered();
+					return answer;
+				});
+				return answered;
+			}
+			/** Lets everything run that waits for nothing but its turn, as a read whose answers are there. */
+			const settled = () => new Promise((resolve) => setTimeout(resolve));
+			const isFocusedAtEnd = (text: HTMLTextAreaElement) =>
+				document.activeElement === text && text.selectionStart === text.value.length;
+
+			it("on that entity's panel, at an address of its own, with the caret at the end of the text", async () => {
+				await typeAgain();
+				const reads = countingReads(withJournal());
+
+				loadAt();
+
+				const text = await field();
+				expect(text.value).toBe('Dark by nine.');
+				await vi.waitFor(() => {
+					expect(isFocusedAtEnd(text)).toBe(true);
+				});
+				expect(navigation.goto).toHaveBeenCalledExactlyOnceWith('#/inn');
+				expect(reads()).toBe(1);
+			});
+
+			it('without the lists showing before it, and once, also when it is shown again meanwhile', async () => {
+				await typeAgain();
+				const answered = answeringMembers(withJournal());
+				loadAt();
+				const there = Promise.withResolvers<undefined>();
+				navigation.goto.mockReturnValue(there.promise);
+
+				await vi.waitFor(() => {
+					expect(navigation.goto).toHaveBeenCalled();
+				});
+				flushSync();
+
+				expect(screen.queryByRole('radio')).toBeNull();
+				expect(screen.getByText(m.campaign_reading())).toBeTruthy();
+				returnToThePage();
+				await vi.waitFor(() => {
+					expect(answered).toHaveBeenCalledTimes(2);
+				});
+				await settled();
+				there.resolve(undefined);
+				expect(await screen.findByRole('link', { name: 'Find the ferryman' })).toBeTruthy();
+				expect(navigation.goto).toHaveBeenCalledOnce();
+			});
+
+			it('on the lists, which name the text, when it cannot go there', async () => {
+				await typeAgain();
+				loadAt();
+				navigation.goto.mockRejectedValue(new Error('no such page'));
+
+				expect(await screen.findByText(m.text_not_saved({ title: 'The Bitter Cup' }))).toBeTruthy();
+			});
+
+			it('in the field, when that is the address already', async () => {
+				await typeAgain();
+
+				loadAt('inn');
+
+				const text = await field();
+				await vi.waitFor(() => {
+					expect(isFocusedAtEnd(text)).toBe(true);
+				});
+				expect(navigation.goto).not.toHaveBeenCalled();
+			});
+
+			it('nowhere else when its address names another entity', async () => {
+				await typeAgain();
+
+				loadAt('ferryman');
+
+				// What was typed waits there.
+				await screen.findByText(m.text_not_saved({ title: 'The Bitter Cup' }));
+				expect(navigation.goto).not.toHaveBeenCalled();
+			});
+
+			it('on the lists, which show the text, once its entity is gone', async () => {
+				await typeAgain();
+				const notebook = withJournal();
+				notebook.entities = notebook.entities.filter(({ id }) => id !== 'inn');
+				vi.stubGlobal('fetch', serving(notebook));
+
+				loadAt();
+
+				await screen.findByText(m.text_left_over({ title: 'The Bitter Cup' }));
+				expect(navigation.goto).not.toHaveBeenCalled();
+			});
+
+			it('on the lists for another user', async () => {
+				await typeAgain();
+				const user = { id: 'user-joost', name: 'Joost', subject: 'subject-j' };
+				vi.stubGlobal('fetch', serving({ ...withJournal(), user }));
+
+				loadAt();
+
+				await screen.findByRole('link', { name: 'Find the ferryman' });
+				expect(navigation.goto).not.toHaveBeenCalled();
+			});
+
+			it('there for a user who lost their member', async () => {
+				await typeAgain();
+				vi.stubGlobal('fetch', serving({ ...withJournal(), members: [] }));
+
+				loadAt();
+
+				expect((await field()).value).toBe('Dark by nine.');
+			});
+
+			it('there once Try again has read the campaign, which could not be read at first', async () => {
+				await typeAgain();
+				const server = failingAtWill(withJournal());
+				server.down = true;
+				loadAt();
+				const again = await screen.findByRole('button', { name: m.campaign_try_again() });
+				server.down = false;
+
+				await fireEvent.click(again);
+
+				expect((await field()).value).toBe('Dark by nine.');
+			});
+
+			it('there only as it opens, and not when the user is on the lists and returns to the page', async () => {
+				await typeAgain();
+				const reads = countingReads(withJournal());
+				const page = loadAt();
+				await field();
+				navigation.goto.mockClear();
+				leaveFor();
+				await page.rerender({ params: {} });
+
+				returnToThePage();
+
+				await vi.waitFor(() => {
+					expect(reads()).toBe(2);
+				});
+				await screen.findByText(m.text_not_saved({ title: 'The Bitter Cup' }));
+				await tick();
+				expect(navigation.goto).not.toHaveBeenCalled();
+			});
+
+			it('nowhere once the user logged out while the campaign was read', async () => {
+				await typeAgain();
+				const held = Promise.withResolvers<undefined>();
+				const answered = answeringMembers(withJournal(), held.promise);
+				loadAt();
+				login.ended = true;
+				login.loggedOut = true;
+
+				held.resolve(undefined);
+
+				await vi.waitFor(() => {
+					expect(answered).toHaveBeenCalled();
+				});
+				await settled();
+				expect(navigation.goto).not.toHaveBeenCalled();
+				expect(screen.queryByRole('article')).toBeNull();
+			});
+		});
+
 		it('says nothing of a failure once the page is loaded afresh when it was never sent', async () => {
 			open(withJournal());
 			await type('Dark by nine.');
@@ -3029,21 +3216,24 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			);
 			await type(m.bar_label(), 'Dark by nine.');
 		}
-		/** The page loaded afresh, on what the browser keeps. */
-		function loadAgain(): void {
+		/** The page loaded afresh, on what the browser keeps: the sheet opens by itself with something typed in it. */
+		async function loadAgain(entity?: string): Promise<void> {
 			cleanup();
-			renderWith(answered);
+			if (entity === undefined) renderWith(answered);
+			else renderAt(entity);
+			await screen.findByRole('dialog');
 		}
+		/** What Esc, or a tap beside the sheet, comes down to. */
+		const closeSheet = () => {
+			screen.getByRole<HTMLDialogElement>('dialog').close();
+		};
 
-		it('is named on the lists of a page loaded afresh, and all there again on ＋', async () => {
+		it('is open again in a page loaded afresh, with all that was typed', async () => {
 			ask(afterTwoSessions());
 			await typeAll();
 
-			loadAgain();
+			await loadAgain();
 
-			expect(await screen.findByText(oldMill)).toBeTruthy();
-			expect(screen.queryByRole('dialog')).toBeNull();
-			await tapPlus();
 			expect(title()).toHaveProperty('value', 'The Old Mill');
 			expect(list()).toHaveProperty('value', 'places');
 			expect(value(m.sheet_first_entry())).toBe('Empty.');
@@ -3053,12 +3243,57 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			expect(screen.queryByText(oldMill)).toBeNull();
 		});
 
+		it('is named on the lists, which have the focus, once the sheet that opened by itself is closed', async () => {
+			ask(afterTwoSessions());
+			await typeAll();
+			await loadAgain();
+
+			closeSheet();
+
+			expect(await screen.findByText(oldMill)).toBeTruthy();
+			await vi.waitFor(() => {
+				expect(document.activeElement).toBe(screen.getByRole('main'));
+			});
+			// Nor does coming back to the page open it.
+			returnToThePage();
+			await tick();
+			expect(screen.queryByRole('dialog')).toBeNull();
+			await tapPlus();
+			expect(title()).toHaveProperty('value', 'The Old Mill');
+		});
+
+		it('is open again over the panel it was opened beside, whose focus it takes and gives back', async () => {
+			ask(withJournal());
+			await typeCup('ferryman');
+
+			await loadAgain('ferryman');
+
+			expect(title()).toHaveProperty('value', 'cup');
+			closeSheet();
+			await vi.waitFor(() => {
+				expect(document.activeElement).toBe(screen.getByRole('article'));
+			});
+		});
+
+		it("leaves the panel of another entity alone, whose address may be a link's", async () => {
+			ask(withJournal());
+			await typeAll();
+			cleanup();
+
+			renderAt('inn');
+
+			expect(await screen.findByRole('article', { name: 'The Bitter Cup' })).toBeTruthy();
+			expect(await screen.findByText(oldMill)).toBeTruthy();
+			expect(screen.queryByRole('dialog')).toBeNull();
+		});
+
 		it('is named without a title too', async () => {
 			ask(afterTwoSessions());
 			await typeAll();
 			await type(m.sheet_title(), '');
+			await loadAgain();
 
-			loadAgain();
+			closeSheet();
 
 			expect(await screen.findByText(m.first_entry_not_saved())).toBeTruthy();
 		});
@@ -3072,8 +3307,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			vi.setSystemTime(new Date(2026, 11, 30, 20, 0));
 
 			const second = ask(notebook);
-			loadAgain();
-			await tapPlus();
+			await loadAgain();
 			expect(await alert()).toBe(notSaved(m.not_saved_unconfirmed()));
 			// Nor is it asked which session, a week later.
 			expect(screen.getByText(m.sheet_session({ number: 2 }))).toBeTruthy();
@@ -3090,10 +3324,8 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			ask(withJournal());
 			await typeOnInn();
 
-			loadAgain();
+			await loadAgain();
 
-			expect(await screen.findByText(m.sheet_text_not_saved(cup))).toBeTruthy();
-			await tapPlus();
 			expect(screen.getByRole('dialog', { name: m.sheet_heading_write_on(cup) })).toBeTruthy();
 			expect(value(m.bar_label())).toBe('Dark by nine.');
 			await press(m.sheet_add_instead());
@@ -3116,10 +3348,8 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 
 				ended = false;
 				login.ended = false;
-				loadAgain();
+				await loadAgain();
 
-				expect(await screen.findByText(line)).toBeTruthy();
-				await tapPlus();
 				expect(await alert()).toBe(notSaved(m.not_saved_unconfirmed()));
 				await press(m.sheet_retry());
 				await vi.waitFor(() => {
@@ -3144,8 +3374,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			await press(m.sheet_add());
 			await screen.findByRole('alert');
 
-			loadAgain();
-			await tapPlus();
+			await loadAgain();
 
 			expect(await alert()).toBe(notSaved(m.not_saved_before({ title: 'The Mill' })));
 		});
@@ -3157,7 +3386,8 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			await press(m.sheet_cancel());
 
 			expect(localStorage).toHaveLength(0);
-			loadAgain();
+			cleanup();
+			renderWith(answered);
 			await tapPlus();
 			expect(title()).toHaveProperty('value', '');
 		});
@@ -3286,8 +3516,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			await typeAll();
 			notebook.lists = notebook.lists.filter(({ id }) => id !== 'places');
 
-			loadAgain();
-			await tapPlus();
+			await loadAgain();
 
 			expect(list()).toHaveProperty('value', '');
 			expect(value(m.sheet_first_entry())).toBe('Empty.');
@@ -3300,8 +3529,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			await typeOnInn();
 			notebook.entities = notebook.entities.filter(({ id }) => id !== 'inn');
 
-			loadAgain();
-			await tapPlus();
+			await loadAgain();
 			await press(m.sheet_add());
 			expect(await alert()).toBe(notSaved(m.not_saved_match_gone(cup)));
 			await press(m.sheet_add_instead());
@@ -3317,8 +3545,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			await typeAll();
 			notebook.members = [];
 
-			loadAgain();
-			await tapPlus();
+			await loadAgain();
 
 			expect(value(m.sheet_first_entry())).toBe('Empty.');
 			await press(m.sheet_cancel());
