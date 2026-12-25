@@ -1,0 +1,485 @@
+// SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+// SPDX-License-Identifier: MIT
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { entry } from '../../tests/support/campaign.ts';
+import { savedBefore } from '../../tests/support/problems.ts';
+import { FakeWindow, full, refused } from '../../tests/support/storage.ts';
+import { createApi, type AddedText, type TextToAdd } from './api/client.ts';
+import { KeptTexts } from './kept-texts.svelte.ts';
+
+const NOW = new Date('2026-12-25T20:00:00Z');
+const inn = { user: 'user-zoe', entity: 'inn', title: 'The Bitter Cup' };
+const mill = { user: 'user-zoe', entity: 'mill', title: 'The Old Mill' };
+const KEY = 'whatshisname.text.user-zoe.inn';
+
+// Node's own in-memory sessionStorage, the browser's interface; the page gives localStorage.
+const storage = () => sessionStorage;
+
+/** A page loaded now, on what the browser keeps. */
+const loaded = (from: () => Storage = storage) => new KeptTexts(from);
+
+/** What is kept under the inn's key. */
+const keptOfInn = () =>
+	JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as Record<string, unknown> | null;
+
+const answered = (): Response => {
+	const body: AddedText = {
+		position: 'p',
+		data: {
+			id: 'inn',
+			list_id: 'places',
+			title: 'The Bitter Cup',
+			summary: '',
+			latest_session_number: 3,
+			journal: [entry(3, 'Closed.')]
+		},
+		session: { id: 'third', number: 3, date: '2026-12-25', title: null, asks_from: null },
+		session_started: false
+	};
+	return Response.json(body, { status: 201 });
+};
+
+/** A server that takes everyone for `user`, answers each text with the next answer, and keeps what it is sent. */
+function server(user: string, ...answers: (() => Response | Promise<Response>)[]) {
+	const sent: TextToAdd[] = [];
+	const api = createApi({
+		baseUrl: 'http://api.test',
+		fetch: async (request) => {
+			if (request.url.endsWith('/api/me'))
+				return Response.json({ id: user, name: 'Someone', subject: 'subject' });
+			sent.push((await request.json()) as TextToAdd);
+			const answer = answers[sent.length - 1];
+			if (!answer) throw new Error('one request more than the test expects');
+			return answer();
+		}
+	});
+	return { api, sent };
+}
+const lost = () => Promise.reject(new TypeError('connection lost'));
+const intoThird = () => Promise.resolve({ session_id: 'third' });
+
+/** Has a page save what is typed about the inn. */
+const save = (page: KeptTexts, { api }: ReturnType<typeof server>) =>
+	page.of(inn).save(api, 'salt-road', 'inn', intoThird);
+
+describe('KeptTexts', { tags: ['small'] }, () => {
+	beforeEach(() => {
+		vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+		sessionStorage.clear();
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+		sessionStorage.clear();
+	});
+
+	it('gives a page loaded later the text at its last input', () => {
+		const page = loaded();
+		page.of(inn).text = 'Clo';
+		page.of(inn).text = 'Closed. ';
+
+		expect(loaded().of(inn).text).toBe('Closed. ');
+		expect(loaded().of(mill).text).toBe('');
+	});
+
+	it('keeps in one value the text, its request, the title and the moment of the last input', () => {
+		loaded().of(inn).text = 'Closed.';
+
+		expect(sessionStorage).toHaveLength(1);
+		expect(keptOfInn()).toEqual({
+			title: 'The Bitter Cup',
+			text: 'Closed.',
+			requestId: expect.any(String) as string,
+			arrived: false,
+			typedAt: NOW.getTime()
+		});
+	});
+
+	it('says that the text is kept, and that it is not once the browser has no room', () => {
+		const text = loaded().of(inn);
+		expect(text.kept).toBeUndefined();
+		text.text = 'Closed.';
+		expect(text.kept).toBe(true);
+
+		const later = loaded(() => full(sessionStorage)).of(inn);
+		later.text = 'Closed again.';
+
+		expect(later.kept).toBe(false);
+		expect(later.text).toBe('Closed again.');
+	});
+
+	it('goes on with a text for as long as the page lasts when the browser refuses', () => {
+		const page = loaded(refused);
+		page.refresh('user-zoe');
+		page.of(inn).text = 'Closed.';
+
+		expect(page.of(inn).kept).toBe(false);
+		expect(page.of(inn).text).toBe('Closed.');
+		expect(page.waitingOf('user-zoe')).toHaveLength(1);
+	});
+
+	it('leaves nothing of a text that is emptied, blanks being nothing', () => {
+		const page = loaded();
+		page.of(inn).text = 'Closed.';
+
+		page.of(inn).text = ' \n';
+
+		expect(sessionStorage).toHaveLength(0);
+		expect(page.waitingOf('user-zoe')).toEqual([]);
+		expect(page.of(inn).kept).toBeUndefined();
+	});
+
+	it("gives nobody another user's text, nor writes over it", () => {
+		const page = loaded();
+		page.of(inn).text = 'Closed.';
+		const joost = { ...inn, user: 'user-joost' };
+
+		expect(page.of(joost).text).toBe('');
+		page.of(joost).text = 'Open.';
+		page.refresh('user-joost');
+
+		expect(page.waitingOf('user-joost').map(({ text }) => text.text)).toEqual(['Open.']);
+		expect(loaded().of(inn).text).toBe('Closed.');
+	});
+
+	it('names every text of the user a page loaded later finds, with its title', () => {
+		const page = loaded();
+		page.of(inn).text = 'Closed.';
+		page.of(mill).text = 'Empty.';
+		sessionStorage.setItem('another-application', 'its own');
+		const later = loaded();
+		// Its field is open before the rest is looked for, as on the page.
+		later.of(inn);
+
+		later.refresh('user-zoe');
+
+		expect(later.waitingOf('user-zoe').map(({ entity, title }) => [entity, title])).toEqual([
+			['inn', 'The Bitter Cup'],
+			['mill', 'The Old Mill']
+		]);
+		expect(sessionStorage.getItem('another-application')).toBe('its own');
+	});
+
+	describe('saving', () => {
+		it('sends the very same request after a reload that came before the answer', async () => {
+			const page = loaded();
+			page.of(inn).text = 'Closed.';
+			const first = server('user-zoe', () => new Promise(() => undefined));
+			void save(page, first);
+			await vi.waitFor(() => {
+				expect(first.sent).toHaveLength(1);
+			});
+
+			const later = loaded();
+			expect(later.of(inn).repeats).toBe(true);
+			const second = server('user-zoe', answered);
+			await later.of(inn).save(second.api, 'salt-road', 'inn', () => {
+				throw new Error('its session was said already');
+			});
+
+			expect(second.sent).toEqual(first.sent);
+		});
+
+		it('keeps the request_id for a text that is edited after a reload', async () => {
+			const page = loaded();
+			page.of(inn).text = 'Closed.';
+			const first = server('user-zoe', lost);
+			await save(page, first);
+
+			const later = loaded();
+			later.of(inn).text = 'Closed for good.';
+			const second = server('user-zoe', answered);
+			await save(later, second);
+
+			expect(second.sent).toEqual([{ ...first.sent[0], text: 'Closed for good.' }]);
+		});
+
+		it('remembers after a reload that an earlier try did arrive, until the text is saved', async () => {
+			const page = loaded();
+			page.of(inn).text = 'Closed for good.';
+			const { data } = (await answered().json()) as AddedText;
+			await save(
+				page,
+				server('user-zoe', () => savedBefore(data))
+			);
+
+			const later = loaded();
+			expect(later.of(inn).arrivedBefore).toBe(true);
+			expect(later.of(inn).repeats).toBe(false);
+			const text = later.of(inn);
+			await save(later, server('user-zoe', answered));
+
+			expect(text.arrivedBefore).toBe(false);
+		});
+
+		it('leaves nothing once the text is saved', async () => {
+			const page = loaded();
+			page.of(inn).text = 'Closed.';
+
+			await save(page, server('user-zoe', answered));
+
+			expect(sessionStorage).toHaveLength(0);
+			expect(page.waitingOf('user-zoe')).toEqual([]);
+		});
+
+		it('keeps what was typed while it was saved, as another request', async () => {
+			const page = loaded();
+			page.of(inn).text = 'Closed.';
+			const answer = Promise.withResolvers<Response>();
+			const first = server('user-zoe', () => answer.promise);
+			const saving = save(page, first);
+			page.of(inn).text = 'Closed. And dark.';
+
+			answer.resolve(answered());
+			await saving;
+
+			const later = loaded();
+			expect([later.of(inn).text, later.of(inn).repeats]).toEqual(['And dark.', false]);
+			expect(keptOfInn()?.['requestId']).not.toBe(first.sent[0]?.request_id);
+		});
+
+		it('sends nothing as someone else, and keeps the text for who typed it', async () => {
+			const page = loaded();
+			page.of(inn).text = 'Closed.';
+			const { sent, ...joost } = server('user-joost');
+
+			await save(page, { sent, ...joost });
+
+			expect(sent).toEqual([]);
+			expect(page.of(inn).problem).toMatchObject({ reason: 'another-user' });
+			// Nothing went, so the session it was for, which was theirs, is asked again.
+			expect([loaded().of(inn).text, loaded().of(inn).repeats]).toEqual(['Closed.', false]);
+			// Once the campaign is read as Zoë again, nobody else is logged in.
+			page.refresh('user-zoe');
+			expect(page.of(inn).problem).toBeUndefined();
+		});
+
+		it('adds a text once, and leaves alone the next one, when another tab saved it before this one went', async () => {
+			const [here, there] = [loaded(), loaded()];
+			here.of(inn).text = 'Closed.';
+			there.refresh('user-zoe');
+			const session = Promise.withResolvers<{ session_id: string }>();
+			const late = server('user-zoe', answered);
+			const saving = here.of(inn).save(late.api, 'salt-road', 'inn', () => session.promise);
+			const first = server('user-zoe', answered);
+			await save(there, first);
+			there.of(inn).text = 'Dark.';
+			here.refresh('user-zoe');
+
+			session.resolve({ session_id: 'third' });
+			await saving;
+
+			// The same request, which the server knows, and not the text once more.
+			expect(late.sent).toEqual(first.sent);
+			expect(loaded().of(inn).text).toBe('Dark.');
+		});
+
+		it('sends nothing when the server does not say in time who is logged in', async () => {
+			const clock = new AbortController();
+			const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(clock.signal);
+			const page = loaded();
+			page.of(inn).text = 'Closed.';
+			const asked = vi.fn(() => new Promise<Response>(() => undefined));
+			const api = createApi({ baseUrl: 'http://api.test', fetch: asked });
+			const saving = page.of(inn).save(api, 'salt-road', 'inn', intoThird);
+			await vi.waitFor(() => {
+				expect(asked).toHaveBeenCalledOnce();
+			});
+
+			clock.abort();
+			await saving;
+
+			expect(page.of(inn).problem).toMatchObject({ reason: 'unreachable' });
+			expect(asked).toHaveBeenCalledOnce();
+			timeout.mockRestore();
+		});
+	});
+
+	it('sends the same request for a text that is emptied after a lost answer and typed again', async () => {
+		const page = loaded();
+		page.of(inn).text = 'Closed.';
+		const { api, sent } = server('user-zoe', lost, answered);
+		await page.of(inn).save(api, 'salt-road', 'inn', intoThird);
+		page.of(inn).text = '';
+		expect(sessionStorage).toHaveLength(0);
+
+		// As when the panel is opened again.
+		page.of(inn).text = 'Closed.';
+		await page.of(inn).save(api, 'salt-road', 'inn', intoThird);
+
+		expect(sent[1]).toEqual(sent[0]);
+	});
+
+	describe('with another tab', () => {
+		/** Two tabs, where the first hears of what the second does to the inn's text. */
+		function tabs() {
+			const [here, there] = [loaded(), loaded()];
+			const window = new FakeWindow();
+			here.followTabs(window as unknown as Window);
+			here.of(inn);
+			const hear = () => {
+				window.tell(KEY, sessionStorage.getItem(KEY));
+			};
+			const typeThere = (text: string) => {
+				there.of(inn).text = text;
+				hear();
+			};
+			return { here, there, window, hear, typeThere };
+		}
+
+		it('follows what is typed there, and goes on from it', () => {
+			const { here, typeThere } = tabs();
+
+			typeThere('Clo');
+			typeThere('Closed.');
+
+			expect(here.of(inn).text).toBe('Closed.');
+			expect(here.waitingOf('user-zoe')).toHaveLength(1);
+		});
+
+		it('leaves the field alone that someone types in here', () => {
+			const { here, window, typeThere } = tabs();
+			here.of(inn).text = 'Open.';
+			window.focused = true;
+
+			typeThere('Closed.');
+
+			expect(here.of(inn).text).toBe('Open.');
+		});
+
+		it('takes no older text for news when it has written since', () => {
+			const { here, there, hear } = tabs();
+			there.of(inn).text = 'Closed.';
+			here.of(inn).text = 'Open.';
+
+			hear();
+
+			expect(here.of(inn).text).toBe('Open.');
+		});
+
+		it('takes up at a read what it was not told of', () => {
+			const { here, there } = tabs();
+			there.of(inn).text = 'Closed.';
+
+			here.refresh('user-zoe');
+
+			expect(here.of(inn).text).toBe('Closed.');
+		});
+
+		it('empties its field once the text is saved there', async () => {
+			const { here, there, hear, typeThere } = tabs();
+			typeThere('Closed.');
+
+			await save(there, server('user-zoe', answered));
+			hear();
+
+			expect(here.of(inn).text).toBe('');
+			expect(here.waitingOf('user-zoe')).toEqual([]);
+		});
+
+		it('keeps its text when everything was cleared, or when the browser refused it', () => {
+			const { here, window } = tabs();
+			here.of(inn).text = 'Closed.';
+			sessionStorage.clear();
+			window.tell(null, null);
+			expect(here.of(inn).text).toBe('Closed.');
+
+			const refusing = loaded(refused);
+			refusing.followTabs(window as unknown as Window);
+			refusing.of(inn).text = 'Dark.';
+			window.tell(KEY, null);
+			expect(refusing.of(inn).text).toBe('Dark.');
+		});
+
+		it('does not throw away what was typed there while the text was saved here', async () => {
+			const { here, there, typeThere } = tabs();
+			typeThere('Closed.');
+			const answer = Promise.withResolvers<Response>();
+			const { api, sent } = server('user-zoe', () => answer.promise);
+			const saving = save(here, { api, sent });
+			await vi.waitFor(() => {
+				expect(sent).toHaveLength(1);
+			});
+			there.refresh('user-zoe');
+			there.of(inn).text = 'Closed. And dark.';
+
+			answer.resolve(answered());
+			await saving;
+
+			expect(loaded().of(inn).text).toBe('And dark.');
+		});
+
+		it('leaves alone a next text that was begun there while the text was saved here', async () => {
+			const { here, there, typeThere } = tabs();
+			typeThere('Closed.');
+			const answer = Promise.withResolvers<Response>();
+			const saving = save(
+				here,
+				server('user-zoe', () => answer.promise)
+			);
+			there.refresh('user-zoe');
+			await save(there, server('user-zoe', answered));
+			there.of(inn).text = 'Closed. Again.';
+
+			answer.resolve(answered());
+			await saving;
+
+			expect(loaded().of(inn).text).toBe('Closed. Again.');
+		});
+	});
+
+	describe('checks what it reads back', () => {
+		const ID = '0193e0a0-0000-4000-8000-000000000001';
+		const good = {
+			title: 'The Bitter Cup',
+			text: 'Closed.',
+			requestId: ID,
+			sent: { request_id: ID, text: 'Closed.', start: { follows: null, date: '2026-12-25' } },
+			arrived: false,
+			typedAt: 1
+		};
+
+		it('takes one of its own shape', () => {
+			sessionStorage.setItem(KEY, JSON.stringify(good));
+
+			expect(loaded().of(inn).text).toBe('Closed.');
+			expect(loaded().of(inn).sentFor).toEqual(good.sent);
+		});
+
+		it.each(['.more', '.'])('takes and leaves nothing under a key that ends in %s', (more) => {
+			const page = loaded();
+			page.of(inn).text = 'Closed.';
+			sessionStorage.setItem(KEY + more, JSON.stringify(good));
+			sessionStorage.setItem('whatshisname.text.user-zoe.', JSON.stringify(good));
+
+			page.refresh('user-zoe');
+
+			expect(page.waitingOf('user-zoe')).toHaveLength(1);
+			expect(sessionStorage).toHaveLength(1);
+		});
+
+		it.each<[string, unknown]>([
+			['no JSON', undefined],
+			['nothing', null],
+			['no text', { ...good, text: 7 }],
+			['a blank text', { ...good, text: ' ' }],
+			['no title', { ...good, title: undefined }],
+			['a request_id the server would refuse', { ...good, requestId: 'x', sent: undefined }],
+			['a moment that is none', { ...good, typedAt: 'now' }],
+			['no word on an earlier try', { ...good, arrived: undefined }],
+			['a request that is none', { ...good, sent: 'Closed.' }],
+			['another request', { ...good, sent: { ...good.sent, request_id: 'x' } }],
+			['a request without a session', { ...good, sent: { request_id: ID, text: 'Closed.' } }],
+			['a start that is none', { ...good, sent: { ...good.sent, start: { follows: 1 } } }]
+		])('takes and leaves nothing of %s', (_, value) => {
+			sessionStorage.setItem(KEY, value === undefined ? '{"text":' : JSON.stringify(value));
+			const page = loaded();
+
+			page.refresh('user-zoe');
+
+			expect(page.of(inn).text).toBe('');
+			expect(page.waitingOf('user-zoe')).toEqual([]);
+			expect(sessionStorage).toHaveLength(0);
+		});
+	});
+});

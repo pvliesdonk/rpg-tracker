@@ -112,7 +112,7 @@ Branch `feat/503-add-entity`. Refs #503. Done: [#529](https://github.com/pvliesd
 
 Saves with a `request_id` and closes when the server has confirmed. Only Cancel throws the text away. How it behaves: [The look](../../design/look.md), The sheet.
 
-- **For later sections:** `UnsavedEntity` (`client/src/lib/new-entity.svelte.ts`) holds what is typed, the `request_id` and what became of the save, apart from the sheet. The page holds one, in memory, also over a read that finds another user.
+- **For later sections:** `UnsavedEntity` (`client/src/lib/new-entity.svelte.ts`) holds what is typed, the `request_id` and what became of the save, apart from the sheet. The page holds one, in memory, also over a read that finds another user, until section 23b.
 - **A sheet that saves** passes `held` to `Sheet.svelte` while it does ([reference](../../design/reference/closing-a-dialog.md)). `SAVE_TIMEOUT` ends a save nobody answers.
 - **For section 21:** the first entry, its session line and the question come back in the sheet when the page passes `onanswer`, with `session` or `asks`. The save has to take the entry with it.
 - **The browser tests' user is `dev`** (`TESTS_USER`), a member. `giveEntities` answers reads only, so a test can answer the save itself. An entity a test really adds stays in the database all tests share, so it needs a title of its own. For Vitest, `serving()` in `client/tests/support/campaign.ts` adds the entity it is sent, on top, and recognises no repeat; `problems.ts` beside it has the refusals.
@@ -382,7 +382,7 @@ A member writes in the bar at the foot of an entity's panel, with the question a
 - **`UnsavedText`** (`src/lib/journal.svelte.ts`) is a text on its way to one journal, with its `request_id` and what a next try sends. `JournalReader.take` shows the journal a write's answer gives, over a read under way. `addText` (`src/lib/api/client.ts`) is the call.
 - **Which session** a new entry goes into, `entrySession`, whether to ask, `asks`, and what a text sends for it, `sessionOfText`, are in the front page. Section 21 needs the same for the sheet's first entry; section 20b takes the first two out of the page first.
 - **`request_id` stays when a text is edited,** until a save is confirmed or the server says it was used, as the API's design has it. The same text goes again as the same request, its session included, also hours later: nobody has decided yet whether such a start may still begin a session (section 10b).
-- **For sections 23 to 25:** a text that was sent and is not saved outlives its panel, in the page's memory (`sentTexts`), and the main screen says so. One that was typed and never sent goes with its panel without a word, by Back, by another entity and by a reload. That is what #508 is for. What is kept on the phone belongs to one user, and another can log in on it.
+- **What is typed outlives its panel** since section 23, also when it was never sent.
 - **For section 24:** the bar says "Not saved." and why, and names send "Retry", as the sheet does. That section has the general case, and can take it over.
 - **An open panel or sheet follows the clock** to the minute, so what depends on `asks_from` need not look at it by itself, but for a save, which does.
 
@@ -407,7 +407,7 @@ The sheet on the front page takes a first entry, saves it with the entity in one
 - **`UnsavedEntity`** (`src/lib/new-entity.svelte.ts`) has the first entry, `entry`, beside the title and the list. `save` takes `sessionOfText` of the page and asks it only when there is a first entry. `sentFor` is the session a next try sends again. `addEntity` (`src/lib/api/client.ts`) gives the entity, its session and whether that was started.
 - **`learnFrom` and `showWrittenIn`** in the front page serve both a text and an entity: what a refusal tells the page, and the session a save went into.
 - **The sheet scrolls** the field that has focus back into sight when matches, the question or a failure come in. Whatever a later section adds to it above the field has to do the same (`NewEntitySheet.svelte`), and `client/e2e/page.spec.ts` checks it on four sizes of screen.
-- **For section 23:** the title, the list, the first entry, the `request_id` and what was sent with it belong together. The sheet's words for an ended login, to copy the text first, are true of the first entry too until then.
+- **For section 23b:** the title, the list, the first entry, the `request_id` and what was sent with it belong together. The sheet's words for an ended login, to copy the text first, are true of the first entry too until then.
 - **For section 24:** `ANOTHER_REQUEST` in `NewEntitySheet.svelte` lists after which failures the button stays Add.
 - **For section 25:** after an earlier try that arrived, the sheet still only says so, and Add saves what is typed as another entity, first entry included. The refusal has the entity with its journal (`saved`), so both texts can be shown.
 - **For section 33:** a first entry goes to the server through `UnsavedEntity.save`, not `addText`, so what a text's mentions create has to go through both.
@@ -420,8 +420,8 @@ A tap on a match turns the sheet into writing on that entity, as the owner decid
 
 - **To confirm by the owner:** the title, the list and the text are kept until the text is saved, with "New entity instead" to go back, and all go then. This also answers the question on [#532](https://github.com/pvliesdonk/whatshisname/pull/532), whether following a match clears the title.
 - **`UnsavedEntity`** has `writingOn`, the entity and an `UnsavedText` of its own, once the sheet has turned (`writeOn`, `addInstead`). `toSave` is what a save sends: that text, or the entity itself. `canWriteOn` and `canAddInstead` keep the same text from going to two places after a try that arrived or may have, whatever becomes of the next one.
-- **`SheetEntry.svelte`** is the foot of both sheets: the field, the session or the question, the failure, Cancel and the button that saves. What a later section changes about a text in the sheet goes there. The sheet's texts are not in the page's `sentTexts`, which has those of the panels.
-- **For section 23:** a turned sheet has more to keep: the entity it writes on, its text, and that text's `request_id` and what was sent, beside the title and the list to go back to. An entity can have two texts at once, one in its panel and one in the sheet.
+- **`SheetEntry.svelte`** is the foot of both sheets: the field, the session or the question, the failure, Cancel and the button that saves. What a later section changes about a text in the sheet goes there. The sheet's texts are not in the page's `keptTexts`, which has those of the panels.
+- **For section 23b:** a turned sheet has more to keep: the entity it writes on, its text, and that text's `request_id` and what was sent, beside the title and the list to go back to. An entity can have two texts at once, one in its panel and one in the sheet.
 - **For section 24:** the page says a failed text of the sheet in a line of its own, which sends the user to ＋, and one of a panel in another, which sends them to the panel.
 - **For section 25:** an earlier try that arrived is said in the sheet in words only, as in the panel; the refusal has the journal (`saved`), so both texts can be shown. ＋ brings a turned sheet back turned.
 - **For section 33:** a text written on a match goes through `addText`, as the panel's does.
@@ -444,14 +444,29 @@ By the `researching-references` skill, from primary sources. The comment on #508
 - **For section 24:** keep the `request_id` and what was sent with the text, in one value under one key, so that a crash cannot part them.
 - **For section 25:** two tabs can write the same key, and the last one wins. The `storage` event tells the other tab, but read the key again when the page is shown and before writing over it.
 
-### 23. feat(client): keep text that is not saved
+### 23. feat(client): keep text that is not saved in an entity's panel
 
 Branch `feat/508-keep-text`. Refs #508.
 
-For the same user only; the warning when the browser refuses. Threat model.
+What is typed in the bar of an entity's panel is still there after a reload, a closed tab and logging in again, for the same user only, with a warning when the browser refuses. The sheet is section 23b: together they pass five files and one behaviour. The bar comes first, because it lost text in the most ways, and because the sheet's text for a match is an `UnsavedText` too and takes up what this section makes. How it works: [The look](../../design/look.md), The panel, Text that is not saved; what is kept: [threat model](../../design/threat-model.md), Assets, On the phone.
 
-- **The sheet's words** (section 8a): add "Your text is kept on this phone" to "Not saved", as the canvas has it, and take away "Copy what you typed before you log in again: the notebook does not keep it yet" (`not_saved_login_ended`).
-- **Another user in the same browser:** what is typed stays in the open page when a read finds that another tab logged in as someone else, and Retry would save it as theirs. Keeping it by user ends that.
+- **`KeptTexts`** (`client/src/lib/kept-texts.svelte.ts`) gives the text of a user and an entity (`of`), and all that a user left (`waitingOf`). One value under one key each, `whatshisname.text.<user>.<entity>`: the title, the text, the `request_id`, what was sent, whether an earlier try did arrive, and the moment of the last input. A value of another shape is removed when it is read, so a section that changes the shape loses the texts kept before it.
+- **`UnsavedText`** takes a `TextKeeper` and writes at each input and before each save. Without one, as in the sheet and on the sample, it goes with the page and asks nobody who is logged in.
+- **Emptying the field throws the text away,** its `request_id` with it once the page is gone. Whoever empties a text that may have arrived and types it again after a reload adds it twice.
+- **Before a text goes, the page asks `/api/me`,** so another tab's login cannot make it someone else's. After that refusal the campaign is not read again at once, or the reason would go with the text. A test that silences every GET silences that too, and nothing is sent. The server's own check of the user would close the moment that is left; the API has no place for it.
+- **To confirm by the owner:** the main screen names every text that waits, also one never sent; a text about an entity that is gone stands there with "Throw it away"; a second tab's field follows the first while it has no focus; and the words of the messages.
+- **For a test:** `client/tests/support/storage.ts` has a storage that refuses or is full, and another tab; `refuseToKeep` in `client/e2e/campaign.ts` does the first in a browser. Playwright gives every page focus, so a field there with text in it does not follow another tab.
+
+### 23b. feat(client): keep what is typed in the sheet
+
+Branch `feat/508-keep-sheet`. Refs #508.
+
+The same for the sheet that adds an entity, turned to a match or not.
+
+- **What belongs together:** the title, the list, the first entry, the `request_id` and what was sent; and once the sheet has turned, the entity it writes on, its text, and that text's `request_id` and what was sent. One value under one key for each user, under a prefix other than `whatshisname.text.`, since an entity can have one text in its panel and one in the sheet.
+- **For the same user only:** the page holds one `UnsavedEntity`, in memory, also over a read that finds another user, and a save is then that user's. It has to ask who is logged in before it sends, as `UnsavedText` does with a keeper. Then correct T21 and T26 in the threat model.
+- **The words:** add "Your text is kept on this phone", take away "Copy what you typed before you log in again: the notebook does not keep it yet" (`not_saved_login_ended`), which only the sheet still says, and look at `not_saved_match_gone`. The warning when the browser refuses goes where the user types, as in the bar.
+- **A list or a match that is gone** by the time the text is read back.
 
 ### 24. feat(client): say that a save failed and offer to retry
 
@@ -459,11 +474,13 @@ Branch `feat/508-retry`. Refs #508.
 
 The same request again, so that a retry never saves twice, also after a reload.
 
-The sheet that adds an entity says "Not saved" and why, and retries, since section 8a. Left are the panel's field, a reload, and whatever the owner's rules for retrying ask beyond a button.
+The sheet that adds an entity says "Not saved" and why, and retries, since section 8a. The panel's bar does so since section 20, and since section 23 a text sent before a reload goes again as the same request, with send named Retry. Left are saying after a reload that it was not saved, which only an earlier try that arrived does now (`arrivedBefore`), and whatever the owner's rules for retrying ask beyond a button.
 
 ### 25. feat(client): go on where the user typed last
 
 Branch `feat/508-go-on`. Closes #508.
+
+Each kept text has the moment of its last input, `typedAt`, which nothing reads yet: the latest of `waitingOf` is where the user typed last (section 23).
 
 Also the text that was changed after "Not saved" when the first attempt had arrived: show both, and the user chooses. Until then the sheet only says what was saved, and Add then saves what is typed as another entity (`saved-before` in `client/src/lib/api/client.ts`, section 8a).
 

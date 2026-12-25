@@ -162,3 +162,14 @@ export async function servedUser(request: APIRequestContext): Promise<Schemas['U
 export async function returnToPage(page: Page): Promise<void> {
 	await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 }
+
+/** Has the browser keep nothing for the page, as one that is set to (docs/design/reference/kept-text.md). */
+export async function refuseToKeep(page: Page): Promise<void> {
+	await page.addInitScript(() => {
+		Object.defineProperty(window, 'localStorage', {
+			get: () => {
+				throw new DOMException('refused', 'SecurityError');
+			}
+		});
+	});
+}

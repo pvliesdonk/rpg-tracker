@@ -137,8 +137,8 @@ iOS first.
 ## Scope
 
 - Covers: `localStorage`, `sessionStorage` and, as far as needed to choose, IndexedDB; the page's last events; private browsing, storage pressure and Safari's own deletion; two tabs; SvelteKit's snapshots and the browser's own restoring of fields.
-- Does not cover: what the notebook keeps and says (#508 decides that, and [The look](../look.md) will describe it); cookies and the login itself ([what a browser app sees when its login ends](browser-login-failure-modes.md)); text over many megabytes.
-- Depended on by: the text that is not saved ([#508](https://github.com/pvliesdonk/whatshisname/issues/508)). `client/src/lib/session-choice.svelte.ts` already keeps an answer in `localStorage`, and `client/src/lib/login.svelte.ts` a place in `sessionStorage`, which the layout, `client/src/routes/+layout.svelte`, passes in.
+- Does not cover: what the notebook keeps and says (#508 decides that, and [The look](../look.md) describes it); cookies and the login itself ([what a browser app sees when its login ends](browser-login-failure-modes.md)); text over many megabytes.
+- Depended on by: `client/src/lib/kept-texts.svelte.ts`, which keeps the text that is not saved ([#508](https://github.com/pvliesdonk/whatshisname/issues/508)), `client/src/lib/session-choice.svelte.ts`, which keeps an answer in `localStorage`, and `client/src/lib/login.svelte.ts` a place in `sessionStorage`, which the layout, `client/src/routes/+layout.svelte`, passes in.
 
 **How it was observed.** Throwaway pages on `http://localhost`, driven by Playwright 1.66.1 on Linux, with a profile on disk unless said otherwise, on 25 December 2026. "Both engines" are Chromium headless shell 161.0.8219.4 and Playwright's own WebKit 27.2. That WebKit is not Safari, and neither ran on a phone. A claim from an engine's source says what the code does at the revision named above, not what a released browser on a phone was seen to do.
 

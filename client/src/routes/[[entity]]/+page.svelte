@@ -5,7 +5,6 @@ SPDX-License-Identifier: MIT
 <script lang="ts">
 	import { Button } from 'm3-svelte';
 	import { onMount, tick, untrack } from 'svelte';
-	import { SvelteMap } from 'svelte/reactivity';
 	import { onNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import EntityPanel from '#lib/view/EntityPanel.svelte';
@@ -37,7 +36,8 @@ SPDX-License-Identifier: MIT
 		type SavedEntity,
 		type WritingOn
 	} from '#lib/new-entity.svelte.ts';
-	import { JournalReader, UnsavedText, type TextProblem } from '#lib/journal.svelte.ts';
+	import { JournalReader, type TextProblem, type UnsavedText } from '#lib/journal.svelte.ts';
+	import { KeptTexts, type WaitingText } from '#lib/kept-texts.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { SessionChoice } from '#lib/session-choice.svelte.ts';
 	import { SessionStart, sessionsNow, type LatestFromStart } from '#lib/session-start.svelte.ts';
@@ -155,9 +155,11 @@ SPDX-License-Identifier: MIT
 	// Only when the campaign was read, not as the clock goes on: by what an old read
 	// says, an answer that another user gave since, in another tab, would be removed.
 	$effect(() => {
-		if (reader.content)
+		const user = reader.content?.user.id;
+		if (reader.content && user !== undefined)
 			untrack(() => {
 				sessionChoice.refresh();
+				keptTexts.refresh(user);
 			});
 	});
 
@@ -194,24 +196,52 @@ SPDX-License-Identifier: MIT
 		return sent.session_id === latestSession?.id ? latestSession.number : undefined;
 	}
 
-	/** By an entity's id, the text about it that was sent and is not saved, also while its panel is closed. */
-	const sentTexts = new SvelteMap<string, UnsavedText>();
-	/** What is typed in the open panel. One that was never sent goes with the panel (#508). */
+	/** What this user typed about each entity and has not saved, also in an earlier page. */
+	const keptTexts = new KeptTexts(() => localStorage);
+	onMount(() => keptTexts.followTabs(window));
+	const user = $derived(content?.user.id);
+	/** What is typed in the open panel, by this user. */
 	const text = $derived.by(() => {
 		const entity = openEntity;
-		if (entity === undefined) return undefined;
-		return untrack(() => sentTexts.get(entity)) ?? new UnsavedText();
+		if (entity === undefined || user === undefined) return undefined;
+		const place = { user, entity };
+		return untrack(() => keptTexts.of({ ...place, title: titleOf(entity) }));
 	});
-	const notSaved = $derived(
-		text?.problem && text.text.trim() !== '' ? whyNotAdded(text.problem) : undefined
+	const notSaved = $derived.by(() => {
+		if (!text || text.isBlank || text.saving) return undefined;
+		if (text.problem) return whyNotAdded(text.problem);
+		// Of a text that an earlier page tried to save: the next try would add it twice.
+		return text.arrivedBefore ? m.not_saved_text_before() : undefined;
+	});
+
+	function titleOf(entity: string): string {
+		return content?.entities.data.find(({ id }) => id === entity)?.title ?? '';
+	}
+
+	/** Whether an entity has a panel: it is there, in a list that is shown. */
+	function hasPanel(entity: string): boolean {
+		const found = content?.entities.data.find(({ id }) => id === entity);
+		return content?.lists.data.some(({ id }) => id === found?.list_id) ?? false;
+	}
+	/** This user's texts that are not saved nor on their way, apart from the one in the open panel. */
+	const waiting = $derived(
+		user === undefined
+			? []
+			: keptTexts.waitingOf(user).filter(({ entity, text }) => {
+					return !text.saving && !(entity === openEntity && hasPanel(entity));
+				})
 	);
-	/** The entities whose text is not saved, and whose panel is not open to say so. */
-	const leftUnsaved = $derived(
-		(content?.entities.data ?? []).filter(({ id }) => {
-			const left = id === openEntity ? undefined : sentTexts.get(id);
-			return left?.problem !== undefined && left.text.trim() !== '';
-		})
-	);
+	/** Those whose entity's panel has them in its field. */
+	const leftUnsaved = $derived(waiting.filter(({ entity }) => hasPanel(entity)));
+	/** Those whose entity is gone, which no panel can show. */
+	const leftOver = $derived(waiting.filter(({ entity }) => !hasPanel(entity)));
+
+	/** Throws away a text whose entity is gone. */
+	async function throwAway({ text }: WaitingText): Promise<void> {
+		text.text = '';
+		await tick();
+		mainElement?.focus({ preventScroll: true });
+	}
 
 	/**
 	 * Saves the text about an entity, and shows it in the journal when that is still
@@ -219,12 +249,9 @@ SPDX-License-Identifier: MIT
 	 * and when a refusal says that what this page shows is out of date.
 	 */
 	async function saveText(text: UnsavedText, entity: string, campaign: string): Promise<void> {
-		sentTexts.set(entity, text);
 		const saved = await text.save(api, campaign, entity, sessionOfText);
-		if (saved) {
-			sentTexts.delete(entity);
-			await showWritten(saved);
-		} else if (text.problem) await learnFrom(text.problem);
+		if (saved) await showWritten(saved);
+		else if (text.problem) await learnFrom(text.problem);
 	}
 
 	/** Shows what a text added to a journal, and reads the campaign again. */
@@ -253,6 +280,7 @@ SPDX-License-Identifier: MIT
 			case 'no-such-list':
 			case 'no-such-session':
 				break;
+			// Nor after 'another-user': a read would put the text off the screen with the reason.
 			default:
 				return;
 		}
@@ -269,14 +297,14 @@ SPDX-License-Identifier: MIT
 
 	/**
 	 * What the open panel gets for its bar: nothing for a user without a member,
-	 * but for a text that is on its way or was refused for just that.
+	 * but for a text that is typed already, as before they lost their member.
 	 */
 	const bar = $derived.by(() => {
 		const campaign = campaignId;
 		const entity = openEntity;
 		const unsaved = text;
 		if (campaign === undefined || entity === undefined || !unsaved) return {};
-		if (!content?.member && !unsaved.saving && notSaved === undefined) return {};
+		if (!content?.member && !unsaved.saving && unsaved.isBlank) return {};
 		return {
 			text: unsaved,
 			notSaved,
@@ -291,7 +319,9 @@ SPDX-License-Identifier: MIT
 	function whyNotAdded(problem: TextProblem): string | undefined {
 		switch (problem.reason) {
 			case 'login-ended':
-				return m.not_saved_login_ended();
+				return m.login_ended();
+			case 'another-user':
+				return m.not_saved_another_user();
 			case 'not-a-member':
 				return m.not_saved_not_in_roster();
 			case 'no-such-entity':
@@ -533,6 +563,9 @@ SPDX-License-Identifier: MIT
 	/** What to say in the sheet of a text for an entity that is there, when it is not saved. */
 	function whyNotWritten(problem: TextProblem, title: string): string | undefined {
 		switch (problem.reason) {
+			// The sheet's text is not kept yet, as the panel's is.
+			case 'login-ended':
+				return m.not_saved_login_ended();
 			case 'no-such-entity':
 				return m.not_saved_match_gone({ title });
 			case 'saved-before':
@@ -731,8 +764,18 @@ SPDX-License-Identifier: MIT
 				{/if}
 			</div>
 			<div aria-live="polite">
-				{#each leftUnsaved as { id, title } (id)}
-					<p class="notice">{m.text_not_saved({ title })}</p>
+				{#each leftUnsaved as { entity } (entity)}
+					<p class="notice">{m.text_not_saved({ title: titleOf(entity) })}</p>
+				{/each}
+				{#each leftOver as left (left.entity)}
+					<div class="notice">
+						<p id="left-over-{left.entity}">{m.text_left_over({ title: left.title })}</p>
+						<!-- A field, which a keyboard can scroll and copy from. -->
+						<textarea readonly rows="3" aria-labelledby="left-over-{left.entity}"
+							>{left.text.text}</textarea
+						>
+						<Button variant="text" onclick={() => throwAway(left)}>{m.text_throw_away()}</Button>
+					</div>
 				{/each}
 			</div>
 			{#if content}
@@ -843,6 +886,23 @@ SPDX-License-Identifier: MIT
 		overflow-wrap: anywhere;
 		margin: 0;
 		padding: 1rem;
+	}
+
+	.notice p {
+		margin: 0;
+	}
+
+	.notice textarea {
+		box-sizing: border-box;
+		width: 100%;
+		margin-block: 0.5rem;
+		padding: 0.75rem 1rem;
+		border: none;
+		border-radius: var(--m3-shape-medium);
+		resize: none;
+		background-color: var(--m3c-surface-container-highest);
+		color: var(--m3c-on-surface);
+		font: inherit;
 	}
 
 	/* The window's first line while it shows, so it keeps clear of the status bar itself. */

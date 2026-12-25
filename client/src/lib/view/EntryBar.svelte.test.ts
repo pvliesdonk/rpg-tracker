@@ -140,6 +140,35 @@ describe("the bar that adds to tonight's entry", { tags: ['medium'] }, () => {
 		expect(send().disabled).toBe(false);
 	});
 
+	it('says that the text is kept with why it was not saved, and only while it is', () => {
+		const { text } = saving('The server did not answer.');
+		const alert = () => screen.getByRole('alert').textContent;
+		expect(alert()).not.toContain(m.text_kept());
+
+		text.kept = true;
+		flushSync();
+		expect(alert()).toContain(m.text_kept());
+		expect(screen.queryByText(m.text_not_kept())).toBeNull();
+
+		text.kept = false;
+		flushSync();
+		expect(alert()).not.toContain(m.text_kept());
+	});
+
+	it('warns, politely, for as long as the browser refuses to keep the text', () => {
+		const { text } = saving();
+		expect(screen.queryByText(m.text_not_kept())).toBeNull();
+
+		text.kept = false;
+		flushSync();
+		const warning = screen.getByText(m.text_not_kept());
+		expect(warning.closest('[aria-live="polite"]')).not.toBeNull();
+
+		text.kept = true;
+		flushSync();
+		expect(screen.queryByText(m.text_not_kept())).toBeNull();
+	});
+
 	it('waits to send while it is not known which session the text goes into', () => {
 		const text = new UnsavedText();
 		text.text = 'Found his coat.';

@@ -113,6 +113,7 @@ I/O.
   | `navigator.clipboard`, which jsdom lacks | `standInForClipboard()` from `client/tests/support/clipboard.ts`; in a browser test, `allowCopying()` from `client/e2e/clipboard.ts` |
   | `window.visualViewport`, which jsdom lacks | `FakeVisualViewport` from `client/tests/support/viewport.ts` |
   | `window.matchMedia`, which jsdom lacks | `mediaQueries()` from `client/tests/support/media.ts`, a phone's window without reduced motion unless told otherwise |
+  | the browser's storage | Node's own `sessionStorage` in a small test, jsdom's `localStorage` in a component's; one that refuses or has no room, and what another tab writes, are `refused()`, `full()` and `FakeWindow` from `client/tests/support/storage.ts`; in a browser test, `refuseToKeep()` from `client/e2e/campaign.ts` |
   | `$app/navigation` and `$app/state`, outside a started app | `navigation` and `state` from `client/tests/support/navigation.ts`, which says how a test file puts them in place with `vi.mock`; or a component that reads `page` takes the address or the parameters as props (`sveltekit-static-testing.md`, Routes, layouts and load functions outside the router) |
   | a server a browser test does not control | `page.route` with `route.fulfill` (`playwright-browser-tests.md`, What a browser test is for) |
 

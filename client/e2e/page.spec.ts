@@ -18,6 +18,7 @@ import {
 	giveSessions,
 	haveSession,
 	latestSession,
+	refuseToKeep,
 	returnToPage,
 	servedCampaign,
 	servedUser,
@@ -431,7 +432,7 @@ const WINDOWS = [
 	{ width: 800, height: 360 },
 	{ width: 1280, height: 800 }
 ];
-/** What can stand above the bar's field: nothing, the question, or why a text is not saved. */
+/** What can stand above the bar's field: nothing, the question, why a text is not saved, or also that it is not kept. */
 const ABOVE_FIELD: Record<string, (page: Page) => Promise<void>> = {
 	'with a long text': async (page) => {
 		await giveSessions(page, [latestSession(20)]);
@@ -440,6 +441,11 @@ const ABOVE_FIELD: Record<string, (page: Page) => Promise<void>> = {
 		await giveSessions(page, [{ ...latestSession(20), asks_from: '2026-12-06T00:00:00.000Z' }]);
 	},
 	'that says why a text is not saved': async (page) => {
+		await giveSessions(page, [latestSession(20)]);
+		await answerText(page, (route) => route.abort('connectionrefused'));
+	},
+	'that says why a text is not saved, nor kept': async (page) => {
+		await refuseToKeep(page);
 		await giveSessions(page, [latestSession(20)]);
 		await answerText(page, (route) => route.abort('connectionrefused'));
 	}
@@ -473,7 +479,9 @@ for (const [what, give] of Object.entries(ABOVE_FIELD))
 					return {
 						panel: box(panel),
 						bar: box(bar),
-						parts: [...bar.querySelectorAll('.question button, [role=alert], textarea')].map(box),
+						parts: [
+							...bar.querySelectorAll('.question button, [role=alert], .not-kept p, textarea')
+						].map(box),
 						hidden: bar.scrollHeight - bar.clientHeight
 					};
 				});
@@ -534,24 +542,27 @@ test(
 	}
 );
 
-// This test, the one of an entity's first entry and the one of a text written on a match write
-// in a journal on the real server, in an entity of their own and in the session there is: they
-// start none, which could have another test's start refused.
+/** Adds an entity to the campaign on the real server, with a title of its own, as it stays in the database every test shares. */
+async function haveEntity(page: Page): Promise<{ id: string; title: string }> {
+	const { id: campaign, lists } = await servedCampaign(page.request);
+	const title = `The Old Mill ${randomUUID()}`;
+	const added = await page.request.post(`/api/campaigns/${campaign}/entities`, {
+		headers: { 'X-Requested-With': 'whatshisname' },
+		data: { request_id: randomUUID(), list_id: lists[0].id, title, summary: '' }
+	});
+	return { id: ((await added.json()) as Schemas['Answer_EntityWithJournal_']).data.id, title };
+}
+
+// The two tests here that send a text, the one of an entity's first entry and the one of a
+// text written on a match write in a journal on the real server, in an entity of their own and
+// in the session there is: they start none, which could have another test's start refused.
 test(
 	"a text written in an entity's panel is in the notebook, in the session the bar names",
 	{ tag: '@large' },
 	async ({ page }) => {
-		const { id, lists } = await servedCampaign(page.request);
-		await haveSession(page.request, id);
-		const headers = { 'X-Requested-With': 'whatshisname' };
-		// A title of its own: the entity stays in the database every test shares.
-		const title = `The Old Mill ${randomUUID()}`;
-		const added = await page.request.post(`/api/campaigns/${id}/entities`, {
-			headers,
-			data: { request_id: randomUUID(), list_id: lists[0].id, title, summary: '' }
-		});
-		const entity = ((await added.json()) as Schemas['Answer_EntityWithJournal_']).data.id;
-		await page.goto(`/#/${entity}`);
+		await haveSession(page.request, (await servedCampaign(page.request)).id);
+		const { id, title } = await haveEntity(page);
+		await page.goto(`/#/${id}`);
 		const panel = page.getByRole('article', { name: title });
 
 		await panel.getByRole('textbox', { name: m.bar_label() }).fill('Empty.\nSince the flood.');
@@ -564,6 +575,56 @@ test(
 		);
 		await page.reload();
 		await expect(panel.getByText(/Empty\.\s+Since the flood\./)).toBeVisible();
+	}
+);
+
+// What a browser keeps over a real reload, and that the server knows the request again.
+// What is kept, for whom, and what is made of it: src/lib/kept-texts.test.ts.
+test(
+	'a text whose answer was lost is still in its field after a reload, and sending it again adds it once',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await haveSession(page.request, (await servedCampaign(page.request)).id);
+		const { id, title } = await haveEntity(page);
+		// The text arrives, and the connection is gone before the answer.
+		await answerText(page, async (route) => {
+			await route.fetch();
+			await route.abort('connectionreset');
+		});
+		await page.goto(`/#/${id}`);
+		const panel = page.getByRole('article', { name: title });
+		const field = panel.getByRole('textbox', { name: m.bar_label() });
+		await field.fill('Empty.');
+		await panel.getByRole('button', { name: m.bar_send() }).click();
+		await expect(panel.getByRole('alert')).toContainText(m.text_kept());
+		await page.unrouteAll();
+
+		await page.reload();
+		await expect(field).toHaveValue('Empty.');
+		await panel.getByRole('button', { name: m.sheet_retry() }).click();
+
+		await expect(panel.getByRole('status')).toHaveText(/^Added to Session \d+/);
+		await expect(field).toHaveValue('');
+		await page.reload();
+		await expect(panel.getByText('Empty.', { exact: true })).toHaveCount(1);
+		await expect(field).toHaveValue('');
+	}
+);
+
+test(
+	'a text typed in a tab that was closed is in its field in the next one',
+	{ tag: '@large' },
+	async ({ page, context }) => {
+		await giveOldMill(page);
+		await page.goto('/#/old-mill');
+		await barField(page).fill('Empty.');
+		await page.close();
+
+		const next = await context.newPage();
+		await giveOldMill(next);
+		await next.goto('/#/old-mill');
+
+		await expect(barField(next)).toHaveValue('Empty.');
 	}
 );
 

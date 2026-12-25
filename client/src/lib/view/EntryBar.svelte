@@ -23,7 +23,8 @@ SPDX-License-Identifier: MIT
 	 * Sending gives the field focus, so that the keyboard stays, and leaves the
 	 * text to its caller. While it is being saved the user can type on. The line
 	 * under the field says that it saves, and which session it went into; what
-	 * went wrong stands above the field, which then still has the text.
+	 * went wrong stands above the field, which then still has the text, and there too
+	 * that the browser refuses to keep the text, for as long as it does.
 	 */
 	let {
 		text = new UnsavedText(),
@@ -88,8 +89,13 @@ SPDX-License-Identifier: MIT
 		<p class="not-saved type-body-medium" role="alert">
 			<strong>{m.sheet_not_saved()}</strong>
 			{notSaved}
+			{#if text.kept}{m.text_kept()}{/if}
 		</p>
 	{/if}
+	<!-- Kept while it is empty, so that what it says is announced, once and not at each letter. -->
+	<div class="not-kept" aria-live="polite">
+		{#if text.kept === false}<p class="type-body-medium">{m.text_not_kept()}</p>{/if}
+	</div>
 	<textarea
 		bind:this={field}
 		rows="1"
@@ -134,8 +140,9 @@ SPDX-License-Identifier: MIT
 	   and never higher than the panel or what is on screen, within which it
 	   then scrolls;
 	   what scrolls by itself would shrink in that flow to make room.
-	   The question and what went wrong span the bar above the field and send,
-	   and the line of its state below them, in what would be its padding. */
+	   The question, what went wrong and that the text is not kept span the bar
+	   above the field and send, and the line of its state below them, in what
+	   would be its padding. */
 	.bar {
 		position: sticky;
 		inset-block-end: var(--visible-bottom, 0);
@@ -158,17 +165,20 @@ SPDX-License-Identifier: MIT
 
 	.question,
 	.not-saved,
+	.not-kept,
 	.state {
 		grid-column: 1 / -1;
 	}
 
 	.question:not(:empty),
-	.not-saved {
+	.not-saved,
+	.not-kept p {
 		margin-block-end: 0.75rem;
 	}
 
 	/* As the sheet that adds an entity says it. */
-	.not-saved {
+	.not-saved,
+	.not-kept p {
 		margin-block-start: 0;
 		padding: 0.75rem 1rem;
 		border-radius: var(--m3-shape-medium);
