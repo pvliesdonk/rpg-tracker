@@ -516,6 +516,24 @@ for (const [what, give] of Object.entries(ABOVE_FIELD))
 		}
 	);
 
+// What a browser keeps over a real reload. When an answer holds: src/lib/session-choice.test.ts.
+test(
+	'a reload does not ask again which session a new entry is for',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await giveOldMill(page);
+		await giveSessions(page, [{ ...latestSession(20), asks_from: '2026-12-06T00:00:00.000Z' }]);
+		await page.goto('/#/old-mill');
+		await mill(page)
+			.getByRole('button', { name: m.session_add({ number: 20 }) })
+			.click();
+
+		await page.reload();
+
+		await expect(barField(page)).toHaveAttribute('placeholder', m.bar_placeholder({ number: 20 }));
+	}
+);
+
 // The one test that writes in a journal on the real server, in an entity of its own and in the
 // session there is: it starts none, which could have another test's start refused.
 test(

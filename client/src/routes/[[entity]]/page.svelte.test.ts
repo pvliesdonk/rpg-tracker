@@ -96,6 +96,8 @@ function tearDown(): void {
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
 	vi.unstubAllEnvs();
+	// The answer about the session, which outlasts a page.
+	localStorage.clear();
 }
 
 describe('the page', { tags: ['medium'] }, () => {
@@ -1435,6 +1437,45 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			vi.setSystemTime(new Date(2026, 11, 31, 16, 0));
 			vi.advanceTimersByTime(60_000);
 			expect(await asksFor(2)).toBeTruthy();
+		});
+
+		it('does not ask again once the page is loaded afresh, and starts the session then', async () => {
+			const notebook = withJournal();
+			const { unmount } = open(notebook);
+			await asksFor(2);
+			await press(m.session_start({ number: 3 }));
+			unmount();
+
+			const { sent } = open(notebook);
+			expect((await field()).placeholder).toBe(m.bar_placeholder({ number: 3 }));
+			await write('Dark by nine.');
+
+			await vi.waitFor(() => {
+				expect(sent).toMatchObject([{ start: { follows: 'second' } }]);
+			});
+		});
+
+		it('asks another user who logs in, and forgets the answer of the one before', async () => {
+			const notebook = withJournal();
+			open(notebook);
+			await fireEvent.click(await asksFor(2));
+			expect(localStorage.length).toBe(1);
+			notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j' };
+			notebook.members = [{ id: 'joost', name: 'Joost', user_id: 'user-joost', archived: false }];
+
+			returnToThePage();
+
+			expect(await asksFor(2)).toBeTruthy();
+			expect(localStorage.length).toBe(0);
+		});
+
+		it('keeps the answer while it is open in a browser that refuses storage', async () => {
+			vi.stubGlobal('localStorage', undefined);
+			open(withJournal());
+
+			await fireEvent.click(await asksFor(2));
+
+			expect((await field()).placeholder).toBe(m.bar_placeholder({ number: 2 }));
 		});
 
 		it('starts the next session with the text once told to', async () => {
