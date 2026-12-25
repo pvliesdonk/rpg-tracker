@@ -753,6 +753,27 @@ describe('the page', { tags: ['medium'] }, () => {
 			expect(screen.getByRole('button', { name: m.session_name({ number: 3 }) })).toBeTruthy();
 		});
 
+		it('closes the sheet for good when a read finds no session, and gives its focus to the lists', async () => {
+			const notebook = await openSession('2026-12-24T12:00:00.000Z');
+			const { sessions } = notebook;
+			screen.getByRole('button', { name: m.session_close() }).focus();
+			// As after a backup was put back.
+			notebook.sessions = [];
+
+			returnToThePage();
+
+			await vi.waitFor(() => {
+				expect(screen.queryByRole('dialog')).toBeNull();
+			});
+			await vi.waitFor(() => {
+				expect(document.activeElement).toBe(screen.getByRole('main'));
+			});
+			notebook.sessions = sessions;
+			returnToThePage();
+			await screen.findByRole('button', { name: m.session_name({ number: 2 }) });
+			expect(screen.queryByRole('dialog')).toBeNull();
+		});
+
 		it('takes the session off the screen when the user logs out', async () => {
 			await openSession('2026-12-24T12:00:00.000Z');
 

@@ -224,7 +224,7 @@ The session button in the front page's bar and the sheet it opens, without a Sta
 - **`now` in the front page** is the moment of opening the session sheet or of the last call of `read()`, also one that reads nothing because the login has ended. A field that stays open longer (20) has to look at the clock itself.
 - **`types.ts` keeps `entrySession` and `askSession`** for the sample only; the front page uses neither.
 - **In tests** `afterTwoSessions()` in `client/tests/support/campaign.ts` is the campaign in session 2, and `saltRoad()` has none. `giveSessions` and `latestSession` in `client/e2e/campaign.ts` give a browser test its session; the quality floor's front page is in session 3. A test that needs a bar without a session has to give none itself, once section 13b starts sessions in the database all tests share.
-- **What the capture flow asks and no section has yet:** a phone that learns of a session it did not start "says so" (section 3). Here the button and the sheet show it, in silence. Open, for the owner.
+- **What the capture flow asks and no section has yet:** a phone that learns of a session it did not start "says so" (section 3). Here the button and the sheet show it, in silence, since #505 asks that the phone shows it (agent's call, open to the owner).
 
 ### 13b. feat(client): start the next session
 
@@ -237,7 +237,8 @@ Start on the front page's sheet, saved after its one confirmation, and what a me
 - **What is confirmed is what is sent.** A read can bring a later session, and with it another number, while the question shows: today the heading and the button would then change under the user's finger. Keep `follows` and the number of the moment Start was chosen, or go back to the session.
 - **After a start** the campaign is read again, for the session and its `next_session_number`. The number is read just before the sessions, so it can be behind by one session until the next read (section 11): never offer "Start session 4" beside session 4.
 - **Only a member** gets Start: leave out `onstart` for everyone else.
-- **No session yet:** the canvas and the pages leave open what the bar shows. Proposed: for a member the session button's place holds "Start session 1", with the campaign's `next_session_number`, which opens the same sheet on its question; for a user without a member nothing. Check that the member can still be going while the sheet is open.
+- **No session yet:** the canvas and the pages leave open what the bar shows. For a member the session button's place holds "Start session 1", with the campaign's `next_session_number`, which opens the same sheet on its question; for a user without a member nothing (agent's call, open to the owner). Check that the member can still be going while the sheet is open.
+- **Whether the sheet is open** is `sessionSheet` in the front page, which is there only while `hasSessionButton` holds and starts closed whenever that comes to hold. Now that is whether there is a session. With "Start session 1" in the bar it has to become whether the bar has either button: otherwise there is nothing to open on while the campaign has no session.
 - **Browser tests** answer the start themselves, except one that starts a real session: every test shares the database, and nothing removes a session. Quality floor: the question, saving, not saved, moved on, and the bar without a session.
 
 ## Journals and entries (#506, #507)

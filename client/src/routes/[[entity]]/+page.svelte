@@ -76,11 +76,24 @@ SPDX-License-Identifier: MIT
 	const content = $derived(login.loggedOut ? undefined : reader.content);
 
 	const latestSession = $derived(content?.latestSession);
-	let sessionOpen = $state(false);
+	const hasSessionButton = $derived(latestSession !== undefined);
+	/**
+	 * Whether the session sheet is open, which there is only while the bar has its
+	 * button. A button that comes back starts closed, so a sheet that went with it
+	 * does not open by itself later.
+	 */
+	const sessionSheet = $derived.by(() => {
+		const sheet = $state({ open: false });
+		return hasSessionButton ? sheet : undefined;
+	});
 
 	function openSession(): void {
 		now = new Date();
-		sessionOpen = true;
+		if (sessionSheet) sessionSheet.open = true;
+	}
+
+	function closeSession(): void {
+		if (sessionSheet) sessionSheet.open = false;
 	}
 
 	let mainElement: HTMLElement | undefined = $state();
@@ -362,16 +375,14 @@ SPDX-License-Identifier: MIT
 	{/snippet}
 </MainAndPanel>
 
-{#if sessionOpen && content && latestSession}
+{#if sessionSheet?.open && content && latestSession}
 	<!-- No Start: that comes with what it does (#505). -->
 	<SessionSheet
 		session={latestSession}
 		next={content.campaign.next_session_number}
 		today={dateOn(now)}
 		takesEntries={takesEntries(latestSession, now)}
-		onclose={() => {
-			sessionOpen = false;
-		}}
+		onclose={closeSession}
 	/>
 {/if}
 
