@@ -11,7 +11,13 @@ import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { saltRoad, serving, type Notebook } from '../../../tests/support/campaign.ts';
 import { mediaQueries } from '../../../tests/support/media.ts';
-import { arrive, navigation, resetNavigation, state } from '../../../tests/support/navigation.ts';
+import {
+	arrive,
+	leaveFor,
+	navigation,
+	resetNavigation,
+	state
+} from '../../../tests/support/navigation.ts';
 import { standInForDialogs } from '../../../tests/support/dialog.ts';
 import {
 	noSuchList,
@@ -340,10 +346,12 @@ describe('the page', { tags: ['medium'] }, () => {
 		await screen.findByRole('article');
 		expect(reads()).toBe(1);
 
+		leaveFor();
 		await rerender({ params: {} });
 		arrive({ from: { ...state.page, params: { entity: 'inn' } }, type: 'popstate', delta: -1 });
 		expect(reads()).toBe(1);
 
+		leaveFor('ferryman');
 		await rerender({ params: { entity: 'ferryman' } });
 		arrive({ from: state.page, type: 'link' });
 		expect(reads()).toBe(2);
@@ -357,6 +365,7 @@ describe('the page', { tags: ['medium'] }, () => {
 		flushSync();
 
 		returnToThePage();
+		leaveFor('inn');
 		await rerender({ params: { entity: 'inn' } });
 		arrive({ from: state.page, type: 'link' });
 
@@ -735,6 +744,133 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 		).toBeNull();
 	});
 
+	const matches = () =>
+		within(screen.getByRole('dialog'))
+			.queryAllByRole('link')
+			.map((link) => link.getAttribute('href'));
+
+	/** The page with the sheet open on 'cup', once it shows the inn, which matches. */
+	async function typeCup() {
+		const page = renderWith(answered);
+		await tapPlus();
+		await fireEvent.input(title(), { target: { value: 'cup' } });
+		await vi.waitFor(() => {
+			expect(matches()).toEqual(['#/inn']);
+		});
+		return page;
+	}
+
+	it('shows what matches the title, closes the sheet when a match is followed, and keeps the title for ＋', async () => {
+		vi.stubGlobal('fetch', serving(saltRoad()));
+		const { rerender } = await typeCup();
+
+		leaveFor('inn');
+		await rerender({ params: { entity: 'inn' } });
+
+		expect(sheet()).toBeNull();
+		expect(await screen.findByRole('article', { name: 'The Bitter Cup' })).toBeTruthy();
+
+		await rerender({ params: {} });
+		await tapPlus();
+		expect(title()).toHaveProperty('value', 'cup');
+		await vi.waitFor(() => {
+			expect(matches()).toEqual(['#/inn']);
+		});
+	});
+
+	it('says that it reads, and not that there is no entity, until a read has looked for one just added', async () => {
+		const notebook = saltRoad();
+		const held = Promise.withResolvers<undefined>();
+		const server = serving(notebook);
+		let holds = false;
+		vi.stubGlobal('fetch', async (request: Request) => {
+			if (holds && request.url.endsWith('/entities')) await held.promise;
+			return server(request);
+		});
+		const { rerender } = renderWith(answered);
+		await tapPlus();
+		notebook.entities = [
+			{ id: 'cupboard', list_id: 'places', title: 'The Cupboard', summary: '' },
+			...notebook.entities
+		];
+		await fireEvent.input(title(), { target: { value: 'cupb' } });
+		await vi.waitFor(() => {
+			expect(matches()).toEqual(['#/cupboard']);
+		});
+		holds = true;
+
+		leaveFor('cupboard');
+		await rerender({ params: { entity: 'cupboard' } });
+
+		expect(screen.queryByText(m.entity_not_there())).toBeNull();
+		expect(screen.getByText(m.campaign_reading())).toBeTruthy();
+		held.resolve(undefined);
+		expect(await screen.findByRole('article', { name: 'The Cupboard' })).toBeTruthy();
+		expect(screen.queryByText(m.campaign_reading())).toBeNull();
+	});
+
+	it('does not say that there is no entity when the read that looked for it failed', async () => {
+		let down = false;
+		vi.stubGlobal(
+			'fetch',
+			serving(saltRoad(), () => (down ? new Response(null, { status: 503 }) : undefined))
+		);
+		const { rerender } = renderWith(answered);
+		await screen.findByText('Find the ferryman');
+		down = true;
+
+		leaveFor('cupboard');
+		await rerender({ params: { entity: 'cupboard' } });
+
+		await screen.findByText(`${m.campaign_behind()} ${m.server_error({ status: 503 })}`);
+		expect(screen.queryByText(m.entity_not_there())).toBeNull();
+	});
+
+	it('adds the entity all the same when what matches cannot be read, and says nothing of that', async () => {
+		const failed = vi.fn(() => new Response(null, { status: 503 }));
+		vi.stubGlobal(
+			'fetch',
+			serving(saltRoad(), (path) => (path.endsWith('/title_matches') ? failed() : undefined))
+		);
+		await typeOldMill();
+		await vi.waitFor(() => {
+			expect(failed).toHaveBeenCalled();
+		});
+		expect(screen.queryByRole('alert')).toBeNull();
+
+		await press(m.sheet_add());
+
+		expect(await screen.findByRole('link', { name: 'The Old Mill' })).toBeTruthy();
+	});
+
+	it('shows no matches while it saves nor after that failed', async () => {
+		const answer = Promise.withResolvers<undefined>();
+		const server = serving(saltRoad());
+		vi.stubGlobal('fetch', async (request: Request) => {
+			if (request.method !== 'POST') return server(request);
+			await answer.promise;
+			return new Response(null, { status: 503 });
+		});
+		await typeCup();
+
+		await press(m.sheet_add());
+		expect(matches()).toEqual([]);
+
+		answer.resolve(undefined);
+		await screen.findByRole('alert');
+		expect(matches()).toEqual([]);
+	});
+
+	it('asks for no matches once the login has ended', async () => {
+		vi.stubGlobal('fetch', serving(saltRoad()));
+		await typeCup();
+
+		login.ended = true;
+		flushSync();
+
+		expect(matches()).toEqual([]);
+	});
+
 	it('stops saying that it was added when the user opens an entity', async () => {
 		vi.stubGlobal('fetch', serving(saltRoad()));
 		const { rerender } = renderWith(answered);
@@ -742,6 +878,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 		await fireEvent.input(title(), { target: { value: 'The Old Mill' } });
 		await press(m.sheet_add());
 		const said = await screen.findByText(m.entity_added({ title: 'The Old Mill', list: 'Quests' }));
+		leaveFor('inn');
 		await rerender({ params: { entity: 'inn' } });
 		arrive({ from: state.page, type: 'link' });
 		flushSync();

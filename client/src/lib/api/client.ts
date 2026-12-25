@@ -191,6 +191,26 @@ export function readEntities(api: Api, campaign: string): Promise<Answer<Read<En
 	);
 }
 
+/**
+ * Ask the server for the entities whose title matches what is typed, of every
+ * list, the best first (docs/design/api.md, Titles that match).
+ *
+ * @param signal - Aborted when the answer is no longer wanted.
+ */
+export function readTitleMatches(
+	api: Api,
+	campaign: string,
+	typed: string,
+	signal: AbortSignal
+): Promise<Answer<Read<Entity[]>>> {
+	return answerOf(
+		api.GET('/api/campaigns/{campaign_id}/title_matches', {
+			params: { path: { campaign_id: campaign }, query: { typed } },
+			signal
+		})
+	);
+}
+
 const NOT_A_MEMBER: components['schemas']['NotAMember']['type'] =
 	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-a-member';
 const REQUEST_ID_REUSED: components['schemas']['RequestIdReused_Entity_']['type'] =

@@ -134,6 +134,26 @@ describe('CampaignReader', { tags: ['small'] }, () => {
 		expect(reader.failure).toBeUndefined();
 	});
 
+	it('is reading until the read asked for last has ended, also when that fails', async () => {
+		const last = Promise.withResolvers<undefined>();
+		let reads = 0;
+		const reader = readerOf(async () => {
+			reads += 1;
+			if (reads > 1) await last.promise;
+			return new Response(null, { status: 503 });
+		});
+		expect(reader.reading).toBe(false);
+		const first = reader.read();
+		const second = reader.read();
+
+		await first;
+		expect(reader.reading).toBe(true);
+
+		last.resolve(undefined);
+		await second;
+		expect(reader.reading).toBe(false);
+	});
+
 	it('keeps what it read when a later read fails', async () => {
 		let down = false;
 		const reader = readerOf(

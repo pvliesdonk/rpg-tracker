@@ -3,8 +3,11 @@ SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
+	// m3-svelte's state layer, the m3-layer class its own list items take.
+	import 'm3-svelte/etc/layer';
 	import { Button, Select, TextField, TextFieldMultiline } from 'm3-svelte';
-	import type { List } from '#lib/api/client.ts';
+	import { tick } from 'svelte';
+	import type { Entity, List } from '#lib/api/client.ts';
 	import { UnsavedEntity } from '#lib/new-entity.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import SessionQuestion from './SessionQuestion.svelte';
@@ -19,6 +22,10 @@ SPDX-License-Identifier: MIT
 	 * stays open; when that fails it says why, and Add becomes
 	 * Retry where trying again is the same request.
 	 *
+	 * Under the title it shows the entities whose title matches it, if its caller
+	 * looks for them, each a link to that entity. Following one is the caller's to
+	 * close the sheet on. A match never stops Add: two entities may share a title.
+	 *
 	 * For a caller that takes a first entry it has a field for it too, with the
 	 * session that entry goes into, or, a while after the latest session started,
 	 * the question whether it is still that session: then Add waits for the
@@ -29,6 +36,7 @@ SPDX-License-Identifier: MIT
 		list,
 		unsaved = new UnsavedEntity(list),
 		notSaved,
+		matches,
 		session,
 		asks,
 		onanswer,
@@ -44,6 +52,8 @@ SPDX-License-Identifier: MIT
 		unsaved?: UnsavedEntity;
 		/** Why the last save failed, in the user's words, if it did. */
 		notSaved?: string | undefined;
+		/** The entities whose title matches the one typed, the best first, and the address of an entity's panel, given its id. */
+		matches?: { entities: readonly Entity[]; href: (entity: string) => string };
 		/** The number of the session a first entry goes into, if the campaign has one. */
 		session?: number | undefined;
 		/** The latest session and the next one's number, when a first entry asks which it goes into. */
@@ -83,6 +93,31 @@ SPDX-License-Identifier: MIT
 			!['saved-before', 'no-such-list'].includes(unsaved.problem.reason)
 	);
 
+	// Each match with its list, whose name tells it from another of the same title.
+	// Without one, as when the list is archived, there is no panel to open either.
+	const matching = $derived(
+		(matches?.entities ?? []).flatMap((entity) => {
+			const its = lists.find((each) => each.id === entity.list_id);
+			return its ? [{ entity, listName: its.name }] : [];
+		})
+	);
+
+	const matchesId = $props.id();
+	let titled: HTMLElement | undefined = $state();
+
+	// A new answer can take away the match that has keyboard focus, or move it,
+	// which loses its focus too.
+	$effect.pre(() => {
+		const addresses = matching.map(({ entity }) => matches?.href(entity.id));
+		const focused = document.activeElement;
+		if (!(focused instanceof HTMLAnchorElement) || !titled?.contains(focused)) return;
+		const stays = addresses.includes(focused.getAttribute('href') ?? '');
+		void tick().then(() => {
+			if (document.activeElement !== document.body) return;
+			(stays ? focused : titled?.querySelector('input'))?.focus();
+		});
+	});
+
 	function focus(element: HTMLElement): void {
 		element.focus();
 	}
@@ -91,12 +126,35 @@ SPDX-License-Identifier: MIT
 <Sheet bind:this={sheet} heading={m.sheet_heading()} held={unsaved.saving} {onclose}>
 	{#snippet children(close: () => void)}
 		<!-- What is being saved cannot be changed meanwhile: the change would be lost. -->
-		<TextField
-			label={m.sheet_title()}
-			bind:value={unsaved.title}
-			readonly={unsaved.saving}
-			autofocus
-		/>
+		<div class="titled" bind:this={titled}>
+			<TextField
+				label={m.sheet_title()}
+				bind:value={unsaved.title}
+				readonly={unsaved.saving}
+				autofocus
+			/>
+			{#if matches}
+				<!-- Kept while it is empty, so that it is announced when the first matches
+				     come, and not again at each letter. -->
+				<p id={matchesId} class="type-label-medium" aria-live="polite">
+					{#if matching.length > 0}{m.sheet_matches()}{/if}
+				</p>
+				{#if matching.length > 0}
+					<ul aria-labelledby={matchesId}>
+						{#each matching as { entity, listName } (entity.id)}
+							<li>
+								<!-- eslint-disable svelte/no-navigation-without-resolve -- href is the caller's, which passes an address from resolve() -->
+								<a class="m3-layer" href={matches.href(entity.id)}>
+									<!-- eslint-enable svelte/no-navigation-without-resolve -->
+									<span class="title">{entity.title}</span>
+									<span class="list type-body-medium">{listName}</span>
+								</a>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+			{/if}
+		</div>
 		<Select
 			label={m.sheet_list()}
 			bind:value={unsaved.list}
@@ -166,11 +224,78 @@ SPDX-License-Identifier: MIT
 		color: var(--m3c-on-surface-variant);
 	}
 
+	.titled {
+		display: flex;
+		flex-direction: column;
+	}
+
+	/* The entities that match, as the canvas draws them under the title. */
+	.titled p {
+		margin: 0;
+		padding-inline: 0.25rem;
+		color: var(--m3c-on-surface-variant);
+	}
+
+	.titled p:has(+ ul) {
+		margin-block: 0.75rem 0.25rem;
+	}
+
+	/* What the rest of the sheet leaves of the part of the window on screen, which
+	   a keyboard halves, but one row and a half at least and three and a half at
+	   most: half a row says that there are more, which scroll in here. */
+	ul {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		max-height: clamp(5.5rem, var(--visible-height, 100vh) - 24.5rem, 13rem);
+		margin: 0;
+		padding: 0;
+		overflow-y: auto;
+		list-style: none;
+	}
+
+	a {
+		box-sizing: border-box;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		min-height: 3.5rem;
+		padding: 0.375rem 1rem;
+		border-radius: var(--m3-shape-medium);
+		background-color: var(--m3c-surface-container-high);
+		color: var(--m3c-on-surface);
+		text-decoration: none;
+		overflow-wrap: anywhere;
+	}
+
+	/* Inside the row, whose list would clip a ring around it. */
+	a:focus-visible {
+		outline: 3px solid var(--m3c-secondary);
+		outline-offset: -3px;
+	}
+
+	.list {
+		color: var(--m3c-on-surface-variant);
+	}
+
+	/* Add stays in reach at the foot of the sheet when what is above scrolls. */
 	.actions {
+		--foot: max(0.75rem, env(safe-area-inset-bottom) - var(--visible-bottom, 0px));
+
+		position: sticky;
+		bottom: 0;
 		display: flex;
 		align-items: center;
 		justify-content: flex-end;
 		gap: 0.5rem;
+		margin-block: -0.75rem calc(-1 * var(--foot));
+		padding-block: 0.75rem var(--foot);
+		background-color: var(--m3c-surface-container-low);
+	}
+
+	/* A field scrolled into view stops above it. */
+	:global(dialog):has(.actions) {
+		scroll-padding-bottom: 5rem;
 	}
 
 	/* As the canvas draws it: "New entity, not saved". */

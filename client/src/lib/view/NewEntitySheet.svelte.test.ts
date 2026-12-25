@@ -5,7 +5,7 @@
 
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { List } from '#lib/api/client.ts';
+import type { Entity, List } from '#lib/api/client.ts';
 import { UnsavedEntity } from '#lib/new-entity.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { standInForDialogs } from '../../../tests/support/dialog.ts';
@@ -183,6 +183,81 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 
 		expect(unsaved.list).toBe('quests');
 		expect(add).toHaveProperty('disabled', false);
+	});
+
+	/** The sheet with what matches the title, which `show` changes as a new answer does. */
+	async function matchingSheet(entities: Entity[]) {
+		const href = (entity: string) => `#/${entity}`;
+		const props = (each: Entity[]) => ({
+			lists,
+			list: 'places',
+			matches: { entities: each, href },
+			onclose: vi.fn()
+		});
+		const { rerender } = render(NewEntitySheet, props(entities));
+		await fireEvent.input(screen.getByRole('textbox', { name: m.sheet_title() }), {
+			target: { value: 'The hooded str' }
+		});
+		return { show: (next: Entity[]) => rerender(props(next)) };
+	}
+
+	const stranger = { id: 'stranger', list_id: 'quests', title: 'The hooded stranger', summary: '' };
+	const inn = { id: 'inn', list_id: 'places', title: 'The hooded stranger', summary: '' };
+	const matches = () =>
+		screen
+			.queryAllByRole('link')
+			.map((link) => [
+				link.getAttribute('href'),
+				...[...link.children].map((part) => part.textContent)
+			]);
+
+	it('links to the entities that match in the order given, each with its list, and still adds', async () => {
+		await matchingSheet([stranger, inn]);
+
+		expect(screen.getByRole('list', { name: m.sheet_matches() })).toBeTruthy();
+		expect(matches()).toEqual([
+			['#/stranger', 'The hooded stranger', 'Quests'],
+			['#/inn', 'The hooded stranger', 'Places']
+		]);
+		expect(screen.getByRole('button', { name: m.sheet_add() })).toHaveProperty('disabled', false);
+	});
+
+	it('leaves out a match in a list it is not given, whose panel could not be opened', async () => {
+		await matchingSheet([{ ...stranger, list_id: 'rumours' }, inn]);
+
+		expect(matches().map(([href]) => href)).toEqual(['#/inn']);
+	});
+
+	it('announces that there are matches as the first come, and nothing as they change', async () => {
+		const { show } = await matchingSheet([]);
+		const region = document.querySelector('dialog p[aria-live="polite"]');
+		expect(region?.textContent.trim()).toBe('');
+		expect(screen.queryByRole('list')).toBeNull();
+
+		await show([stranger]);
+		const [said] = region?.childNodes ?? [];
+		expect(region?.textContent.trim()).toBe(m.sheet_matches());
+		await show([inn, stranger]);
+
+		// The very same text, in the same region, which no screen reader reads again.
+		expect(region?.childNodes[0]).toBe(said);
+		expect(region?.textContent.trim()).toBe(m.sheet_matches());
+	});
+
+	it('keeps the focus of a match that moves, and gives that of one that goes to the title', async () => {
+		const { show } = await matchingSheet([stranger, inn]);
+		const [first] = screen.getAllByRole('link');
+		first?.focus();
+
+		await show([inn, stranger]);
+		await vi.waitFor(() => {
+			expect(document.activeElement).toBe(first);
+		});
+
+		await show([inn]);
+		await vi.waitFor(() => {
+			expect(document.activeElement).toBe(screen.getByRole('textbox', { name: m.sheet_title() }));
+		});
 	});
 
 	// A while after session 3 started: a first entry asks whether it is still session 3.

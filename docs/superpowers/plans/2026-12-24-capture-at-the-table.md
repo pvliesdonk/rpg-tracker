@@ -132,7 +132,7 @@ How it behaves: [The look](../../design/look.md), Main screen.
 
 ### 9a. feat(api): find the entities whose title matches
 
-Branch `feat/503-match-titles`. Refs #503.
+Branch `feat/503-match-titles`. Refs #503. Done: [#531](https://github.com/pvliesdonk/whatshisname/pull/531).
 
 The matching the owner agreed, which the popup of section 35 uses too. How it behaves: [API](../../design/api.md), Titles that match.
 
@@ -143,11 +143,13 @@ The matching the owner agreed, which the popup of section 35 uses too. How it be
 
 Branch `feat/503-matches`. Closes #503.
 
-- **Wait briefly after a keystroke** before asking, and ask nothing for a blank text: fewer requests over a home connection, and fewer lines in the server's log, which has each address with what was typed (threat model, T25).
-- **Answers can arrive out of order.** Show only the answer to the latest text, and drop the others, also when the title was emptied or the sheet closed meanwhile; aborting the earlier request also spares the connection. `position` does not tell answers apart, since typing changes nothing in the notebook.
-- **A text of more than 200 characters is refused** with a 422: ask nothing then, and show no matches. JavaScript's `length` is never less than the server's count.
-- **A read that fails** must not stand in the way of adding the entity.
-- **The design pages say the client does not ask yet:** `docs/design/api.md` (The client reads, and Titles that match) and the threat model (T25, and what the operator can read). Say there what it then does.
+Shows the matches under the title; following one closes the sheet and opens the entity. How it behaves: [The look](../../design/look.md), The sheet.
+
+- **For section 21:** a tap on a match only opens it, and the title stays for ＋. The capture flow (section 2) has the tap turn the sheet into writing on that entity, with the canvas's "Write on it". `NewEntitySheet` takes the matches and the address of each (`matches`). The height of their list takes off 24.5rem for the rest of the sheet, which a first entry makes taller.
+- **For sections 15 and 19:** the canvas gives each match its latest session, which also tells two of the same title in one list apart.
+- **For section 35:** `TitleMatches` (`client/src/lib/title-matches.svelte.ts`) decides when to ask and which answer counts, apart from the sheet, so the popup can use one of its own.
+- **`reader.reading`** says that a read is under way, so what the page lacks may still come. The page reads as it leaves for an entity's address (`onNavigate`), before it is there.
+- **In tests** `serving()` answers the matches by a simple rule, and `giveMatches` in `client/e2e/campaign.ts` gives a browser test its own. A browser test that types a title on the front page without it gets those of the database all tests share.
 
 ## Sessions (#504, #505)
 

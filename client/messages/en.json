@@ -28,6 +28,7 @@
 	"add_entity": "Add an entity",
 	"sheet_heading": "New entity",
 	"sheet_title": "Title",
+	"sheet_matches": "Already in the notebook",
 	"sheet_list": "List",
 	"sheet_first_entry": "First entry (optional)",
 	"sheet_session": "Goes into Session {number}",
