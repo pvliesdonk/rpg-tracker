@@ -374,6 +374,9 @@ export interface components {
         /**
          * Campaign
          * @description A campaign of the group's.
+         *
+         *     ``next_session_number`` is the number a session started now gets: the one
+         *     after the latest session's, or ``first_session_number`` when there is none.
          */
         Campaign: {
             /**
@@ -387,6 +390,8 @@ export interface components {
             archived: boolean;
             /** First Session Number */
             first_session_number: number;
+            /** Next Session Number */
+            next_session_number: number;
         };
         /**
          * CampaignValue

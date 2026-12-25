@@ -6,11 +6,12 @@ That an unknown campaign is a 404 on every route is in
 ``test_conventions.py``.
 """
 
+from datetime import date
 from typing import TYPE_CHECKING
 
 import pytest
 
-from tests.support.campaigns import add_another_campaign, add_member
+from tests.support.campaigns import add_another_campaign, add_member, add_session
 from tests.support.database import rows
 from whatshisname.api.reads import position_text
 from whatshisname.storage.reading import read_notebook
@@ -38,6 +39,7 @@ async def test_the_campaigns_come_whole_in_the_order_they_were_made(
     notebook: Database, notebook_client: httpx2.AsyncClient, campaign_id: UUID
 ) -> None:
     another = add_another_campaign(notebook)
+    add_session(notebook, another, on=date(2026, 12, 23))
     response = await notebook_client.get("/api/campaigns")
     assert response.status_code == 200
     assert response.json()["data"] == [
@@ -46,8 +48,15 @@ async def test_the_campaigns_come_whole_in_the_order_they_were_made(
             "name": "The Salt Road",
             "archived": False,
             "first_session_number": 1,
+            "next_session_number": 1,
         },
-        {"id": str(another), "name": "Another", "archived": True, "first_session_number": 40},
+        {
+            "id": str(another),
+            "name": "Another",
+            "archived": True,
+            "first_session_number": 40,
+            "next_session_number": 41,
+        },
     ]
 
 
@@ -63,6 +72,7 @@ async def test_a_campaign_comes_with_its_position(
             "name": "The Salt Road",
             "archived": False,
             "first_session_number": 1,
+            "next_session_number": 1,
         },
     }
 

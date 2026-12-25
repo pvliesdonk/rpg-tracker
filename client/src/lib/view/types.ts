@@ -55,8 +55,9 @@ export interface CampaignView {
 	 */
 	readonly askSession?: number;
 	/**
-	 * The number a session started now takes, as the server works it out: the
-	 * one after the latest, or 1 for a campaign with none.
+	 * The number a session started now gets, as the server works it out: the
+	 * one after the latest, or the campaign's first for one with none. The API
+	 * gives it as the campaign's next_session_number.
 	 */
 	readonly nextSession: number;
 	/** In the campaign's order, as the API gives them. */

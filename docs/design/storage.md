@@ -202,7 +202,7 @@ A start names the session it follows, so that two phones that start at the same 
 - **A start inside a write that does more** is `start_session_within(write, start)`, in the block of that write's `record_change`: one write inside another does not work (Writing, above). The two are one change. When that write adds something it has a `request_id`, by which its repeat is recognised before the start is looked at.
 - **A session started at the moment of the change that made it**, which is the one of its first version. `find_sessions` works that out as it reads a campaign's sessions, in their order. A later correction does not move it, and neither does a clock that was set back: the first version is the one with the lowest change number, not the earliest moment. No rule puts sessions in the order of their starts.
 - **From 20 hours after the latest session started a new entry asks** whether it is still that session. The 20 hours are `ASKS_AFTER`, and `asks_from` gives the first moment at which it asks; at exactly 20 hours it does.
-- **The numbers** are `number_sessions`, which counts the sessions in their order from the campaign's `first_session_number`.
+- **The numbers** are `number_sessions`, which counts the sessions in their order from the campaign's `first_session_number`. `next_session_number` gives the one a session started now gets: since it comes last, the first number plus how many sessions there are.
 
 That the user may start a session, and that there is such a campaign, is for the caller to know. `tests/domain/test_sessions.py` has the rules, and `tests/storage/test_sessions.py` the start, with two at the same moment.
 

@@ -12,9 +12,11 @@ from whatshisname.api.forgery import SAFE_METHODS
 from whatshisname.api.problems import NOT_A_MEMBER, ProblemError
 from whatshisname.api.reads import DatabaseDep, answer
 from whatshisname.api.schemas import Answer, Campaign, List, Member, NotAMember
+from whatshisname.domain.sessions import next_session_number
 from whatshisname.storage.campaigns import find_campaign, find_campaigns, find_lists
 from whatshisname.storage.members import find_member, find_members
 from whatshisname.storage.reading import read_notebook
+from whatshisname.storage.sessions import find_sessions
 
 if TYPE_CHECKING:
     from sqlalchemy import Connection, RowMapping
@@ -80,7 +82,8 @@ def read_campaigns(database: DatabaseDep) -> Answer[list[Campaign]]:
     """Give every campaign, the oldest first."""
     with read_notebook(database) as reading:
         campaigns = [
-            Campaign.model_validate(campaign) for campaign in find_campaigns(reading.connection)
+            _with_next_session_number(reading.connection, campaign)
+            for campaign in find_campaigns(reading.connection)
         ]
         return answer(reading.position, campaigns)
 
@@ -90,7 +93,7 @@ def read_campaign(campaign_id: CampaignId, database: DatabaseDep) -> Answer[Camp
     """Give one campaign."""
     with read_notebook(database) as reading:
         campaign = existing_campaign(reading.connection, campaign_id)
-        return answer(reading.position, Campaign.model_validate(campaign))
+        return answer(reading.position, _with_next_session_number(reading.connection, campaign))
 
 
 @campaign_router.get("/lists")
@@ -111,6 +114,13 @@ def read_members(campaign_id: CampaignId, database: DatabaseDep) -> Answer[list[
             Member.model_validate(each) for each in find_members(reading.connection, campaign_id)
         ]
         return answer(reading.position, members)
+
+
+def _with_next_session_number(connection: Connection, campaign: RowMapping) -> Campaign:
+    """Give a campaign, as storage has it, with the number a session started now gets."""
+    sessions = find_sessions(connection, campaign["id"])
+    number = next_session_number(sessions, first=campaign["first_session_number"])
+    return Campaign.model_validate({**campaign, "next_session_number": number})
 
 
 def existing_campaign(connection: Connection, campaign_id: UUID) -> RowMapping:

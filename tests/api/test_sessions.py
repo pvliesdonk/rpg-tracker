@@ -16,7 +16,9 @@ from tests.support.campaigns import add_another_campaign, add_session
 from whatshisname.api.reads import position_text
 from whatshisname.storage.changes import record_change
 from whatshisname.storage.reading import read_notebook
+from whatshisname.storage.sessions import SessionStart, start_session
 from whatshisname.storage.tables import SESSION
+from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
     import httpx2
@@ -79,3 +81,21 @@ async def test_a_campaign_without_a_session_gives_none(
     response = await notebook_client.get(f"/api/campaigns/{campaign_id}/sessions")
     assert response.status_code == 200
     assert response.json()["data"] == []
+
+
+async def test_a_session_gets_the_number_its_campaign_said_it_would(
+    notebook: Database, notebook_client: httpx2.AsyncClient
+) -> None:
+    campaign_id = add_another_campaign(notebook)
+    anna = find_or_add_user(notebook, issuer="https://login.example.org", subject="a")
+    address, follows = f"/api/campaigns/{campaign_id}", None
+    for expected in (40, 41):
+        campaign = (await notebook_client.get(address)).json()["data"]
+        assert campaign["next_session_number"] == expected
+        assert campaign in (await notebook_client.get("/api/campaigns")).json()["data"]
+
+        start = SessionStart(campaign_id, follows, date(2026, 12, 23))
+        follows = start_session(notebook, start, user_id=anna).session_id
+
+        latest = (await notebook_client.get(f"{address}/sessions")).json()["data"][-1]
+        assert (latest["id"], latest["number"]) == (str(follows), expected)

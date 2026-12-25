@@ -13,6 +13,7 @@ from whatshisname.domain.sessions import (
     asks_from,
     date_and_place_after,
     in_order,
+    next_session_number,
     number_sessions,
     session_already_started,
 )
@@ -47,6 +48,17 @@ def test_sessions_are_in_the_order_of_their_date_and_then_their_place() -> None:
 
 def test_sessions_are_numbered_from_the_campaigns_first_number() -> None:
     assert number_sessions([FIRST, SECOND], first=40) == {FIRST.id: 40, SECOND.id: 41}
+
+
+@pytest.mark.parametrize(
+    ("sessions", "number"),
+    [([], 40), ([FIRST, SECOND], 42)],
+    ids=["no session", "after the latest"],
+)
+def test_the_next_session_is_numbered_after_those_there_are(
+    sessions: list[Session], number: int
+) -> None:
+    assert next_session_number(sessions, first=40) == number
 
 
 def test_a_new_entry_asks_from_exactly_20_hours_after_the_start() -> None:

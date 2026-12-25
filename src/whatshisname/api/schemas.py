@@ -64,12 +64,17 @@ class Page[Data](Answer[list[Data]]):
 
 
 class Campaign(BaseModel):
-    """A campaign of the group's."""
+    """A campaign of the group's.
+
+    ``next_session_number`` is the number a session started now gets: the one
+    after the latest session's, or ``first_session_number`` when there is none.
+    """
 
     id: UUID
     name: str
     archived: bool
     first_session_number: int
+    next_session_number: int
 
 
 class List(BaseModel):

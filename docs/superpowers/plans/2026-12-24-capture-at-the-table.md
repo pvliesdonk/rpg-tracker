@@ -202,7 +202,7 @@ With each session's number and date, and the moment from which a new entry asks.
 - **`GET /api/campaigns/{campaign_id}/sessions`** gives every session, the latest last: `id`, `number`, `date`, `title`, `asks_from`. `asks_from` is null on all but the latest. A campaign without a session gives an empty array.
 - **For section 12:** `sessions_of(connection, campaign)` in `whatshisname.api.sessions` gives them in that shape. A start answers with its session, found there by its `id` and not by being the last: another can be started between the write and the read that answers it, and `asks_from` is then null. The refusal answers with the last one, if there is any.
 - **For section 13:** the client has no call for this route yet, and `types.ts` still has the sample's shapes. `entrySession` and `askSession` follow from `asks_from` and the phone's clock.
-- **Open, before section 13:** where the number in "Start session N+1" comes from. [The look](../../design/look.md) (The session sheet) says that the server works it out and the client does not add one, and nothing serves it. With a session it is the latest's `number` plus one, and with none the campaign's `first_session_number`.
+- **Also for section 13:** the number in "Start session N+1" is the campaign's `next_session_number`, on both routes that give a campaign, also when it has no session. The client adds nothing up. `CampaignReader` reads the campaigns before the rest, so a session started between the two is among the sessions and not yet in that number, until the next read.
 
 ### 12. feat(api): start a session
 
