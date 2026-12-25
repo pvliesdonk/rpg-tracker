@@ -102,12 +102,19 @@ SPDX-License-Identifier: MIT
 	   by followVisualViewport; the whole window without it), so the on-screen
 	   keyboard does not cover it. As wide as the window up to Material's 640 px,
 	   below a margin at the top that keeps the page behind in sight; what does not
-	   fit scrolls inside it. */
+	   fit scrolls inside it.
+	   --sheet-room is how high it may be, and --sheet-tight a length that is 0
+	   while it stands as described: min(x, var(--sheet-tight)) is what a part of
+	   the sheet gives up where there is little height, below. */
 	.sheet {
+		--on-screen: var(--visible-height, 100dvh);
+		--sheet-tight: 0px;
+		--sheet-room: calc(var(--on-screen) - 4.5rem + min(4.5rem, var(--sheet-tight)));
+
 		box-sizing: border-box;
 		width: 100%;
 		max-width: 40rem;
-		max-height: calc(var(--visible-height, 100%) - 4.5rem);
+		max-height: var(--sheet-room);
 		margin: auto auto var(--visible-bottom, 0);
 		padding: 0;
 		overflow-y: auto;
@@ -119,14 +126,29 @@ SPDX-License-Identifier: MIT
 		animation: rise var(--m3-easing-spatial);
 	}
 
+	/* With little height left, as above a keyboard, a sheet someone types in fills
+	   all of it: under 30rem the margin, the title, 1.5 matches, the list and the
+	   buttons no longer fit together. The factor makes --sheet-tight, 0 from 30rem
+	   on, larger than any length it is compared with as soon as it is less: a media
+	   query cannot see the visual viewport. */
+	.sheet:has(:global(input)) {
+		--sheet-tight: max(0px, (30rem - var(--on-screen)) * 999);
+	}
+
 	/* Clear of the phone's home bar, and taking no room for it on the on-screen
-	   keyboard, which covers it (#296). */
+	   keyboard, which covers it (#296); clear of its status bar too where the sheet
+	   reaches the top of the screen. */
 	.content {
+		box-sizing: border-box;
+		min-height: min(var(--on-screen), var(--sheet-tight));
 		display: flex;
 		flex-direction: column;
-		gap: 1rem;
-		padding: 1.5rem 1.5rem
-			calc(1.5rem + max(0px, env(safe-area-inset-bottom) - var(--visible-bottom, 0px)));
+		gap: calc(1rem - min(0.5rem, var(--sheet-tight)));
+		padding: calc(
+				1.5rem - min(0.75rem, var(--sheet-tight)) +
+					min(env(safe-area-inset-top), var(--sheet-tight))
+			)
+			1.5rem calc(1.5rem + max(0px, env(safe-area-inset-bottom) - var(--visible-bottom, 0px)));
 	}
 
 	h2 {

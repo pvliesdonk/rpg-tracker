@@ -5,7 +5,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { FakeVisualViewport as Viewport } from '../../../tests/support/viewport.ts';
-import { followVisualViewport } from './visible.ts';
+import { followVisualViewport, letKeyboardResizePage } from './visible.ts';
 
 function sheet(): HTMLElement {
 	// A plain box: jsdom does not focus a field inside a dialog that is not open.
@@ -106,5 +106,31 @@ describe('following the visual viewport', { tags: ['medium'] }, () => {
 		followVisualViewport(element, { innerHeight: 839, visualViewport: null })();
 
 		expect(placing(element)).toEqual({ height: '', bottom: '' });
+	});
+});
+
+describe('what the on-screen keyboard resizes', { tags: ['medium'] }, () => {
+	const asBuilt = 'width=device-width, initial-scale=1, viewport-fit=cover';
+
+	function pageAsBuilt(): { page: Document; viewport: () => string | undefined } {
+		const page = document.implementation.createHTMLDocument();
+		page.head.innerHTML = `<meta name="viewport" content="${asBuilt}">`;
+		return { page, viewport: () => page.querySelector('meta')?.content };
+	}
+
+	it('is the page itself in a browser built on Chromium', () => {
+		const { page, viewport } = pageAsBuilt();
+
+		letKeyboardResizePage(page, { virtualKeyboard: {} });
+
+		expect(viewport()).toBe(`${asBuilt}, interactive-widget=resizes-content`);
+	});
+
+	it('stays what the browser makes of it in any other', () => {
+		const { page, viewport } = pageAsBuilt();
+
+		letKeyboardResizePage(page, {});
+
+		expect(viewport()).toBe(asBuilt);
 	});
 });

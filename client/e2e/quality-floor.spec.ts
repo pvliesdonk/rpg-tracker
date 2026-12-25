@@ -243,6 +243,27 @@ const STARTS: State[] = [
 	}
 ];
 
+/** Opens the sheet on six entities that match the title typed. */
+async function openMatches(page: Page): Promise<void> {
+	const lists = (await servedCampaign(page.request)).lists;
+	await openCampaign(page);
+	await giveMatches(
+		page,
+		Array.from({ length: 6 }, (_, at) => ({
+			id: `stranger-${String(at)}`,
+			list_id: lists[at % lists.length]?.id ?? '',
+			title: 'The hooded stranger',
+			summary: '',
+			latest_session_number: null
+		}))
+	);
+	await page.getByRole('button', { name: m.add_entity() }).click();
+	const sheet = page.getByRole('dialog', { name: m.sheet_heading() });
+	await sheet.getByRole('textbox', { name: m.sheet_title() }).fill('The hooded str');
+	await expect(sheet.getByRole('link')).toHaveCount(6);
+	await atRest(page);
+}
+
 const STATES: State[] = [
 	...STARTS,
 	{
@@ -262,24 +283,14 @@ const STATES: State[] = [
 	{ name: "the sheet of the campaign's latest session", reach: openSession },
 	{
 		name: 'the sheet with entities that match the title',
+		reach: openMatches
+	},
+	{
+		name: 'the sheet with entities that match the title, above an on-screen keyboard',
 		reach: async (page) => {
-			const lists = (await servedCampaign(page.request)).lists;
-			await openCampaign(page);
-			await giveMatches(
-				page,
-				Array.from({ length: 6 }, (_, at) => ({
-					id: `stranger-${String(at)}`,
-					list_id: lists[at % lists.length]?.id ?? '',
-					title: 'The hooded stranger',
-					summary: '',
-					latest_session_number: null
-				}))
-			);
-			await page.getByRole('button', { name: m.add_entity() }).click();
-			const sheet = page.getByRole('dialog', { name: m.sheet_heading() });
-			await sheet.getByRole('textbox', { name: m.sheet_title() }).fill('The hooded str');
-			await expect(sheet.getByRole('link')).toHaveCount(6);
-			await atRest(page);
+			// What a keyboard left of the page on the owner's phone (#548).
+			await page.setViewportSize({ width: 411, height: 334 });
+			await openMatches(page);
 		}
 	},
 	{

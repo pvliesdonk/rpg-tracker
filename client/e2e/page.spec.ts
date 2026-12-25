@@ -624,17 +624,7 @@ test(
 		// Skipped in WebKit, which has no DevTools protocol in Playwright, and nothing
 		// else there makes the visual viewport smaller than the window.
 		test.skip(browserName !== 'chromium', "asks Chromium's DevTools protocol");
-		const [list] = (await servedCampaign(page.request)).lists;
-		await giveMatches(
-			page,
-			TWENTY.map((title) => ({
-				id: title,
-				list_id: list.id,
-				title,
-				summary: '',
-				latest_session_number: null
-			}))
-		);
+		await giveTwentyMatches(page);
 		const sheet = await typeEntity(page, 'The hooded str');
 		await expect(sheet.getByRole('link')).toHaveCount(TWENTY.length);
 
@@ -664,6 +654,109 @@ test(
 		if (!row || !button) throw new Error('the last match or Add has no box');
 		expect(row.y + row.height).toBeLessThanOrEqual(button.y);
 		expect(await onScreen(add)).toBe(true);
+	}
+);
+
+/** Answers which titles match with twenty entities in the campaign's first list. */
+async function giveTwentyMatches(page: Page): Promise<void> {
+	const [list] = (await servedCampaign(page.request)).lists;
+	await giveMatches(
+		page,
+		TWENTY.map((title) => ({
+			id: title,
+			list_id: list.id,
+			title,
+			summary: '',
+			latest_session_number: null
+		}))
+	);
+}
+
+/**
+ * How an on-screen keyboard leaves a height of the page on screen: it shrinks the
+ * page itself, as Chrome for Android is asked to, or only the visual viewport, which
+ * a stand-in has to say, since no browser here has such a keyboard
+ * (docs/design/reference/on-screen-keyboard.md).
+ */
+const KEYBOARD_SHRINKS = {
+	'the page': (page: Page, height: number) => page.setViewportSize({ width: 411, height }),
+	'only the visual viewport': (page: Page, height: number) =>
+		page.evaluate((left) => {
+			const seen = window.visualViewport;
+			if (!seen) throw new Error('no visual viewport');
+			Object.defineProperty(seen, 'height', { configurable: true, value: left });
+			seen.dispatchEvent(new Event('resize'));
+		}, height)
+};
+
+for (const [what, leaveOnScreen] of Object.entries(KEYBOARD_SHRINKS)) {
+	test(
+		`above a keyboard that shrinks ${what} the sheet fills what is left, with its fields and buttons in sight, also with matches`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize({ width: 411, height: 800 });
+			await giveTwentyMatches(page);
+			const sheet = await typeEntity(page, '');
+			const title = sheet.getByRole('textbox', { name: m.sheet_title() });
+			const inSight = [
+				title,
+				sheet.getByRole('combobox', { name: m.sheet_list() }),
+				sheet.getByRole('button', { name: m.sheet_cancel() }),
+				sheet.getByRole('button', { name: m.sheet_add() })
+			];
+			/** Whether each is whole on screen with nothing over its edges, as the buttons' ground could be. */
+			const allInSight = async (height: number) => {
+				const clear = await Promise.all(
+					inSight.map((control) =>
+						control.evaluate((element, below) => {
+							const { top, bottom, left, right } = element.getBoundingClientRect();
+							const at = (y: number) => document.elementFromPoint((left + right) / 2, y);
+							const field = element.parentElement;
+							return (
+								top >= 0 &&
+								bottom <= below &&
+								[top + 1, bottom - 1].every((y) => field?.contains(at(y)))
+							);
+						}, height)
+					)
+				);
+				return clear.every(Boolean);
+			};
+
+			// 334 is what the owner's phone has left (#548), and 272 what its browser said it had.
+			for (const height of [272, 334]) {
+				await leaveOnScreen(page, height);
+				await expect.poll(() => sheet.boundingBox()).toMatchObject({ y: 0, height });
+				await expect.poll(() => allInSight(height)).toBe(true);
+			}
+
+			await title.fill('The hooded str');
+			await expect(sheet.getByRole('link')).toHaveCount(TWENTY.length);
+			await expect.poll(() => allInSight(334)).toBe(true);
+			// Of the matches one whole row at least.
+			const matches = await sheet.getByRole('list').boundingBox();
+			const first = await sheet.getByRole('link').first().boundingBox();
+			expect(matches?.height).toBeGreaterThanOrEqual(first?.height ?? Infinity);
+		}
+	);
+}
+
+test(
+	'without a keyboard the sheet leaves the page behind it in sight, and shows three matches and a half',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.setViewportSize({ width: 411, height: 800 });
+		await giveTwentyMatches(page);
+		const sheet = await typeEntity(page, 'The hooded str');
+		await expect(sheet.getByRole('link')).toHaveCount(TWENTY.length);
+
+		await expect.poll(async () => (await sheet.getByRole('list').boundingBox())?.height).toBe(208);
+		// At the window's bottom once it has risen, below more of the page than its margin.
+		const edges = async () => {
+			const { y, height } = (await sheet.boundingBox()) ?? { y: 0, height: 0 };
+			return { bottom: y + height, belowMargin: y > 72 };
+		};
+		await expect.poll(edges).toEqual({ bottom: 800, belowMargin: true });
 	}
 );
 

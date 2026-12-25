@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: MIT
 
 // Keeps a box at the bottom of the window inside the visual viewport, the part
-// of the page on screen. A phone's on-screen keyboard shrinks only the visual
-// viewport, so a box fixed to the bottom of the layout viewport ends up behind
-// the keyboard (docs/design/reference/on-screen-keyboard.md).
+// of the page on screen. By default a phone's on-screen keyboard shrinks only the
+// visual viewport, so a box fixed to the bottom of the layout viewport ends up
+// behind the keyboard. Chrome for Android can then report a wrong height for it,
+// so there the page asks for the keyboard to shrink both
+// (docs/design/reference/on-screen-keyboard.md).
 
 /** What following the visual viewport reads of the window. */
 export interface ViewportWindow {
@@ -24,8 +26,9 @@ export interface ViewportWindow {
  * how far its bottom edge lies above the layout viewport's, for the element's CSS
  * to place itself with. Once the visual viewport is resized, as the keyboard
  * does, a focused field inside the element is brought back into view; a pan
- * only moves the element, so it does not pull someone back who pans away. Without the API the properties stay unset, and the
- * element's CSS falls back to the whole window.
+ * only moves the element, so it does not pull someone back who pans away. Without
+ * the API the properties stay unset, and the element's CSS falls back to the whole
+ * window.
  *
  * Args:
  *     element: The box to place, such as the sheet that adds an entity.
@@ -59,4 +62,25 @@ export function followVisualViewport(element: HTMLElement, view: ViewportWindow)
 		viewport.removeEventListener('resize', follow);
 		viewport.removeEventListener('scroll', place);
 	};
+}
+
+/**
+ * Has the on-screen keyboard shrink the page itself in a browser built on Chromium.
+ *
+ * Chrome for Android, from version 149, can report a visual viewport that ends
+ * above or below the keyboard's top (crbug.com/565837684). By its source it does
+ * not compute that height with `interactive-widget=resizes-content`; no phone has
+ * shown it yet. Only Chromium has `navigator.virtualKeyboard`. Safari knows the key
+ * too, but open reports say that it then misplaces a page, so it stays as it is;
+ * this is why the key is not in `app.html`
+ * (docs/design/reference/on-screen-keyboard.md).
+ *
+ * Args:
+ *     page: The document, whose viewport `meta` gets the key.
+ *     browser: The browser's `navigator`, or a stand-in for it.
+ */
+export function letKeyboardResizePage(page: Document, browser: object): void {
+	if (!('virtualKeyboard' in browser)) return;
+	const viewport = page.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+	if (viewport) viewport.content += ', interactive-widget=resizes-content';
 }

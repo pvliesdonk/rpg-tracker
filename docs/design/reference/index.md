@@ -222,8 +222,10 @@ frontmatter of every page and of this bundle.
   (iOS only from Safari 27.3), the Chromium-only VirtualKeyboard API and the
   Visual Viewport API; focus, `autofocus` and `showModal()`, and when iOS
   raises the keyboard; how m3-svelte's `BottomSheet` sits and drags; and what
-  headless Chromium can stand in for a keyboard. Read it before building or
-  changing the sheet ＋ opens, or the viewport meta in `client/src/app.html`.
+  headless Chromium can stand in for a keyboard; the height Chrome for
+  Android reports above the keyboard, and its autofill strip. Read it before
+  building or changing the sheet ＋ opens, or the viewport meta in
+  `client/src/app.html`.
 - [Moving between a screen and an entity's panel in SvelteKit's hash
   router](sveltekit-hash-navigation.md): one page at two addresses through
   an optional parameter, what stays mounted across a link and the back
