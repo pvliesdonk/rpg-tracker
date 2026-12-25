@@ -15,7 +15,7 @@ What the routes under `/api` share, and the resources they serve. It is the buil
 | `/api/campaigns/{campaign_id}/entities/{entity_id}` | One entity with its journal: the same fields, and `journal`, its entries in the order of their sessions: `id`, `session_id`, `session_number`, `text`, `written_by` (A journal, below) |
 | `/api/campaigns/{campaign_id}/title_matches` | The entities whose title matches `typed`, the best first: at most 20 (Titles that match, below) |
 | `/api/campaigns/{campaign_id}/changes` | The campaign's history, in pages: every change (The history, below) |
-| `/api/campaigns/{campaign_id}/entities/{entity_id}/changes` | The changes that touched one entity, in pages |
+| `/api/campaigns/{campaign_id}/entities/{entity_id}/changes` | The changes of one entity, those of its entries among them, in pages |
 
 | `POST` | Does |
 |---|---|
@@ -32,7 +32,7 @@ The client reads the campaigns, the lists, the entities, the members and the ses
 - **An identifier is a UUID as text.** A client reads nothing from it.
 - **Names** are the ontology's words in `snake_case`: collections in the plural, fields as storage names them.
 - **A collection comes whole**, except the history and the titles that match. Two lists with the same `place` come in the order of their `id`.
-- **Entities come most recently changed first**, across the lists, so a client that shows one list only has to leave out the others. It is the one order every list has ([capture flow](../superpowers/specs/2026-12-20-capture-flow.md), section 2), until [Finding it again](https://github.com/pvliesdonk/whatshisname/milestone/6) decides the order of each. Adding an entity or correcting it changes it; a correction that leaves everything as it was does not. What was changed later is told by the order of the history, not by the clock. Of entities that one change touched last, the one added last comes first. The rule is `most_recently_changed_first` in `whatshisname.domain.order`; what counts as a change is asked of the history ([Storage](storage.md), Reading).
+- **Entities come most recently changed first**, across the lists, so a client that shows one list only has to leave out the others. It is the one order every list has ([capture flow](../superpowers/specs/2026-12-20-capture-flow.md), section 2), until [Finding it again](https://github.com/pvliesdonk/whatshisname/milestone/6) decides the order of each. Adding an entity or correcting it changes it, and so does a change to an entry in its journal, also one that empties the entry; a correction that leaves everything as it was does not, and neither does an entry in the campaign's own journal. What was changed later is told by the order of the history, not by the clock. Of entities that one change touched last, the one added last comes first. The rule is `most_recently_changed_first` in `whatshisname.domain.order`; what counts as a change of an entity is the same here as in its own history ([Storage](storage.md), The changes of an entity).
 - **Sessions come in the campaign's order of them** ([ontology](ontology.md), Session), so the latest is the last one. A campaign that has none gives an empty array.
 - **A session's `number` is worked out** as it is read, from its place in that order and the campaign's `first_session_number`. Its `title` is null when it has none.
 - **A campaign's `next_session_number` is the number a session started now gets**: the one after the latest session's, or `first_session_number` when there is none. It is worked out too, so that a client can offer to start a session by its number and adds nothing up itself. Like everything read, it is true up to the `position`: once someone has started that session, the next read gives the number after it.
@@ -104,7 +104,7 @@ Every read of what the notebook records answers this:
 
 ## The history
 
-`/api/campaigns/{campaign_id}/changes` gives the campaign's history ([ontology](ontology.md), Change and History; decision [0018](../decisions/0018-shape-of-a-change.md)), and `/api/campaigns/{campaign_id}/entities/{entity_id}/changes` the changes of it that touched one entity. The notebook's own history, which holds the first login of each user, has no address.
+`/api/campaigns/{campaign_id}/changes` gives the campaign's history ([ontology](ontology.md), Change and History; decision [0018](../decisions/0018-shape-of-a-change.md)), and `/api/campaigns/{campaign_id}/entities/{entity_id}/changes` the changes of it that touched one entity or an entry in its journal ([Storage](storage.md), The changes of an entity). The notebook's own history, which holds the first login of each user, has no address.
 
 ### A change
 
@@ -127,7 +127,7 @@ Every read of what the notebook records answers this:
 
 - **`position` is the change's own**: up to it, and with it, the history is as it was just after the change.
 - **`made_by` is null when the notebook itself made the change**, such as the one that made the campaign and its lists. `name` is what that user's member in the campaign is called now, an archived one too, or null when they have none there. It is the one part of a change that can differ between two readings.
-- **`things` has every thing the change touched**, also in the history of one entity: first by `kind`, in the order campaign, list, member, entity, session, entry, and then in the order the things were added.
+- **`things` has every thing the change touched**, also in the history of one entity, where a change comes once however many of its things it touched. What else is there may be of another entity: an entry says of which by its `entity_id`. The order is first by `kind`, in the order campaign, list, member, entity, session, entry, and then in the order the things were added.
 - **`value` is the whole thing as the change left it**, with the names and forms the resources have. It has what is recorded and nothing worked out, which a later change would make untrue. The thing's `id` stands beside it, and its campaign is the one in the address.
 - **A session has its `date`, its `title` (null for none) and its `place`** among the campaign's sessions of that date. Its number is worked out, so it is not here: a session added before it later would change it.
 - **An entry has its `entity_id`, its `session_id` and its whole `text`.** `entity_id` is null for an entry in the campaign's own journal. No route writes an entry yet ([#506](https://github.com/pvliesdonk/whatshisname/issues/506)).

@@ -12,7 +12,7 @@ import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from threading import Barrier
 from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid7
@@ -21,6 +21,7 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 
 from tests.fakes.clock import FakeWallClock
+from tests.support.campaigns import add_entry, add_session
 from tests.support.database import a_request, rows, statements
 from whatshisname.storage.campaigns import make_first_campaign
 from whatshisname.storage.changes import RequestIdReusedError, SentRequest, record_change
@@ -38,7 +39,7 @@ from whatshisname.storage.entities import (
 )
 from whatshisname.storage.reading import Position, read_notebook
 from whatshisname.storage.revisions import apply_revisions
-from whatshisname.storage.tables import CAMPAIGN, CHANGE, ENTITY, ENTITY_VERSION, LIST
+from whatshisname.storage.tables import CAMPAIGN, CHANGE, ENTITY, ENTITY_VERSION, ENTRY, LIST
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -47,6 +48,8 @@ if TYPE_CHECKING:
     from whatshisname.storage.entities import Correctable
 
 pytestmark = pytest.mark.medium
+
+TONIGHT = date(2026, 12, 23)
 
 
 @pytest.fixture
@@ -378,6 +381,23 @@ def test_a_change_of_something_else_since_refuses_nothing(
     assert [each["title"] for each in rows(database, ENTITY)] == ["Aldric", "Aldric"]
 
 
+def test_what_was_written_about_the_entity_since_refuses_no_correction(
+    database: Database, aldric: EntityCorrection, anna: UUID
+) -> None:
+    tonight = add_session(database, aldric.campaign_id, on=TONIGHT)
+    add_entry(
+        database,
+        aldric.campaign_id,
+        entity_id=aldric.entity_id,
+        session_id=tonight,
+        text="Asked for Aldric.",
+    )
+
+    correct_entity(database, aldric, user_id=anna)
+
+    assert [each["title"] for each in rows(database, ENTITY)] == ["Aldric"]
+
+
 def test_an_entity_is_corrected_in_its_own_campaign_only(
     database: Database, aldric: EntityCorrection, anna: UUID
 ) -> None:
@@ -442,6 +462,44 @@ def test_a_correction_moves_an_entity_to_the_top_unless_it_changes_nothing(
 
     # The second is the summary the mill had already.
     assert titles_in_order(database, campaign_id) == ["Mira", "The brass key", "The Old Mill"]
+
+
+def test_a_change_of_its_entry_moves_an_entity_to_the_top(
+    database: Database, quests: dict[str, Any], anna: UUID
+) -> None:
+    campaign_id = quests["campaign_id"]
+    mira, mill, key = (
+        add_entity(
+            database, replace(stranger(quests), title=title), user_id=anna, request=a_request()
+        ).entity_id
+        for title in ("Mira", "The Old Mill", "The brass key")
+    )
+    tonight = add_session(database, campaign_id, on=TONIGHT)
+
+    about_mira, about_mill = (
+        add_entry(database, campaign_id, entity_id=about, session_id=tonight, text="Seen.")
+        for about in (mira, mill)
+    )
+    assert titles_in_order(database, campaign_id) == ["The Old Mill", "Mira", "The brass key"]
+
+    # Neither is a change of an entity: the campaign's own journal, and the same text again.
+    add_entry(database, campaign_id, entity_id=None, session_id=tonight, text="It rained.")
+    with record_change(database, user_id=anna, campaign_id=campaign_id) as write:
+        write.change(ENTRY, {"id": about_mira, "text": "Seen."})
+    assert titles_in_order(database, campaign_id) == ["The Old Mill", "Mira", "The brass key"]
+
+    # An entry that is emptied is gone, and has versions only.
+    with record_change(database, user_id=anna, campaign_id=campaign_id) as write:
+        write.remove(ENTRY, {"id": about_mira})
+    assert titles_in_order(database, campaign_id) == ["Mira", "The Old Mill", "The brass key"]
+
+    # One change of all three, two by an entry: the one added last comes first.
+    with record_change(database, user_id=anna, campaign_id=campaign_id) as write:
+        write.change(ENTITY, {"id": key, "summary": "Fits the mill"})
+        write.change(ENTRY, {"id": about_mill, "text": "Seen again."})
+        entry = {"campaign_id": campaign_id, "entity_id": mira, "session_id": tonight}
+        write.add(ENTRY, {"id": about_mira, **entry, "text": "Has the key."})
+    assert titles_in_order(database, campaign_id) == ["The brass key", "The Old Mill", "Mira"]
 
 
 def test_a_clock_that_is_set_back_does_not_change_the_order(

@@ -248,7 +248,7 @@ export interface paths {
         };
         /**
          * Read Entity History
-         * @description Give the changes that touched one entity, as the campaign's history has them.
+         * @description Give the changes of one entity and of its entries, as the campaign's history has them.
          */
         get: operations["read_entity_history"];
         put?: never;

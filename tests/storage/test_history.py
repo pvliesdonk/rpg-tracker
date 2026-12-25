@@ -8,17 +8,18 @@ since a position, in ``test_entities.py``.
 
 from __future__ import annotations
 
+from datetime import date
 from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid7
 
 import pytest
 
-from tests.support.campaigns import add_another_campaign, add_member
+from tests.support.campaigns import add_another_campaign, add_entry, add_member, add_session
 from tests.support.database import rows, statements
 from whatshisname.storage.campaigns import make_first_campaign
 from whatshisname.storage.changes import record_change
 from whatshisname.storage.history import Change, Stretch, read_changes
-from whatshisname.storage.tables import CAMPAIGN, CHANGE, ENTITY, LIST, MEMBER
+from whatshisname.storage.tables import CAMPAIGN, CHANGE, ENTITY, ENTRY, LIST, MEMBER
 from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
@@ -27,6 +28,8 @@ if TYPE_CHECKING:
 pytestmark = pytest.mark.medium
 
 ISSUER = "https://login.example.org"
+
+TONIGHT = date(2026, 12, 23)
 
 ENTITY_FIELDS = ["list_id", "title", "summary", "parent_id", "deleted"]
 
@@ -206,6 +209,66 @@ def test_the_history_of_an_entity_has_its_changes_only_and_each_of_them_whole(
     assert not more
     assert onward == [back[0]]
     assert before == [back[1]]
+
+
+def test_the_history_of_an_entity_has_the_changes_of_its_entries_the_emptied_ones_too(
+    database: Database, campaign_id: UUID
+) -> None:
+    stranger, mill = write_down(database, campaign_id, "The hooded stranger", "The Old Mill")
+    tonight = add_session(database, campaign_id, on=TONIGHT)
+    seen, _creaks, _own = (
+        add_entry(database, campaign_id, entity_id=about, session_id=tonight, text="Seen.")
+        for about in (stranger, mill, None)
+    )
+    with record_change(database, user_id=None, campaign_id=campaign_id) as write:
+        write.remove(ENTRY, {"id": seen})
+
+    changes, more = read(database, Stretch(campaign_id, entity_id=stranger))
+
+    assert not more
+    assert [[(each.kind, each.removed) for each in change.versions] for change in changes] == [
+        [("entry", True)],
+        [("entry", False)],
+        [("entity", False), ("entity", False)],
+    ]
+    assert [change.versions[0].thing_id for change in changes[:2]] == [seen, seen]
+
+
+@pytest.mark.parametrize("onward", [False, True], ids=["newest first", "oldest first"])
+def test_a_change_of_an_entity_and_its_entries_comes_once_and_whole(
+    database: Database,
+    campaign_id: UUID,
+    onward: bool,  # noqa: FBT001 -- pytest passes it by name
+) -> None:
+    stranger, mill = write_down(database, campaign_id, "The hooded stranger", "The Old Mill")
+    tonight, later = (add_session(database, campaign_id, on=TONIGHT, place=n) for n in (1, 2))
+    entries = [
+        add_entry(database, campaign_id, entity_id=about, session_id=session_id, text="Seen.")
+        for about, session_id in ((stranger, tonight), (stranger, later), (mill, later))
+    ]
+    with record_change(database, user_id=None, campaign_id=campaign_id) as write:
+        write.change(ENTITY, {"id": stranger, "title": "Aldric"})
+        for entry_id in entries:
+            write.change(ENTRY, {"id": entry_id, "text": "Seen again."})
+    rename(database, stranger, "Aldric the Grey")
+
+    found: list[Change] = []
+    more, number = True, 1 if onward else None
+    while more:
+        stretch = Stretch(campaign_id, number, onward, entity_id=stranger)
+        page, more = read(database, stretch, at_most=1)
+        found += page
+        number = page[-1].number
+
+    in_order = found if onward else found[::-1]
+    touched = [[each.thing_id for each in change.versions] for change in in_order]
+    assert touched == [
+        [stranger, mill],
+        [entries[0]],
+        [entries[1]],
+        [stranger, *entries],
+        [stranger],
+    ]
 
 
 def test_an_entity_has_no_history_in_another_campaign(

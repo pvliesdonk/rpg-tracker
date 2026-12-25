@@ -101,8 +101,12 @@ IN_THE_LOG = ["after", "before", "in the log"]
 
 
 def overwrite_a_page(database: Path) -> bytes:
-    """What a database holds with its last page lost, which only a check of it all shows."""
-    return database.read_bytes()[:-4096] + b"\xff" * 4096
+    """What a database holds with a page of a table lost, which only a check of it all shows."""
+    # Not simply the last page: that can be one of the schema, which every read needs.
+    page = ask(database, "SELECT rootpage FROM sqlite_schema WHERE name = 'entity_version'")
+    assert isinstance(page, int)
+    whole = database.read_bytes()
+    return whole[: (page - 1) * 4096] + b"\xff" * 4096 + whole[page * 4096 :]
 
 
 def test_the_backup_is_put_in_place_and_the_replaced_database_kept(

@@ -97,7 +97,7 @@ def read_history(campaign_id: CampaignId, start: StartDep, database: DatabaseDep
 def read_entity_history(
     campaign_id: CampaignId, entity_id: EntityId, start: StartDep, database: DatabaseDep
 ) -> Page[Change]:
-    """Give the changes that touched one entity, as the campaign's history has them."""
+    """Give the changes of one entity and of its entries, as the campaign's history has them."""
     return _read_page(database, start, campaign_id, entity_id)
 
 

@@ -26,7 +26,7 @@ Branch `feat/502-entity-order`. Refs #502. Done: [#520](https://github.com/pvlie
 
 The order the owner chose, as a rule of the server's domain. What counts as a change of an entity is worked out from the history, so that a later section adds its entries.
 
-- **For later sections:** the rule is `most_recently_changed_first` in `whatshisname.domain.order`, which takes the number of each entity's last change. `find_entities` in storage works that number out from the entity's versions; section 15c has it look at the entries of the entity's journal too.
+- **For later sections:** the rule is `most_recently_changed_first` in `whatshisname.domain.order`, which takes the number of each entity's last change. `find_entities` in storage works that number out, since section 15c from the versions of the entity and of the entries in its journal.
 - **Of entities last touched by one change**, such as those of sections 18 and 33, the one added last comes first.
 
 ### 2. refactor(client): give the screens the API's shapes
@@ -258,7 +258,7 @@ Branch `feat/506-entry-table`. Refs #506. Done: [#542](https://github.com/pvlies
 
 - **For later sections:** `add_entry` in `tests/support/campaigns.py` gives a test one, and `add_entity_in` an entity to write about.
 - **The campaign's own journal** has its place in the table, an entry without an entity, as the storage design draws it. This milestone writes nothing there.
-- **For section 15c:** a change that touches only an entry is in the campaign's history, and not yet in that of its entity: `_find_changes` in `whatshisname.storage.history` finds those by `entity_version` alone. `find_entities` works out an entity's `last_change` from `entity_version` too, so writing on an entity does not yet bring it to the top of its list. An entry that was emptied has versions only, so both have to look in `entry_version` by its `entity_id`, which has no index; a revision can add one without rebuilding the table. Who wrote an entry is worked out from the changes of its versions.
+- **A change that touches only an entry** is in the campaign's history from here on, and counts for its entity since section 15c. Who wrote an entry is worked out from the changes of its versions.
 
 ### 14b. feat(storage): add text to a session's entry
 
@@ -290,12 +290,12 @@ The entries in session order, each with its session, its text and who wrote it. 
 
 ### 15b. feat(api): give each entity's latest session
 
-Branch `feat/506-latest-session`. Refs #506.
+Branch `feat/506-latest-session`. Refs #506. Done: [#545](https://github.com/pvliesdonk/whatshisname/pull/545).
 
 The latest session with an entry in the entity's journal, or none, on each entity: in the campaign's entities, in the titles that match, and on an entity by itself. One query for all entities. How it looks: [API](../../design/api.md), Resources; how it is read: [Storage](../../design/storage.md), The latest session of each entity.
 
 - **`latest_session_number`** is the number alone, or null: a row and a match show no more of the session (agent's call).
-- **For section 15c:** `find_entities` is as it was. `with_latest_sessions` in `whatshisname.api.entities` adds the number to what it gives, for the campaign's entities and the matches alike, by the entries there are now. So an entry that was emptied (section 30) no longer counts for the latest session, while it still counts for the last change.
+- **Beside section 15c:** `with_latest_sessions` in `whatshisname.api.entities` adds the number to what it gives, for the campaign's entities and the matches alike, by the entries there are now. So an entry that was emptied (section 30) no longer counts for the latest session, while it still counts for the last change.
 - **For sections 16 to 18:** a write that answers with one entity has the number from its journal (`_with_journal`), and needs nothing for it.
 - **For section 19:** the client's fixtures have the field, mostly null, and nothing shows it yet. In the sample each entity has it beside `latestSessions`, held equal by a test; the map and the input of that name on `MainScreen` and `EntityList` can go.
 
@@ -303,7 +303,13 @@ The latest session with an entry in the entity's journal, or none, on each entit
 
 Branch `feat/506-entry-changes`. Refs #506.
 
-In the entity's own history, and in the order of section 1. Section 14a says where both look now, and that `entry_version` has no index on `entity_id`.
+In the entity's own history, and in the order of section 1. How: [Storage](../../design/storage.md), The changes of an entity.
+
+- **`changes_of_entity`** in `whatshisname.storage.history` is the one place that says what a change of an entity is; both ask it. A later kind of thing that is to count, such as a picture, is added there.
+- **An index** on `entry_version (entity_id, change_number)`, revision `0011`: without it every reading of the entities went through all versions of all entries.
+- **For sections 16 to 18 and 30:** nothing to do for the order or the history. A change that touches an entity and its entries comes once, whole, and a correction that meets an entry written meanwhile is not refused. An entry that is emptied brings its entity to the top once more.
+- **For section 28:** an entity that is moved is changed, so it comes to the top of its new list, with whatever the same change takes along.
+- **For section 32:** an entry that mentions another entity counts for its own entity only, as it stands.
 
 ### 16. feat(api): add text to an entity's journal
 

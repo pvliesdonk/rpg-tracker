@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 
 from whatshisname.domain.order import most_recently_changed_first
 from whatshisname.storage.changes import RequestAlreadySavedError, record_change
-from whatshisname.storage.history import fields_changed_since
+from whatshisname.storage.history import changes_of_entity, fields_changed_since
 from whatshisname.storage.reading import read_position
 from whatshisname.storage.tables import ENTITY, ENTITY_VERSION, LIST
 
@@ -227,12 +227,8 @@ def find_entities(connection: Connection, campaign_id: UUID) -> Sequence[RowMapp
         The entities, the most recently changed first, each with the number of
         its last change as ``last_change``.
     """
-    # What counts as a change of an entity is decided here: each of its versions.
-    last_change = (
-        select(func.max(ENTITY_VERSION.c.change_number))
-        .where(ENTITY_VERSION.c.id == ENTITY.c.id)
-        .scalar_subquery()
-    )
+    changes = changes_of_entity(ENTITY.c.id).subquery()
+    last_change = select(func.max(changes.c.change_number)).scalar_subquery()
     statement = select(ENTITY, last_change.label("last_change")).where(
         ENTITY.c.campaign_id == campaign_id
     )
