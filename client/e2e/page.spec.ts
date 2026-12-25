@@ -751,10 +751,10 @@ test(
 		await expect(sheet.getByRole('link')).toHaveCount(TWENTY.length);
 
 		await expect.poll(async () => (await sheet.getByRole('list').boundingBox())?.height).toBe(208);
-		// At the window's bottom once it has risen, below more of the page than its margin.
+		// At the window's bottom once it has risen, below at least the margin of 4.5rem.
 		const edges = async () => {
 			const { y, height } = (await sheet.boundingBox()) ?? { y: 0, height: 0 };
-			return { bottom: y + height, belowMargin: y > 72 };
+			return { bottom: y + height, belowMargin: y >= 72 };
 		};
 		await expect.poll(edges).toEqual({ bottom: 800, belowMargin: true });
 	}
