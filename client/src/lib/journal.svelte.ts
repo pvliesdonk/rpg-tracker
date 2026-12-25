@@ -188,6 +188,7 @@ export class UnsavedText {
 		this.#typedAt = typedAt;
 		this.kept = true;
 		this.added = undefined;
+		this.#settleEmptied();
 	}
 
 	/** Start afresh, as when another tab saved the text or emptied it. */
@@ -203,13 +204,18 @@ export class UnsavedText {
 		this.problem = undefined;
 	}
 
+	/**
+	 * Forgets that a try of a text failed once that is emptied and none of it was sent:
+	 * nothing of it can still arrive, so it says nothing of what is typed next.
+	 */
+	#settleEmptied(): void {
+		if (!this.isBlank || this.#sent || this.#arrived) return;
+		this.#tried = undefined;
+		this.problem = undefined;
+	}
+
 	#keep(): void {
-		// Nothing of a text that is emptied can still arrive when none of it was sent, so
-		// that a try of it failed says nothing of what is typed next.
-		if (this.isBlank && !this.#sent && !this.#arrived) {
-			this.#tried = undefined;
-			this.problem = undefined;
-		}
+		this.#settleEmptied();
 		this.kept = this.#keeper?.keep({
 			text: this.#text,
 			requestId: this.#requestId,

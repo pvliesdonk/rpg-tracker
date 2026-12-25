@@ -634,6 +634,28 @@ describe('KeptSheets', { tags: ['small'] }, () => {
 			expect(sessionStorage).toHaveLength(0);
 		});
 
+		it('says nothing of a try that never left the page once the text was emptied there', async () => {
+			const { there, sheet, hear } = tabs();
+			writeOnInn(there);
+			hear();
+			await save(sheet, {
+				api: createApi({ baseUrl: 'http://api.test', fetch: lost }),
+				sent: []
+			});
+			const other = sheetOf(there).writingOn;
+			there.showAgain('user-zoe');
+			if (other) other.text.text = '';
+
+			hear();
+
+			const text = sheet.writingOn?.text;
+			expect([text?.text, text?.tried, text?.problem]).toEqual(['', false, undefined]);
+			// Nor of what is typed there next.
+			if (other) other.text.text = 'Dark.';
+			hear();
+			expect([text?.text, text?.tried]).toEqual(['Dark.', false]);
+		});
+
 		it('leaves alone, and says nothing of, what was begun there while the same was saved here', async () => {
 			const { here, there } = tabs();
 			const sheet = typeMill(here);

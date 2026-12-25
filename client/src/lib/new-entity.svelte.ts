@@ -93,6 +93,14 @@ const ANOTHER_REQUEST: ReadonlySet<EntityProblem['reason']> = new Set<EntityProb
 	'another-user'
 ]);
 
+/** A text as another tab kept it, with what that may not have heard yet of the tries of this one. */
+function withTriesOf(typed: TextAsTyped, own: TextAsTyped | undefined): TextAsTyped {
+	const sent = typed.sent ?? own?.sent;
+	// As for a text by itself: once it is emptied and none of it was sent, no try of it counts.
+	if (typed.text.trim() === '' && !sent && !typed.arrived) return { ...typed, tried: undefined };
+	return { ...typed, sent, tried: typed.tried ?? typed.sent?.text ?? own?.tried };
+}
+
 /** What is typed of an entity to add, and what became of saving it. */
 export class UnsavedEntity {
 	/** Whether a save is under way. */
@@ -300,11 +308,7 @@ export class UnsavedEntity {
 	/** Has the text for the entity that is written on go on from what was kept of it. */
 	#takeText(typed: TextAsTyped): void {
 		const own = typed.requestId === this.#text?.requestId ? this.#text : undefined;
-		this.#text = {
-			...typed,
-			sent: typed.sent ?? own?.sent,
-			tried: typed.tried ?? typed.sent?.text ?? own?.tried
-		};
+		this.#text = withTriesOf(typed, own);
 		this.#writingOn?.text.take(this.#text);
 	}
 
