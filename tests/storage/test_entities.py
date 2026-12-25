@@ -35,7 +35,7 @@ from whatshisname.storage.entities import (
     add_entity,
     correct_entity,
     find_entities,
-    find_entity_added_by,
+    find_entity_written_by,
 )
 from whatshisname.storage.reading import Position, read_notebook
 from whatshisname.storage.revisions import apply_revisions
@@ -124,7 +124,7 @@ def test_what_another_request_added_can_be_found_from_the_refusal(
         )
 
     with database.reader.connect() as connection:
-        assert find_entity_added_by(connection, refused.value.number)["id"] == first.entity_id
+        assert find_entity_written_by(connection, refused.value.number)["id"] == first.entity_id
     assert len(rows(database, ENTITY)) == 1
 
 

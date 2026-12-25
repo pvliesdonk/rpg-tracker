@@ -219,6 +219,26 @@ export interface paths {
         patch: operations["correct_entity"];
         trace?: never;
     };
+    "/api/campaigns/{campaign_id}/entities/{entity_id}/journal/append": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Text
+         * @description Add text to the entity's entry for a session, once however often the request arrives.
+         */
+        post: operations["add_text"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/campaigns/{campaign_id}/changes": {
         parameters: {
             query?: never;
@@ -857,6 +877,28 @@ export interface components {
             title: string | null;
             /** Place */
             place: number;
+        };
+        /**
+         * TextToAdd
+         * @description Text to add to an entity's entry for a session. It goes after what is there.
+         *
+         *     ``text`` holds more than spaces and line breaks.
+         */
+        TextToAdd: {
+            /**
+             * Request Id
+             * Format: uuid
+             * @description A random UUID the client makes for the text it has not saved yet, and keeps with it, also when the text is edited, until a save is confirmed
+             */
+            request_id: string;
+            /**
+             * Session Id
+             * Format: uuid
+             * @description One of the campaign's sessions, whose entry it goes in
+             */
+            session_id: string;
+            /** Text */
+            text: string;
         };
         /**
          * TouchedCampaign
@@ -1683,7 +1725,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
-            /** @description Another request with this request_id added an entity before */
+            /** @description Another request with this request_id was saved before; this is the entity it added or wrote about */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1839,6 +1881,105 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ChangedSince_RefusedEntityFields_"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
+            /** @description The notebook cannot save this right now; send the same request again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+        };
+    };
+    add_text: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                entity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TextToAdd"];
+            };
+        };
+        responses: {
+            /** @description The same request added it before; this is the entity as it is now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_EntityWithJournal_"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_EntityWithJournal_"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotLoggedIn"];
+                };
+            };
+            /** @description Forged request, or no member */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ForgedRequest"] | components["schemas"]["NotAMember"];
+                };
+            };
+            /** @description There is no such campaign, no such entity, or no such session */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description Another request with this request_id was saved before; this is the entity it added or wrote about */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["RequestIdReused_EntityWithJournal_"];
                 };
             };
             /** @description Invalid request */

@@ -116,8 +116,9 @@ def add_text(
         whatshisname.domain.entries.BlankTextError: There is no text in it.
             Only looked at once the entity and the session are there.
         RequestIdReusedError: Another request of the user's with the same
-            identifier was saved; ``find_entry_written_by`` finds the entry
-            when that one added text.
+            identifier was saved;
+            ``whatshisname.storage.entities.find_entity_written_by`` finds
+            the entity it added or wrote about.
         sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
     """
     try:

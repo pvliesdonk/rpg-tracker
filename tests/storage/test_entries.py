@@ -31,7 +31,11 @@ from tests.support.database import a_request, rows, statements
 from whatshisname.domain.entries import BlankTextError
 from whatshisname.storage.changes import RequestIdReusedError, SentRequest, record_change
 from whatshisname.storage.engines import open_database
-from whatshisname.storage.entities import NoSuchEntityError, find_entities
+from whatshisname.storage.entities import (
+    NoSuchEntityError,
+    find_entities,
+    find_entity_written_by,
+)
 from whatshisname.storage.entries import (
     AddedText,
     JournalEntry,
@@ -330,11 +334,11 @@ def test_a_repeat_adds_nothing_and_gives_the_entry_also_after_others_added(
     assert entry["text"] == " It creaks. \n\n\nIt burns."
 
 
-def test_the_entry_another_request_wrote_can_be_found_from_the_refusal(
+def test_the_entity_another_request_wrote_about_can_be_found_from_the_refusal(
     database: Database, creaking: TextToAdd, anna: UUID
 ) -> None:
     request = a_request()
-    first = add_text(database, creaking, user_id=anna, request=request)
+    add_text(database, creaking, user_id=anna, request=request)
 
     with pytest.raises(RequestIdReusedError) as refused:
         add_text(
@@ -345,8 +349,8 @@ def test_the_entry_another_request_wrote_can_be_found_from_the_refusal(
         )
 
     with database.reader.connect() as connection:
-        entry = find_entry_written_by(connection, refused.value.number)
-    assert (entry["id"], entry["text"]) == (first.entry_id, " It creaks. \n")
+        entity = find_entity_written_by(connection, refused.value.number)
+    assert entity["id"] == creaking.entity_id
 
 
 @pytest.mark.parametrize(
@@ -421,6 +425,9 @@ def test_an_entity_and_its_first_entry_are_one_change(
         for each in rows(database, table)
         if each["change_number"] == write.number
     ] == [stranger["id"], entry["id"]]
+    assert write.number is not None
+    with database.reader.connect() as connection:
+        assert find_entity_written_by(connection, write.number)["id"] == stranger["id"]
 
 
 def journal(database: Database, campaign_id: UUID, entity_id: UUID) -> list[JournalEntry]:
