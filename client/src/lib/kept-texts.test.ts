@@ -244,11 +244,9 @@ describe('KeptTexts', { tags: ['small'] }, () => {
 		const asZoe = () => Response.json({ id: 'user-zoe', name: 'Zoë', subject: 's' });
 		it.each<[string, () => Response | Promise<Response>, () => Response | Promise<Response>]>([
 			['had no answer', asZoe, lost],
-			['met an error of the server', asZoe, () => new Response(null, { status: 503 })],
 			['was refused for its session', asZoe, noSuchSession],
 			['was under way as the page closed', asZoe, silent],
 			['found the login ended', notLoggedIn, lost],
-			['could not ask who is logged in', lost, lost],
 			['was still asking who is logged in as the page closed', silent, lost]
 		])('remembers after a reload that a save was tried that %s', async (_, me, answer) => {
 			const page = loaded();

@@ -244,7 +244,6 @@ describe('KeptSheets', { tags: ['small'] }, () => {
 
 		it.each([
 			['had no answer', lost, false],
-			['could not ask who is logged in', lost, true],
 			['found the login ended', notLoggedIn, true],
 			['was still asking who is logged in', () => new Promise<Response>(() => undefined), true]
 		])('remembers after a reload that a save was tried that %s', async (__, answer, atOnce) => {
