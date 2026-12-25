@@ -8,6 +8,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
 from fastapi.exceptions import RequestValidationError
+from pydantic import Field
 from starlette.status import (
     HTTP_200_OK,
     HTTP_201_CREATED,
@@ -21,6 +22,7 @@ from whatshisname.api.problems import CHANGED_SINCE, REQUEST_ID_REUSED, ProblemE
 from whatshisname.api.reads import DatabaseDep, answer, position_from_text, position_text
 from whatshisname.api.schemas import (
     Answer,
+    AnswerWithSession,
     ChangedSince,
     Entity,
     EntityToAdd,
@@ -28,11 +30,14 @@ from whatshisname.api.schemas import (
     EntityWithJournal,
     RefusedEntityFields,
     RequestIdReused,
+    SessionMovedOn,
+    TextForSession,
     TextToAdd,
 )
+from whatshisname.api.sessions import refusal_of_a_start, session_of
 from whatshisname.api.writes import CANNOT_SAVE, saving, sent_request
 from whatshisname.domain.entries import BlankTextError
-from whatshisname.domain.sessions import number_sessions
+from whatshisname.domain.sessions import SessionMovedOnError, number_sessions
 from whatshisname.storage import entries
 from whatshisname.storage.changes import RequestIdReusedError
 from whatshisname.storage.entities import (
@@ -50,7 +55,7 @@ from whatshisname.storage.entities import add_entity as save_entity
 from whatshisname.storage.entities import correct_entity as save_correction
 from whatshisname.storage.entries import NoSuchSessionError, find_journal, find_latest_sessions
 from whatshisname.storage.reading import read_notebook
-from whatshisname.storage.sessions import find_sessions
+from whatshisname.storage.sessions import SessionStart, find_sessions
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -200,16 +205,19 @@ def correct_entity(
     status_code=HTTP_201_CREATED,
     responses={
         HTTP_200_OK: {
-            "model": Answer[EntityWithJournal],
+            "model": AnswerWithSession,
             "description": "The same request added it before; this is the entity as it is now",
         },
         HTTP_404_NOT_FOUND: {
             "description": "There is no such campaign, no such entity, or no such session"
         },
         HTTP_409_CONFLICT: {
-            "model": RequestIdReused[EntityWithJournal],
-            "description": "Another request with this request_id was saved before; "
-            "this is the entity it added or wrote about",
+            "model": Annotated[
+                RequestIdReused[EntityWithJournal] | SessionMovedOn, Field(discriminator="type")
+            ],
+            "description": "Another request with this request_id was saved before, and this is "
+            "the entity it added or wrote about; or nobody can tell which session the start "
+            "means, and nothing is saved",
         },
         HTTP_503_SERVICE_UNAVAILABLE: {"description": CANNOT_SAVE},
     },
@@ -220,14 +228,17 @@ def add_text(
     request: Request,
     response: Response,
     database: DatabaseDep,
-) -> Answer[EntityWithJournal]:
-    """Add text to the entity's entry for a session, once however often the request arrives."""
+) -> AnswerWithSession:
+    """Add text to the entity's entry for a session, once however often the request arrives.
+
+    The session is one that is there, or the one that the text's own start means.
+    """
     campaign_id, entity_id = address.campaign_id, address.entity_id
     try:
         with saving():
             added = entries.add_text(
                 database,
-                entries.TextToAdd(campaign_id, entity_id, new.session_id, new.text),
+                entries.TextToAdd(campaign_id, entity_id, _session_for(campaign_id, new), new.text),
                 user_id=request.user.user_id,
                 request=sent_request(
                     f"/campaigns/{campaign_id}/entities/{entity_id}/journal/append", new
@@ -237,6 +248,8 @@ def add_text(
         raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_ENTITY) from error
     except NoSuchSessionError as error:
         raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_SESSION) from error
+    except SessionMovedOnError as error:
+        raise refusal_of_a_start(database, campaign_id) from error
     except BlankTextError as error:
         # As the pattern of the text refuses any other blank one.
         raise RequestValidationError(
@@ -246,7 +259,22 @@ def add_text(
         raise _refusal_of_another(database, earlier) from earlier
     if added.already_saved:
         response.status_code = HTTP_200_OK
-    return _read_whole(database, campaign_id, entity_id)
+    with read_notebook(database) as reading:
+        campaign = existing_campaign(reading.connection, campaign_id)
+        entity = existing_entity(reading.connection, campaign_id, entity_id)
+        return AnswerWithSession(
+            position=position_text(reading.position),
+            data=_with_journal(reading.connection, campaign, entity),
+            session=session_of(reading.connection, campaign, added.session_id),
+            session_started=added.session_started,
+        )
+
+
+def _session_for(campaign_id: UUID, text: TextForSession) -> UUID | SessionStart:
+    """Give the session a text names, or the start it has instead, as storage takes them."""
+    if "start" in text.model_fields_set:
+        return SessionStart(campaign_id, text.start.follows, text.start.date)
+    return text.session_id
 
 
 def existing_entity(connection: Connection, campaign_id: UUID, entity_id: UUID) -> RowMapping:

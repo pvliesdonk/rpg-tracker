@@ -231,6 +231,8 @@ export interface paths {
         /**
          * Add Text
          * @description Add text to the entity's entry for a session, once however often the request arrives.
+         *
+         *     The session is one that is there, or the one that the text's own start means.
          */
         post: operations["add_text"];
         delete?: never;
@@ -343,6 +345,25 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AnswerWithSession
+         * @description What a write of text answers: the entity as it now is, and where the text went.
+         *
+         *     ``session`` is the one whose entry the text is in. ``session_started`` says
+         *     whether the request started it, also when it is answered again; false for
+         *     a session it named, or that someone else had started already.
+         */
+        AnswerWithSession: {
+            /**
+             * Position
+             * @description Up to which change the data is true: a text to keep and hand back, not to read
+             */
+            position: string;
+            data: components["schemas"]["EntityWithJournal"];
+            session: components["schemas"]["Session"];
+            /** Session Started */
+            session_started: boolean;
+        };
         /** Answer[Campaign] */
         Answer_Campaign_: {
             /**
@@ -778,8 +799,8 @@ export interface components {
         /** RequestIdReused[EntityWithJournal] */
         RequestIdReused_EntityWithJournal_: {
             /**
-             * Type
-             * @constant
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
              */
             type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#request-id-reused";
             /** Title */
@@ -830,8 +851,8 @@ export interface components {
          */
         SessionMovedOn: {
             /**
-             * Type
-             * @constant
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
              */
             type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#session-moved-on";
             /** Title */
@@ -882,24 +903,27 @@ export interface components {
          * TextToAdd
          * @description Text to add to an entity's entry for a session. It goes after what is there.
          *
-         *     ``text`` holds more than spaces and line breaks.
+         *     It has either ``session_id`` or ``start``, never both. ``text`` holds more
+         *     than spaces and line breaks.
          */
         TextToAdd: {
+            /**
+             * Session Id
+             * Format: uuid
+             * @description One of the campaign's sessions, whose entry it goes in
+             */
+            session_id?: string;
+            /** @description In place of session_id: a start of the session whose entry it goes in, saved together with the text or not at all */
+            start?: components["schemas"]["SessionToStart"];
+            /** Text */
+            text: string;
             /**
              * Request Id
              * Format: uuid
              * @description A random UUID the client makes for the text it has not saved yet, and keeps with it, also when the text is edited, until a save is confirmed
              */
             request_id: string;
-            /**
-             * Session Id
-             * Format: uuid
-             * @description One of the campaign's sessions, whose entry it goes in
-             */
-            session_id: string;
-            /** Text */
-            text: string;
-        };
+        } & (unknown | unknown);
         /**
          * TouchedCampaign
          * @description A campaign that a change touched.
@@ -1934,7 +1958,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Answer_EntityWithJournal_"];
+                    "application/json": components["schemas"]["AnswerWithSession"];
                 };
             };
             /** @description Successful Response */
@@ -1943,7 +1967,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Answer_EntityWithJournal_"];
+                    "application/json": components["schemas"]["AnswerWithSession"];
                 };
             };
             /** @description Not logged in */
@@ -1973,13 +1997,13 @@ export interface operations {
                     "application/problem+json": components["schemas"]["PlainProblem"];
                 };
             };
-            /** @description Another request with this request_id was saved before; this is the entity it added or wrote about */
+            /** @description Another request with this request_id was saved before, and this is the entity it added or wrote about; or nobody can tell which session the start means, and nothing is saved */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["RequestIdReused_EntityWithJournal_"];
+                    "application/problem+json": components["schemas"]["RequestIdReused_EntityWithJournal_"] | components["schemas"]["SessionMovedOn"];
                 };
             };
             /** @description Invalid request */

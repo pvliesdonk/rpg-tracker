@@ -86,6 +86,7 @@ _CONFIG: Final = {
         "body.request_id": {"dictionary": "used_request_ids", "probability": 0.05},
         "body.based_on": {"dictionary": "positions", "probability": 0.9},
         "body.follows": {"dictionary": "sessions", "probability": 0.5},
+        "body.start.follows": {"dictionary": "sessions", "probability": 0.9},
         "body.session_id": {"dictionary": "sessions", "probability": 0.9},
         "query.after": {"dictionary": "positions", "probability": 0.9},
         "query.cursor": {"dictionary": "cursors", "probability": 0.9},

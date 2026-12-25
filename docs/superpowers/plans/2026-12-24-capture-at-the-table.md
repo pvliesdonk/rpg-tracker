@@ -212,7 +212,7 @@ Branch `feat/504-start-session`. Closes #504. Done: [#538](https://github.com/pv
 
 - **For section 13:** the client has no call for this route yet. 201 is a new session, 200 one that was there already; both give the session as the campaign's sessions do. The refusal's `data` is the latest session, or null. `follows` has to be sent, also as null. `date` is the phone's own date as `2026-12-23`, which `toISOString()` does not give: that is the date in UTC. The campaigns have to be read again after a start, for their `next_session_number`.
 - **Also for section 13:** a repeat after no answer or a 503 sends the same start again.
-- **For section 17:** `SessionToStart` in `whatshisname.api.schemas` is the shape of a start, and `CalendarDate` that of a date a client sends. Here only the status says that the session was there already; a write of text answers 201 for the text it added, so it has to say that another way. `SessionMovedOn` is the refusal, made by `_refusal_of_a_start` in `whatshisname.api.sessions`.
+- **For section 17:** `SessionToStart` in `whatshisname.api.schemas` is the shape of a start, and `CalendarDate` that of a date a client sends. Here only the status says that the session was there already; a write of text answers 201 for the text it added, so it has to say that another way. `SessionMovedOn` is the refusal, made by `refusal_of_a_start` in `whatshisname.api.sessions`.
 
 ### 13a. feat(client): show the latest session
 
@@ -274,7 +274,7 @@ The write that adds text to an entity's entry for a session: it makes the entry 
 
 How it behaves: [Storage](../../design/storage.md), Adding text to an entry.
 
-- **For sections 17 and 18:** `add_text_within(write, addition)` in `whatshisname.storage.entries` comes after the start or the new entity in the same block, and gives the entry's `id`. The block's own `record_change` recognises the repeat. `find_entry_written_by` then finds the entry by the number of the change.
+- **For sections 17 and 18:** `add_text_within(write, addition)` in `whatshisname.storage.entries` comes after the new entity in the same block; a start it does itself, since section 17. The block's own `record_change` recognises the repeat. `find_entry_written_by` then finds the entry by the number of the change.
 
 Section 15 was split in three before it was coded: what one entity's answer gives, what the entities' answer gives, and what counts as a change of an entity.
 
@@ -313,7 +313,7 @@ In the entity's own history, and in the order of section 1. How: [Storage](../..
 
 ### 16. feat(api): add text to an entity's journal
 
-Branch `feat/506-append`. Refs #506.
+Branch `feat/506-append`. Refs #506. Done: [#549](https://github.com/pvliesdonk/whatshisname/pull/549).
 
 `POST /entities/{entity_id}/journal/append` with `request_id`, `session_id` and `text`, by the write of section 14b. How it answers: [API](../../design/api.md), Adding text to a journal.
 
@@ -327,7 +327,11 @@ Branch `feat/506-append`. Refs #506.
 
 Branch `feat/506-start-with-text`. Refs #506.
 
-One change for both.
+One change for both: a text names its session by `session_id`, or carries a `start` with `follows` and `date`. How it answers: [API](../../design/api.md), Adding text to a journal; how it is written: [Storage](../../design/storage.md), Adding text to an entry.
+
+- **The answer says where the text went**: beside `data`, `session` is the session itself, in the shape of the campaign's sessions, and `session_started` says whether this request started it, for a repeat too. This is what section 10b asks for.
+- **For section 18:** `TextForSession` in `whatshisname.api.schemas` is a text with either of the two, and can stand inside another body as it is. `add_text_within` settles the start itself, so an entity with a first entry only passes the `SessionStart` on (`_session_for` in `whatshisname.api.entities`). `_find_added_text` in `whatshisname.storage.entries` tells from a change which session its text went into and whether it started it; an entity without a first entry has none. The route's 409 then has two types too, given as a union with `discriminator="type"`.
+- **For sections 20 and 21:** the generated type has `session_id` and `start` both optional, so the client has to see to it that it sends exactly one. After `session-moved-on` the text keeps its `request_id`, since nothing was saved. The client says which session a text went into when it sent a start and `session_started` is false.
 
 ### 18. feat(api): add an entity with its first entry
 
