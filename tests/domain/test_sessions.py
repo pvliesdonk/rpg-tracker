@@ -56,7 +56,7 @@ def test_a_new_entry_asks_from_exactly_20_hours_after_the_start() -> None:
 @pytest.mark.parametrize(
     ("sessions", "follows"),
     [([], None), ([FIRST, SECOND], SECOND.id)],
-    ids=["none of none", "the latest"],
+    ids=["the campaign has no session", "it names the latest"],
 )
 def test_a_start_that_knows_every_session_is_still_to_be_made(
     sessions: list[Session], follows: UUID | None

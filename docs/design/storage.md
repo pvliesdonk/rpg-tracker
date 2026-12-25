@@ -193,7 +193,7 @@ A start names the session it follows, so that two phones that start at the same 
 | Sessions after the one it names; with none named, all of the campaign's | The start |
 |---|---|
 | none | makes the next session |
-| exactly one | gives that one, whatever date it says, and records nothing |
+| exactly one | gives that one, whatever date the start says and however long ago that session started, and records nothing |
 | two or more, or the campaign has no session as named | is refused with `SessionMovedOnError`; nothing is written |
 
 - **The new session comes last.** It gets the date of the start or, when that is before the latest session's, the latest session's date. Its place is one past the latest session's when they share the date, and 1 otherwise.
