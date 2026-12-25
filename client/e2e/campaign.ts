@@ -37,7 +37,10 @@ export async function servedCampaign(request: APIRequestContext): Promise<Served
 	return { id: campaign.id, name: campaign.name, lists: [first, ...rest] };
 }
 
-/** Answers this page's read of the campaign's entities with these, in this order; adding one is not a read. */
+/**
+ * Answers this page's read of the campaign's entities with these, in this order, and its read
+ * of each by itself with an empty journal, unless `giveJournal` comes after. Adding one is not a read.
+ */
 export async function giveEntities(
 	page: Page,
 	entities: readonly Schemas['Entity'][]
@@ -46,6 +49,20 @@ export async function giveEntities(
 	await page.route('**/api/campaigns/*/entities', (route) =>
 		route.request().method() === 'GET' ? route.fulfill({ json }) : route.fallback()
 	);
+	for (const entity of entities) await giveJournal(page, entity, []);
+}
+
+/** Answers this page's read of one entity with that entity and these entries, in this order. */
+export async function giveJournal(
+	page: Page,
+	entity: Schemas['Entity'],
+	journal: readonly Schemas['Entry'][]
+): Promise<void> {
+	const json: Schemas['Answer_EntityWithJournal_'] = {
+		position: 'a-position',
+		data: { ...entity, journal: [...journal] }
+	};
+	await page.route(`**/api/campaigns/*/entities/${entity.id}`, (route) => route.fulfill({ json }));
 }
 
 /** Answers this page's question which titles match, whatever is typed, with these, in this order. */

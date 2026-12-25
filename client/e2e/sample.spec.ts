@@ -577,7 +577,7 @@ test(
 		await page.getByRole('button', { name: m.session_name({ number: 3 }) }).click();
 		const sheet = page.getByRole('dialog', { name: m.session_name({ number: 3 }) });
 
-		// At the window's bottom once it has risen, below the margin of 4.5rem.
+		// At the window's bottom once it has risen, below at least the margin of 4.5rem.
 		const edges = async () => {
 			const { y, height } = (await sheet.boundingBox()) ?? { y: 0, height: 0 };
 			return { bottom: y + height, belowMargin: y >= 72 };

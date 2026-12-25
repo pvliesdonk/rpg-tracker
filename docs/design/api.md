@@ -27,7 +27,7 @@ What the routes under `/api` share, and the resources they serve. It is the buil
 |---|---|
 | `/api/campaigns/{campaign_id}/entities/{entity_id}` | Corrects an entity's `title`, its `summary` or both: `based_on` and the fields it changes |
 
-The client reads the campaigns, the lists, the entities, the members and the sessions ([The look](look.md), Main screen and The session sheet), adds entities, and asks for the titles that match while one is typed ([The look](look.md), The sheet). It uses none of the others yet.
+The client reads the campaigns, the lists, the entities, the members and the sessions ([The look](look.md), Main screen and The session sheet), and one entity for its journal ([The look](look.md), The panel), adds entities, and asks for the titles that match while one is typed ([The look](look.md), The sheet). It uses none of the others yet.
 
 - **Everything in a campaign has its address under that campaign.** A campaign there is not gives a 404 on every one of them, with the `detail` "There is no such campaign". An entity that is not in the campaign of the address is a 404 too, also when another campaign has it, with the `detail` "There is no such entity in this campaign". A list or a session that a write names in its body likewise has to be in that campaign. An identifier that is no UUID gives a 422.
 - **An identifier is a UUID as text.** A client reads nothing from it.
@@ -66,7 +66,7 @@ An entity comes with its journal wherever it comes alone: at its own address, in
 - **`session_number` is the session's number now**, worked out as the sessions give it (Resources, above). The session's date and title are with the sessions.
 - **`text` is exactly what is stored**, spaces and line breaks at its ends included. An empty line in it starts a paragraph.
 - **`written_by` has each user who changed the entry once**, by adding to it or by correcting it, in the order in which they first did. It is worked out from the history ([Storage](storage.md), Reading a journal). What the notebook itself changed names nobody.
-- **Its `name` follows the rule of a change's `made_by`** (A change, below): what that user's member in the campaign is called now, an archived one too, or null when they have none there. A client says something of its own for null, so that somebody is not left out unseen.
+- **Its `name` follows the rule of a change's `made_by`** (A change, below): what that user's member in the campaign is called now, an archived one too, or null when they have none there. A client says something of its own for null, so that somebody is not left out unseen ([The look](look.md), The panel, has the words).
 
 ### Titles that match
 

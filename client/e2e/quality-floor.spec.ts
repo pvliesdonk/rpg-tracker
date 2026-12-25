@@ -8,10 +8,12 @@
 import { m } from '#lib/paraglide/messages.js';
 import type { components } from '#lib/api/generated/schema.ts';
 import { expect, test, type Page, type Route } from '@playwright/test';
+import { entry } from '../tests/support/campaign.ts';
 import { NOT_LOGGED_IN, sessionMovedOn } from '../tests/support/problems.ts';
 import {
 	answerStart,
 	giveEntities,
+	giveJournal,
 	giveMatches,
 	giveMembers,
 	giveSessions,
@@ -71,7 +73,7 @@ const TWO_ENTITIES = [
 		latest_session_number: null
 	},
 	{ id: 'old-mill', title: 'The Old Mill', summary: '', latest_session_number: null }
-];
+] as const;
 
 /** Opens the front page on the campaign, in its session 3, with two entities in its first list. */
 async function openCampaign(page: Page): Promise<void> {
@@ -86,14 +88,73 @@ async function openCampaign(page: Page): Promise<void> {
 	await settled(page);
 }
 
-/** Opens the front page on the campaign, with one of its entities chosen. */
-async function openEntity(page: Page): Promise<void> {
+const JOURNAL = [
+	entry(1, 'Met him at the inn.\n\nHe paid for our rooms.\nNobody knew the coins.', ['Joost']),
+	entry(3, 'Gone by morning.', ['Zoë', null])
+];
+
+/**
+ * Opens the front page on the campaign, with one of its entities chosen.
+ *
+ * @param journal - Its entries, or what becomes of the read of them.
+ */
+async function openEntity(
+	page: Page,
+	journal: ReturnType<typeof entry>[] | ((route: Route) => unknown) = JOURNAL
+): Promise<void> {
 	await openCampaign(page);
+	if (Array.isArray(journal)) {
+		const [first] = (await servedCampaign(page.request)).lists;
+		await giveJournal(page, { ...TWO_ENTITIES[0], list_id: first.id }, journal);
+	} else await page.route('**/api/campaigns/*/entities/hooded-stranger', journal);
 	await page.getByRole('link', { name: /^The hooded stranger/ }).click();
 	await expect(page.getByRole('article', { name: 'The hooded stranger' })).toBeVisible();
-	await expect(page.locator('.active-ripple')).toHaveCount(0);
-	await settled(page);
+	const last = Array.isArray(journal) ? journal.at(-1) : undefined;
+	if (last) await expect(page.getByText(last.text)).toBeVisible();
+	await atRest(page);
 }
+
+/** What an entity's journal shows beside its entries, on a phone and on a tablet. */
+const JOURNALS: State[] = [
+	{
+		name: "an entity's panel while its journal is being read",
+		reach: async (page) => {
+			// Never answered.
+			await openEntity(page, () => undefined);
+			await expect(page.getByText(m.journal_reading())).toBeVisible();
+		}
+	},
+	{
+		name: "an entity's panel whose journal could not be read",
+		reach: async (page) => {
+			await openEntity(page, (route) => route.abort('connectionrefused'));
+			await expect(page.getByText(m.journal_not_read())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: "an entity's panel whose journal could not be read again",
+		reach: async (page) => {
+			await openEntity(page);
+			await page.route('**/api/campaigns/*/entities/hooded-stranger', (route) =>
+				route.abort('connectionrefused')
+			);
+			await returnToPage(page);
+			await expect(page.getByText(m.campaign_behind())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: "an entity's panel with a journal longer than the window",
+		reach: (page) =>
+			openEntity(
+				page,
+				Array.from({ length: 20 }, (_, at) =>
+					entry(at + 1, `Session ${String(at + 1)}, he was there.`)
+				)
+			)
+	}
+];
 
 /** Opens the sheet of the campaign's latest session on the front page. */
 async function openSession(page: Page): Promise<void> {
@@ -279,7 +340,8 @@ const STATES: State[] = [
 		reach: copyWithoutMember
 	},
 	{ name: "the campaign's first list", reach: openCampaign },
-	{ name: "the panel of one of the campaign's entities", reach: openEntity },
+	{ name: "the panel of one of the campaign's entities", reach: (page) => openEntity(page) },
+	...JOURNALS,
 	{ name: "the sheet of the campaign's latest session", reach: openSession },
 	{
 		name: 'the sheet with entities that match the title',
@@ -583,7 +645,11 @@ const TABLET_STATES: State[] = [
 		name: "a tablet with the campaign's first list, before an entity is chosen",
 		reach: openCampaign
 	},
-	{ name: "a tablet with one of the campaign's entities chosen", reach: openEntity },
+	{
+		name: "a tablet with one of the campaign's entities chosen",
+		reach: (page) => openEntity(page)
+	},
+	...JOURNALS.map(({ name, reach }) => ({ name: `a tablet with ${name}`, reach })),
 	{ name: "a tablet with the sheet of the campaign's latest session", reach: openSession },
 	{
 		name: 'a tablet with an entity chosen and another just added, both rows marked',

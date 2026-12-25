@@ -13,6 +13,7 @@ import { shownDate } from '#lib/view/dates.ts';
 import {
 	addSession,
 	afterTwoSessions,
+	entry,
 	saltRoad,
 	serving,
 	type Notebook
@@ -69,30 +70,37 @@ vi.mock(
 );
 vi.mock('$app/state', async () => (await import('../../../tests/support/navigation.ts')).state);
 
+/** Gives the page what it needs of the browser and jsdom has not got, and an API's address. */
+function setUp(): void {
+	resetNavigation('/[[entity]]');
+	// m3-svelte's tabs move their indicator with element.animate, which jsdom has not got.
+	Element.prototype.animate = vi.fn();
+	// Nor does it scroll, or have media queries: the window is a phone's.
+	Element.prototype.scrollTo = vi.fn();
+	vi.stubGlobal('matchMedia', mediaQueries());
+	vi.stubEnv('VITE_API_BASE_URL', 'http://api.test');
+}
+
+function tearDown(): void {
+	// First, so that no page left on the screen follows what is taken away below.
+	cleanup();
+	// @ts-expect-error -- jsdom's Element has no animate of its own; the stub goes with the test.
+	delete Element.prototype.animate;
+	// @ts-expect-error -- nor a scrollTo that scrolls; the stub goes with the test.
+	delete Element.prototype.scrollTo;
+	login.ended = false;
+	login.loggedOut = false;
+	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
+	vi.unstubAllEnvs();
+}
+
 describe('the page', { tags: ['medium'] }, () => {
 	beforeEach(() => {
-		resetNavigation('/[[entity]]');
-		// m3-svelte's tabs move their indicator with element.animate, which jsdom has not got.
-		Element.prototype.animate = vi.fn();
-		// Nor does it scroll, or have media queries: the window is a phone's.
-		Element.prototype.scrollTo = vi.fn();
-		vi.stubGlobal('matchMedia', mediaQueries());
-		vi.stubEnv('VITE_API_BASE_URL', 'http://api.test');
+		setUp();
 		vi.stubGlobal('fetch', serving(saltRoad()));
 	});
-	afterEach(() => {
-		// First, so that no page left on the screen follows what is taken away below.
-		cleanup();
-		// @ts-expect-error -- jsdom's Element has no animate of its own; the stub goes with the test.
-		delete Element.prototype.animate;
-		// @ts-expect-error -- nor a scrollTo that scrolls; the stub goes with the test.
-		delete Element.prototype.scrollTo;
-		login.ended = false;
-		login.loggedOut = false;
-		vi.restoreAllMocks();
-		vi.unstubAllGlobals();
-		vi.unstubAllEnvs();
-	});
+	afterEach(tearDown);
 
 	it("is headed by the notebook's name until the campaign is read, and then by the campaign's", async () => {
 		renderWith(answered);
@@ -234,15 +242,16 @@ describe('the page', { tags: ['medium'] }, () => {
 		expect(screen.queryByText(m.not_in_roster())).toBeNull();
 	});
 
-	it('offers nothing in the panel that it cannot do yet, and says nothing of a journal', async () => {
+	it('offers nothing in the panel that it cannot do yet', async () => {
+		vi.stubGlobal('fetch', serving(withJournal()));
 		renderAt('inn');
 
 		const panel = within(await screen.findByRole('article'));
+		await panel.findByText('Closed for the flood.');
 		expect(panel.getAllByRole('button').map((each) => each.getAttribute('aria-label'))).toEqual([
 			m.panel_back({ list: 'Places' })
 		]);
 		expect(panel.queryByRole('textbox')).toBeNull();
-		expect(panel.queryByText(m.panel_no_entries())).toBeNull();
 	});
 
 	it("goes from the panel's Back to the campaign's lists", async () => {
@@ -790,33 +799,223 @@ describe('the page', { tags: ['medium'] }, () => {
 	});
 });
 
+describe("an entity's journal on the page", { tags: ['medium'] }, () => {
+	beforeEach(() => {
+		setUp();
+		vi.stubGlobal('fetch', serving(saltRoad()));
+	});
+	afterEach(tearDown);
+
+	it('shows the entries with their session and who wrote them, in the order given', async () => {
+		vi.stubGlobal('fetch', serving(withJournal()));
+		renderAt('inn');
+
+		const journal = within(await screen.findByRole('region', { name: m.panel_journal() }));
+		const headings = await journal.findAllByRole('heading', { level: 3 });
+		expect(headings.map((each) => each.textContent.replace(/\s+/g, ' ').trim())).toEqual([
+			`${m.entry_session({ number: 1 })} · Joost`,
+			`${m.entry_session({ number: 2 })} · Zoë, ${m.entry_writer_without_member()}`
+		]);
+		expect(journal.getByText('Open again.')).toBeTruthy();
+		expect(journal.queryByText(m.journal_reading())).toBeNull();
+	});
+
+	it('says that there are no entries once it has looked', async () => {
+		renderAt('inn');
+
+		expect(await screen.findByText(m.panel_no_entries())).toBeTruthy();
+	});
+
+	it('says that it reads until the server answers, and claims nothing of entries', async () => {
+		vi.stubGlobal(
+			'fetch',
+			journalsFrom(withJournal(), () => new Promise(() => undefined))
+		);
+		renderAt('inn');
+
+		expect(await screen.findByText(m.journal_reading())).toBeTruthy();
+		expect(screen.queryByText(m.panel_no_entries())).toBeNull();
+		expect(screen.queryByRole('button', { name: m.campaign_try_again() })).toBeNull();
+	});
+
+	it("shows no answer that comes late for an entity the user has left in another's panel", async () => {
+		const late = Promise.withResolvers<undefined>();
+		const notebook = withJournal();
+		vi.stubGlobal(
+			'fetch',
+			journalsFrom(notebook, async (request) => {
+				if (request.url.endsWith('/inn')) await late.promise;
+				return serving(notebook)(request);
+			})
+		);
+		const { rerender } = renderAt('inn');
+		await screen.findByText(m.journal_reading());
+
+		leaveFor('ferryman');
+		await rerender({ params: { entity: 'ferryman' } });
+		await screen.findByText(m.panel_no_entries());
+		late.resolve(undefined);
+		// Asked for after the late answer came, so shown after it.
+		notebook.journals['ferryman'] = [entry(2, 'Gone.')];
+		returnToThePage();
+
+		expect(await screen.findByText('Gone.')).toBeTruthy();
+		expect(screen.queryByText('Closed for the flood.')).toBeNull();
+	});
+
+	it('says why it could not be read, reads it again when asked to, and gives its focus to the panel', async () => {
+		const notebook = withJournal();
+		let down = true;
+		vi.stubGlobal(
+			'fetch',
+			journalsFrom(notebook, (request) =>
+				down ? Promise.resolve(new Response(null, { status: 503 })) : serving(notebook)(request)
+			)
+		);
+		renderAt('inn');
+		expect(
+			await screen.findByText(`${m.journal_not_read()} ${m.server_error({ status: 503 })}`)
+		).toBeTruthy();
+		expect(screen.queryByText(m.campaign_behind(), { exact: false })).toBeNull();
+		const again = screen.getByRole('button', { name: m.campaign_try_again() });
+		again.focus();
+		down = false;
+
+		await fireEvent.click(again);
+
+		// Both stay while it reads.
+		expect(screen.getByText(m.journal_reading())).toBeTruthy();
+		expect(document.activeElement).toBe(again);
+		expect(await screen.findByText('Open again.')).toBeTruthy();
+		expect(screen.queryByRole('button', { name: m.campaign_try_again() })).toBeNull();
+		await vi.waitFor(() => {
+			expect(document.activeElement).toBe(screen.getByRole('article'));
+		});
+	});
+
+	it('shows in the same panel what others wrote when the user returns', async () => {
+		const notebook = withJournal();
+		vi.stubGlobal('fetch', serving(notebook));
+		renderAt('inn');
+		const before = await screen.findByText('Closed for the flood.');
+		notebook.journals['inn']?.push(entry(3, 'Sold.'));
+
+		returnToThePage();
+
+		expect(await screen.findByText('Sold.')).toBeTruthy();
+		expect(screen.getByText('Closed for the flood.')).toBe(before);
+	});
+
+	it('keeps the entries when only they cannot be read again, and says what may be missing', async () => {
+		const notebook = withJournal();
+		let down = false;
+		vi.stubGlobal(
+			'fetch',
+			serving(notebook, (path) =>
+				down && path.endsWith('/entities/inn') ? new Response(null, { status: 503 }) : undefined
+			)
+		);
+		renderAt('inn');
+		await screen.findByText('Open again.');
+		down = true;
+
+		returnToThePage();
+
+		const said = await screen.findByText(
+			`${m.campaign_behind()} ${m.server_error({ status: 503 })}`
+		);
+		expect(screen.getByRole('region', { name: m.panel_journal() }).contains(said)).toBe(true);
+		expect(screen.getByText('Open again.')).toBeTruthy();
+	});
+
+	it('says it once, above everything, when the campaign cannot be read again either, and keeps focus', async () => {
+		const notebook = withJournal();
+		const down = { journal: false, all: false };
+		vi.stubGlobal(
+			'fetch',
+			serving(notebook, (path) =>
+				down.all || (down.journal && path.endsWith('/entities/inn'))
+					? new Response(null, { status: 503 })
+					: undefined
+			)
+		);
+		renderAt('inn');
+		await screen.findByText('Open again.');
+		down.journal = true;
+		returnToThePage();
+		const again = await screen.findByRole('button', { name: m.campaign_try_again() });
+		again.focus();
+		down.all = true;
+
+		await fireEvent.click(again);
+
+		await vi.waitFor(() => {
+			const said = screen.getByText(m.campaign_behind(), { exact: false });
+			expect(screen.getByRole('article').contains(said)).toBe(false);
+		});
+		await vi.waitFor(() => {
+			expect(document.activeElement).toBe(screen.getByRole('article'));
+		});
+		expect(screen.getByText('Open again.')).toBeTruthy();
+	});
+
+	it('reads nothing for an entity opened after the login ended, and says so', async () => {
+		let journals = 0;
+		vi.stubGlobal(
+			'fetch',
+			serving(withJournal(), (path) => {
+				if (path.includes('/entities/')) journals += 1;
+				return undefined;
+			})
+		);
+		const { rerender } = renderWith(answered);
+		await screen.findByText('Find the ferryman');
+		login.ended = true;
+		flushSync();
+
+		await rerender({ params: { entity: 'inn' } });
+
+		expect(screen.getByText(m.journal_not_read())).toBeTruthy();
+		expect(screen.queryByRole('button', { name: m.campaign_try_again() })).toBeNull();
+		expect(journals).toBe(0);
+	});
+
+	it('keeps the entries on the screen when the login ends by itself, with nothing to try', async () => {
+		let ended = false;
+		vi.stubGlobal(
+			'fetch',
+			serving(withJournal(), () => (ended ? notLoggedIn() : undefined))
+		);
+		renderAt('inn');
+		await screen.findByText('Open again.');
+		ended = true;
+
+		returnToThePage();
+
+		await vi.waitFor(() => {
+			expect(login.ended).toBe(true);
+		});
+		flushSync();
+		expect(screen.getByText('Open again.')).toBeTruthy();
+		expect(screen.queryByText(m.journal_not_read())).toBeNull();
+		expect(screen.queryByRole('button', { name: m.campaign_try_again() })).toBeNull();
+	});
+});
+
 describe('starting a session on the page', { tags: ['medium'] }, () => {
 	let takeAway: () => void;
 	beforeEach(() => {
-		resetNavigation('/[[entity]]');
+		setUp();
 		takeAway = standInForDialogs();
 		vi.useFakeTimers({ toFake: ['Date'] });
 		// Local time, as the phone's date is.
 		vi.setSystemTime(new Date(2026, 11, 30, 20, 0));
-		// As above: what jsdom has not got.
-		Element.prototype.animate = vi.fn();
-		Element.prototype.scrollTo = vi.fn();
-		vi.stubGlobal('matchMedia', mediaQueries());
-		vi.stubEnv('VITE_API_BASE_URL', 'http://api.test');
 	});
 	afterEach(() => {
 		cleanup();
 		takeAway();
 		vi.useRealTimers();
-		// @ts-expect-error -- jsdom's Element has no animate of its own; the stub goes with the test.
-		delete Element.prototype.animate;
-		// @ts-expect-error -- nor a scrollTo that scrolls; the stub goes with the test.
-		delete Element.prototype.scrollTo;
-		login.ended = false;
-		login.loggedOut = false;
-		vi.restoreAllMocks();
-		vi.unstubAllGlobals();
-		vi.unstubAllEnvs();
+		tearDown();
 	});
 
 	// The dialog hides the page from the accessibility tree in a browser, not in jsdom.
@@ -1109,26 +1308,13 @@ describe('starting a session on the page', { tags: ['medium'] }, () => {
 describe('adding an entity on the page', { tags: ['medium'] }, () => {
 	let takeAway: () => void;
 	beforeEach(() => {
-		resetNavigation('/[[entity]]');
+		setUp();
 		takeAway = standInForDialogs();
-		// As above: what jsdom has not got.
-		Element.prototype.animate = vi.fn();
-		Element.prototype.scrollTo = vi.fn();
-		vi.stubGlobal('matchMedia', mediaQueries());
-		vi.stubEnv('VITE_API_BASE_URL', 'http://api.test');
 	});
 	afterEach(() => {
 		cleanup();
 		takeAway();
-		// @ts-expect-error -- jsdom's Element has no animate of its own; the stub goes with the test.
-		delete Element.prototype.animate;
-		// @ts-expect-error -- nor a scrollTo that scrolls; the stub goes with the test.
-		delete Element.prototype.scrollTo;
-		login.ended = false;
-		login.loggedOut = false;
-		vi.restoreAllMocks();
-		vi.unstubAllGlobals();
-		vi.unstubAllEnvs();
+		tearDown();
 	});
 
 	const title = () => screen.getByRole('textbox', { name: m.sheet_title() });
@@ -1576,6 +1762,26 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 function returnToThePage(): void {
 	vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
 	document.dispatchEvent(new Event('visibilitychange'));
+}
+
+/** The campaign with a journal of two entries at the inn; the ferryman has none. */
+function withJournal(): Notebook {
+	return {
+		...afterTwoSessions(),
+		journals: {
+			inn: [entry(1, 'Closed for the flood.'), entry(2, 'Open again.', ['Zoë', null])]
+		}
+	};
+}
+
+/** Serves the campaign, with `answer` for each read of one entity with its journal. */
+function journalsFrom(
+	notebook: Notebook,
+	answer: (request: Request) => Promise<Response>
+): (request: Request) => Promise<Response> {
+	const campaign = serving(notebook);
+	return (request) =>
+		/\/entities\/[^/]+$/.test(request.url) ? answer(request) : campaign(request);
 }
 
 /** Another user gives the inn another title. */

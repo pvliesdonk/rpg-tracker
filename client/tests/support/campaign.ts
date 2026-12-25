@@ -18,6 +18,8 @@ export interface Notebook {
 	campaigns: Schemas['Campaign'][];
 	lists: Schemas['List'][];
 	entities: Schemas['Entity'][];
+	/** By an entity's id, its journal's entries in session order; an entity without one has none. */
+	journals: Record<string, Schemas['Entry'][]>;
 	sessions: Schemas['Session'][];
 	members: Schemas['Member'][];
 	user: Schemas['User'];
@@ -30,7 +32,8 @@ export const POSITIONS = {
 	entities: 'position-3',
 	members: 'position-4',
 	matches: 'position-6',
-	sessions: 'position-7'
+	sessions: 'position-7',
+	entity: 'position-9'
 };
 
 /**
@@ -77,12 +80,28 @@ export function saltRoad(): Notebook {
 				latest_session_number: null
 			}
 		],
+		journals: {},
 		sessions: [],
 		members: [
 			{ id: 'joost', name: 'Joost', user_id: null, archived: false },
 			{ id: 'zoe', name: 'Zoë', user_id: 'user-zoe', archived: false }
 		],
 		user: { id: 'user-zoe', name: 'Zoë', subject: 'subject-z' }
+	};
+}
+
+/** What a journal says for a session: by default Joost wrote it. */
+export function entry(
+	session: number,
+	text: string,
+	names: (string | null)[] = ['Joost']
+): Schemas['Entry'] {
+	return {
+		id: `entry-${String(session)}`,
+		session_id: `session-${String(session)}`,
+		session_number: session,
+		text,
+		written_by: names.map((name, at) => ({ user_id: `user-${String(at)}`, name }))
 	};
 }
 
@@ -213,6 +232,17 @@ function partOf(part: string, query: URLSearchParams, notebook: Notebook): Respo
 	}
 }
 
+/** The answer to a read of one entity with its journal, or `undefined` for one the campaign does not have. */
+function entityOf(id: string, { entities, journals }: Notebook): Response | undefined {
+	const entity = entities.find((each) => each.id === id);
+	if (!entity) return undefined;
+	const body: Schemas['Answer_EntityWithJournal_'] = {
+		position: POSITIONS.entity,
+		data: { ...entity, journal: journals[id] ?? [] }
+	};
+	return Response.json(body);
+}
+
 /** The answer to a read of an address, or `undefined` for one that is no campaign's. */
 function answerTo({ pathname: path, searchParams }: URL, notebook: Notebook): Response | undefined {
 	if (path === '/api/campaigns') {
@@ -225,7 +255,9 @@ function answerTo({ pathname: path, searchParams }: URL, notebook: Notebook): Re
 	if (path === '/api/me') return Response.json(notebook.user);
 	const campaign = notebook.campaigns.find(({ id }) => path.startsWith(`/api/campaigns/${id}/`));
 	if (!campaign) return undefined;
-	return partOf(path.slice(`/api/campaigns/${campaign.id}/`.length), searchParams, notebook);
+	const part = path.slice(`/api/campaigns/${campaign.id}/`.length);
+	const entity = /^entities\/([^/]+)$/.exec(part)?.[1];
+	return entity === undefined ? partOf(part, searchParams, notebook) : entityOf(entity, notebook);
 }
 
 /**
