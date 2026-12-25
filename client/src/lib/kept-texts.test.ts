@@ -3,7 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { entry } from '../../tests/support/campaign.ts';
-import { savedBefore } from '../../tests/support/problems.ts';
+import { notLoggedIn, savedBefore } from '../../tests/support/problems.ts';
 import { FakeWindow, full, refused } from '../../tests/support/storage.ts';
 import { createApi, type AddedText, type TextToAdd } from './api/client.ts';
 import { KeptTexts } from './kept-texts.svelte.ts';
@@ -147,6 +147,7 @@ describe('KeptTexts', { tags: ['small'] }, () => {
 		page.of(inn).text = 'Closed.';
 		page.of(mill).text = 'Empty.';
 		sessionStorage.setItem('another-application', 'its own');
+		sessionStorage.setItem('whatshisname.another.user-zoe.inn', 'its own too');
 		const later = loaded();
 		// Its field is open before the rest is looked for, as on the page.
 		later.of(inn);
@@ -158,6 +159,7 @@ describe('KeptTexts', { tags: ['small'] }, () => {
 			['mill', 'The Old Mill']
 		]);
 		expect(sessionStorage.getItem('another-application')).toBe('its own');
+		expect(sessionStorage.getItem('whatshisname.another.user-zoe.inn')).toBe('its own too');
 	});
 
 	describe('saving', () => {
@@ -279,7 +281,15 @@ describe('KeptTexts', { tags: ['small'] }, () => {
 			const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(clock.signal);
 			const page = loaded();
 			page.of(inn).text = 'Closed.';
-			const asked = vi.fn(() => new Promise<Response>(() => undefined));
+			// As `fetch` does, it ends only once its request is aborted.
+			const asked = vi.fn(
+				({ signal }: Request) =>
+					new Promise<Response>((_, reject) => {
+						signal.addEventListener('abort', () => {
+							reject(signal.reason as Error);
+						});
+					})
+			);
 			const api = createApi({ baseUrl: 'http://api.test', fetch: asked });
 			const saving = page.of(inn).save(api, 'salt-road', 'inn', intoThird);
 			await vi.waitFor(() => {
@@ -293,6 +303,34 @@ describe('KeptTexts', { tags: ['small'] }, () => {
 			expect(asked).toHaveBeenCalledOnce();
 			timeout.mockRestore();
 		});
+
+		it.each([
+			['does not answer', lost],
+			['says that the login has ended', () => Promise.resolve(notLoggedIn())]
+		])(
+			'counts nothing as sent when the server %s as it is asked who is logged in',
+			async (_, me) => {
+				const page = loaded();
+				page.of(inn).text = 'Closed.';
+				const session = vi.fn(intoThird);
+
+				await page
+					.of(inn)
+					.save(createApi({ baseUrl: 'http://api.test', fetch: me }), 'salt-road', 'inn', session);
+
+				for (const text of [page.of(inn), loaded().of(inn)])
+					expect([text.text, text.repeats, text.mayHaveArrived]).toEqual(['Closed.', false, false]);
+				// To the user it is a try again all the same, for as long as the text is this one.
+				expect(page.of(inn).retries).toBe(true);
+				const { api, sent } = server('user-zoe', answered);
+				const text = page.of(inn);
+				await text.save(api, 'salt-road', 'inn', session);
+				expect(session).toHaveBeenCalledTimes(2);
+				expect(sent).toHaveLength(1);
+				text.text = 'Closed.';
+				expect(text.retries).toBe(false);
+			}
+		);
 	});
 
 	it('sends the same request for a text that is emptied after a lost answer and typed again', async () => {
@@ -364,6 +402,111 @@ describe('KeptTexts', { tags: ['small'] }, () => {
 			here.refresh('user-zoe');
 
 			expect(here.of(inn).text).toBe('Closed.');
+		});
+
+		it('leaves the field alone at a read too while someone types in it, and takes the news up later', () => {
+			const { here, there, window } = tabs();
+			here.of(inn).text = 'Open.';
+			there.of(inn).text = 'Closed.';
+			window.focused = true;
+
+			here.refresh('user-zoe');
+			expect(here.of(inn).text).toBe('Open.');
+
+			window.focused = false;
+			here.refresh('user-zoe');
+			expect(here.of(inn).text).toBe('Closed.');
+		});
+
+		it('takes up what it was not told of as it is shown again, before anyone types in it', () => {
+			const { here, there, window } = tabs();
+			here.of(inn).text = 'Open.';
+			there.of(inn).text = 'Closed.';
+			window.focused = true;
+
+			here.showAgain('user-zoe');
+			expect(here.of(inn).text).toBe('Closed.');
+			here.of(inn).text += ' And dark.';
+
+			expect(loaded().of(inn).text).toBe('Closed. And dark.');
+		});
+
+		it('keeps a text that is gone from the browser as it is shown again, and sends it as the same request', async () => {
+			const { here, there, typeThere } = tabs();
+			typeThere('Closed.');
+			const first = server('user-zoe', answered);
+			await save(there, first);
+
+			here.showAgain('user-zoe');
+			here.refresh('user-zoe');
+
+			expect(here.of(inn).text).toBe('Closed.');
+			const second = server('user-zoe', answered);
+			await save(here, second);
+			expect(second.sent).toEqual(first.sent);
+		});
+
+		it('does not write over what was typed there while it asked who is logged in', async () => {
+			const { here, there, typeThere } = tabs();
+			typeThere('Closed.');
+			const session = Promise.withResolvers<{ session_id: string }>();
+			const { api, sent } = server('user-zoe', () => new Promise(() => undefined));
+			void here.of(inn).save(api, 'salt-road', 'inn', () => session.promise);
+			// It has not heard of this yet.
+			there.of(inn).text = 'Closed. And dark.';
+
+			session.resolve({ session_id: 'third' });
+			await vi.waitFor(() => {
+				expect(sent).toHaveLength(1);
+			});
+
+			expect(loaded().of(inn).text).toBe('Closed. And dark.');
+		});
+
+		it('says no longer why the text before was not saved once another one was begun there', async () => {
+			const { here, there, hear } = tabs();
+			here.of(inn).text = 'Closed.';
+			await save(here, server('user-zoe', lost));
+			expect(here.of(inn).problem).toBeDefined();
+			there.refresh('user-zoe');
+			await save(there, server('user-zoe', answered));
+
+			there.of(inn).text = 'Dark.';
+			hear();
+
+			expect([here.of(inn).text, here.of(inn).problem]).toEqual(['Dark.', undefined]);
+		});
+
+		it('says no longer where its last text went once the one after it is saved there', async () => {
+			const { here, there, hear } = tabs();
+			here.of(inn).text = 'Closed.';
+			const answer = Promise.withResolvers<Response>();
+			const saving = save(
+				here,
+				server('user-zoe', () => answer.promise)
+			);
+			here.of(inn).text = 'Closed. And dark.';
+			answer.resolve(answered());
+			await saving;
+			const text = here.of(inn);
+			expect([text.text, text.added?.session]).toEqual(['And dark.', 3]);
+			there.refresh('user-zoe');
+
+			await save(there, server('user-zoe', answered));
+			hear();
+
+			expect([text.text, text.added]).toEqual(['', undefined]);
+		});
+
+		it('goes on saying where its own text went when it hears late that the field was emptied there', async () => {
+			const { here, typeThere, hear } = tabs();
+			typeThere('Closed.');
+			const text = here.of(inn);
+
+			await save(here, server('user-zoe', answered));
+			hear();
+
+			expect(text.added?.session).toBe(3);
 		});
 
 		it('empties its field once the text is saved there', async () => {

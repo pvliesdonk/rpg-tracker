@@ -126,6 +126,8 @@ export class UnsavedText {
 	#arrived = $state(false);
 	#text = $state('');
 	#typedAt = 0;
+	/** The text of the last try, when it never left the page. */
+	#unsent: string | undefined = $state();
 	readonly #keeper: TextKeeper | undefined;
 
 	/**
@@ -155,21 +157,27 @@ export class UnsavedText {
 
 	/** Go on from what was kept, by an earlier page or another tab. */
 	take({ text, requestId, sent, arrived, typedAt }: TextAsTyped): void {
+		// Why the text before this one was not saved says nothing of the next.
+		if (requestId !== this.#requestId) this.problem = undefined;
 		this.#text = text;
 		this.#requestId = requestId;
 		this.#sent = sent;
 		this.#arrived = arrived;
 		this.#typedAt = typedAt;
+		this.#unsent = undefined;
 		this.kept = true;
 		this.added = undefined;
 	}
 
 	/** Start afresh, as when another tab saved the text or emptied it. */
 	drop(): void {
+		// With nothing here to drop, what is said is of a text this page saved itself.
+		if (!this.isBlank) this.added = undefined;
 		this.#text = '';
 		this.#requestId = crypto.randomUUID();
 		this.#sent = undefined;
 		this.#arrived = false;
+		this.#unsent = undefined;
 		this.kept = undefined;
 		this.problem = undefined;
 	}
@@ -194,6 +202,11 @@ export class UnsavedText {
 		return this.#sent?.text === this.#text;
 	}
 
+	/** Whether a next try is of the same text as a try that failed, also one that never left the page. */
+	get retries(): boolean {
+		return this.repeats || this.#unsent === this.#text;
+	}
+
 	/** Which session a next try goes into when it sends again what was sent before; `undefined` for any other try. */
 	get sentFor(): SessionOfText | undefined {
 		return this.repeats ? this.#sent : undefined;
@@ -208,7 +221,9 @@ export class UnsavedText {
 	 * Save it. A failure is kept in `problem`, and what is typed stays. Once it is
 	 * saved, only what was typed since is left. While one save is under way,
 	 * another does nothing. A text that is kept for a user goes only as theirs: another
-	 * tab can have logged in as someone else, so the server is asked first.
+	 * tab can have logged in as someone else, so the server is asked first. Each of the
+	 * two requests has `SAVE_TIMEOUT`, so without any answer it takes twice that at most,
+	 * after what `sessionOfText` takes.
 	 *
 	 * @param entity - The id of the entity it is about.
 	 * @param sessionOfText - Which session it goes into, asked unless this repeats a
@@ -225,6 +240,7 @@ export class UnsavedText {
 		this.saving = true;
 		this.problem = undefined;
 		this.added = undefined;
+		this.#unsent = undefined;
 		const request = await this.#request(sessionOfText);
 		if (!request) {
 			this.saving = false;
@@ -233,9 +249,7 @@ export class UnsavedText {
 		}
 		const answer = await this.#send(api, campaign, entity, request);
 		this.saving = false;
-		// What another tab wrote meanwhile is newer than what is here, unless the browser refused that.
-		const news = this.kept === false ? undefined : this.#keeper?.news();
-		if (news) this.take(news);
+		this.#catchUp();
 		if (!answer.ok) {
 			this.#fail(answer, request);
 			return undefined;
@@ -249,9 +263,23 @@ export class UnsavedText {
 	/** Sends a request, unless it cannot go as the user's whose text it is. */
 	async #send(api: Api, campaign: string, entity: string, request: TextToAdd) {
 		const refused = await this.#notTheirs(api);
-		// Nothing went then, and its session can be the one the other user chose.
-		if (refused?.reason !== 'another-user') this.#keepSent(request);
-		return refused ?? addText(api, campaign, entity, request);
+		if (refused) {
+			// Nothing went, so nothing counts as sent: a next try works out its session again.
+			if (refused.reason !== 'another-user') this.#unsent = request.text;
+			return refused;
+		}
+		this.#catchUp();
+		this.#keepSent(request);
+		return addText(api, campaign, entity, request);
+	}
+
+	/**
+	 * Takes what another tab wrote while this one waited, before this one writes over
+	 * it: that is newer than what is here, unless the browser refused that.
+	 */
+	#catchUp(): void {
+		const news = this.kept === false ? undefined : this.#keeper?.news();
+		if (news) this.take(news);
 	}
 
 	/** Keeps a request before it goes, so that a page loaded before the answer sends the same again. */
@@ -265,12 +293,7 @@ export class UnsavedText {
 	/** Why the text cannot go as its user's: the server says someone else is logged in, or does not say who. */
 	async #notTheirs(api: Api): Promise<({ ok: false } & TextProblem) | undefined> {
 		if (!this.#keeper) return undefined;
-		const silence = new Promise<{ ok: false; reason: 'unreachable' }>((resolve) => {
-			AbortSignal.timeout(SAVE_TIMEOUT).addEventListener('abort', () => {
-				resolve({ ok: false, reason: 'unreachable' });
-			});
-		});
-		const answer = await Promise.race([readCurrentUser(api), silence]);
+		const answer = await readCurrentUser(api, AbortSignal.timeout(SAVE_TIMEOUT));
 		if (!answer.ok) return answer;
 		return answer.value.id === this.#keeper.user
 			? undefined

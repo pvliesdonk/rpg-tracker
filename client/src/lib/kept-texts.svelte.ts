@@ -10,7 +10,10 @@ import { SvelteMap } from 'svelte/reactivity';
 import type { TextToAdd } from '#lib/api/client.ts';
 import { UnsavedText, type TextAsTyped, type TextKeeper } from '#lib/journal.svelte.ts';
 
-/** What each key starts with; the user's id, a dot and the entity's id follow. */
+/**
+ * What each key starts with; the user's id, a dot and the entity's id follow. It is
+ * this module's alone: `refresh` removes whatever else it finds under it.
+ */
 const PREFIX = 'whatshisname.text.';
 
 /** What is kept of one text, under one key, so that no crash can part it. */
@@ -38,7 +41,9 @@ type Place = Omit<WaitingText, 'text'>;
  * is not saved, also to a page loaded later. Each user has their own, which stay
  * when the login ends and show to nobody else.
  *
- * With one text open in two tabs the last input wins, and the other tab follows it.
+ * With one text open in two tabs the last input wins, and the other tab follows it,
+ * but not under the hands of someone who types: while the page has the focus, a field
+ * with text in it changes only by a save of its own.
  */
 export class KeptTexts {
 	readonly #storage: () => Storage;
@@ -50,6 +55,8 @@ export class KeptTexts {
 	readonly #known = new Map<string, string>();
 	/** By key, the texts that are not empty. */
 	readonly #waiting = new SvelteMap<string, WaitingText>();
+	/** The page's window, once it follows other tabs. */
+	#window: Window | undefined;
 
 	/**
 	 * @param storage - Gives the browser's storage. It may throw, as may the
@@ -80,26 +87,38 @@ export class KeptTexts {
 	 * which entities are gone.
 	 */
 	refresh(user: string): void {
-		const start = keyOf({ user, entity: '' });
-		for (const key of this.#keys().filter((each) => each.startsWith(start)))
-			if (isKey(key)) this.#takeUp(key);
-			else this.#remove(key);
+		for (const key of this.#keysOf(user))
+			if (!isKey(key)) this.#remove(key);
+			else if (!this.#isTypedIn(key)) this.#takeUp(key);
 		for (const { text } of this.waitingOf(user))
 			if (text.problem?.reason === 'another-user') text.problem = undefined;
 	}
 
 	/**
-	 * Follow what other tabs write. A field someone types in here is never changed: the
+	 * Take up what another tab wrote while this page was out of sight. To be called as
+	 * the page is shown again, before anyone can type in it: a page that was frozen
+	 * heard of nothing, and its next input would go over what was typed there.
+	 *
+	 * A text whose key is gone stays: whether it was saved there or the browser deleted
+	 * it does not show. Sent again, its `request_id` keeps it from being added twice.
+	 */
+	showAgain(user: string): void {
+		for (const key of this.#keysOf(user).filter(isKey)) this.#takeUp(key);
+	}
+
+	/**
+	 * Follow what other tabs write, but for a field that someone types in here: the
 	 * tab they type in has the focus, and only the others follow.
 	 *
 	 * @returns A function that stops following.
 	 */
 	followTabs(window: Window): () => void {
+		this.#window = window;
 		const listener = ({ key, newValue }: StorageEvent) => {
 			// No key means that everything was cleared, which says nothing of a text.
 			const text = key === null ? undefined : this.#texts.get(key);
 			if (key === null || !text || text.kept === false) return;
-			if (window.document.hasFocus() && !text.isBlank) return;
+			if (this.#isTypedIn(key)) return;
 			if (this.#item(key) !== null) this.#takeUp(key);
 			else if (newValue === null) {
 				// Saved there, or emptied.
@@ -111,6 +130,12 @@ export class KeptTexts {
 		return () => {
 			window.removeEventListener('storage', listener);
 		};
+	}
+
+	/** Whether someone may be typing on in the text of a key. */
+	#isTypedIn(key: string): boolean {
+		const text = this.#texts.get(key);
+		return !!text && !text.isBlank && (this.#window?.document.hasFocus() ?? false);
 	}
 
 	/** Has the text of a key be what the browser keeps there, unless it refused what is typed here. */
@@ -191,13 +216,13 @@ export class KeptTexts {
 		});
 	}
 
-	/** Every key of the browser's storage, also those of other applications on this host. */
-	#keys(): string[] {
-		return (
-			this.#try((storage) =>
-				Array.from({ length: storage.length }, (_, at) => storage.key(at) ?? '')
-			) ?? []
+	/** Every key for a user's texts. The storage has those of other applications on this host too. */
+	#keysOf(user: string): string[] {
+		const start = keyOf({ user, entity: '' });
+		const keys = this.#try((storage) =>
+			Array.from({ length: storage.length }, (_, at) => storage.key(at) ?? '')
 		);
+		return (keys ?? []).filter((key) => key.startsWith(start));
 	}
 
 	/** Does something with the storage; `undefined` from a browser that refuses. */

@@ -112,7 +112,7 @@ SPDX-License-Identifier: MIT
 	<Button
 		variant="filled"
 		iconType="full"
-		aria-label={text.repeats && !text.saving ? m.sheet_retry() : m.bar_send()}
+		aria-label={text.retries && !text.saving ? m.sheet_retry() : m.bar_send()}
 		disabled={text.text.trim() === '' || (session === undefined && !text.repeats)}
 		aria-disabled={text.saving}
 		onclick={send}

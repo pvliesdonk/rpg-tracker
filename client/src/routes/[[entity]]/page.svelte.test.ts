@@ -1856,6 +1856,45 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			expect(screen.queryByText(m.text_not_kept())).toBeNull();
 		});
 
+		it('is sent on Retry when the server could not be asked who is logged in', async () => {
+			const server = serving(withJournal());
+			let lost = false;
+			const { sent } = open(withJournal(), undefined, (request) =>
+				lost && request.url.endsWith('/api/me') ? Promise.reject(new TypeError()) : server(request)
+			);
+			await type('Dark by nine.');
+			lost = true;
+			await press(m.bar_send());
+			await vi.waitFor(() => {
+				expect(alert()).toBe(notSaved(m.server_unreachable()));
+			});
+			expect(sent).toEqual([]);
+
+			lost = false;
+			await press(m.sheet_retry());
+
+			await vi.waitFor(() => {
+				expect(sent).toHaveLength(1);
+			});
+		});
+
+		it('has what another tab typed as the page is shown again, before the campaign is read', async () => {
+			const server = serving(withJournal());
+			let silent = false;
+			open(withJournal(), undefined, (request) =>
+				silent ? new Promise(() => undefined) : server(request)
+			);
+			await type('Dark');
+			const key = localStorage.key(0) ?? '';
+			localStorage.setItem(key, (localStorage.getItem(key) ?? '').replace('Dark', 'Dark by nine.'));
+			silent = true;
+
+			returnToThePage();
+			flushSync();
+
+			expect((await field()).value).toBe('Dark by nine.');
+		});
+
 		it('follows what another tab types', async () => {
 			open(withJournal());
 			await type('Dark');

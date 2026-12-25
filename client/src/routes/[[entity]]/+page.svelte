@@ -71,7 +71,10 @@ SPDX-License-Identifier: MIT
 	// it and when they open an entity, until Live between devices.
 	onMount(() => {
 		read();
-		return onShownAgain(document, read);
+		return onShownAgain(document, () => {
+			if (user !== undefined) keptTexts.showAgain(user);
+			read();
+		});
 	});
 	// A panel or a sheet can stay open past the moment from which a new entry asks.
 	onMount(() => {
