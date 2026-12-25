@@ -16,6 +16,7 @@ export interface Notebook {
 	campaigns: Schemas['Campaign'][];
 	lists: Schemas['List'][];
 	entities: Schemas['Entity'][];
+	sessions: Schemas['Session'][];
 	members: Schemas['Member'][];
 	user: Schemas['User'];
 }
@@ -26,12 +27,14 @@ export const POSITIONS = {
 	lists: 'position-2',
 	entities: 'position-3',
 	members: 'position-4',
-	matches: 'position-6'
+	matches: 'position-6',
+	sessions: 'position-7'
 };
 
 /**
  * A campaign with two lists in use, an archived one between them, and an entity
- * in each. The user, Zoë, is one of its two members; the other never logs in.
+ * in each. It has no session yet. The user, Zoë, is one of its two members; the
+ * other never logs in.
  */
 export function saltRoad(): Notebook {
 	return {
@@ -54,11 +57,34 @@ export function saltRoad(): Notebook {
 			{ id: 'well', list_id: 'rumours', title: 'The well sings', summary: '' },
 			{ id: 'ferryman', list_id: 'quests', title: 'Find the ferryman', summary: '' }
 		],
+		sessions: [],
 		members: [
 			{ id: 'joost', name: 'Joost', user_id: null, archived: false },
 			{ id: 'zoe', name: 'Zoë', user_id: 'user-zoe', archived: false }
 		],
 		user: { id: 'user-zoe', name: 'Zoë', subject: 'subject-z' }
+	};
+}
+
+/**
+ * The same campaign after two sessions, the latest on 23 December 2026. A new
+ * entry goes into that one until half past three in the afternoon after, UTC.
+ */
+export function afterTwoSessions(): Notebook {
+	const notebook = saltRoad();
+	return {
+		...notebook,
+		campaigns: notebook.campaigns.map((each) => ({ ...each, next_session_number: 3 })),
+		sessions: [
+			{ id: 'first', number: 1, date: '2026-12-16', title: null, asks_from: null },
+			{
+				id: 'second',
+				number: 2,
+				date: '2026-12-23',
+				title: 'Fog over the ferry',
+				asks_from: '2026-12-24T15:30:00.000Z'
+			}
+		]
 	};
 }
 
@@ -96,6 +122,13 @@ function partOf(part: string, query: URLSearchParams, notebook: Notebook): Respo
 			const body: Schemas['Answer_list_Entity__'] = {
 				position: POSITIONS.entities,
 				data: notebook.entities
+			};
+			return Response.json(body);
+		}
+		case 'sessions': {
+			const body: Schemas['Answer_list_Session__'] = {
+				position: POSITIONS.sessions,
+				data: notebook.sessions
 			};
 			return Response.json(body);
 		}

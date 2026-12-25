@@ -75,6 +75,26 @@ export async function giveMembers(
 	await page.route('**/api/campaigns/*/members', (route) => route.fulfill({ json }));
 }
 
+/** Answers this page's read of the campaign's sessions with these, the latest last. */
+export async function giveSessions(
+	page: Page,
+	sessions: readonly Schemas['Session'][]
+): Promise<void> {
+	const json: Schemas['Answer_list_Session__'] = { position: 'a-position', data: [...sessions] };
+	await page.route('**/api/campaigns/*/sessions', (route) => route.fulfill({ json }));
+}
+
+/** A latest session on 5 December 2026, which new entries go into for as long as these tests last. */
+export function latestSession(number: number): Schemas['Session'] {
+	return {
+		id: `session-${String(number)}`,
+		number,
+		date: '2026-12-05',
+		title: 'Fog over the ferry',
+		asks_from: '2999-12-31T00:00:00.000Z'
+	};
+}
+
 /** Who the server takes this page's user for. */
 export async function servedUser(request: APIRequestContext): Promise<Schemas['User']> {
 	return (await (await request.get('/api/me')).json()) as Schemas['User'];

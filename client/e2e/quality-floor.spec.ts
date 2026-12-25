@@ -12,6 +12,8 @@ import {
 	giveEntities,
 	giveMatches,
 	giveMembers,
+	giveSessions,
+	latestSession,
 	returnToPage,
 	servedCampaign
 } from './campaign.ts';
@@ -66,13 +68,14 @@ const TWO_ENTITIES = [
 	{ id: 'old-mill', title: 'The Old Mill', summary: '' }
 ];
 
-/** Opens the front page on the campaign, with two entities in its first list. */
+/** Opens the front page on the campaign, in its session 3, with two entities in its first list. */
 async function openCampaign(page: Page): Promise<void> {
 	const [first] = (await servedCampaign(page.request)).lists;
 	await giveEntities(
 		page,
 		TWO_ENTITIES.map((each) => ({ ...each, list_id: first.id }))
 	);
+	await giveSessions(page, [latestSession(3)]);
 	await page.goto('/');
 	await expect(page.getByRole('list', { name: first.name })).toBeVisible();
 	await settled(page);
@@ -85,6 +88,15 @@ async function openEntity(page: Page): Promise<void> {
 	await expect(page.getByRole('article', { name: 'The hooded stranger' })).toBeVisible();
 	await expect(page.locator('.active-ripple')).toHaveCount(0);
 	await settled(page);
+}
+
+/** Opens the sheet of the campaign's latest session on the front page. */
+async function openSession(page: Page): Promise<void> {
+	await openCampaign(page);
+	await page.getByRole('button', { name: m.session_name({ number: 3 }) }).click();
+	const sheet = page.getByRole('dialog', { name: m.session_name({ number: 3 }) });
+	await expect(sheet.getByText(m.session_takes_entries())).toBeVisible();
+	await atRest(page);
 }
 
 /** Opens an entity's panel as a user without a member, who has just copied their identifier. */
@@ -155,6 +167,7 @@ const STATES: State[] = [
 	},
 	{ name: "the campaign's first list", reach: openCampaign },
 	{ name: "the panel of one of the campaign's entities", reach: openEntity },
+	{ name: "the sheet of the campaign's latest session", reach: openSession },
 	{
 		name: 'the sheet with entities that match the title',
 		reach: async (page) => {
@@ -465,6 +478,7 @@ const TABLET_STATES: State[] = [
 		reach: openCampaign
 	},
 	{ name: "a tablet with one of the campaign's entities chosen", reach: openEntity },
+	{ name: "a tablet with the sheet of the campaign's latest session", reach: openSession },
 	{
 		name: 'a tablet with an entity chosen and another just added, both rows marked',
 		reach: async (page) => {

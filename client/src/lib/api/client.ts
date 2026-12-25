@@ -17,6 +17,7 @@ export type Campaign = components['schemas']['Campaign'];
 export type List = components['schemas']['List'];
 export type Entity = components['schemas']['Entity'];
 export type Member = components['schemas']['Member'];
+export type Session = components['schemas']['Session'];
 export type EntityToAdd = components['schemas']['EntityToAdd'];
 
 /**
@@ -177,6 +178,15 @@ export function readLists(api: Api, campaign: string): Promise<Answer<Read<List[
 export function readMembers(api: Api, campaign: string): Promise<Answer<Read<Member[]>>> {
 	return answerOf(
 		api.GET('/api/campaigns/{campaign_id}/members', {
+			params: { path: { campaign_id: campaign } }
+		})
+	);
+}
+
+/** Ask the server for a campaign's sessions, in their order, the latest last. */
+export function readSessions(api: Api, campaign: string): Promise<Answer<Read<Session[]>>> {
+	return answerOf(
+		api.GET('/api/campaigns/{campaign_id}/sessions', {
 			params: { path: { campaign_id: campaign } }
 		})
 	);
