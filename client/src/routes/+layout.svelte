@@ -16,6 +16,19 @@ SPDX-License-Identifier: MIT
 
 	let { children }: LayoutProps = $props();
 
+	/**
+	 * Does something with what the tab keeps; `undefined` from a browser that refuses, by reading
+	 * the property already (docs/design/reference/kept-text.md, How a refusal shows). Then the
+	 * notebook opens on its front page after logging in again, and everything else works.
+	 */
+	function inTab<Result>(use: (storage: Storage) => Result): Result | undefined {
+		try {
+			return use(sessionStorage);
+		} catch {
+			return undefined;
+		}
+	}
+
 	onMount(() => {
 		letKeyboardResizePage(document, navigator);
 	});
@@ -25,7 +38,7 @@ SPDX-License-Identifier: MIT
 	onMount(() => {
 		// Back where the page was before logging in again: the login
 		// service always returns the browser to the notebook's front page.
-		const place = takePlace(sessionStorage);
+		const place = inTab(takePlace);
 		if (place !== undefined && place !== location.hash) {
 			// eslint-disable-next-line svelte/no-navigation-without-resolve -- a #/ address the page kept itself; resolve() takes a route id, not an address
 			void goto(place, { replace: true });
@@ -53,7 +66,9 @@ SPDX-License-Identifier: MIT
 				href="./"
 				data-sveltekit-reload
 				onclickcapture={() => {
-					keepPlace(sessionStorage, location.hash);
+					inTab((storage) => {
+						keepPlace(storage, location.hash);
+					});
 				}}
 			>
 				{m.login_again()}

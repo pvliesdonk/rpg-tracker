@@ -86,6 +86,31 @@ describe('the layout', { tags: ['medium'] }, () => {
 		expect(asked).toEqual(['/api/me']);
 	});
 
+	it('asks it, and offers to log in again, also in a browser that refuses to keep a place', async () => {
+		vi.stubEnv('VITE_API_BASE_URL', 'http://api.test');
+		vi.stubGlobal('fetch', () => Promise.resolve(notLoggedIn()));
+		vi.spyOn(globalThis, 'sessionStorage', 'get').mockImplementation(() => {
+			throw new DOMException('refused', 'SecurityError');
+		});
+		vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+		const failed = vi.fn((event: ErrorEvent) => {
+			event.preventDefault();
+		});
+		window.addEventListener('error', failed);
+		render(Layout, { data: {}, params: {}, children });
+
+		document.dispatchEvent(new Event('visibilitychange'));
+		const again = await screen.findByRole('link', { name: m.login_again() });
+		// The full page load itself is the browser's; only the click's handler runs.
+		again.addEventListener('click', (event) => {
+			event.preventDefault();
+		});
+		again.click();
+
+		expect(failed).not.toHaveBeenCalled();
+		window.removeEventListener('error', failed);
+	});
+
 	it('asks nothing more once the login has ended', () => {
 		const asked: string[] = [];
 		vi.stubGlobal('fetch', (request: Request) => {
