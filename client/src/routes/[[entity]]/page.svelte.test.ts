@@ -1459,14 +1459,14 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			const notebook = withJournal();
 			open(notebook);
 			await fireEvent.click(await asksFor(2));
-			expect(localStorage.length).toBe(1);
+			expect(localStorage).toHaveLength(1);
 			notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j' };
 			notebook.members = [{ id: 'joost', name: 'Joost', user_id: 'user-joost', archived: false }];
 
 			returnToThePage();
 
 			expect(await asksFor(2)).toBeTruthy();
-			expect(localStorage.length).toBe(0);
+			expect(localStorage).toHaveLength(0);
 		});
 
 		it('keeps the answer while it is open in a browser that refuses storage', async () => {

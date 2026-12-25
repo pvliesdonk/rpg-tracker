@@ -91,19 +91,28 @@ export class SessionChoice {
 	refresh(): void {
 		const kept = this.#kept();
 		if (!kept) return;
-		if (this.#holds(kept)) this.#answer = kept;
+		// While the next session is not known, as for a user without a member, nobody
+		// can say whether the answer names it: it stays, and does not count.
+		const unknown = this.#known().next === undefined;
+		if (this.#applies(kept) && (unknown || this.#isChoice(kept.number))) this.#answer = kept;
 		else this.#forget();
 	}
 
-	/** Whether an answer is this user's, about the present latest session, names it or the next one, and is not too old. */
-	#holds({ user, latest, number, until }: Answer): boolean {
+	/** Whether an answer counts now. */
+	#holds(answer: Answer): boolean {
+		return this.#applies(answer) && this.#isChoice(answer.number);
+	}
+
+	/** Whether an answer is this user's, about the present latest session, and not too old. */
+	#applies({ user, latest, until }: Answer): boolean {
 		const known = this.#known();
-		return (
-			user === known.user &&
-			latest === known.latest?.id &&
-			[known.latest.number, known.next ?? number].includes(number) &&
-			known.now.getTime() < until
-		);
+		return user === known.user && latest === known.latest?.id && known.now.getTime() < until;
+	}
+
+	/** Whether a number is that of the latest session or of the next one, as far as they are known. */
+	#isChoice(number: number): boolean {
+		const { latest, next } = this.#known();
+		return number === latest?.number || number === next;
 	}
 
 	/** The answer the phone has, unless there is none to trust, which is then removed. */

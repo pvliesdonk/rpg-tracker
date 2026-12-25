@@ -68,7 +68,7 @@ describe('SessionChoice', { tags: ['small'] }, () => {
 	it('keeps ids, a number and a moment', () => {
 		loaded().answer(2);
 
-		expect(sessionStorage.length).toBe(1);
+		expect(sessionStorage).toHaveLength(1);
 		expect(keptAnswer()[1]).toEqual({
 			user: 'user-zoe',
 			latest: 'session-2',
@@ -80,7 +80,7 @@ describe('SessionChoice', { tags: ['small'] }, () => {
 	it('takes no answer before the campaign is read', () => {
 		loaded({ user: undefined, latest: undefined, next: undefined }).answer(2);
 
-		expect(sessionStorage.length).toBe(0);
+		expect(sessionStorage).toHaveLength(0);
 	});
 
 	it('holds for 20 hours from the answer, also over a page loaded meanwhile, and is then removed', () => {
@@ -95,7 +95,7 @@ describe('SessionChoice', { tags: ['small'] }, () => {
 		vi.setSystemTime(ANSWERED.getTime() + 20 * HOUR);
 		expect([page.number, later.number]).toEqual([undefined, undefined]);
 		expect(loaded().number).toBeUndefined();
-		expect(sessionStorage.length).toBe(0);
+		expect(sessionStorage).toHaveLength(0);
 	});
 
 	it.each<[string, Partial<Known>]>([
@@ -111,9 +111,9 @@ describe('SessionChoice', { tags: ['small'] }, () => {
 		const afresh = loaded(changes);
 
 		expect([open.number, afresh.number]).toEqual([undefined, undefined]);
-		expect(sessionStorage.length).toBe(1);
+		expect(sessionStorage).toHaveLength(1);
 		afresh.refresh();
-		expect(sessionStorage.length).toBe(0);
+		expect(sessionStorage).toHaveLength(0);
 	});
 
 	it('takes over what another tab answered once the campaign is read', () => {
@@ -137,7 +137,7 @@ describe('SessionChoice', { tags: ['small'] }, () => {
 		sessionStorage.setItem(key, JSON.stringify({ ...answer, ...changes }));
 
 		expect(loaded().number).toBeUndefined();
-		expect(sessionStorage.length).toBe(0);
+		expect(sessionStorage).toHaveLength(0);
 	});
 
 	it.each(['{"user":', 'null', '2'])('asks again, and removes what is kept: %s', (text) => {
@@ -145,7 +145,7 @@ describe('SessionChoice', { tags: ['small'] }, () => {
 		sessionStorage.setItem(keptAnswer()[0], text);
 
 		expect(loaded().number).toBeUndefined();
-		expect(sessionStorage.length).toBe(0);
+		expect(sessionStorage).toHaveLength(0);
 	});
 
 	it('asks again after an answer that is neither of the two sessions', () => {
@@ -156,7 +156,30 @@ describe('SessionChoice', { tags: ['small'] }, () => {
 
 		expect(page.number).toBeUndefined();
 		page.refresh();
-		expect(sessionStorage.length).toBe(0);
+		expect(sessionStorage).toHaveLength(0);
+	});
+
+	it('holds only for the latest session while the next one is not known', () => {
+		const unknown = { next: undefined };
+		loaded().answer(2);
+		expect(loaded(unknown).number).toBe(2);
+		const [key, answer] = keptAnswer();
+		sessionStorage.setItem(key, JSON.stringify({ ...answer, number: 7 }));
+
+		expect(loaded(unknown).number).toBeUndefined();
+	});
+
+	// As for a user who has no member for a while, and may not start a session then.
+	it('keeps an answer to start the next session while that one is not known, and holds again after', () => {
+		const page = { ...known() };
+		const open = new SessionChoice(() => page, storage);
+		open.answer(3);
+
+		Object.assign(page, { next: undefined });
+		open.refresh();
+
+		expect(open.number).toBeUndefined();
+		expect(loaded().number).toBe(3);
 	});
 
 	it('asks a page loaded later again when the browser refuses storage, and nothing else fails', () => {
