@@ -97,7 +97,9 @@ export class KeptTexts {
 	/**
 	 * Take up what another tab wrote while this page was out of sight. To be called as
 	 * the page is shown again, before anyone can type in it: a page that was frozen
-	 * heard of nothing, and its next input would go over what was typed there.
+	 * heard of nothing, and its next input would go over what was typed there. At any
+	 * other moment `refresh` is the one to call: this changes a field also under the
+	 * hands of someone who types in it.
 	 *
 	 * A text whose key is gone stays: whether it was saved there or the browser deleted
 	 * it does not show. Sent again, its `request_id` keeps it from being added twice.
