@@ -384,7 +384,7 @@ export interface components {
             moment: string;
             made_by: components["schemas"]["MadeBy"] | null;
             /** Things */
-            things: (components["schemas"]["TouchedCampaign"] | components["schemas"]["TouchedList"] | components["schemas"]["TouchedMember"] | components["schemas"]["TouchedEntity"])[];
+            things: (components["schemas"]["TouchedCampaign"] | components["schemas"]["TouchedList"] | components["schemas"]["TouchedMember"] | components["schemas"]["TouchedEntity"] | components["schemas"]["TouchedSession"])[];
         };
         /** ChangedSince[RefusedEntityFields] */
         ChangedSince_RefusedEntityFields_: {
@@ -635,6 +635,23 @@ export interface components {
             data: components["schemas"]["Entity"];
         };
         /**
+         * SessionValue
+         * @description What was recorded of a session; ``title`` is null for one without a title.
+         *
+         *     ``place`` is its place among the campaign's sessions of the same date.
+         */
+        SessionValue: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Title */
+            title: string | null;
+            /** Place */
+            place: number;
+        };
+        /**
          * TouchedCampaign
          * @description A campaign that a change touched.
          */
@@ -717,6 +734,27 @@ export interface components {
             /** Changed */
             changed: string[];
             value: components["schemas"]["MemberValue"];
+        };
+        /**
+         * TouchedSession
+         * @description A session that a change touched.
+         */
+        TouchedSession: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "session";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Removed */
+            removed: boolean;
+            /** Changed */
+            changed: string[];
+            value: components["schemas"]["SessionValue"];
         };
         /**
          * User

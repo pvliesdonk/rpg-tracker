@@ -141,7 +141,7 @@ The matching the owner agreed, which the popup of section 35 uses too. How it be
 
 ### 9b. feat(client): show the entities that match a title being typed
 
-Branch `feat/503-matches`. Closes #503.
+Branch `feat/503-matches`. Closes #503. Done: [#532](https://github.com/pvliesdonk/whatshisname/pull/532).
 
 Shows the matches under the title; following one closes the sheet and opens the entity. How it behaves: [The look](../../design/look.md), The sheet.
 
@@ -153,17 +153,41 @@ Shows the matches under the title; following one closes the sheet and opens the 
 
 ## Sessions (#504, #505)
 
-### 10. feat(storage): keep a campaign's sessions
+Section 10 was split in two before it was coded, being past the size limit: a table is in the history by itself, so its kind in the API comes with it.
+
+### 10a. feat(storage): keep a campaign's sessions
 
 Branch `feat/504-session-table`. Refs #504.
 
-`session` and its versions; numbers and the 20 hours in the domain; the start that follows a session, in one database transaction.
+`session` and its versions, a date's stored form, and sessions as a kind of thing in the history. How it is kept: [Storage](../../design/storage.md), The tables of the history.
+
+- **For later sections:** nothing makes a session yet. `add_session` in `tests/support/campaigns.py` gives a test one.
+- **`date_column`** gives and takes a Python `date`; the API gives it as `2026-12-23`.
+- **`place`** is the place among the campaign's sessions of one date, from 1. The number and the start are not recorded.
+- **The pages that say nothing makes a session yet** (`storage.md`, `api.md`, `architecture.md`, `threat-model.md`) change with section 12, where a user can.
+
+### 10b. feat(storage): start the session that follows another
+
+Branch `feat/504-follow-session`. Refs #504.
+
+The rules in `whatshisname.domain`, free of the database: the order of the sessions, their numbers counted from the campaign's `first_session_number`, the 20 hours as a named constant, and the date rule. The start itself in `whatshisname.storage`, in one database transaction.
+
+- **Which session a start means** ([API design](../specs/2026-12-23-api-design.md), section 4). It names the latest session its client knows, or none:
+
+  | Sessions after the one it names; with none named, all of the campaign's | The start |
+  |---|---|
+  | none | makes the next one |
+  | exactly one | means that one, and makes none |
+  | two or more, or the campaign has no session as named | is refused with the latest session (`session-moved-on`) |
+
+- **The new session comes last**: on the starting phone's date or, when that is before the latest session's, on the latest session's date; and last among the sessions of its date. The start counts its `place` from 1, since the table takes any whole number.
+- **Two starts at the same moment** that follow the same session make one, tested with two threads as in `tests/storage/test_entities.py`.
 
 ### 11. feat(api): read the campaign's sessions
 
 Branch `feat/504-read-sessions`. Refs #504.
 
-With each session's number and date, and the moment from which a new entry asks; sessions in the history.
+With each session's number and date, and the moment from which a new entry asks. The history has sessions since section 10a.
 
 ### 12. feat(api): start a session
 

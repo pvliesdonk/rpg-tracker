@@ -6,9 +6,11 @@ from typing import TYPE_CHECKING
 from uuid import UUID, uuid7
 
 from whatshisname.storage.changes import record_change
-from whatshisname.storage.tables import CAMPAIGN, LIST, MEMBER
+from whatshisname.storage.tables import CAMPAIGN, LIST, MEMBER, SESSION
 
 if TYPE_CHECKING:
+    from datetime import date
+
     from whatshisname.storage.engines import Database
 
 
@@ -41,3 +43,20 @@ def add_member(database: Database, campaign_id: UUID, **fields: object) -> str:
     with record_change(database, user_id=None, campaign_id=campaign_id) as write:
         write.add(MEMBER, {"id": member_id, "campaign_id": campaign_id, **fields})
     return str(member_id)
+
+
+def add_session(database: Database, campaign_id: UUID, *, on: date, place: int = 1) -> UUID:
+    """Add a session without a title, on this date, at this place among those of the date."""
+    session_id = uuid7()
+    with record_change(database, user_id=None, campaign_id=campaign_id) as write:
+        write.add(
+            SESSION,
+            {
+                "id": session_id,
+                "campaign_id": campaign_id,
+                "date": on,
+                "title": None,
+                "place": place,
+            },
+        )
+    return session_id

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Shapes of what the API sends and receives."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -145,6 +145,17 @@ class EntityValue(BaseModel):
     deleted: bool
 
 
+class SessionValue(BaseModel):
+    """What was recorded of a session; ``title`` is null for one without a title.
+
+    ``place`` is its place among the campaign's sessions of the same date.
+    """
+
+    date: date
+    title: str | None
+    place: int
+
+
 class Touched[Kind: str, Value](BaseModel):
     """A thing that a change touched, as the change left it.
 
@@ -176,8 +187,13 @@ class TouchedEntity(Touched[Literal["entity"], EntityValue]):
     """An entity that a change touched."""
 
 
+class TouchedSession(Touched[Literal["session"], SessionValue]):
+    """A session that a change touched."""
+
+
 Thing = Annotated[
-    TouchedCampaign | TouchedList | TouchedMember | TouchedEntity, Field(discriminator="kind")
+    TouchedCampaign | TouchedList | TouchedMember | TouchedEntity | TouchedSession,
+    Field(discriminator="kind"),
 ]
 """Any thing a change can touch: the one place that says what the history shows of each kind.
 

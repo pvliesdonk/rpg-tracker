@@ -24,7 +24,7 @@ from sqlalchemy import (
     text,
 )
 
-from whatshisname.storage.values import identifier_column, moment_column
+from whatshisname.storage.values import date_column, identifier_column, moment_column
 
 METADATA: Final = MetaData(
     # Each name holds every column, since a key within a campaign starts with
@@ -255,6 +255,43 @@ ENTITY_VERSION: Final = Table(
     sqlite_strict=True,
 )
 """Each entity as each change that touched it left it."""
+
+SESSION: Final = Table(
+    "session",
+    METADATA,
+    identifier_column("id"),
+    identifier_column("campaign_id"),
+    date_column("date"),
+    # Null for a session without a title.
+    Column("title", Text),
+    # Its place among the campaign's sessions of the same date. No number: that
+    # is worked out from the order.
+    Column("place", Integer, nullable=False),
+    PrimaryKeyConstraint("id"),
+    # What anything of a session points at, so that it is in the session's campaign.
+    UniqueConstraint("campaign_id", "id"),
+    # So that the order of a campaign's sessions leaves no two of them equal.
+    UniqueConstraint("campaign_id", "date", "place"),
+    ForeignKeyConstraint(["campaign_id"], ["campaign.id"]),
+    sqlite_strict=True,
+)
+"""Each campaign's sessions, in the order of their date and then their place."""
+
+SESSION_VERSION: Final = Table(
+    "session_version",
+    METADATA,
+    identifier_column("id"),
+    identifier_column("campaign_id"),
+    date_column("date"),
+    Column("title", Text),
+    Column("place", Integer, nullable=False),
+    Column("change_number", Integer, nullable=False, index=True),
+    _yes_or_no("removed"),
+    PrimaryKeyConstraint("id", "change_number"),
+    ForeignKeyConstraint(["change_number", "campaign_id"], ["change.number", "change.campaign_id"]),
+    sqlite_strict=True,
+)
+"""Each session as each change that touched it left it."""
 
 GENERATION: Final = Table(
     "generation",

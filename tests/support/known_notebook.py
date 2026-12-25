@@ -9,6 +9,7 @@ table whose rows a request can name gets some here.
 
 import sqlite3
 from contextlib import closing
+from datetime import date
 from typing import TYPE_CHECKING, Final
 from uuid import UUID
 
@@ -18,7 +19,7 @@ from whatshisname.api.reads import position_text
 from whatshisname.storage.changes import SentRequest, Write, record_change
 from whatshisname.storage.entities import EntityCorrection, correct_entity
 from whatshisname.storage.reading import Position, read_position
-from whatshisname.storage.tables import CAMPAIGN, CHANGE, ENTITY, LIST, MEMBER
+from whatshisname.storage.tables import CAMPAIGN, CHANGE, ENTITY, LIST, MEMBER, SESSION
 from whatshisname.storage.users import find_or_add_user
 
 if TYPE_CHECKING:
@@ -61,7 +62,7 @@ USED_REQUEST_ID: Final = _known(4, 1)
 
 _GENERATION: Final = bytes(range(16))
 
-_LATEST: Final = 73
+_LATEST: Final = 76
 """The number of the last change ``fill`` makes."""
 
 
@@ -100,6 +101,7 @@ def fill(database: Database, path: Path) -> UUID:
     _add_campaigns(database, alice)
     _add_entities(database, alice)
     _correct_one(database, alice)
+    _add_sessions(database, alice)
     _change_some(database, guest)
     latest = rows(database, CHANGE)[-1]["number"]
     assert latest == _LATEST, "fill makes another number of changes than _LATEST says"
@@ -185,11 +187,27 @@ def _correct_one(database: Database, alice: UUID) -> None:
         )
 
 
+def _add_sessions(database: Database, alice: UUID) -> None:
+    with record_change(database, user_id=alice, campaign_id=CAMPAIGN_ID) as write:
+        for number in (1, 2):
+            write.add(
+                SESSION,
+                {
+                    "id": _known(6, number),
+                    "campaign_id": CAMPAIGN_ID,
+                    "date": date(2026, 12, 23),
+                    "title": None,
+                    "place": number,
+                },
+            )
+
+
 def _change_some(database: Database, guest: UUID) -> None:
     """Change one of each kind, the entity as a user without a member."""
     changed: tuple[tuple[UUID | None, Table, dict[str, object]], ...] = (
         (None, CAMPAIGN, {"id": CAMPAIGN_ID, "archived": 1}),
         (None, MEMBER, {"id": _known(5, 2), "archived": 1}),
+        (None, SESSION, {"id": _known(6, 1), "title": "The road north"}),
         (guest, ENTITY, {"id": CORRECTED_ENTITY_ID, "parent_id": ENTITY_IDS[0], "deleted": 1}),
     )
     for user_id, table, row in changed:
@@ -197,3 +215,5 @@ def _change_some(database: Database, guest: UUID) -> None:
             write.change(table, row)
     with record_change(database, user_id=None, campaign_id=CAMPAIGN_ID) as write:
         write.remove(LIST, {"id": _REMOVED_LIST_ID})
+    with record_change(database, user_id=None, campaign_id=CAMPAIGN_ID) as write:
+        write.remove(SESSION, {"id": _known(6, 2)})
