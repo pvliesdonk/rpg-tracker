@@ -306,7 +306,7 @@ What is asked of the tables is in functions beside what writes them, such as `fi
 
 `find_entities` in `whatshisname.storage.entities` gives a campaign's entities with the number of each one's last change, the largest among its versions, and has the domain put them in order ([API](api.md), Resources). That number is worked out as it is read and stored nowhere else. It is one query, however many entities there are; the primary key of `entity_version`, an entity and then a change, finds each number without an index of its own.
 
-The titles that match what a user types ([API](api.md), Titles that match) are found in Python, among all that `find_entities` gives: no table and no index is kept for it. The [storage design](../superpowers/specs/2026-12-22-storage-design.md), section 8, plans FTS5 tables for text search and would use them for this too; one campaign has hundreds of titles, for which they are not needed. Reading and matching took about 4 ms with 300 entities and 34 ms with 3,000, on a development machine, 25 December 2026. Search, which also looks in every entry, still needs those tables.
+The titles that match what a user types ([API](api.md), Titles that match) are found in Python, among all that `find_entities` gives: no table and no index is kept for it. The [storage design](../superpowers/specs/2026-12-22-storage-design.md), section 8, plans FTS5 tables for text search and would use them for this too; one campaign has hundreds of titles, for which they are not needed. Reading the entities and matching took about 4 ms with 300 entities and 34 ms with 3,000, on a development machine, 25 December 2026; the latest session of each comes on top of that (below). Search, which also looks in every entry, still needs those tables.
 
 ### Reading a journal
 
@@ -317,6 +317,17 @@ The titles that match what a user types ([API](api.md), Titles that match) are f
 - **It takes two queries, however many entries there are**, and no index was added for it: the entries are found in the index on an entity and a session, and their versions in the primary key of `entry_version`, which has all that is read of them. In a campaign with 300 entities, 100 sessions and 15,450 versions of entries, a journal of 10 entries took 0.5 ms and one of 100 entries, each changed five times, 2.7 ms, on a development machine, 25 December 2026.
 
 `tests/storage/test_entries.py` has each of these but the times, and `tests/domain/test_entries.py` the rule.
+
+### The latest session of each entity
+
+`find_latest_sessions(connection, campaign_id, sessions)` in `whatshisname.storage.entries` gives, for every entity of a campaign that has an entry, the latest session it has one for. Like `find_journal` it takes the campaign's sessions in their order from its caller, and the latest is the last of them (`in_order` in `whatshisname.domain.sessions`): the SQL knows no order, and when an entry was written plays no part.
+
+- **It is one query, however many entities there are**, for the entity and the session of every entry. It goes by way of the entities, so it leaves out the campaign's own journal and finds the entries in the index on an entity and a session, without reading a text. No index was added for it.
+- **Nothing of it is stored**, so an entry that is gone, or a session that gets another place, needs nothing more.
+- **An entity by itself needs no such query**: its latest session is that of the last entry of its journal.
+- **What it costs**, on a development machine, 25 December 2026, in a database with a second campaign of the same size: 7 ms with 300 entities, 100 sessions and 3,000 entries, and 72 ms with 3,000 entities, 300 sessions and 30,000 entries, most of it for turning the identifiers into Python's. The whole answer with a campaign's entities took 11 ms and 101 ms, and so did the titles that match, which read the same.
+
+`tests/storage/test_entries.py` has each of these but the times.
 
 ### Reading the history
 

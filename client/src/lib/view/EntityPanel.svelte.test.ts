@@ -14,7 +14,8 @@ const stranger: Entity = {
 	id: 'hooded-stranger',
 	list_id: 'people',
 	title: 'The hooded stranger',
-	summary: 'Tall, grey cloak, pays in old coins.'
+	summary: 'Tall, grey cloak, pays in old coins.',
+	latest_session_number: null
 };
 
 const journal: EntryView[] = [

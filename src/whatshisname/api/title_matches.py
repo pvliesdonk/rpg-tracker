@@ -7,6 +7,7 @@ from typing import Annotated, Final
 from fastapi import APIRouter, Query, Response
 
 from whatshisname.api.campaigns import CampaignId, existing_campaign
+from whatshisname.api.entities import with_latest_sessions
 from whatshisname.api.reads import DatabaseDep, answer
 from whatshisname.api.schemas import Answer, Entity
 from whatshisname.domain.matching import best_matches_first
@@ -40,12 +41,13 @@ def read_title_matches(
     # What was typed is in the address, which a cache would keep with the answer.
     response.headers["cache-control"] = "no-store"
     with read_notebook(database) as reading:
-        existing_campaign(reading.connection, campaign_id)
+        campaign = existing_campaign(reading.connection, campaign_id)
         found = best_matches_first(
             find_entities(reading.connection, campaign_id),
             typed,
             title_of=lambda entity: str(entity["title"]),
         )
         return answer(
-            reading.position, [Entity.model_validate(each) for each in found[:MOST_MATCHES]]
+            reading.position,
+            with_latest_sessions(reading.connection, campaign, found[:MOST_MATCHES]),
         )

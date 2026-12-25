@@ -104,12 +104,15 @@ class Entity(BaseModel):
     """An entity of a campaign's.
 
     ``summary`` is one line that says what it is now, empty when nobody wrote one.
+    ``latest_session_number`` is the present number of the latest session its
+    journal has an entry for, null when nobody wrote about it.
     """
 
     id: UUID
     list_id: UUID
     title: str
     summary: str
+    latest_session_number: int | None
 
 
 class Writer(BaseModel):

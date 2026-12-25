@@ -53,7 +53,8 @@ test(
 				id: `entity-${String(index)}`,
 				list_id: first.id,
 				title: `Entity ${String(index)}`,
-				summary: 'Somebody said so.'
+				summary: 'Somebody said so.',
+				latest_session_number: null
 			}))
 		);
 		await page.goto('/');
@@ -264,7 +265,13 @@ test(
 async function giveOldMill(page: Page) {
 	const [first] = (await servedCampaign(page.request)).lists;
 	await giveEntities(page, [
-		{ id: 'old-mill', list_id: first.id, title: 'The Old Mill', summary: 'Empty since the flood.' }
+		{
+			id: 'old-mill',
+			list_id: first.id,
+			title: 'The Old Mill',
+			summary: 'Empty since the flood.',
+			latest_session_number: null
+		}
 	]);
 	return first;
 }
@@ -401,7 +408,8 @@ test(
 			id: `entity-${String(index)}`,
 			list_id: second.id,
 			title: `Entity ${String(index)}`,
-			summary: ''
+			summary: '',
+			latest_session_number: null
 		}));
 		await giveEntities(page, entities);
 		await page.goto('/');
@@ -584,7 +592,13 @@ test(
 		await page.setViewportSize({ width: 1280, height: 800 });
 		const list = await giveOldMill(page);
 		await giveMatches(page, [
-			{ id: 'old-mill', list_id: list.id, title: 'The Old Mill', summary: '' }
+			{
+				id: 'old-mill',
+				list_id: list.id,
+				title: 'The Old Mill',
+				summary: '',
+				latest_session_number: null
+			}
 		]);
 		await page.goto('/#/old-mill');
 		const panel = page.getByRole('article', { name: 'The Old Mill' });
@@ -613,7 +627,13 @@ test(
 		const [list] = (await servedCampaign(page.request)).lists;
 		await giveMatches(
 			page,
-			TWENTY.map((title) => ({ id: title, list_id: list.id, title, summary: '' }))
+			TWENTY.map((title) => ({
+				id: title,
+				list_id: list.id,
+				title,
+				summary: '',
+				latest_session_number: null
+			}))
 		);
 		const sheet = await typeEntity(page, 'The hooded str');
 		await expect(sheet.getByRole('link')).toHaveCount(TWENTY.length);
@@ -662,7 +682,13 @@ test(
 		await page.setViewportSize({ width: 1280, height: 500 });
 		const [first, second] = (await servedCampaign(page.request)).lists;
 		if (!second) throw new Error('the campaign has one list');
-		const entity = (id: string, list_id: string) => ({ id, list_id, title: id, summary: '' });
+		const entity = (id: string, list_id: string) => ({
+			id,
+			list_id,
+			title: id,
+			summary: '',
+			latest_session_number: null
+		});
 		const before = [
 			entity('Opened', second.id),
 			...Array.from({ length: 30 }, (_, at) => entity(`Place ${String(at)}`, second.id))
@@ -715,7 +741,14 @@ test(
 		await page.route('**/api/campaigns/*/entities', async (route) => {
 			if (route.request().method() !== 'POST') return route.fallback();
 			await answer.promise;
-			const data = { id: 'ferry', list_id: list.id, title: 'The Ferry', summary: '', journal: [] };
+			const data = {
+				id: 'ferry',
+				list_id: list.id,
+				title: 'The Ferry',
+				summary: '',
+				latest_session_number: null,
+				journal: []
+			};
 			return route.fulfill({ status: 201, json: { position: 'a-position', data } });
 		});
 		const sheet = await typeEntity(page, 'The Ferry');

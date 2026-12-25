@@ -59,85 +59,99 @@
 			"id": "find-the-ferryman",
 			"list_id": "quests",
 			"title": "Find the missing ferryman",
-			"summary": "Nobody has crossed the river since he vanished, and the salt carts are piling up on the far bank."
+			"summary": "Nobody has crossed the river since he vanished, and the salt carts are piling up on the far bank.",
+			"latest_session_number": 3
 		},
 		{
 			"id": "bitter-cup",
 			"list_id": "places",
 			"title": "The Bitter Cup",
-			"summary": "The only inn in Brackwater. Cheap rooms, salty stew."
+			"summary": "The only inn in Brackwater. Cheap rooms, salty stew.",
+			"latest_session_number": 3
 		},
 		{
 			"id": "floodgate-chambers",
 			"list_id": "places",
 			"title": "The Underbrackwaterfloodgatechambers",
-			"summary": "What the miners call the flooded tunnels under the old sluice."
+			"summary": "What the miners call the flooded tunnels under the old sluice.",
+			"latest_session_number": 3
 		},
 		{
 			"id": "old-hesk",
 			"list_id": "people",
 			"title": "Old Hesk",
-			"summary": "The ferryman’s sister. Mends nets on the jetty, sees everything that moves on the river, and tells you about half of it, slowly, for the price of a drink."
+			"summary": "The ferryman’s sister. Mends nets on the jetty, sees everything that moves on the river, and tells you about half of it, slowly, for the price of a drink.",
+			"latest_session_number": 3
 		},
 		{
 			"id": "hooded-stranger",
 			"list_id": "people",
 			"title": "The hooded stranger",
-			"summary": ""
+			"summary": "",
+			"latest_session_number": 3
 		},
 		{
 			"id": "brass-compass",
 			"list_id": "people",
 			"title": "A brass compass that points upriver",
-			"summary": "Found in the ferryman’s coat. The needle ignores north."
+			"summary": "Found in the ferryman’s coat. The needle ignores north.",
+			"latest_session_number": 3
 		},
 		{
 			"id": "deep-well",
 			"list_id": "quests",
 			"title": "Learn what the miners heard in the deep well",
-			"summary": "Three miners refuse to go below the fourth level. They all describe the same sound."
+			"summary": "Three miners refuse to go below the fourth level. They all describe the same sound.",
+			"latest_session_number": 2
 		},
 		{
 			"id": "hesk-boat",
 			"list_id": "people",
 			"title": "Old Hesk",
-			"summary": "The ferryman’s boat, named after his sister. Tied up at Brackwater, oars gone."
+			"summary": "The ferryman’s boat, named after his sister. Tied up at Brackwater, oars gone.",
+			"latest_session_number": 2
 		},
 		{
 			"id": "drowned-bell",
 			"list_id": "lore",
 			"title": "The drowned bell",
-			"summary": "A chapel bell said to have sunk with the old village."
+			"summary": "A chapel bell said to have sunk with the old village.",
+			"latest_session_number": 2
 		},
 		{
 			"id": "salt-tithe",
 			"list_id": "quests",
 			"title": "Carry the salt tithe to Château Vellemont before the first frost sets in",
-			"summary": "Twelve barrels, sealed by the mine. The steward will not wait past the frost."
+			"summary": "Twelve barrels, sealed by the mine. The steward will not wait past the frost.",
+			"latest_session_number": 1
 		},
 		{
 			"id": "brackwater",
 			"list_id": "places",
 			"title": "Brackwater",
-			"summary": "A salt-mining village where the road meets the river."
+			"summary": "A salt-mining village where the road meets the river.",
+			"latest_session_number": 1
 		},
 		{
 			"id": "dorrit-vane",
 			"list_id": "people",
 			"title": "Dorrit Vane",
-			"summary": "Innkeeper of the Bitter Cup. Friendly, nosy."
+			"summary": "Innkeeper of the Bitter Cup. Friendly, nosy.",
+			"latest_session_number": 1
 		},
 		{
 			"id": "tithe-law",
 			"list_id": "lore",
 			"title": "Why the salt tithe is paid in winter",
-			"summary": "An old agreement between the mine and the lords of Vellemont."
+			"summary": "An old agreement between the mine and the lords of Vellemont.",
+			"latest_session_number": 1
 		},
 		{
 			"id": "ferry-landing",
 			"list_id": "places",
 			"title": "The ferry landing",
-			"summary": "A jetty and a toll hut on the Brackwater side."
+			"summary": "A jetty and a toll hut on the Brackwater side.",
+			"latest_session_number": null
 		}
 	],
 	"latestSessions": {

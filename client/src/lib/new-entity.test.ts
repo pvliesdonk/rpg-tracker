@@ -22,7 +22,14 @@ function answeringInTurn(...answers: (() => Response | Promise<Response>)[]) {
 }
 
 const lost = () => Promise.reject(new TypeError('connection lost'));
-const mill = { id: 'mill', list_id: 'places', title: 'The Old Mill', summary: '', journal: [] };
+const mill = {
+	id: 'mill',
+	list_id: 'places',
+	title: 'The Old Mill',
+	summary: '',
+	latest_session_number: null,
+	journal: []
+};
 const added = () => Response.json({ position: 'p', data: mill }, { status: 201 });
 
 function oldMill(): UnsavedEntity {

@@ -7,7 +7,8 @@ That an unknown campaign is a 404 on every route is in
 what of a request is recognised when it arrives again, in ``test_writes.py``
 and ``tests/storage/test_entities.py``; and which correction is refused, in the
 last of those. Which titles match, and how well: ``tests/domain/test_matching.py``.
-What a journal holds, and in what order: ``tests/storage/test_entries.py``.
+What a journal holds, in what order, and which session is an entity's latest:
+``tests/storage/test_entries.py``.
 """
 
 from datetime import date
@@ -87,13 +88,26 @@ async def test_the_entities_of_every_list_come_whole_with_the_latest_change_firs
     assert response.json() == {
         "position": position,
         "data": [
-            {"id": str(key), "list_id": str(first), "title": "The brass key", "summary": ""},
-            {"id": str(mill), "list_id": str(second), "title": "The Old Mill", "summary": ""},
+            {
+                "id": str(key),
+                "list_id": str(first),
+                "title": "The brass key",
+                "summary": "",
+                "latest_session_number": None,
+            },
+            {
+                "id": str(mill),
+                "list_id": str(second),
+                "title": "The Old Mill",
+                "summary": "",
+                "latest_session_number": None,
+            },
             {
                 "id": str(stranger),
                 "list_id": str(first),
                 "title": "The hooded stranger",
                 "summary": "Waits at the Old Mill",
+                "latest_session_number": None,
             },
         ],
     }
@@ -148,6 +162,29 @@ async def test_each_entry_of_a_journal_names_its_session_and_who_wrote_it(
             ],
         }
     ]
+
+
+async def test_an_entity_has_the_number_of_its_latest_session_wherever_it_is_given(
+    notebook: Database, notebook_client: httpx2.AsyncClient
+) -> None:
+    # Its first session has the number 40.
+    campaign_id = add_another_campaign(notebook, 1)
+    mill, unwritten = (add_entity_in(notebook, campaign_id) for _ in range(2))
+    first, second, _later = (
+        add_session(notebook, campaign_id, on=date(2026, 12, day)) for day in (9, 16, 23)
+    )
+    for session_id in (second, first):
+        add_entry(notebook, campaign_id, entity_id=mill, session_id=session_id, text="It creaks.")
+    address = f"/api/campaigns/{campaign_id}"
+
+    every = await notebook_client.get(f"{address}/entities")
+    matches = await notebook_client.get(f"{address}/title_matches", params={"typed": "mill"})
+    alone = [await notebook_client.get(f"{address}/entities/{each}") for each in (mill, unwritten)]
+
+    for several in (every, matches):
+        numbers = {each["id"]: each["latest_session_number"] for each in several.json()["data"]}
+        assert numbers == {str(mill): 41, str(unwritten): None}
+    assert [each.json()["data"]["latest_session_number"] for each in alone] == [41, None]
 
 
 async def test_an_entity_is_found_in_its_own_campaign_only(
@@ -249,6 +286,7 @@ async def test_an_entity_is_added_as_it_was_sent(
     assert added["data"] == {
         "id": str(entity["id"]),
         **{field: stranger[field] for field in ("list_id", "title", "summary")},
+        "latest_session_number": None,
         "journal": [],
     }
     assert (await writer.get(f"{address}/{entity['id']}")).json() == added
@@ -310,6 +348,7 @@ async def test_a_request_id_used_in_another_campaign_is_refused_too(
     # Its journal is numbered as in its own campaign; the other one begins at 40.
     [entry] = found["journal"]
     assert (entry["text"], entry["session_number"]) == ("Asked.", 1)
+    assert found["latest_session_number"] == 1
 
 
 async def test_a_list_the_campaign_does_not_have_is_not_found(

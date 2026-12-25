@@ -37,7 +37,7 @@ The main screen, the list and the panel's title and summary take the generated t
 
 - **For later sections:** `List` and `Entity` come from `client/src/lib/api/client.ts`. `MainScreen` takes the lists and all entities, and filters each list's rows itself, by `list_id`.
 - **Leaving archived lists out** is section 3's: `CampaignReader` does it once, before the lists reach the main screen and the sheet. `MainScreen` shows every list it is given, and an entity in a list it is not given has no row.
-- **An entity's latest session is an optional input beside it** (`latestSessions`, by the entity's id), until section 15b serves it. The panel takes the journal's entries beside the entity too.
+- **An entity's latest session is an optional input beside it** (`latestSessions`, by the entity's id), until section 19 shows the one the API gives since section 15b. The panel takes the journal's entries beside the entity too.
 
 ### 3. feat(client): open the notebook on the campaign
 
@@ -146,7 +146,7 @@ Branch `feat/503-matches`. Closes #503. Done: [#532](https://github.com/pvliesdo
 Shows the matches under the title; following one closes the sheet and opens the entity. How it behaves: [The look](../../design/look.md), The sheet.
 
 - **For section 21:** a tap on a match only opens it, and the title stays for ＋. The capture flow (section 2) has the tap turn the sheet into writing on that entity, with the canvas's "Write on it". `NewEntitySheet` takes the matches and the address of each (`matches`). The height of their list takes off 24.5rem for the rest of the sheet, which a first entry makes taller.
-- **For sections 15b and 19:** the canvas gives each match its latest session, which also tells two of the same title in one list apart.
+- **For section 19:** the canvas gives each match its latest session, which also tells two of the same title in one list apart. The API gives it since section 15b.
 - **For section 35:** `TitleMatches` (`client/src/lib/title-matches.svelte.ts`) decides when to ask and which answer counts, apart from the sheet, so the popup can use one of its own.
 - **`reader.reading`** says that a read is under way, so what the page lacks may still come. The page reads as it leaves for an entity's address (`onNavigate`), before it is there.
 - **In tests** `serving()` answers the matches by a simple rule, and `giveMatches` in `client/e2e/campaign.ts` gives a browser test its own. A browser test that types a title on the front page without it gets those of the database all tests share.
@@ -280,7 +280,7 @@ Section 15 was split in three before it was coded: what one entity's answer give
 
 ### 15a. feat(api): read an entity with its journal
 
-Branch `feat/506-read-journal`. Refs #506.
+Branch `feat/506-read-journal`. Refs #506. Done: [#544](https://github.com/pvliesdonk/whatshisname/pull/544).
 
 The entries in session order, each with its session, its text and who wrote it. How it looks: [API](../../design/api.md), A journal; how it is read: [Storage](../../design/storage.md), Reading a journal.
 
@@ -292,7 +292,12 @@ The entries in session order, each with its session, its text and who wrote it. 
 
 Branch `feat/506-latest-session`. Refs #506.
 
-The latest session with an entry in the entity's journal, or none, on each entity: in the campaign's entities, in the titles that match, and on an entity by itself. One query for all entities. The client's fixtures get the field; the row shows it in section 19.
+The latest session with an entry in the entity's journal, or none, on each entity: in the campaign's entities, in the titles that match, and on an entity by itself. One query for all entities. How it looks: [API](../../design/api.md), Resources; how it is read: [Storage](../../design/storage.md), The latest session of each entity.
+
+- **`latest_session_number`** is the number alone, or null: a row and a match show no more of the session (agent's call).
+- **For section 15c:** `find_entities` is as it was. `with_latest_sessions` in `whatshisname.api.entities` adds the number to what it gives, for the campaign's entities and the matches alike, by the entries there are now. So an entry that was emptied (section 30) no longer counts for the latest session, while it still counts for the last change.
+- **For sections 16 to 18:** a write that answers with one entity has the number from its journal (`_with_journal`), and needs nothing for it.
+- **For section 19:** the client's fixtures have the field, mostly null, and nothing shows it yet. In the sample each entity has it beside `latestSessions`, held equal by a test; the map and the input of that name on `MainScreen` and `EntityList` can go.
 
 ### 15c. feat(api): count a change to an entry as a change to its entity
 
@@ -323,7 +328,7 @@ Branch `feat/506-first-entry`. Closes #506.
 
 Branch `feat/507-show-journal`. Refs #507.
 
-Also each entity's latest session in its row.
+Also each entity's latest session, `latest_session_number` (section 15b), in its row and at each match in the sheet, where section 9b left it out.
 
 ### 20. feat(client): add to an entity's journal from its panel
 

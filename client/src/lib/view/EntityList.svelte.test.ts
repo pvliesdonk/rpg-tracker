@@ -18,9 +18,27 @@ const places: List = {
 };
 
 const entities: Entity[] = [
-	{ id: 'inn', list_id: 'places', title: 'The Bitter Cup', summary: 'The only inn.' },
-	{ id: 'jetty', list_id: 'places', title: 'The ferry landing', summary: '' },
-	{ id: 'village', list_id: 'places', title: 'Brackwater', summary: 'A salt-mining village.' }
+	{
+		id: 'inn',
+		list_id: 'places',
+		title: 'The Bitter Cup',
+		summary: 'The only inn.',
+		latest_session_number: 3
+	},
+	{
+		id: 'jetty',
+		list_id: 'places',
+		title: 'The ferry landing',
+		summary: '',
+		latest_session_number: null
+	},
+	{
+		id: 'village',
+		list_id: 'places',
+		title: 'Brackwater',
+		summary: 'A salt-mining village.',
+		latest_session_number: 1
+	}
 ];
 
 /** The latest sessions; the ferry landing has no entry, and so none. */
@@ -111,7 +129,12 @@ describe("a list's rows", { tags: ['medium'] }, () => {
 
 	it('shows markup in a title or a summary as the text it is', () => {
 		const written = { title: '<b>Bold</b> plans', summary: '<img src=x onerror=alert(1)>' };
-		const plans: Entity = { id: 'plans', list_id: 'places', ...written };
+		const plans: Entity = {
+			id: 'plans',
+			list_id: 'places',
+			latest_session_number: null,
+			...written
+		};
 		render(EntityList, { list: places, entities: [plans], latestSessions, current: undefined });
 
 		expect(screen.getByText(written.title)).toBeTruthy();

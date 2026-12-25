@@ -17,9 +17,27 @@ const lists: List[] = [
 
 // Of both lists together, most recently changed first, as the API gives them.
 const entities: Entity[] = [
-	{ id: 'inn', list_id: 'places', title: 'The Bitter Cup', summary: '' },
-	{ id: 'ferryman', list_id: 'quests', title: 'Find the ferryman', summary: '' },
-	{ id: 'jetty', list_id: 'places', title: 'The ferry landing', summary: '' }
+	{
+		id: 'inn',
+		list_id: 'places',
+		title: 'The Bitter Cup',
+		summary: '',
+		latest_session_number: null
+	},
+	{
+		id: 'ferryman',
+		list_id: 'quests',
+		title: 'Find the ferryman',
+		summary: '',
+		latest_session_number: null
+	},
+	{
+		id: 'jetty',
+		list_id: 'places',
+		title: 'The ferry landing',
+		summary: '',
+		latest_session_number: null
+	}
 ];
 
 /** An entity's address, as the page would give it. */
@@ -255,8 +273,20 @@ describe('the main screen', { tags: ['medium'] }, () => {
 	});
 
 	describe('when an entity was just added', () => {
-		const mill: Entity = { id: 'mill', list_id: 'places', title: 'The Old Mill', summary: '' };
-		const ferry: Entity = { id: 'ferry', list_id: 'places', title: 'The Ferry', summary: '' };
+		const mill: Entity = {
+			id: 'mill',
+			list_id: 'places',
+			title: 'The Old Mill',
+			summary: '',
+			latest_session_number: null
+		};
+		const ferry: Entity = {
+			id: 'ferry',
+			list_id: 'places',
+			title: 'The Ferry',
+			summary: '',
+			latest_session_number: null
+		};
 
 		// As above: any to ESLint, a number to svelte-check.
 		const highlightTime = HIGHLIGHT_TIME as number;

@@ -41,8 +41,9 @@ describe('sampleCampaign', { tags: ['small'] }, () => {
 	});
 
 	it("gives each entity the session of its journal's last entry, or none", () => {
-		for (const { id } of entities) {
+		for (const { id, latest_session_number } of entities) {
 			expect(latestSessions[id]).toBe(journals[id]?.at(-1)?.session);
+			expect(latest_session_number).toBe(latestSessions[id] ?? null);
 		}
 	});
 
