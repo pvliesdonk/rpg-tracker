@@ -94,6 +94,8 @@ export class UnsavedText {
 	#requestId = crypto.randomUUID();
 	/** What was sent and may have arrived, which a next try of the same text sends again, its session included. */
 	#sent: TextToAdd | undefined = $state.raw();
+	/** Whether an earlier try did arrive, with another text: that one is in the journal, whatever becomes of a next try. */
+	#arrived = $state(false);
 
 	/** Whether a next try sends again what was sent before, so that nobody has to say which session it is for. */
 	get repeats(): boolean {
@@ -105,9 +107,9 @@ export class UnsavedText {
 		return this.repeats ? this.#sent : undefined;
 	}
 
-	/** Whether a try that seemed to fail may have arrived, so that the text may be in the journal already. */
+	/** Whether a try that seemed to fail arrived or may have, so that the text may be in the journal already. */
 	get mayHaveArrived(): boolean {
-		return this.#sent !== undefined && this.problem?.reason !== 'no-such-entity';
+		return (this.#arrived || this.#sent !== undefined) && this.problem?.reason !== 'no-such-entity';
 	}
 
 	/**
@@ -146,6 +148,7 @@ export class UnsavedText {
 		const { session, session_started } = answer.value;
 		this.added = { session: session.number, wasThere: 'start' in request && !session_started };
 		this.#sent = undefined;
+		this.#arrived = false;
 		this.#requestId = crypto.randomUUID();
 		// What was added goes from the field, and what was typed after it stays. Of a
 		// text changed in the middle meanwhile, everything stays: nothing typed is lost.
@@ -168,7 +171,10 @@ export class UnsavedText {
 		this.problem = problem;
 		// The value belongs to what was saved then. The user is told so, and a save
 		// they still ask for is of another text.
-		if (problem.reason === 'saved-before') this.#requestId = crypto.randomUUID();
+		if (problem.reason === 'saved-before') {
+			this.#requestId = crypto.randomUUID();
+			this.#arrived = true;
+		}
 		if (NOT_AGAIN.has(problem.reason)) this.#sent = undefined;
 	}
 }

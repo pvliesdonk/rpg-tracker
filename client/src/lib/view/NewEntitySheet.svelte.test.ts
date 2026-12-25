@@ -266,6 +266,13 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 		expect(words()).toEqual([expect.stringContaining('Places')]);
 	});
 
+	it('offers no match to write on without a field for a text', () => {
+		render(NewEntitySheet, { lists, list: 'places', matches: [inn], onclose: vi.fn() });
+
+		expect(matches()).toEqual([]);
+		expect(screen.queryByText(m.sheet_matches())).toBeNull();
+	});
+
 	it('announces that there are matches as the first come, and nothing as they change', async () => {
 		const { show } = await matchingSheet([]);
 		const region = document.querySelector('dialog p[aria-live="polite"]');

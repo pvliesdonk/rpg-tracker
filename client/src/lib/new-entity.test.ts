@@ -302,6 +302,40 @@ describe('an entity that is not saved yet', { tags: ['small'] }, () => {
 			expect(entity.writingOn).toBeUndefined();
 		});
 
+		it('does not turn after an earlier try did arrive, also once the user has said the session of the next', async () => {
+			const { api } = answeringInTurn(() => savedBefore(mill));
+			const entity = oldMill();
+			entity.entry = 'Empty.';
+			await entity.save(api, 'salt-road', inSession13);
+			await entity.save(api, 'salt-road', () => Promise.resolve(undefined));
+			// As the page does with the answer.
+			entity.problem = undefined;
+
+			entity.writeOn(inn);
+
+			expect(entity.writingOn).toBeUndefined();
+		});
+
+		it.each([
+			['is refused for its session', () => sessionMovedOn(session13)],
+			['has a lost answer', lost]
+		])(
+			'does not go back once an earlier try did arrive, also when the next one %s',
+			async (_, next) => {
+				const { api } = answeringInTurn(() => savedBefore({ ...inn, journal: [] }), next);
+				const { entity, text } = onInn();
+				await text.save(api, 'salt-road', 'inn', inSession13);
+				expect(text.problem).toMatchObject({ reason: 'saved-before' });
+				expect(entity.canAddInstead).toBe(false);
+
+				await text.save(api, 'salt-road', 'inn', inSession13);
+
+				expect(text.problem).not.toMatchObject({ reason: 'saved-before' });
+				entity.addInstead();
+				expect(entity.writingOn).toBeDefined();
+			}
+		);
+
 		it.each([
 			['a lost answer', lost, false],
 			['the entity being gone', () => noSuchEntity(), true],

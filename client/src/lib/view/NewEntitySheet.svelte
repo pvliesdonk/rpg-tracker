@@ -25,8 +25,9 @@ SPDX-License-Identifier: MIT
 	 * Under the title it shows the entities whose title matches it, if its caller
 	 * looks for them, each with its list and its latest session, if anyone wrote
 	 * about it. A tap on one turns the sheet into writing on that entity, with the
-	 * first entry typed so far as the text, and a button turns it back. A match
-	 * never stops Add: two entities may share a title.
+	 * first entry typed so far as the text, and a button turns it back; so it shows
+	 * none without a field for a text. A match never stops Add: two entities may
+	 * share a title.
 	 *
 	 * For a caller that takes a first entry it has a field for it too, with the
 	 * session that entry goes into, or, a while after the latest session started,
@@ -107,7 +108,10 @@ SPDX-License-Identifier: MIT
 	}
 
 	// Without a list to name, as when it is archived, no screen shows the entity.
-	const matching = $derived((matches ?? []).filter((entity) => listName(entity) !== undefined));
+	// Without a field for a text there is nothing to write on one with.
+	const matching = $derived(
+		onanswer ? (matches ?? []).filter((entity) => listName(entity) !== undefined) : []
+	);
 
 	const id = $props.id();
 	const matchesId = `${id}-matches`;

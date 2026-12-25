@@ -49,6 +49,7 @@
 	"not_saved_no_entity": "This entity is no longer there. Copy what you typed if you want to keep it.",
 	"not_saved_moved_on": "The campaign has moved on. Send it again to add it to Session {number}.",
 	"not_saved_which_session": "Say first which session it goes into.",
+	"not_saved_match_moved_on": "The campaign has moved on. Add it again: it then goes into Session {number}.",
 	"not_saved_match_before": "An earlier try did arrive: it is in the journal of “{title}”. Take out what is already there before you add again.",
 	"not_saved_match_gone": "“{title}” is no longer there. You can add a new entity with what you typed.",
 	"entity_added": "Added “{title}” to {list}.",

@@ -537,6 +537,12 @@ SPDX-License-Identifier: MIT
 				return m.not_saved_match_gone({ title });
 			case 'saved-before':
 				return m.not_saved_match_before({ title });
+			case 'session-moved-on':
+			case 'no-such-session':
+			case 'which-session':
+				return entrySession === undefined
+					? m.not_saved_which_session()
+					: m.not_saved_match_moved_on({ number: entrySession });
 			default:
 				return whyNotAdded(problem);
 		}

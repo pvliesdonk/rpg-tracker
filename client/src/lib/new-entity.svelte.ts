@@ -65,6 +65,8 @@ export class UnsavedEntity {
 	#requestId = crypto.randomUUID();
 	/** What was sent and may have arrived, which a next try of the same text sends again, its session included. */
 	#sent: EntityToAdd | undefined = $state.raw();
+	/** Whether an earlier try did arrive, with other content: that entity is in the notebook, whatever becomes of a next try. */
+	#arrived = $state(false);
 
 	/** @param list - The id of the list to start on. */
 	constructor(list: string) {
@@ -96,11 +98,11 @@ export class UnsavedEntity {
 
 	/**
 	 * Whether the user can still choose to write on an entity that is there
-	 * already. Not once a save was tried, until that is settled: this entity may
-	 * have been added after all, and its first entry would then be on both.
+	 * already. Not once a save was tried, unless nothing can have come of it: this
+	 * entity may have been added after all, and its first entry would then be on both.
 	 */
 	get canWriteOn(): boolean {
-		return !this.writingOn && !this.saving && !this.problem && !this.#sent;
+		return !this.writingOn && !this.saving && !this.problem && !this.#sent && !this.#arrived;
 	}
 
 	/** Write on an entity that is there already, with the first entry typed so far as the text for it. */
@@ -113,7 +115,8 @@ export class UnsavedEntity {
 
 	/**
 	 * Whether the user can go back to adding this entity. Not while the text is on
-	 * its way to the other one or may have arrived there: it would then be on both.
+	 * its way to the other one, nor once it arrived there or may have: it would then
+	 * be on both.
 	 */
 	get canAddInstead(): boolean {
 		const text = this.writingOn?.text;
@@ -193,7 +196,10 @@ export class UnsavedEntity {
 		this.problem = problem;
 		// The value belongs to what was saved then. The user is told so, and a
 		// save they still ask for is of another entity.
-		if (problem.reason === 'saved-before') this.#requestId = crypto.randomUUID();
+		if (problem.reason === 'saved-before') {
+			this.#requestId = crypto.randomUUID();
+			this.#arrived = true;
+		}
 		if (NOT_AGAIN.has(problem.reason)) this.#sent = undefined;
 	}
 }

@@ -2275,6 +2275,48 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 				`${m.sheet_not_saved()} ${m.not_saved_match_before({ title: 'The Bitter Cup' })}`
 			);
 			expect(sheetField().value).toBe('Dark by nine.');
+			// As a first entry it could be in the notebook twice.
+			expect(inSheet().getByRole('button', { name: m.sheet_add_instead() })).toHaveProperty(
+				'disabled',
+				true
+			);
+		});
+
+		it('names the session it goes into now when the campaign has moved on, and adds it there', async () => {
+			const notebook = withJournal();
+			const sent = await write(
+				notebook,
+				onlyFirst(() => sessionMovedOn(addSession(notebook, '2026-12-23')))
+			);
+
+			await pressIn(m.sheet_add());
+
+			await vi.waitFor(async () => {
+				expect(await alert()).toBe(
+					`${m.sheet_not_saved()} ${m.not_saved_match_moved_on({ number: 3 })}`
+				);
+			});
+			await pressIn(m.sheet_add());
+			expect(await screen.findByText(wroteIn(3))).toBeTruthy();
+			expect(sent[1]).toMatchObject({ body: { session_id: 'started-3' } });
+		});
+
+		it('names the session it goes into once a read finds the one another user started, after it asked which', async () => {
+			const notebook = withJournal();
+			const sent = await write(notebook);
+			vi.setSystemTime(new Date('2026-12-24T15:30:00Z'));
+			await pressIn(m.sheet_add());
+			expect(await alert()).toBe(`${m.sheet_not_saved()} ${m.not_saved_which_session()}`);
+
+			addSession(notebook, '2026-12-24');
+			returnToThePage();
+
+			await vi.waitFor(async () => {
+				expect(await alert()).toBe(
+					`${m.sheet_not_saved()} ${m.not_saved_match_moved_on({ number: 3 })}`
+				);
+			});
+			expect(sent).toEqual([]);
 		});
 
 		it.each([
