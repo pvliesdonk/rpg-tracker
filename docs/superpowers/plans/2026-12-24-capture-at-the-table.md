@@ -388,7 +388,7 @@ A member writes in the bar at the foot of an entity's panel, with the question a
 
 ### 20b. feat(client): keep the answer about the session on the phone
 
-Branch `feat/507-keep-answer`. Refs #507.
+Branch `feat/507-keep-answer`. Refs #507. Done: [#558](https://github.com/pvliesdonk/whatshisname/pull/558).
 
 The answer "add to this session" outlasts a reload, for at most 20 hours from the moment it was given (capture flow, section 3).
 
@@ -400,9 +400,27 @@ The answer "add to this session" outlasts a reload, for at most 20 hours from th
 
 ### 21. feat(client): write a first entry while adding an entity
 
-Branch `feat/507-first-entry`. Closes #507.
+Branch `feat/507-first-entry`. Refs #507.
 
-Also the match that turns the sheet into writing on that entity. The sheet has the first entry already (section 8a).
+The sheet on the front page takes a first entry, saves it with the entity in one request, and says which session it went into. The match that turns the sheet into writing on an entity is section 21b: a second behaviour, with questions of its own. How it works: [The look](../../design/look.md), The sheet and Asking a while later.
+
+- **`UnsavedEntity`** (`src/lib/new-entity.svelte.ts`) has the first entry, `entry`, beside the title and the list. `save` takes `sessionOfText` of the page and asks it only when there is a first entry. `sentFor` is the session a next try sends again. `addEntity` (`src/lib/api/client.ts`) gives the entity, its session and whether that was started.
+- **`learnFrom` and `showWrittenIn`** in the front page serve both a text and an entity: what a refusal tells the page, and the session a save went into.
+- **The sheet scrolls** the field that has focus back into sight when matches, the question or a failure come in. Whatever a later section adds to it above the field has to do the same (`NewEntitySheet.svelte`), and `client/e2e/page.spec.ts` checks it on four sizes of screen.
+- **For section 23:** the title, the list, the first entry, the `request_id` and what was sent with it belong together. The sheet's words for an ended login, to copy the text first, are true of the first entry too until then.
+- **For section 24:** `ANOTHER_REQUEST` in `NewEntitySheet.svelte` lists after which failures the button stays Add.
+- **For section 25:** after an earlier try that arrived, the sheet still only says so, and Add saves what is typed as another entity, first entry included. The refusal has the entity with its journal (`saved`), so both texts can be shown.
+- **For section 33:** a first entry goes to the server through `UnsavedEntity.save`, not `addText`, so what a text's mentions create has to go through both.
+
+### 21b. feat(client): write on an entity that matches, from the sheet
+
+Branch `feat/507-write-on-match`. Closes #507.
+
+The capture flow (section 2) has a tap on a match turn the sheet into writing on that entity, and the canvas has "Write on it" at the end of a match's row. Today a tap opens the entity's panel, and the sheet keeps what was typed for ＋.
+
+- **To settle first, by the owner:** whether "Write on it" keeps the sheet open on that entity or opens its panel with the text carried into its bar; whether the row itself then still opens the panel; and what becomes of the title, the list and the first entry typed so far. The last goes with the open question on [#532](https://github.com/pvliesdonk/whatshisname/pull/532), whether following a match clears the title: decide them together.
+- **The text is another request then.** It goes to the entity's journal by `addText`. A `request_id` that has already tried to add an entity cannot add a text, so it takes a new one, and an earlier try to add the entity may have arrived.
+- **A row has room for little more** on the narrowest phone, where the session already takes a line of its own after a long list name.
 
 ## Text that is not saved yet (#508)
 

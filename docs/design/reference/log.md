@@ -2,6 +2,7 @@
 
 ## 2026-12-25
 
+- For #507: [checking the quality floor in a browser](quality-floor-checks.md) says that axe also leaves text undecided that is scrolled out of the box it is in, observed in Chromium 161 and WebKit 27.2, and that the check measures it. Its other claims were not looked at again, so its `verified` date stays.
 - For #507: [the on-screen keyboard](on-screen-keyboard.md) says that on the owner's Android phone the strip of page below the sheet (#548) is gone with `interactive-widget=resizes-content`, seen on that phone. Which bar of Chrome's made it stays unverified. Its other claims were not re-read, so its `verified` date stays.
 - For #548: added to [the on-screen keyboard](on-screen-keyboard.md) how Chrome for Android computes the height above the keyboard and why it can be wrong from version 149, that a script can change the viewport `<meta>`, and when Chrome shows its autofill strip, from Chromium's source on main and at 159.0.8154.112 and its issue 565837684. Why one phone showed a strip of page below the sheet stays unverified. Its other claims were not re-read, so its `verified` date stays.
 - For #504: added to [tests generated from an OpenAPI description](api-description-tests.md) what Pydantic takes for a date, observed on Pydantic 2.14 and through Schemathesis. Its other claims were not re-read, so its `verified` dates stay.

@@ -55,12 +55,12 @@ SPDX-License-Identifier: MIT
 		notSaved?: string | undefined;
 		/** The entities whose title matches the one typed, the best first, and the address of an entity's panel, given its id. */
 		matches?: { entities: readonly Entity[]; href: (entity: string) => string };
-		/** The number of the session a first entry goes into, if the campaign has one. */
+		/** The number of the session a first entry goes into, if that is known. */
 		session?: number | undefined;
 		/** The latest session and the next one's number, when a first entry asks which it goes into. */
 		asks?: { latest: SessionView; next: number } | undefined;
 		/** Called with the session new entries go into once the question is answered; without it there is no first entry. */
-		onanswer?: (session: number) => void;
+		onanswer?: ((session: number) => void) | undefined;
 		/** Called to save what is typed, after which the caller closes the sheet; without it Add closes it. */
 		onsave?: () => void;
 		/** Called when Cancel is chosen, before the sheet closes: what is typed is to be thrown away. */
@@ -76,7 +76,6 @@ SPDX-License-Identifier: MIT
 		sheet?.close();
 	}
 
-	let entry = $state('');
 	// Whether the question was answered here, so the first entry takes focus
 	// in place of the button that went.
 	let answered = $state(false);
@@ -87,11 +86,17 @@ SPDX-License-Identifier: MIT
 		unsaved.title.trim() !== '' && lists.some((each) => each.id === unsaved.list)
 	);
 
-	// After these two, what is sent next is another request: another entity, or
-	// one for another list.
+	// After these, what is sent next is another request: another entity, or one for
+	// another list or another session.
+	const ANOTHER_REQUEST = [
+		'saved-before',
+		'no-such-list',
+		'no-such-session',
+		'session-moved-on',
+		'which-session'
+	];
 	const retries = $derived(
-		unsaved.problem !== undefined &&
-			!['saved-before', 'no-such-list'].includes(unsaved.problem.reason)
+		unsaved.problem !== undefined && !ANOTHER_REQUEST.includes(unsaved.problem.reason)
 	);
 
 	// Each match with its list, whose name helps to tell it from another of the same title.
@@ -119,6 +124,24 @@ SPDX-License-Identifier: MIT
 		});
 	});
 
+	/** Whether Add waits for the answer to the question. */
+	const waits = $derived(asks !== undefined && unsaved.hasEntry);
+
+	// Above a phone's keyboard the sheet scrolls, and what comes into it can stand
+	// under Cancel and Add, or push the field someone types in there: the question
+	// once Add waits for it, why the save failed, and the matches.
+	let question: HTMLElement | undefined = $state();
+	let reason: HTMLElement | undefined = $state();
+	$effect(() => {
+		const comesIn = waits ? question : reason;
+		// Read first, so that this runs again when they change, whatever else comes in.
+		if (matching.length === 0 && !comesIn) return;
+		comesIn?.scrollIntoView({ block: 'nearest' });
+		const focused = document.activeElement;
+		if (focused?.matches('input, textarea') && titled?.closest('dialog')?.contains(focused))
+			focused.scrollIntoView({ block: 'nearest' });
+	});
+
 	function focus(element: HTMLElement): void {
 		element.focus();
 	}
@@ -127,7 +150,7 @@ SPDX-License-Identifier: MIT
 <Sheet bind:this={sheet} heading={m.sheet_heading()} held={unsaved.saving} {onclose}>
 	{#snippet children(close: () => void)}
 		<!-- What is being saved cannot be changed meanwhile: the change would be lost. -->
-		<div class="titled" bind:this={titled}>
+		<div class={{ titled: true, 'with-entry': onanswer !== undefined }} bind:this={titled}>
 			<TextField
 				label={m.sheet_title()}
 				bind:value={unsaved.title}
@@ -173,25 +196,28 @@ SPDX-License-Identifier: MIT
 		{#if onanswer}
 			<TextFieldMultiline
 				label={m.sheet_first_entry()}
-				bind:value={entry}
+				bind:value={unsaved.entry}
+				readonly={unsaved.saving}
 				{@attach answered ? focus : undefined}
 			/>
 			{#if asks}
-				<SessionQuestion
-					latest={asks.latest}
-					next={asks.next}
-					onanswer={(number: number) => {
-						answered = true;
-						onanswer(number);
-					}}
-				/>
+				<div bind:this={question}>
+					<SessionQuestion
+						latest={asks.latest}
+						next={asks.next}
+						onanswer={(number: number) => {
+							answered = true;
+							onanswer(number);
+						}}
+					/>
+				</div>
 			{:else if session !== undefined}
 				<p class="session type-body-medium">{m.sheet_session({ number: session })}</p>
 			{/if}
 		{/if}
 		{#if notSaved}
 			<!-- A new alert for each failure, so that each is announced. -->
-			<p class="not-saved type-body-medium" role="alert">
+			<p class="not-saved type-body-medium" role="alert" bind:this={reason}>
 				<strong>{m.sheet_not_saved()}</strong>
 				{notSaved}
 			</p>
@@ -216,7 +242,7 @@ SPDX-License-Identifier: MIT
 			     does nothing then. -->
 			<Button
 				variant="filled"
-				disabled={!complete || (asks !== undefined && entry.trim() !== '')}
+				disabled={!complete || waits}
 				aria-disabled={unsaved.saving}
 				onclick={onsave ?? close}
 			>
@@ -232,9 +258,18 @@ SPDX-License-Identifier: MIT
 		color: var(--m3c-on-surface-variant);
 	}
 
+	/* --rest is what the sheet's other parts take of its height: the heading, the
+	   title, the list, the buttons and the space between them, and with a first
+	   entry that field in its least height and the session's line. */
 	.titled {
+		--rest: 20rem;
+
 		display: flex;
 		flex-direction: column;
+	}
+
+	.titled.with-entry {
+		--rest: 28.25rem;
 	}
 
 	/* The entities that match, as the canvas draws them under the title. */
@@ -248,17 +283,17 @@ SPDX-License-Identifier: MIT
 		margin-block: calc(0.75rem - min(0.5rem, var(--sheet-tight))) 0.25rem;
 	}
 
-	/* What the rest of the sheet, 20rem, leaves of the height it may have, but one
-	   row and a half at least and three and a half at most: half a row says that
-	   there are more, which scroll in here. Where the sheet is tight the rest takes
-	   16.5rem, and a row and a bit is the least. */
+	/* What the rest of the sheet leaves of the height it may have, but one row and a
+	   half at least and three and a half at most: half a row says that there are
+	   more, which scroll in here. Where the sheet is tight the rest takes 3.5rem
+	   less, and a row and a bit is the least. */
 	ul {
 		display: flex;
 		flex-direction: column;
 		gap: 0.25rem;
 		max-height: clamp(
 			5.5rem - min(1.25rem, var(--sheet-tight)),
-			var(--sheet-room) - 20rem + min(3.5rem, var(--sheet-tight)),
+			var(--sheet-room) - var(--rest) + min(3.5rem, var(--sheet-tight)),
 			13rem
 		);
 		margin: 0;
@@ -315,6 +350,12 @@ SPDX-License-Identifier: MIT
 		margin-block: calc(-1 * var(--head)) calc(-1 * var(--foot) - min(0.75rem, var(--sheet-tight)));
 		padding-block: var(--head) var(--foot);
 		background-color: var(--m3c-surface-container-low);
+	}
+
+	/* A field is as wide as the sheet, and no wider with large text on a narrow
+	   phone: m3-svelte gives it 15rem at least. */
+	:global(dialog):has(.actions) :global(.m3-container:has(> :is(input, textarea))) {
+		min-width: 0;
 	}
 
 	/* A field scrolled into view stops above it. */

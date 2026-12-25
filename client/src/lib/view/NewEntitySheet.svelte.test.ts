@@ -104,16 +104,17 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 		expect(onclose).toHaveBeenCalledOnce();
 	});
 
-	/** The sheet as the front page opens it: what is typed is the caller's, and there is no first entry. */
+	/** The sheet as the front page opens it, whose caller keeps what is typed; without `onanswer` there is no first entry. */
 	function savingSheet(
 		change: (unsaved: UnsavedEntity) => void = () => undefined,
-		notSaved?: string
+		notSaved?: string,
+		onanswer?: (session: number) => void
 	) {
 		const unsaved = new UnsavedEntity('places');
 		unsaved.title = 'The hooded stranger';
 		change(unsaved);
 		const props = { onsave: vi.fn(), oncancel: vi.fn(), onclose: vi.fn() };
-		render(NewEntitySheet, { lists, list: 'quests', unsaved, notSaved, ...props });
+		render(NewEntitySheet, { lists, list: 'quests', unsaved, notSaved, onanswer, ...props });
 		return { unsaved, ...props };
 	}
 
@@ -149,6 +150,32 @@ describe('the sheet that adds an entity', { tags: ['medium'] }, () => {
 		// Add keeps its focus, which a disabled button would lose.
 		expect(screen.getByRole('button', { name: m.sheet_add() })).toHaveProperty('disabled', false);
 	});
+
+	it('goes on with the first entry its caller kept, which cannot be changed while it is saved', () => {
+		savingSheet(
+			(unsaved) => {
+				unsaved.entry = 'Waiting at the ferry.';
+				unsaved.saving = true;
+			},
+			undefined,
+			vi.fn()
+		);
+
+		const entry = screen.getByRole('textbox', { name: m.sheet_first_entry() });
+		expect(entry).toHaveProperty('value', 'Waiting at the ferry.');
+		expect(entry).toHaveProperty('readOnly', true);
+	});
+
+	it.each(['session-moved-on', 'no-such-session', 'which-session'] as const)(
+		'offers to add, and not to retry, after %s, when another request is sent next',
+		(reason) => {
+			savingSheet((unsaved) => {
+				unsaved.problem = reason === 'session-moved-on' ? { reason, latest: null } : { reason };
+			});
+
+			expect(screen.getByRole('button', { name: m.sheet_add() })).toBeTruthy();
+		}
+	);
 
 	it('says why it was not saved, and offers to retry', async () => {
 		const { onsave } = savingSheet((unsaved) => {

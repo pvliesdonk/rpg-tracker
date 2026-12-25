@@ -4,10 +4,11 @@
 // jsdom has HTMLDialogElement but neither showModal() nor close(). This gives
 // every dialog the two, as far as a test reads them: showModal() opens it, and
 // close() shuts an open one and fires close, as a browser does. Nothing here
-// makes the page behind inert or moves focus; a browser test checks those.
+// makes the page behind inert or moves focus; a browser test checks those. Nor
+// does jsdom scroll: what a dialog scrolls into view stays where it is.
 
 /**
- * Gives every dialog element showModal() and close() for the test.
+ * Gives every dialog element showModal(), close() and a scrollIntoView() for what is in it, for the test.
  *
  * Returns:
  *     A function that takes them away again, for the test's teardown.
@@ -30,7 +31,14 @@ export function standInForDialogs(): () => void {
 			this.dispatchEvent(new Event('close'));
 		}
 	});
+	const scrollIntoView = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+	Object.defineProperty(Element.prototype, 'scrollIntoView', {
+		configurable: true,
+		value: () => undefined
+	});
 	return () => {
+		if (scrollIntoView) Object.defineProperty(Element.prototype, 'scrollIntoView', scrollIntoView);
+		else Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
 		for (const [name, descriptor] of [
 			['showModal', showModal],
 			['close', close]

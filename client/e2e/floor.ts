@@ -89,11 +89,10 @@ export async function smallFields(page: Page): Promise<string[]> {
  * Keeps a timer of a second or more from ever ending, from the page's next load, so that what the
  * page shows for a time stays for the checks, which could outlast it. That holds every such
  * setTimeout, of which the client has two, the highlight of an entity just added and how long a
- * text waits for a read before it starts a session, which ends with the read too; m3-svelte's
- * ripple ends in less, and giving up a save is no setTimeout but AbortSignal.timeout. Not
- * Playwright's clock: axe
- * never ends while that is paused (docs/design/reference/quality-floor-checks.md, Where this
- * project departs from the subject).
+ * text or a first entry waits for a read before it starts a session, which ends with the read too;
+ * m3-svelte's ripple ends in less, and giving up a save is no setTimeout but AbortSignal.timeout.
+ * Not Playwright's clock: axe never ends while that is paused
+ * (docs/design/reference/quality-floor-checks.md, Where this project departs from the subject).
  */
 export async function holdLongTimers(page: Page): Promise<void> {
 	await page.addInitScript(() => {
@@ -297,7 +296,12 @@ function fieldContrast(element: Element): number | null {
 }
 
 // What axe leaves undecided that the check measures itself.
-const MEASURED = new Set(['bgOverlap', 'elmPartiallyObscuring', 'pseudoContent']);
+const MEASURED = new Set([
+	'bgOverlap',
+	'elmPartiallyObscured',
+	'elmPartiallyObscuring',
+	'pseudoContent'
+]);
 
 /**
  * The contrast of an element's text against what it and its ancestors paint behind it, or null
@@ -307,7 +311,8 @@ const MEASURED = new Set(['bgOverlap', 'elmPartiallyObscuring', 'pseudoContent']
  * state layer, counts as one more layer at its opacity; one drawn over only part of it gives null.
  * Another element drawn over the text is not counted: axe leaves such text undecided when a
  * sticky bar lies over a list scrolled under it (bgOverlap, elmPartiallyObscuring), and that bar
- * scrolls away from it.
+ * scrolls away from it. So it does when the text itself is scrolled out of its box's sight
+ * (elmPartiallyObscured), and that scrolls back.
  */
 function ownContrast(element: Element): number | null {
 	const channels = (colour: string): number[] | null => {
@@ -392,7 +397,8 @@ async function measured(
  * reasons are settled here instead: an empty field has no text to measure (emptyValue); the text
  * of a field, or of its label, over that field is measured against the field (fieldContrast); and
  * text with another element over it or a pseudo-element drawn on it (bgOverlap,
- * elmPartiallyObscuring, pseudoContent) is measured against its own backgrounds (ownContrast).
+ * elmPartiallyObscuring, pseudoContent), or scrolled out of sight (elmPartiallyObscured), is
+ * measured against its own backgrounds (ownContrast).
  * What neither can measure stays undecided.
  */
 export async function accessibilityProblems(page: Page): Promise<string[]> {

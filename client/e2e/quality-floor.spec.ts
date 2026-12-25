@@ -282,11 +282,17 @@ async function copyWithoutMember(page: Page): Promise<void> {
 	await settled(page);
 }
 
-/** Asks for an entity to be added on the front page, once `open` has opened it, and has `answer` decide what becomes of that. */
+/**
+ * Asks for an entity to be added on the front page, once `open` has opened it, and has `answer`
+ * decide what becomes of that.
+ *
+ * @param firstEntry - Its first entry, if it has one.
+ */
 async function addEntity(
 	page: Page,
 	answer: (route: Route) => unknown,
-	open: (page: Page) => Promise<void> = openCampaign
+	open: (page: Page) => Promise<void> = openCampaign,
+	firstEntry = ''
 ): Promise<void> {
 	await open(page);
 	await page.route('**/api/campaigns/*/entities', (route) =>
@@ -295,6 +301,7 @@ async function addEntity(
 	await page.getByRole('button', { name: m.add_entity() }).click();
 	const sheet = page.getByRole('dialog', { name: m.sheet_heading() });
 	await sheet.getByRole('textbox', { name: m.sheet_title() }).fill('The Ferry');
+	await sheet.getByRole('textbox', { name: m.sheet_first_entry() }).fill(firstEntry);
 	await sheet.getByRole('button', { name: m.sheet_add() }).click();
 }
 
@@ -304,15 +311,19 @@ async function atRest(page: Page): Promise<void> {
 	await settled(page);
 }
 
-/** Adds an entity on the page `open` opens, whose row then stays highlighted. */
-async function seeAdded(page: Page, open: (page: Page) => Promise<void>): Promise<void> {
+/** Adds an entity on the page `open` opens, with this first entry if any, whose row then stays highlighted. */
+async function seeAdded(
+	page: Page,
+	open: (page: Page) => Promise<void>,
+	firstEntry = ''
+): Promise<void> {
 	const [list] = (await servedCampaign(page.request)).lists;
 	const data = {
 		id: 'ferry',
 		list_id: list.id,
 		title: 'The Ferry',
 		summary: 'By the inn.',
-		latest_session_number: null
+		latest_session_number: firstEntry ? 3 : null
 	};
 	await holdLongTimers(page);
 	const answer = async (route: Route) => {
@@ -322,10 +333,15 @@ async function seeAdded(page: Page, open: (page: Page) => Promise<void>): Promis
 		]);
 		await route.fulfill({
 			status: 201,
-			json: { position: 'a-position', data: { ...data, journal: [] } }
+			json: {
+				position: 'a-position',
+				data: { ...data, journal: firstEntry ? [entry(3, firstEntry)] : [] },
+				session: firstEntry ? latestSession(3) : null,
+				session_started: false
+			}
 		});
 	};
-	await addEntity(page, answer, open);
+	await addEntity(page, answer, open, firstEntry);
 	await expect(page.locator('a[data-added]')).toHaveText(/The Ferry/);
 	await expect(
 		page.getByText(m.entity_added({ title: 'The Ferry', list: list.name }))
@@ -385,8 +401,68 @@ async function openMatches(page: Page): Promise<void> {
 	await atRest(page);
 }
 
+const FIRST_ENTRY = 'Moored at the far bank.\nNobody aboard.';
+
+/** What adding an entity with a first entry shows, on a phone and on a tablet. */
+const FIRST_ENTRIES: State[] = [
+	{
+		name: 'the sheet with a first entry and entities that match the title',
+		reach: async (page) => {
+			await openMatches(page);
+			await page.getByRole('textbox', { name: m.sheet_first_entry() }).fill(FIRST_ENTRY);
+			await expect(page.getByText(m.sheet_session({ number: 3 }))).toBeAttached();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet asking which session a first entry goes into',
+		reach: async (page) => {
+			await openMatches(page);
+			await page.getByRole('textbox', { name: m.sheet_first_entry() }).fill(FIRST_ENTRY);
+			await giveSessions(page, [{ ...latestSession(3), asks_from: '2026-12-06T00:00:00.000Z' }]);
+			await returnToPage(page);
+			await expect(page.getByRole('button', { name: m.session_add({ number: 3 }) })).toBeVisible();
+			await expect(page.getByRole('button', { name: m.sheet_add(), exact: true })).toBeDisabled();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet while an entity is being saved with its first entry',
+		reach: async (page) => {
+			// Never answered.
+			await addEntity(page, () => undefined, openCampaign, FIRST_ENTRY);
+			await expect(page.getByText(m.sheet_saving())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with an entity that was not saved, nor its first entry',
+		reach: async (page) => {
+			await addEntity(page, (route) => route.abort('connectionrefused'), openCampaign, FIRST_ENTRY);
+			await expect(page.getByRole('button', { name: m.sheet_retry() })).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the main screen saying which session the first entry of an entity just added is in',
+		reach: async (page) => {
+			await seeAdded(page, openCampaign, FIRST_ENTRY);
+			await expect(page.getByText(m.entity_added_entry({ number: 3 }))).toBeVisible();
+		}
+	}
+];
+
 const STATES: State[] = [
 	...STARTS,
+	...FIRST_ENTRIES,
+	...FIRST_ENTRIES.slice(0, 2).map(({ name, reach }) => ({
+		name: `${name}, above an on-screen keyboard`,
+		reach: async (page: Page) => {
+			// What a keyboard left of the page on the owner's phone (#548).
+			await page.setViewportSize({ width: 411, height: 334 });
+			await reach(page);
+		}
+	})),
 	{
 		name: "the campaign's first list, to a user without a member",
 		reach: async (page) => {
@@ -722,7 +798,7 @@ const TABLET_STATES: State[] = [
 		name: "a tablet with one of the campaign's entities chosen",
 		reach: (page) => openEntity(page)
 	},
-	...[...JOURNALS, ...WRITINGS].map(({ name, reach }) => ({
+	...[...FIRST_ENTRIES, ...JOURNALS, ...WRITINGS].map(({ name, reach }) => ({
 		name: `a tablet with ${name}`,
 		reach
 	})),

@@ -318,10 +318,11 @@ describe('addEntity', { tags: ['small'] }, () => {
 		request_id: '0193e0a0-0000-4000-8000-000000000009',
 		list_id: 'places',
 		title: 'The Old Mill',
-		summary: ''
+		summary: '',
+		first_entry: { text: 'Empty.', session_id: 'session-3' }
 	};
 
-	it('posts the entity to the campaign, marked as sent by the page', async () => {
+	it('posts the entity with its first entry to the campaign, marked as sent by the page', async () => {
 		const server = answering(() => Response.json({ position: 'p', data: {} }, { status: 201 }));
 
 		await addEntity(createApi({ baseUrl: BASE, fetch: server.fetch }), 'salt-road', toAdd);
@@ -335,10 +336,12 @@ describe('addEntity', { tags: ['small'] }, () => {
 		expect(await request?.json()).toEqual(toAdd);
 	});
 
-	it('gives the entity as the server has it', async () => {
+	it('gives the entity as the server has it, with where its first entry went', async () => {
 		const body = {
 			position: 'p',
-			data: { ...toAdd, id: 'old-mill', latest_session_number: null, journal: [] }
+			data: { id: 'old-mill', title: 'The Old Mill', journal: [] },
+			session: { id: 'session-3', number: 3 },
+			session_started: true
 		};
 		const server = answering(() => Response.json(body, { status: 201 }));
 
@@ -362,6 +365,12 @@ describe('addEntity', { tags: ['small'] }, () => {
 	it.each([
 		['the user has no member', notAMember, { reason: 'not-a-member' }],
 		['the campaign has no such list', noSuchList, { reason: 'no-such-list' }],
+		['the campaign has no such session', noSuchSession, { reason: 'no-such-session' }],
+		[
+			'the campaign has moved on',
+			() => sessionMovedOn(null),
+			{ reason: 'session-moved-on', latest: null }
+		],
 		[
 			'an earlier try with other content was saved',
 			() => savedBefore(earlier),
