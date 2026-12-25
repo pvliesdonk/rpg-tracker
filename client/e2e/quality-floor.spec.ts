@@ -70,7 +70,7 @@ const TWO_ENTITIES = [
 		id: 'hooded-stranger',
 		title: 'The hooded stranger',
 		summary: 'Tall, grey cloak, pays in old coins.',
-		latest_session_number: null
+		latest_session_number: 3
 	},
 	{ id: 'old-mill', title: 'The Old Mill', summary: '', latest_session_number: null }
 ] as const;
@@ -315,7 +315,7 @@ async function openMatches(page: Page): Promise<void> {
 			list_id: lists[at % lists.length]?.id ?? '',
 			title: 'The hooded stranger',
 			summary: '',
-			latest_session_number: null
+			latest_session_number: at === 0 ? null : at
 		}))
 	);
 	await page.getByRole('button', { name: m.add_entity() }).click();

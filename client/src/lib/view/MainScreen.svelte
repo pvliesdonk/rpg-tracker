@@ -38,7 +38,6 @@ SPDX-License-Identifier: MIT
 	let {
 		lists,
 		entities,
-		latestSessions = {},
 		href,
 		current,
 		added,
@@ -51,8 +50,6 @@ SPDX-License-Identifier: MIT
 		lists: readonly List[];
 		/** The campaign's entities, of all lists together, in the order the API gives them. */
 		entities: readonly Entity[];
-		/** By an entity's id, the number of its latest session; none where there is none to show. */
-		latestSessions?: Readonly<Record<string, number>>;
 		/** The address of an entity's panel, given the entity's id; without it no row is a link. */
 		href?: (entity: string) => string;
 		/** The id of the entity whose panel is in view, if any. */
@@ -243,14 +240,7 @@ SPDX-License-Identifier: MIT
 				     scrollable-region-focusable). -->
 				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 				<section class="panel" inert={list.id !== selected.id} tabindex="0">
-					<EntityList
-						{list}
-						entities={entitiesIn(list)}
-						{latestSessions}
-						{href}
-						{current}
-						added={highlighted}
-					/>
+					<EntityList {list} entities={entitiesIn(list)} {href} {current} added={highlighted} />
 				</section>
 			{/each}
 		</div>

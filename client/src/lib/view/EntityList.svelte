@@ -9,18 +9,17 @@ SPDX-License-Identifier: MIT
 	import { m } from '#lib/paraglide/messages.js';
 
 	/**
-	 * A list's rows, as the main screen shows them: each entity's title, its
-	 * summary on one line and its latest session. The rows are in the order the
-	 * entities are given; nothing here sorts them. Each row is a link to its
-	 * entity's panel, at the address `href` gives it, and plain text without
-	 * `href`. The row of the entity in view, if it is in this list, is marked,
-	 * and so is the row of an entity just added, in another way while an entity
-	 * is in view.
+	 * A list's rows, as the main screen shows them: each entity's title, its summary
+	 * on one line and its latest session, if anyone wrote about it. The rows are in
+	 * the order the entities are given; nothing here sorts them. Each row is a link
+	 * to its entity's panel, at the address `href` gives it, and plain text without
+	 * `href`. The row of the entity in view, if it is in this list, is marked, and
+	 * so is the row of an entity just added, in another way while an entity is in
+	 * view.
 	 */
 	let {
 		list,
 		entities,
-		latestSessions,
 		href,
 		current,
 		added
@@ -29,8 +28,6 @@ SPDX-License-Identifier: MIT
 		list: List;
 		/** The entities in this list and no others, in the order to show them. */
 		entities: readonly Entity[];
-		/** By an entity's id, the number of its latest session; none where there is none to show. */
-		latestSessions: Readonly<Record<string, number>>;
 		/** The address of an entity's panel, given the entity's id; none while there is no panel to open. */
 		href?: ((entity: string) => string) | undefined;
 		/** The id of the entity whose panel is in view, if any. */
@@ -45,13 +42,12 @@ SPDX-License-Identifier: MIT
 {:else}
 	<ul aria-label={list.name}>
 		{#each entities as entity (entity.id)}
-			{const latestSession = $derived(latestSessions[entity.id])}
 			<li>
 				{#snippet row()}
 					<span class="title">{entity.title}</span>
-					{#if latestSession !== undefined}
+					{#if entity.latest_session_number !== null}
 						<span class="session type-label-medium">
-							{m.row_latest_session({ number: latestSession })}
+							{m.row_latest_session({ number: entity.latest_session_number })}
 						</span>
 					{/if}
 					{#if entity.summary}

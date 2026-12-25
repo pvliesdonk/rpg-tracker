@@ -75,22 +75,15 @@ describe('the main screen', { tags: ['medium'] }, () => {
 		expect(panelOf('Places')?.inert).toBe(true);
 	});
 
-	it('gives each list the entities in it, in the order they are given, with their latest session', () => {
-		render(MainScreen, {
-			href,
-			lists,
-			entities,
-			latestSessions: { inn: 3 },
-			onadd: vi.fn(),
-			current: undefined
-		});
+	it('gives each list the entities in it, in the order they are given', () => {
+		render(MainScreen, { href, lists, entities, onadd: vi.fn(), current: undefined });
 
-		const rowsOf = (name: string) =>
-			within(screen.getByRole('list', { name })).getAllByRole('link');
-		const addresses = (name: string) => rowsOf(name).map((row) => row.getAttribute('href'));
+		const addresses = (name: string) =>
+			within(screen.getByRole('list', { name }))
+				.getAllByRole('link')
+				.map((row) => row.getAttribute('href'));
 		expect(addresses('Quests')).toEqual([href('ferryman')]);
 		expect(addresses('Places')).toEqual([href('inn'), href('jetty')]);
-		expect(rowsOf('Places')[0]?.textContent).toContain(m.row_latest_session({ number: 3 }));
 	});
 
 	it('stays on the first list when the entity in view is in a list that is not shown', () => {

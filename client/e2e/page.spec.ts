@@ -750,7 +750,7 @@ async function giveTwentyMatches(page: Page): Promise<void> {
 			list_id: list.id,
 			title,
 			summary: '',
-			latest_session_number: null
+			latest_session_number: 123
 		}))
 	);
 }
@@ -840,6 +840,61 @@ test(
 			return { bottom: y + height, belowMargin: y >= 72 };
 		};
 		await expect.poll(edges).toEqual({ bottom: 800, belowMargin: true });
+	}
+);
+
+test(
+	'on the narrowest phone the latest session stays whole beside a long title and a long list name, also with text twice as large',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 800 });
+		const [list] = (await servedCampaign(page.request)).lists;
+		const long = {
+			id: 'long',
+			list_id: list.id,
+			title: 'Kraghenvorsteldunnemarkerwaldenstein, the ferryman nobody has seen since the storm',
+			summary: 'Somebody said so.',
+			latest_session_number: 123
+		};
+		const short = { ...long, id: 'short', title: 'Ann' };
+		await giveLists(page, [{ ...list, name: 'Everyone and everything we met on the Salt Road' }]);
+		await giveEntities(page, [long, short]);
+		await giveMatches(page, [long, short]);
+		const words = m.row_latest_session({ number: 123 });
+		/** The rows whose session is cut, broken over two lines, or beyond the row's or the window's edge. */
+		const broken = (rows: Locator) =>
+			rows.evaluateAll(
+				(elements, { session, screen }) =>
+					elements.flatMap((row) => {
+						const range = document.createRange();
+						const text = [...row.querySelectorAll('span')]
+							.flatMap((part) => [...part.childNodes])
+							.find((node) => node.textContent?.includes(session));
+						if (!text) return [`${row.textContent}: no session`];
+						range.selectNodeContents(text);
+						const lines = new Set([...range.getClientRects()].map(({ top }) => Math.round(top)));
+						const { left, right } = range.getBoundingClientRect();
+						const inside =
+							left >= 0 && right <= Math.min(row.getBoundingClientRect().right, screen);
+						return lines.size === 1 && inside && row.scrollWidth <= row.clientWidth
+							? []
+							: [`${row.textContent}: ${String(lines.size)} lines, inside ${String(inside)}`];
+					}),
+				{ session: words, screen: 320 }
+			);
+
+		const sheet = await typeEntity(page, 'a');
+		const rows = page.locator('section').locator('a');
+		const matches = sheet.getByRole('list').locator('a');
+		await expect(matches).toHaveCount(2);
+		await expect(rows).toHaveCount(2);
+		for (const size of ['100%', '200%']) {
+			await page.evaluate((to) => {
+				document.documentElement.style.fontSize = to;
+			}, size);
+			expect(await broken(rows), `the list at ${size}`).toEqual([]);
+			expect(await broken(matches), `the sheet at ${size}`).toEqual([]);
+		}
 	}
 );
 
