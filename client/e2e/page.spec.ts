@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
+import { randomUUID } from 'node:crypto';
 import { m } from '#lib/paraglide/messages.js';
 import { expect, test, type Page } from '@playwright/test';
 import { NOT_LOGGED_IN } from '../tests/support/problems.ts';
@@ -10,7 +11,8 @@ import {
 	giveMembers,
 	returnToPage,
 	servedCampaign,
-	servedUser
+	servedUser,
+	TESTS_USER
 } from './campaign.ts';
 import { allowCopying } from './clipboard.ts';
 
@@ -72,7 +74,7 @@ test(
 
 		await expect(page.getByRole('status')).toHaveText(m.server_version(answer));
 		// The developer's fixed name the server runs with (playwright.config.ts).
-		await expect(page.getByText(m.me_logged_in({ name: 'browser-test' }))).toBeVisible();
+		await expect(page.getByText(m.me_logged_in({ name: TESTS_USER }))).toBeVisible();
 		// Nothing is wider than the phone. Measured against the emulated
 		// viewport, not window.innerWidth: a phone widens its layout to fit the
 		// content, and innerWidth with it.
@@ -121,7 +123,7 @@ test(
 		expect(page.url()).toBe(PREFIXED_PAGE);
 		await openMenu(page);
 		await expect(page.getByRole('status')).toHaveText(m.server_version(answer));
-		await expect(page.getByText(m.me_logged_in({ name: 'browser-test' }))).toBeVisible();
+		await expect(page.getByText(m.me_logged_in({ name: TESTS_USER }))).toBeVisible();
 		expect(outside).toEqual([PREFIXED_PAGE.slice(0, -1)]);
 	}
 );
@@ -242,7 +244,7 @@ test(
 	async ({ page }) => {
 		await page.goto('/');
 		await openMenu(page);
-		const name = page.getByText(m.me_logged_in({ name: 'browser-test' }));
+		const name = page.getByText(m.me_logged_in({ name: TESTS_USER }));
 		await expect(name).toBeVisible();
 		// The login ends: from now on the server says nobody is logged in.
 		await page.route('**/api/me', (route) => route.fulfill(NOT_LOGGED_IN));
@@ -268,7 +270,7 @@ test(
 		// A 404 from the logout route, not the defence's 403: the page's header came through.
 		await expect(page.getByRole('alert')).toHaveText(m.log_out_not_possible());
 		await openMenu(page);
-		await expect(page.getByText(m.me_logged_in({ name: 'browser-test' }))).toBeVisible();
+		await expect(page.getByText(m.me_logged_in({ name: TESTS_USER }))).toBeVisible();
 	}
 );
 
@@ -285,7 +287,7 @@ test(
 
 		await expect(page.getByRole('alert')).toContainText(m.logged_out());
 		await expect(page.getByRole('link', { name: m.login_again() })).toBeVisible();
-		await expect(page.getByText(m.me_logged_in({ name: 'browser-test' }))).toHaveCount(0);
+		await expect(page.getByText(m.me_logged_in({ name: TESTS_USER }))).toHaveCount(0);
 		await expect(page.getByRole('button', { name: m.log_out() })).toHaveCount(0);
 	}
 );
@@ -305,10 +307,14 @@ test(
 		await giveEntities(page, entities);
 		await page.goto('/');
 		await page.locator('label').filter({ hasText: second.name }).click();
+		// Once the list has arrived. Focused while the lists still moved, the row stayed out of view
+		// in some of WebKit's runs.
+		const list = page.locator('section:not([inert])');
+		await expect(list).toContainText('Entity 20');
+		await expect.poll(async () => (await list.boundingBox())?.x).toBe(0);
 		const row = page.getByRole('link', { name: 'Entity 20', exact: true });
 		await row.focus();
 		await expect(row).toBeInViewport();
-		const list = page.locator('section:not([inert])');
 		const scrolled = await list.evaluate((element) => element.scrollTop);
 		expect(scrolled).toBeGreaterThan(0);
 
@@ -411,6 +417,65 @@ test(
 
 		await expect(page.getByText(m.campaign_behind())).toHaveCount(0);
 		await expect(panel).toBeFocused();
+	}
+);
+
+/** Opens the front page's sheet and types a title in it. */
+async function typeEntity(page: Page, title: string) {
+	await page.goto('/');
+	await page.getByRole('button', { name: m.add_entity() }).click();
+	const sheet = page.getByRole('dialog', { name: m.sheet_heading() });
+	await sheet.getByRole('textbox', { name: m.sheet_title() }).fill(title);
+	return sheet;
+}
+
+test(
+	'an entity added from the sheet is in the notebook, and focus is back on ＋',
+	{ tag: '@large' },
+	async ({ page }) => {
+		// A title of its own: the entity stays in the database every test shares.
+		const title = `The Old Mill ${randomUUID()}`;
+		const [first] = (await servedCampaign(page.request)).lists;
+		const sheet = await typeEntity(page, title);
+
+		await sheet.getByRole('button', { name: m.sheet_add() }).click();
+
+		await expect(page.getByText(m.entity_added({ title, list: first.name }))).toBeVisible();
+		await expect(sheet).toHaveCount(0);
+		await expect(page.getByRole('button', { name: m.add_entity() })).toBeFocused();
+		await expect(page.getByRole('link', { name: title })).toBeAttached();
+		await page.reload();
+		await expect(page.getByRole('link', { name: title })).toBeAttached();
+	}
+);
+
+// What a real dialog does with Esc: a browser lets a page stop its closing by `cancel` once or twice in a row
+// (docs/design/reference/closing-a-dialog.md).
+test(
+	'the sheet stays open against Esc and a tap beside it while it saves, and closes once saved',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const list = await giveOldMill(page);
+		const answer = Promise.withResolvers<undefined>();
+		await page.route('**/api/campaigns/*/entities', async (route) => {
+			if (route.request().method() !== 'POST') return route.fallback();
+			await answer.promise;
+			const data = { id: 'ferry', list_id: list.id, title: 'The Ferry', summary: '' };
+			return route.fulfill({ status: 201, json: { position: 'a-position', data } });
+		});
+		const sheet = await typeEntity(page, 'The Ferry');
+		await sheet.getByRole('button', { name: m.sheet_add() }).click();
+		await expect(sheet.getByRole('status')).toHaveText(m.sheet_saving());
+
+		for (let time = 0; time < 4; time += 1) await page.keyboard.press('Escape');
+		await expect(sheet).toBeVisible();
+		await expect(sheet.getByRole('button', { name: m.sheet_add() })).toBeFocused();
+		await page.mouse.click(20, 20);
+
+		await expect(sheet).toBeVisible();
+		answer.resolve(undefined);
+		await expect(sheet).toHaveCount(0);
+		await expect(page.getByRole('button', { name: m.add_entity() })).toBeFocused();
 	}
 );
 

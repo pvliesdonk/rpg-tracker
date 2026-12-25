@@ -19,14 +19,14 @@ describe('a sheet', { tags: ['medium'] }, () => {
 	});
 
 	// A sheet holding a field and a Done button that closes it.
-	function sheet(onclose: () => void = vi.fn()): HTMLElement {
+	function sheet(onclose: () => void = vi.fn(), held = false): HTMLElement {
 		const children = createRawSnippet((close: () => () => void) => ({
 			render: () => '<div><input aria-label="Note" /><button type="button">Done</button></div>',
 			setup: (element: Element) => {
 				element.querySelector('button')?.addEventListener('click', close());
 			}
 		}));
-		render(Sheet, { heading: 'Session 3', onclose, children });
+		render(Sheet, { heading: 'Session 3', held, onclose, children });
 		return screen.getByRole('dialog', { name: 'Session 3' });
 	}
 
@@ -66,6 +66,25 @@ describe('a sheet', { tags: ['medium'] }, () => {
 		await fireEvent.pointerDown(dialog, { clientX: 100, clientY: 200 });
 		await fireEvent.click(dialog);
 		expect(onclose).toHaveBeenCalledOnce();
+	});
+
+	// That the browser then leaves it open is e2e/page.spec.ts's.
+	it.each([
+		['while it is held', true],
+		['but not otherwise', false]
+	])('stops Esc and a tap on the scrim %s', async (_, held) => {
+		const onclose = vi.fn();
+		const dialog = sheet(onclose, held);
+		placed(dialog);
+
+		// fireEvent answers false when the event's default was prevented.
+		expect(await fireEvent.keyDown(document.body, { key: 'Escape' })).toBe(!held);
+		expect(await fireEvent.keyDown(document.body, { key: 'a' })).toBe(true);
+		expect(await fireEvent(dialog, new Event('cancel', { cancelable: true }))).toBe(!held);
+		await fireEvent.pointerDown(dialog, { clientX: 100, clientY: 200 });
+		await fireEvent.click(dialog);
+
+		expect(onclose).toHaveBeenCalledTimes(held ? 0 : 1);
 	});
 
 	it("stays open for a press on the sheet's own scrollbar, inside its box", async () => {

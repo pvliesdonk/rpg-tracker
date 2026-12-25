@@ -12,7 +12,13 @@ import { m } from '#lib/paraglide/messages.js';
 import { saltRoad, serving, type Notebook } from '../../../tests/support/campaign.ts';
 import { mediaQueries } from '../../../tests/support/media.ts';
 import { arrive, navigation, resetNavigation, state } from '../../../tests/support/navigation.ts';
-import { notLoggedIn } from '../../../tests/support/problems.ts';
+import { standInForDialogs } from '../../../tests/support/dialog.ts';
+import {
+	noSuchList,
+	notAMember,
+	notLoggedIn,
+	savedBefore
+} from '../../../tests/support/problems.ts';
 import Page from './+page.svelte';
 
 const zoe = Promise.resolve<Answer<User>>({
@@ -97,12 +103,11 @@ describe('the page', { tags: ['medium'] }, () => {
 		]);
 	});
 
-	it("links each row to its entity's address, and offers no ＋", async () => {
+	it("links each row to its entity's address", async () => {
 		renderWith(answered);
 
 		const row = await screen.findByRole('link', { name: 'Find the ferryman' });
 		expect(row.getAttribute('href')).toBe('#/ferryman');
-		expect(screen.queryByRole('button', { name: m.add_entity() })).toBeNull();
 	});
 
 	it("shows the entity its address names in a panel: its list's name, title and summary", async () => {
@@ -121,6 +126,8 @@ describe('the page', { tags: ['medium'] }, () => {
 
 		const line = within(await screen.findByRole('complementary', { name: m.not_in_roster() }));
 		expect(line.getByText('subject-z')).toBeTruthy();
+		// In place of ＋, which would add nothing.
+		expect(screen.queryByRole('button', { name: m.add_entity() })).toBeNull();
 	});
 
 	it('says it beside an open panel too, out of the main screen a phone hides', async () => {
@@ -635,6 +642,273 @@ describe('the page', { tags: ['medium'] }, () => {
 		});
 		expect(login.loggedOut).toBe(false);
 		expect(screen.queryByRole('alert')).toBeNull();
+	});
+});
+
+describe('adding an entity on the page', { tags: ['medium'] }, () => {
+	let takeAway: () => void;
+	beforeEach(() => {
+		resetNavigation('/[[entity]]');
+		takeAway = standInForDialogs();
+		// As above: what jsdom has not got.
+		Element.prototype.animate = vi.fn();
+		Element.prototype.scrollTo = vi.fn();
+		vi.stubGlobal('matchMedia', mediaQueries());
+		vi.stubEnv('VITE_API_BASE_URL', 'http://api.test');
+	});
+	afterEach(() => {
+		cleanup();
+		takeAway();
+		// @ts-expect-error -- jsdom's Element has no animate of its own; the stub goes with the test.
+		delete Element.prototype.animate;
+		// @ts-expect-error -- nor a scrollTo that scrolls; the stub goes with the test.
+		delete Element.prototype.scrollTo;
+		login.ended = false;
+		login.loggedOut = false;
+		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
+		vi.unstubAllEnvs();
+	});
+
+	const title = () => screen.getByRole('textbox', { name: m.sheet_title() });
+	const list = () => screen.getByRole('combobox', { name: m.sheet_list() });
+	const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+	const sheet = () => screen.queryByRole('dialog', { name: m.sheet_heading() });
+	const tapPlus = async () =>
+		fireEvent.click(await screen.findByRole('button', { name: m.add_entity() }));
+
+	/** The page, with the sheet open and the Old Mill typed in it. */
+	async function typeOldMill(): Promise<void> {
+		renderWith(answered);
+		await tapPlus();
+		await fireEvent.input(title(), { target: { value: 'The Old Mill' } });
+	}
+
+	/** Answers a request to add an entity with `answer`, while it gives one. */
+	function answeringAdd(notebook: Notebook, answer: () => Response | undefined): void {
+		vi.stubGlobal(
+			'fetch',
+			serving(notebook, (_, request) => (request.method === 'POST' ? answer() : undefined))
+		);
+	}
+
+	it('closes the sheet once the server has it, shows it on top of its list and says so', async () => {
+		vi.stubGlobal('fetch', serving(saltRoad()));
+		await typeOldMill();
+		expect(screen.queryByRole('textbox', { name: m.sheet_first_entry() })).toBeNull();
+
+		await press(m.sheet_add());
+
+		const rows = within(screen.getByRole('list', { name: 'Quests' }));
+		await vi.waitFor(() => {
+			expect(rows.getAllByRole('listitem').map((row) => row.textContent.trim())).toEqual([
+				'The Old Mill',
+				'Find the ferryman'
+			]);
+		});
+		expect(sheet()).toBeNull();
+		const said = screen.getByText(m.entity_added({ title: 'The Old Mill', list: 'Quests' }));
+		expect(said.closest('[aria-live]')?.getAttribute('aria-live')).toBe('polite');
+	});
+
+	it('starts afresh for the next entity, on the list in view, and no longer says the last was added', async () => {
+		vi.stubGlobal('fetch', serving(saltRoad()));
+		await typeOldMill();
+		await fireEvent.change(list(), { target: { value: 'places' } });
+		await press(m.sheet_add());
+		await screen.findByText(m.entity_added({ title: 'The Old Mill', list: 'Places' }));
+
+		await tapPlus();
+
+		expect(title()).toHaveProperty('value', '');
+		expect(list()).toHaveProperty('value', 'quests');
+		expect(
+			screen.queryByText(m.entity_added({ title: 'The Old Mill', list: 'Places' }))
+		).toBeNull();
+	});
+
+	it('stops saying that it was added when the user opens an entity', async () => {
+		vi.stubGlobal('fetch', serving(saltRoad()));
+		const { rerender } = renderWith(answered);
+		await tapPlus();
+		await fireEvent.input(title(), { target: { value: 'The Old Mill' } });
+		await press(m.sheet_add());
+		const said = await screen.findByText(m.entity_added({ title: 'The Old Mill', list: 'Quests' }));
+		await rerender({ params: { entity: 'inn' } });
+		arrive({ from: state.page, type: 'link' });
+		flushSync();
+
+		expect(said.isConnected).toBe(false);
+	});
+
+	it('keeps saying that it was added when the campaign cannot be read after it', async () => {
+		let down = false;
+		vi.stubGlobal(
+			'fetch',
+			serving(saltRoad(), (_, request) => {
+				if (request.method === 'POST') down = true;
+				else if (down) return new Response(null, { status: 503 });
+				return undefined;
+			})
+		);
+		await typeOldMill();
+
+		await press(m.sheet_add());
+
+		await screen.findByText(`${m.campaign_behind()} ${m.server_error({ status: 503 })}`);
+		expect(
+			screen.getByText(m.entity_added({ title: 'The Old Mill', list: 'Quests' }))
+		).toBeTruthy();
+		expect(sheet()).toBeNull();
+	});
+
+	it('stays open with the text when it cannot be saved, says why, and saves it on Retry', async () => {
+		let down = true;
+		answeringAdd(saltRoad(), () => (down ? new Response(null, { status: 503 }) : undefined));
+		await typeOldMill();
+
+		await press(m.sheet_add());
+		expect((await screen.findByRole('alert')).textContent.trim()).toBe(
+			`${m.sheet_not_saved()} ${m.server_error({ status: 503 })}`
+		);
+		expect(title()).toHaveProperty('value', 'The Old Mill');
+
+		down = false;
+		await press(m.sheet_retry());
+		await vi.waitFor(() => {
+			expect(sheet()).toBeNull();
+		});
+	});
+
+	it.each([
+		['the login has ended', notLoggedIn, m.not_saved_login_ended(), m.sheet_retry()],
+		['the user has no member any more', notAMember, m.not_saved_not_in_roster(), m.sheet_retry()],
+		['the list is gone', noSuchList, m.not_saved_no_list(), m.sheet_add()],
+		[
+			'an earlier try had arrived',
+			() => savedBefore({ id: 'mill', list_id: 'quests', title: 'The Mill', summary: '' }),
+			m.not_saved_before({ title: 'The Mill' }),
+			m.sheet_add()
+		]
+	])(
+		'says in the sheet that it is not saved when %s, and what to do',
+		async (_, answer, words, action) => {
+			answeringAdd(saltRoad(), answer);
+			await typeOldMill();
+
+			await press(m.sheet_add());
+
+			const alert = await screen.findByRole('alert');
+			expect(alert.textContent.trim()).toBe(`${m.sheet_not_saved()} ${words}`);
+			expect(screen.getByRole('button', { name: action })).toBeTruthy();
+			expect(title()).toHaveProperty('value', 'The Old Mill');
+		}
+	);
+
+	it('reads the campaign again when a refusal says that it changed, and asks for another list', async () => {
+		const notebook = saltRoad();
+		answeringAdd(notebook, noSuchList);
+		await typeOldMill();
+		notebook.lists = notebook.lists.filter(({ id }) => id !== 'quests');
+
+		await press(m.sheet_add());
+
+		await vi.waitFor(() => {
+			expect(list()).toHaveProperty('value', '');
+		});
+		expect(screen.getByRole('button', { name: m.sheet_add() })).toHaveProperty('disabled', true);
+	});
+
+	it('brings the text and its list back with ＋ after the sheet closed without Cancel', async () => {
+		vi.stubGlobal('fetch', serving(saltRoad()));
+		await typeOldMill();
+		await fireEvent.change(list(), { target: { value: 'places' } });
+		// What Esc or a tap beside it comes down to.
+		(sheet() as HTMLDialogElement).close();
+		await vi.waitFor(() => {
+			expect(sheet()).toBeNull();
+		});
+
+		await tapPlus();
+
+		expect(title()).toHaveProperty('value', 'The Old Mill');
+		expect(list()).toHaveProperty('value', 'places');
+	});
+
+	it('throws the text away on Cancel', async () => {
+		vi.stubGlobal('fetch', serving(saltRoad()));
+		await typeOldMill();
+
+		await press(m.sheet_cancel());
+		await tapPlus();
+
+		expect(title()).toHaveProperty('value', '');
+	});
+
+	it('shows on Cancel what a save that seemed to fail added after all', async () => {
+		const notebook = saltRoad();
+		const server = serving(notebook);
+		vi.stubGlobal('fetch', async (request: Request) => {
+			const response = await server(request);
+			if (request.method === 'POST') throw new TypeError('connection lost');
+			return response;
+		});
+		await typeOldMill();
+		await press(m.sheet_add());
+		await screen.findByRole('alert');
+
+		await press(m.sheet_cancel());
+
+		expect(await screen.findByRole('link', { name: 'The Old Mill' })).toBeTruthy();
+	});
+
+	it('says that it is not saved while the sheet is closed on a failed save', async () => {
+		answeringAdd(saltRoad(), () => new Response(null, { status: 503 }));
+		await typeOldMill();
+		await press(m.sheet_add());
+		await screen.findByRole('alert');
+		(sheet() as HTMLDialogElement).close();
+
+		expect(await screen.findByText(m.entity_not_saved({ title: 'The Old Mill' }))).toBeTruthy();
+		await tapPlus();
+		expect(screen.getByRole('alert')).toBeTruthy();
+		expect(screen.queryByText(m.entity_not_saved({ title: 'The Old Mill' }))).toBeNull();
+	});
+
+	it('goes on with a save under way when the sheet is closed and opened again, and then closes', async () => {
+		const answer = Promise.withResolvers<undefined>();
+		const server = serving(saltRoad());
+		vi.stubGlobal('fetch', async (request: Request) => {
+			if (request.method === 'POST') await answer.promise;
+			return server(request);
+		});
+		await typeOldMill();
+		await press(m.sheet_add());
+		// A phone's Back, twice in a row, closes a dialog whatever the page does.
+		(sheet() as HTMLDialogElement).close();
+		await tapPlus();
+		expect(screen.getByText(m.sheet_saving())).toBeTruthy();
+
+		answer.resolve(undefined);
+
+		await vi.waitFor(() => {
+			expect(sheet()).toBeNull();
+		});
+		expect(
+			screen.getByText(m.entity_added({ title: 'The Old Mill', list: 'Quests' }))
+		).toBeTruthy();
+	});
+
+	it('still brings the text back once the login has ended by itself', async () => {
+		vi.stubGlobal('fetch', serving(saltRoad()));
+		await typeOldMill();
+		(sheet() as HTMLDialogElement).close();
+		login.ended = true;
+		flushSync();
+
+		await tapPlus();
+
+		expect(title()).toHaveProperty('value', 'The Old Mill');
 	});
 });
 

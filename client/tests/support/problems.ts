@@ -24,6 +24,39 @@ export const NOT_LOGGED_IN = {
 	body: JSON.stringify(notLoggedInProblem)
 };
 
+/** What the server answers to an entity whose `request_id` came before with other content, which added `saved`. */
+export function savedBefore(saved: components['schemas']['Entity']): Response {
+	const problem: components['schemas']['RequestIdReused_Entity_'] = {
+		type: 'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#request-id-reused',
+		title: 'Another request with this request_id was saved before',
+		status: 409,
+		position: 'a-position',
+		data: saved
+	};
+	return Response.json(problem, { status: problem.status });
+}
+
+/** What the server answers to a write by a user without a member in the campaign. */
+export function notAMember(): Response {
+	const problem: components['schemas']['NotAMember'] = {
+		type: 'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-a-member',
+		title: 'Not a member of this campaign',
+		status: 403
+	};
+	return Response.json(problem, { status: problem.status });
+}
+
+/** What the server answers to an entity for a list the campaign does not have. */
+export function noSuchList(): Response {
+	const problem: components['schemas']['PlainProblem'] = {
+		type: 'about:blank',
+		title: 'Not Found',
+		status: 404,
+		detail: 'There is no such list in this campaign'
+	};
+	return Response.json(problem, { status: problem.status });
+}
+
 /** The same answer as a `Response`, a new one each time, since a body is read once. */
 export function notLoggedIn(): Response {
 	const { body, ...init } = NOT_LOGGED_IN;

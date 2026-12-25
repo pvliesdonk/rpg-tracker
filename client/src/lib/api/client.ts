@@ -17,6 +17,7 @@ export type Campaign = components['schemas']['Campaign'];
 export type List = components['schemas']['List'];
 export type Entity = components['schemas']['Entity'];
 export type Member = components['schemas']['Member'];
+export type EntityToAdd = components['schemas']['EntityToAdd'];
 
 /**
  * What a read of the campaign's data gives. `position` says up to which change
@@ -43,8 +44,20 @@ export type Failure =
 	| { reason: 'unreachable' }
 	| { reason: 'unreadable' };
 
-/** What the server answered, or why it gave no usable answer. */
-export type Answer<T> = { ok: true; value: T } | ({ ok: false } & Failure);
+/** What the server answered, or why it gave no usable answer: `F`, any failure unless a call names more. */
+export type Answer<T, F = Failure> = { ok: true; value: T } | ({ ok: false } & F);
+
+/**
+ * Why an entity was not added: a failure any call can have, the user has no
+ * member in the campaign (any more), the campaign does not have the list (any
+ * more), or an earlier request with this `request_id` and other content was
+ * saved after all, as `saved` (docs/design/errors.md).
+ */
+export type AddEntityFailure =
+	| Failure
+	| { reason: 'not-a-member' }
+	| { reason: 'no-such-list' }
+	| { reason: 'saved-before'; saved: Entity };
 
 export interface ApiOptions {
 	/** Where the API is, without the /api prefix: '.' for beside the page, under its prefix. */
@@ -63,15 +76,14 @@ export interface ApiOptions {
 const NOT_LOGGED_IN: components['schemas']['NotLoggedIn']['type'] =
 	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-logged-in';
 
+/** Whether a body, parsed if it was JSON, is the server's problem of this type. */
+function isProblem<P extends { type: string }>(body: unknown, type: P['type']): body is P {
+	return typeof body === 'object' && body !== null && 'type' in body && body.type === type;
+}
+
 /** Whether an answer with this body, parsed if it was JSON, says the login has ended. */
 function saysLoginEnded(response: Response, body: unknown): boolean {
-	return (
-		response.status === 401 &&
-		typeof body === 'object' &&
-		body !== null &&
-		'type' in body &&
-		body.type === NOT_LOGGED_IN
-	);
+	return response.status === 401 && isProblem(body, NOT_LOGGED_IN);
 }
 
 /** A copy of an answer's body as JSON, or `undefined` when it is none; the answer stays unread. */
@@ -117,12 +129,18 @@ function failureOf(response: Response, error: unknown): Failure | undefined {
 	return undefined;
 }
 
-/** Turn one openapi-fetch call into an Answer, telling its failures apart. */
-async function answerOf<T>(
-	call: Promise<{ data?: T; error?: unknown; response: Response }>
-): Promise<Answer<T>> {
+/**
+ * Turn one openapi-fetch call into an Answer, telling its failures apart.
+ * `refusalOf` names the refusals only this call has, from the error body.
+ */
+async function answerOf<T, R = never>(
+	call: Promise<{ data?: T; error?: unknown; response: Response }>,
+	refusalOf: (error: unknown) => R | undefined = () => undefined
+): Promise<Answer<T, Failure | R>> {
 	try {
 		const { data, error, response } = await call;
+		const refusal = response.ok ? undefined : refusalOf(error);
+		if (refusal) return { ok: false, ...refusal };
 		const failure = failureOf(response, error);
 		if (failure) return { ok: false, ...failure };
 		return data === undefined ? { ok: false, reason: 'unreadable' } : { ok: true, value: data };
@@ -170,6 +188,53 @@ export function readEntities(api: Api, campaign: string): Promise<Answer<Read<En
 		api.GET('/api/campaigns/{campaign_id}/entities', {
 			params: { path: { campaign_id: campaign } }
 		})
+	);
+}
+
+const NOT_A_MEMBER: components['schemas']['NotAMember']['type'] =
+	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#not-a-member';
+const REQUEST_ID_REUSED: components['schemas']['RequestIdReused_Entity_']['type'] =
+	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#request-id-reused';
+
+/** The refusals that adding an entity has beside those of any call. */
+function refusalToAdd(error: unknown): Exclude<AddEntityFailure, Failure> | undefined {
+	if (isProblem(error, NOT_A_MEMBER)) return { reason: 'not-a-member' };
+	if (isProblem<components['schemas']['RequestIdReused_Entity_']>(error, REQUEST_ID_REUSED))
+		return { reason: 'saved-before', saved: error.data };
+	// The server's own 404 and not that of something in front of it. The
+	// campaign in the address was read from the server, and none is ever removed.
+	if (
+		isProblem<components['schemas']['PlainProblem']>(error, 'about:blank') &&
+		error.status === 404
+	)
+		return { reason: 'no-such-list' };
+	return undefined;
+}
+
+/**
+ * How long a save may take, in milliseconds, before the user is told that the
+ * server did not answer. Nothing else ends a request that is never answered
+ * (docs/design/reference/closing-a-dialog.md, A request without an answer). The
+ * server itself gives up after 10 seconds, and a slow phone needs some of its own.
+ */
+export const SAVE_TIMEOUT = 30_000;
+
+/**
+ * Ask the server to add an entity. The same request can be sent again after
+ * any failure: it adds the entity once, however often it arrives.
+ */
+export function addEntity(
+	api: Api,
+	campaign: string,
+	entity: EntityToAdd
+): Promise<Answer<Read<Entity>, AddEntityFailure>> {
+	return answerOf(
+		api.POST('/api/campaigns/{campaign_id}/entities', {
+			params: { path: { campaign_id: campaign } },
+			body: entity,
+			signal: AbortSignal.timeout(SAVE_TIMEOUT)
+		}),
+		refusalToAdd
 	);
 }
 

@@ -1,5 +1,9 @@
 # Reference research log
 
+## 2026-12-25
+
+- For #503: added [holding a modal dialog open while something is saved](closing-a-dialog.md), from the HTML, Fetch and DOM standards and MDN's compatibility data, and runs in Chromium 161 and WebKit 27.2. What Android's Back does on a real phone stays unverified.
+
 ## 2026-12-24
 
 - For #515: added [copying text from a web page on a phone](copying-text.md), from the drafts of the Clipboard API and of CSS's `user-select`, WebKit's blog and MDN, and runs in Chromium 161 and Playwright's WebKit. What Chrome on a real phone does stays unverified.

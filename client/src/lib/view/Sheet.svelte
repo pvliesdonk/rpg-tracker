@@ -13,16 +13,24 @@ SPDX-License-Identifier: MIT
 	 *
 	 * The project's own dialog, not m3-svelte's BottomSheet, which cuts off what
 	 * does not fit in 480 px and shrinks under a drag that starts on a field. It
-	 * keeps to the visual viewport, so a phone's on-screen keyboard does not cover
-	 * it (docs/design/reference/on-screen-keyboard.md).
+	 * can be held open while something is under way, and keeps to the visual
+	 * viewport, so a phone's on-screen keyboard does not cover it
+	 * (docs/design/reference/on-screen-keyboard.md).
 	 */
 	let {
 		heading,
+		held = false,
 		onclose,
 		children
 	}: {
 		/** The sheet's heading, which names the dialog. */
 		heading: string;
+		/**
+		 * Whether the user cannot close it: not with Esc, nor with a tap on the
+		 * scrim. A phone's own Back is held once; a second in a row closes any
+		 * dialog (docs/design/reference/closing-a-dialog.md).
+		 */
+		held?: boolean;
 		/** Called once the sheet has closed, whichever way. */
 		onclose: () => void;
 		/** What the sheet holds below its heading, given a function that closes it. */
@@ -51,7 +59,7 @@ SPDX-License-Identifier: MIT
 			pressedOnScrim = event.target === element && outside;
 		};
 		const tapped = (event: MouseEvent) => {
-			if (pressedOnScrim && event.target === element) element.close();
+			if (pressedOnScrim && event.target === element && !held) element.close();
 		};
 		element.addEventListener('pointerdown', pressed);
 		element.addEventListener('click', tapped);
@@ -63,12 +71,26 @@ SPDX-License-Identifier: MIT
 		};
 	}
 
-	function close(): void {
+	/** Closes the sheet, also while it is held. */
+	export function close(): void {
 		dialog?.close();
+	}
+
+	function keepOpen(event: Event): void {
+		if (held) event.preventDefault();
 	}
 </script>
 
-<dialog class="sheet" aria-labelledby={headingId} {@attach show} {onclose}>
+<!-- Esc is stopped as a key, on the window since the focus may be on nothing: a
+     browser lets the cancel event be stopped once or twice in a row, and then
+     closes the dialog. -->
+<svelte:window
+	onkeydown={(event: KeyboardEvent) => {
+		if (event.key === 'Escape') keepOpen(event);
+	}}
+/>
+
+<dialog class="sheet" aria-labelledby={headingId} {@attach show} oncancel={keepOpen} {onclose}>
 	<div class="content">
 		<h2 id={headingId} class="type-title-large">{heading}</h2>
 		{@render children(close)}

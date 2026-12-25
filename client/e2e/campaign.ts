@@ -2,12 +2,15 @@
 // SPDX-License-Identifier: MIT
 
 // The campaign on the front page, for the browser tests. The campaign and its
-// lists are the real server's; its entities can be given by the test, because
-// the user the tests run as has no member and so adds none, and because every
-// test shares one database, in which an entity one adds shows in the others.
+// lists are the real server's. Its entities can be given by the test, because
+// every test shares one database, also those of the other engine: an entity one
+// of them adds shows in the others, at any moment.
 
 import type { APIRequestContext, Page } from '@playwright/test';
 import type { components } from '#lib/api/generated/schema.ts';
+
+/** The developer's fixed name the tests' servers run with, a member by scripts/developer_roster.toml. */
+export const TESTS_USER = 'dev';
 
 type Schemas = components['schemas'];
 
@@ -34,13 +37,15 @@ export async function servedCampaign(request: APIRequestContext): Promise<Served
 	return { id: campaign.id, name: campaign.name, lists: [first, ...rest] };
 }
 
-/** Answers this page's read of the campaign's entities with these, in this order. */
+/** Answers this page's read of the campaign's entities with these, in this order; adding one is not a read. */
 export async function giveEntities(
 	page: Page,
 	entities: readonly Schemas['Entity'][]
 ): Promise<void> {
 	const json: Schemas['Answer_list_Entity__'] = { position: 'a-position', data: [...entities] };
-	await page.route('**/api/campaigns/*/entities', (route) => route.fulfill({ json }));
+	await page.route('**/api/campaigns/*/entities', (route) =>
+		route.request().method() === 'GET' ? route.fulfill({ json }) : route.fallback()
+	);
 }
 
 /** Answers this page's read of the campaign's lists with these, in this order. */

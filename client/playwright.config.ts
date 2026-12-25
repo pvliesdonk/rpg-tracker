@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
+import { TESTS_USER } from './e2e/campaign.ts';
 import { webkitContainer } from './e2e/webkit-teardown.ts';
 
 // Not the usual 8000 and 4173, so a run never talks to a server left running there.
@@ -52,7 +53,7 @@ const DATA = process.env['BROWSER_TEST_DATA'];
  */
 function developerServer(port: number): string {
 	const folder = JSON.stringify(path.join(DATA, String(port)));
-	return `uv run python -m scripts.developer_server --port ${String(port)} --name browser-test --data-folder ${folder}`;
+	return `uv run python -m scripts.developer_server --port ${String(port)} --name ${TESTS_USER} --data-folder ${folder}`;
 }
 
 export default defineConfig({
@@ -86,7 +87,7 @@ export default defineConfig({
 	],
 	webServer: [
 		{
-			// The real server behind a login that checks nothing: every request is from browser-test.
+			// The real server behind a login that checks nothing: every request is from TESTS_USER.
 			command: developerServer(8790),
 			cwd: '..',
 			// A path that answers without a login.

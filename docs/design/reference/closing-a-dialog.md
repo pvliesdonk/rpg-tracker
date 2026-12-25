@@ -1,0 +1,76 @@
+---
+type: Reference
+title: "Holding a modal dialog open while something is saved"
+description: What closes a dialog shown with showModal() and what a page can stop, in Chromium and WebKit; where focus goes when it closes; and what ends a request nobody answers.
+subject_version: "HTML, Fetch and DOM living standards, read 2026-12-25; MDN browser-compat-data for dialog, read 2026-12-25; Chromium headless 161.0.8219.4 and WebKit 27.2 with Playwright 1.66.1"
+valid_for: "Close requests as the HTML standard has them; read again when `closedby` has another behaviour for Android's Back, or a browser changes what `cancel` can stop"
+generated:
+  by: process:researching-references
+  at: 2026-12-25T00:32:00+01:00
+verified:
+  - by: process:researching-references
+    at: 2026-12-25T01:02:24+01:00
+stale_after: 2027-06-25T00:00:00+00:00
+status: stable
+sources:
+  - id: html-interaction
+    title: "HTML, 6.4 Tracking user activation and 6.10 Close requests and close watchers"
+    resource: https://html.spec.whatwg.org/multipage/interaction.html#close-requests-and-close-watchers
+    accessed: 2026-12-25
+  - id: html-dialog
+    title: "HTML, The dialog element"
+    resource: https://html.spec.whatwg.org/multipage/interactive-elements.html#the-dialog-element
+    accessed: 2026-12-25
+  - id: fetch-spec
+    title: "Fetch standard"
+    resource: https://fetch.spec.whatwg.org/
+    accessed: 2026-12-25
+  - id: dom-spec
+    title: "DOM standard, 3.2 Interface AbortSignal"
+    resource: https://dom.spec.whatwg.org/#interface-AbortSignal
+    accessed: 2026-12-25
+  - id: compat-dialog
+    title: "MDN browser-compat-data, html/elements/dialog.json"
+    resource: https://github.com/mdn/browser-compat-data/blob/main/html/elements/dialog.json
+    accessed: 2026-12-25
+---
+
+# Holding a modal dialog open while something is saved
+
+## Scope
+
+- Covers: what the user can close a modal dialog with, which of it a page can stop, where focus goes as it closes, and a `fetch` that is never answered.
+- Does not cover: a popover ([its own page](popover-menu.md)), a dialog opened with `show()`, a dialog as a form's result.
+- Depended on by: `client/src/lib/view/Sheet.svelte` (`held`) and `addEntity` in `client/src/lib/api/client.ts` ([The look](../look.md), The sheet).
+
+## Claims
+
+### What closes it
+
+- Esc and Android's Back are close requests: the user asks to close what is shown, in the way of their device. A dialog shown with `showModal()` closes at one, unless its `closedby` says otherwise. [source: html-interaction] (6.10.1) [source: html-dialog]
+- **Esc comes as a key first.** Where Esc is the close request, the browser fires `keydown`, and when the page prevents its default "nothing further happens". [source: html-interaction] (6.10.1)
+- **Back comes as no event**: the browser goes straight to closing. [source: html-interaction] (6.10.1)
+- **By the standard the `cancel` event can be stopped once.** Before the dialog closes it fires `cancel`, which a page can prevent only while the window has history-action activation. Stopping it uses that up, and only something the user does in the page gives it again. So of two close requests in a row the second closes the dialog, whatever the page does. [source: html-interaction] (6.10.2)
+- The browser may also pass over the page's say when it is stopped again and again. [source: html-interaction] (6.10.1)
+- Four times Esc in a row, in Chromium and WebKit alike: with `cancel` prevented the dialog stayed open twice, once more than the standard has it, and closed at the third, whose `cancel` could not be prevented; with the `keydown` prevented it stayed open each time, with or without `cancel` prevented; with neither it closed at the first. [observed: a page of one dialog, headless Chromium 161 and WebKit 27.2, 2026-12-25] The notebook's own sheet holds against four in both: `client/e2e/page.spec.ts`, "the sheet stays open against Esc and a tap beside it while it saves, and closes once saved".
+- `closedby="none"`, set while the dialog is open, keeps it open at every Esc. [observed: the same page] Chrome has it from 134, Firefox from 141, Safari from 27.3. [source: compat-dialog] But with no dialog that takes the close request, the browser may take Back for what it otherwise is, a step back in the history. [source: html-interaction] (6.10.1) That would leave the page.
+- On a phone, one Back during a save is stopped by preventing `cancel`, and a second in a row closes the dialog. [unverified] It follows from the standard; the owner's Android phone would show it.
+
+### Focus
+
+- A modal dialog closed by a close request or by `close()` gives focus to the element that had it when it opened. [source: html-dialog] Held in both engines by `client/e2e/page.spec.ts`, "an entity added from the sheet is in the notebook, and focus is back on ＋".
+
+### A request without an answer
+
+- The Fetch standard sets no time after which a request without an answer fails. [source: fetch-spec] What a browser does by itself is its own choice, and was not measured.
+- `AbortSignal.timeout(ms)` gives a signal that aborts after that time with a `TimeoutError`. [source: dom-spec] (3.2) Both engines have it at `http://127.0.0.1`. [observed: the same page] The notebook's call that adds an entity takes one, and answers `unreachable` when it aborts. Held, with a clock of its own, by `client/src/lib/api/client.test.ts`, "gives up on a server that never answers".
+- `crypto.randomUUID`, which makes the `request_id`, was missing in Chromium on a page at an `http://` address with a name of its own, and there at `http://127.0.0.1`. [observed: an empty page at both addresses, headless Chromium 161, 2026-12-25] The notebook is served over https, which its login's cookies need ([Login](../login.md)).
+- A request given up may have arrived: giving up says nothing of what the server did. So trying again needs a request the server recognises ([recognising a request that is sent again](recognising-a-repeated-request.md)).
+
+## Where this project departs from the subject
+
+Nowhere. The sheet prevents Esc's `keydown` and `cancel` while it is held, and does not use `closedby`, because of Back.
+
+## Not covered
+
+A screen reader's gesture to dismiss, which the standard counts among the close requests, was not tried.

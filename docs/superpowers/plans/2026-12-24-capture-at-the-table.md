@@ -49,7 +49,7 @@ The start page shows the campaign's lists and entities in place of the example c
 - **Positions:** the lists and the entities each keep the `position` of their own read, for `based_on`.
 - **`href` and `onadd` of `MainScreen` are optional:** without them a row is text and there is no ＋. Section 4 gives `href` and can make it required again; section 7 needs the screen without ＋.
 - **On a tablet** the list takes the whole width until section 4 puts the panel beside it.
-- **Browser tests:** `client/e2e/campaign.ts` gives the real campaign and its lists, and answers the read of the entities with a test's own. The tests' user has no member and cannot add any, and every test shares one database, so an entity really added in section 8 shows in the others: look for it by a title of its own. For Vitest, `client/tests/support/campaign.ts` stands in for the server.
+- **Browser tests:** `client/e2e/campaign.ts` gives the real campaign and its lists, and answers the read of the entities with a test's own. The tests' user is a member since section 8a, and every test shares one database, so an entity a test really adds shows in the others: look for it by a title of its own. For Vitest, `client/tests/support/campaign.ts` stands in for the server.
 
 ### 4. feat(client): open an entity from its row
 
@@ -92,23 +92,39 @@ The user's id and subject on `/api/me`, to that user only. Threat model.
 
 ### 7. feat(client): tell a user without a member why they cannot write
 
-Branch `feat/515-not-in-roster`. Closes #515.
+Branch `feat/515-not-in-roster`. Closes #515. Done: [#528](https://github.com/pvliesdonk/whatshisname/pull/528).
 
 Before any screen writes, so that every later one asks the same question in one place.
 
-- **For later sections:** `reader.content.member` is the member the user writes as, and `undefined` when they may not write: offer ＋ (section 8), the panel's field (20), Edit (26), More (29) and Correct (31) only with one. Without `content` it is not known, and there is nothing to offer them on.
+- **For later sections:** `reader.content.member` is the member the user writes as, and `undefined` when they may not write: offer ＋ (section 8a), the panel's field (20), Edit (26), More (29) and Correct (31) only with one. Without `content` it is not known, and there is nothing to offer them on.
 - **The line is already there,** once, at the foot of the window on every width, so none of them says anything in place of its control.
 - **A write can still be refused** with `not-a-member`, when the user's member went while the page was open; `read()` then brings the line.
-- **Browser tests:** `giveMembers(page, [])` in `client/e2e/campaign.ts` makes the user one without a member, whatever the tests' server has, so the tests of this section hold when section 8 makes that user a member. The others see the line until then.
+- **Browser tests:** `giveMembers(page, [])` in `client/e2e/campaign.ts` makes the user one without a member, whatever the tests' server has, so the tests of this section hold now that section 8a made that user a member.
 - **`/api/me` is asked with each read of the campaign,** so a test that counts loads of the page counts `/api/version`.
 
 ## Adding an entity (#503)
 
-### 8. feat(client): add an entity from the sheet
+Section 8 was split in two before it was coded, being past the size limit; the numbers of the other sections stay.
+
+### 8a. feat(client): add an entity from the sheet
 
 Branch `feat/503-add-entity`. Refs #503.
 
-Saves with a `request_id`, closes when the server has confirmed, and highlights the new row. Only Cancel throws the text away. The browser tests' user becomes a member (`scripts/developer_roster.toml`), with a way to test a user without one.
+Saves with a `request_id` and closes when the server has confirmed. Only Cancel throws the text away. How it behaves: [The look](../../design/look.md), The sheet.
+
+- **For later sections:** `UnsavedEntity` (`client/src/lib/new-entity.svelte.ts`) holds what is typed, the `request_id` and what became of the save, apart from the sheet. The page holds one, in memory, also over a read that finds another user.
+- **A sheet that saves** passes `held` to `Sheet.svelte` while it does ([reference](../../design/reference/closing-a-dialog.md)). `SAVE_TIMEOUT` ends a save nobody answers.
+- **For section 21:** the first entry, its session line and the question come back in the sheet when the page passes `onanswer`, with `session` or `asks`. The save has to take the entry with it.
+- **The browser tests' user is `dev`** (`TESTS_USER`), a member. `giveEntities` answers reads only, so a test can answer the save itself. An entity a test really adds stays in the database all tests share, so it needs a title of its own. For Vitest, `serving()` in `client/tests/support/campaign.ts` adds the entity it is sent, on top, and recognises no repeat; `problems.ts` beside it has the refusals.
+
+### 8b. feat(client): bring an entity just added into view
+
+Branch `feat/503-show-added`. Refs #503.
+
+Brings the list the entity went into into view and highlights its row, in `secondary-container`, as the canvas draws the top row of `Main`.
+
+- **Held for a time as state,** not as a CSS animation: the theme ends every animation at once under reduced motion.
+- **What is there:** the page has the entity in `added` after a save, and says "Added “…” to …" until ＋ is tapped or an entity is opened. The row comes with the read that follows, which can fail.
 
 ### 9. feat(client): show the entities that match a title being typed
 
@@ -184,7 +200,7 @@ With the question a while later, and its answer kept on the phone.
 
 Branch `feat/507-first-entry`. Closes #507.
 
-Also the match that turns the sheet into writing on that entity.
+Also the match that turns the sheet into writing on that entity. The sheet has the first entry already (section 8a).
 
 ## Text that is not saved yet (#508)
 
@@ -200,17 +216,22 @@ Branch `feat/508-keep-text`. Refs #508.
 
 For the same user only; the warning when the browser refuses. Threat model.
 
+- **The sheet's words** (section 8a): add "Your text is kept on this phone" to "Not saved", as the canvas has it, and take away "Copy what you typed before you log in again: the notebook does not keep it yet" (`not_saved_login_ended`).
+- **Another user in the same browser:** what is typed stays in the open page when a read finds that another tab logged in as someone else, and Retry would save it as theirs. Keeping it by user ends that.
+
 ### 24. feat(client): say that a save failed and offer to retry
 
 Branch `feat/508-retry`. Refs #508.
 
 The same request again, so that a retry never saves twice, also after a reload.
 
+The sheet that adds an entity says "Not saved" and why, and retries, since section 8a. Left are the panel's field, a reload, and whatever the owner's rules for retrying ask beyond a button.
+
 ### 25. feat(client): go on where the user typed last
 
 Branch `feat/508-go-on`. Closes #508.
 
-Also the text that was changed after "Not saved" when the first attempt had arrived.
+Also the text that was changed after "Not saved" when the first attempt had arrived: show both, and the user chooses. Until then the sheet only says what was saved, and Add then saves what is typed as another entity (`saved-before` in `client/src/lib/api/client.ts`, section 8a).
 
 ## Correcting and moving (#509 to #513)
 

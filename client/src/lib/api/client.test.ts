@@ -1,11 +1,19 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-import { describe, expect, it } from 'vitest';
-import { notLoggedIn } from '../../../tests/support/problems.ts';
+import { describe, expect, it, vi } from 'vitest';
+import {
+	noSuchList,
+	notAMember,
+	notLoggedIn,
+	savedBefore
+} from '../../../tests/support/problems.ts';
 import { POSITIONS, saltRoad, serving } from '../../../tests/support/campaign.ts';
 import {
+	SAVE_TIMEOUT,
+	type EntityToAdd,
 	type User,
+	addEntity,
 	createApi,
 	logOut,
 	readCampaigns,
@@ -245,5 +253,91 @@ describe('logOut', { tags: ['small'] }, () => {
 		const answer = await logOut(createApi({ baseUrl: BASE, fetch }));
 
 		expect(answer).toEqual({ ok: false, reason: 'unreachable' });
+	});
+});
+
+describe('addEntity', { tags: ['small'] }, () => {
+	const toAdd: EntityToAdd = {
+		request_id: '0193e0a0-0000-4000-8000-000000000009',
+		list_id: 'places',
+		title: 'The Old Mill',
+		summary: ''
+	};
+
+	it('posts the entity to the campaign, marked as sent by the page', async () => {
+		const server = answering(() => Response.json({ position: 'p', data: {} }, { status: 201 }));
+
+		await addEntity(createApi({ baseUrl: BASE, fetch: server.fetch }), 'salt-road', toAdd);
+
+		const [request] = server.requests;
+		expect([request?.method, request?.url]).toEqual([
+			'POST',
+			'http://api.test/api/campaigns/salt-road/entities'
+		]);
+		expect(request?.headers.get('X-Requested-With')).toBe('whatshisname');
+		expect(await request?.json()).toEqual(toAdd);
+	});
+
+	it('gives the entity as the server has it', async () => {
+		const body = { position: 'p', data: { ...toAdd, id: 'old-mill' } };
+		const server = answering(() => Response.json(body, { status: 201 }));
+
+		const answer = await addEntity(
+			createApi({ baseUrl: BASE, fetch: server.fetch }),
+			'salt-road',
+			toAdd
+		);
+
+		expect(answer).toEqual({ ok: true, value: body });
+	});
+
+	const earlier = { id: 'mill', list_id: 'places', title: 'The Mill', summary: '' };
+	it.each([
+		['the user has no member', notAMember, { reason: 'not-a-member' }],
+		['the campaign has no such list', noSuchList, { reason: 'no-such-list' }],
+		[
+			'an earlier try with other content was saved',
+			() => savedBefore(earlier),
+			{ reason: 'saved-before', saved: earlier }
+		],
+		['the login has ended', notLoggedIn, { reason: 'login-ended' }],
+		[
+			'something in front of the server knows no such address',
+			() => new Response('Not Found', { status: 404 }),
+			{ reason: 'status', status: 404 }
+		],
+		[
+			'the server cannot save right now',
+			() => Response.json({ type: 'about:blank', title: '', status: 503 }, { status: 503 }),
+			{ reason: 'status', status: 503 }
+		]
+	])('says when %s', async (_, response, failure) => {
+		const server = answering(response);
+
+		const answer = await addEntity(
+			createApi({ baseUrl: BASE, fetch: server.fetch }),
+			'salt-road',
+			toAdd
+		);
+
+		expect(answer).toEqual({ ok: false, ...failure });
+	});
+
+	it('gives up on a server that never answers', async () => {
+		const clock = new AbortController();
+		const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(clock.signal);
+		const fetch = (request: Request) =>
+			new Promise<Response>((_, reject) => {
+				request.signal.addEventListener('abort', () => {
+					reject(request.signal.reason as Error);
+				});
+			});
+
+		const answer = addEntity(createApi({ baseUrl: BASE, fetch }), 'salt-road', toAdd);
+		clock.abort(new DOMException('signal timed out', 'TimeoutError'));
+
+		expect(await answer).toEqual({ ok: false, reason: 'unreachable' });
+		expect(timeout).toHaveBeenCalledExactlyOnceWith(SAVE_TIMEOUT);
+		timeout.mockRestore();
 	});
 });
