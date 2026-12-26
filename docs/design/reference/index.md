@@ -365,7 +365,7 @@ frontmatter of every page and of this bundle.
   design. Read it before writing or changing a client unit or component test.
 - [Playwright browser tests, and how many combinations to run](playwright-browser-tests.md):
   what a browser test is for beside lower levels, Playwright's practice on
-  locators, waiting, isolation and retries, what axe finds and misses,
+  locators, waiting, isolation, retries and sharding, what axe finds and misses,
   NIST's combinatorial and pairwise findings, and this repository's browser
   tests measured per file and check, with which check depends on the
   scheme, reduced motion and the engine. Read it before adding a browser

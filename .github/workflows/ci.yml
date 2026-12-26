@@ -422,6 +422,8 @@ jobs:
       - run: make contract
 
   test-browser:
+    # The same for every part, because a job that is skipped shows its name as
+    # it stands here; GitHub adds the browser and the part of one that runs.
     name: Browser tests (client)
     # Large tests run after merge (owner, #406): on a push to main and on a
     # manual run. A break they find on main fails CI Success there, which
@@ -438,8 +440,19 @@ jobs:
       github.event_name != 'pull_request' ||
       (startsWith(github.event.pull_request.head.ref, 'renovate/') &&
         github.event.pull_request.user.login == 'renovate[bot]')
+    # Every test runs in both browsers, and one runner takes longer over them
+    # than a job may (#565). So each browser has runners of its own, and
+    # Playwright divides its tests evenly over the parts.
+    # client/tests/browser-test-parts.test.ts holds that no browser and no part
+    # is left out. When a part nears the limit, add one, here and in the
+    # `--shard` below.
+    strategy:
+      # A failure in one part leaves the others running: they may find more.
+      fail-fast: false
+      matrix:
+        browser: [phone, iphone]
+        part: [1, 2, 3]
     runs-on: ubuntu-latest
-    # Each test twice: in Chromium and in WebKit.
     timeout-minutes: 25
     # WebKit runs in Playwright's own image, which holds the system libraries
     # it needs. Installing them takes 140 MB from Ubuntu's package mirror,
@@ -460,12 +473,12 @@ jobs:
       # download that hangs fails here, not at the job's limit.
       - run: make install-browser
         timeout-minutes: 5
-      - run: make test-browser
+      - run: make test-browser BROWSER_TEST_ARGS="--project=${{ matrix.browser }} --shard=${{ matrix.part }}/3"
       # The trace of a failed test: open it with `npx playwright show-trace`.
       - if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          name: playwright-traces
+          name: playwright-traces-${{ matrix.browser }}-${{ matrix.part }}
           path: client/test-results/
           retention-days: 7
 

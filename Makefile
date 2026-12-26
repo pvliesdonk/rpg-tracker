@@ -86,8 +86,10 @@ test-client: ## Run the client's tests
 	cd client && npm test
 
 .PHONY: test-browser
-test-browser: ## Run the browser tests: the built page and the server, at the root and under a path prefix, in Chromium on an Android phone and WebKit on an iPhone
-	cd client && npm run test:browser
+# Passed on to Playwright: --project=phone, --shard=1/3, a file's name.
+BROWSER_TEST_ARGS ?=
+test-browser: ## Run the browser tests: the built page and the server, at the root and under a path prefix, in Chromium on an Android phone and WebKit on an iPhone (BROWSER_TEST_ARGS="--project=phone" runs a part)
+	cd client && npm run test:browser -- $(BROWSER_TEST_ARGS)
 
 .PHONY: coverage coverage-server coverage-client
 coverage: coverage-server coverage-client ## Hold the coverage floors on both sides
