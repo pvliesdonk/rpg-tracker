@@ -435,6 +435,13 @@ const WINDOWS = [
 	{ width: 800, height: 360 },
 	{ width: 1280, height: 800 }
 ];
+/** Has the save of a text fail, in a browser that does not keep it either. */
+async function giveNeitherSavedNorKept(page: Page): Promise<void> {
+	await refuseToKeep(page);
+	await giveSessions(page, [latestSession(20)]);
+	await answerText(page, (route) => route.abort('connectionrefused'));
+}
+
 /** What can stand above the bar's field: nothing, the question, why a text is not saved, or also that it is not kept. */
 const ABOVE_FIELD: Record<string, (page: Page) => Promise<void>> = {
 	'with a long text': async (page) => {
@@ -447,11 +454,8 @@ const ABOVE_FIELD: Record<string, (page: Page) => Promise<void>> = {
 		await giveSessions(page, [latestSession(20)]);
 		await answerText(page, (route) => route.abort('connectionrefused'));
 	},
-	'that says why a text is not saved, nor kept': async (page) => {
-		await refuseToKeep(page);
-		await giveSessions(page, [latestSession(20)]);
-		await answerText(page, (route) => route.abort('connectionrefused'));
-	}
+	'that says why a text is not saved, nor kept': giveNeitherSavedNorKept,
+	'that says why a text is not saved, nor kept, in a wide font': giveNeitherSavedNorKept
 };
 
 for (const [what, give] of Object.entries(ABOVE_FIELD))
@@ -462,6 +466,11 @@ for (const [what, give] of Object.entries(ABOVE_FIELD))
 			await giveOldMill(page, LONG_JOURNAL);
 			await give(page);
 			await page.goto('/#/old-mill');
+			// As wide as text is in a font such as DejaVu Sans, which a machine need not have (#580).
+			if (what.includes('wide font'))
+				await page.evaluate(() => {
+					document.documentElement.style.wordSpacing = '0.4em';
+				});
 			const field = barField(page);
 			await field.fill(Array.from({ length: 9 }, (_, at) => `Line ${String(at)}`).join('\n'));
 			const send = field.locator('..').locator('> button');
