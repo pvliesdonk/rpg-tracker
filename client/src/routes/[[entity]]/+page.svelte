@@ -122,12 +122,9 @@ SPDX-License-Identifier: MIT
 	// Before the page is at the entity's address, so that it knows by then that an
 	// entity it does not have may still come.
 	onNavigate(({ to }) => {
-		// What is typed in it stays, for Edit.
-		correcting = undefined;
-		// A move that is under way goes on, and the page says what becomes of it.
-		choosesList = false;
-		moved = undefined;
-		if (to?.params?.entity === undefined) return undefined;
+		const next = to?.params?.entity;
+		dropSheets(next === undefined);
+		if (next === undefined) return undefined;
 		// This page went there itself, on what it has just read.
 		if (reader.content && !hasOpened) return undefined;
 		stopSaying();
@@ -138,7 +135,7 @@ SPDX-License-Identifier: MIT
 		read();
 		// A panel takes focus as it opens. One that is open already is given it, once
 		// SvelteKit has taken it from what was followed.
-		const isOpen = to.params.entity === params.entity;
+		const isOpen = next === params.entity;
 		return isOpen ? () => openPanel?.takeFocus() : undefined;
 	});
 
@@ -619,9 +616,36 @@ SPDX-License-Identifier: MIT
 		correcting = { user, entity: entity.id, typed };
 	}
 
-	/** Gives focus to what shows once the sheet has closed, if Edit did not take it back. */
-	async function leaveCorrection(): Promise<void> {
+	/** Whether what this page shows may be out of date by a correction that was tried: it was refused, or it may have arrived. */
+	function mayBeBehind({ saving, problem, changed, mayHaveArrived }: UnsavedCorrection): boolean {
+		return !saving && (problem !== undefined || changed !== undefined || mayHaveArrived);
+	}
+
+	/**
+	 * Takes the sheets that correct and move an entity off the page, as the browser leads
+	 * elsewhere. They do not close by themselves then, so on the way to the lists, where
+	 * nothing else reads the campaign, it is read here after a try that seemed to fail.
+	 */
+	function dropSheets(toLists: boolean): void {
+		const isBehind = correcting
+			? mayBeBehind(correcting.typed)
+			: choosesList && move?.problem !== undefined;
+		// What is typed in it stays, for Edit.
 		correcting = undefined;
+		// A move that is under way goes on, and the page says what becomes of it.
+		choosesList = false;
+		moved = undefined;
+		if (toLists && isBehind) read();
+	}
+
+	/**
+	 * Gives focus to what shows once the sheet has closed, if Edit did not take it back. A
+	 * try that seemed to fail may have arrived: a read shows it.
+	 */
+	async function leaveCorrection(): Promise<void> {
+		const isBehind = correcting && mayBeBehind(correcting.typed);
+		correcting = undefined;
+		if (isBehind) read();
 		await tick();
 		if (document.activeElement === document.body) focusWhatShows();
 	}
@@ -644,8 +668,9 @@ SPDX-License-Identifier: MIT
 		if (by !== user) return;
 		if (saved) showCorrected(saved, typed);
 		// Without a problem it was saved, or changed by someone else or in another tab. What is
-		// typed stays on the screen when the read finds the entity gone.
-		if (!typed.problem || BEHIND.has(typed.problem.reason)) read();
+		// typed stays on the screen when the read finds the entity gone. A sheet that Back
+		// closed during the save has read nothing yet.
+		if (!typed.problem || BEHIND.has(typed.problem.reason) || correction?.typed !== typed) read();
 	}
 
 	/** Goes on with the version of a correction that the user chose, and saves what is left of it to save. */
@@ -665,7 +690,7 @@ SPDX-License-Identifier: MIT
 
 	/** Throws away what is typed. A save that seemed to fail may have arrived: a read shows it. */
 	function discardCorrection(typed: UnsavedCorrection): void {
-		const isBehind = typed.problem ?? typed.changed ?? typed.mayHaveArrived;
+		const isBehind = mayBeBehind(typed);
 		typed.discard();
 		if (isBehind) read();
 	}

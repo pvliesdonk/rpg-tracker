@@ -4689,6 +4689,50 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 		await noSheet();
 	});
 
+	it.each([
+		['Back', true],
+		['Esc', false]
+	])(
+		'reads the campaign as %s closes it after a try without an answer, which may have arrived',
+		async (_, isBack) => {
+			const notebook = withJournal();
+			const page = await typeMug(
+				notebook,
+				corrections(() => {
+					correct(notebook, 'inn', mug);
+					return lost();
+				})
+			);
+			await press(m.correct_save());
+			await alert();
+
+			if (isBack) {
+				leaveFor();
+				await page.rerender({ params: {} });
+			} else (await sheet()).close();
+
+			await noSheet();
+			expect(await screen.findByRole('link', { name: /Mug/, hidden: true })).toBeTruthy();
+		}
+	);
+
+	it('reads the campaign after a save without an answer whose sheet Back closed meanwhile', async () => {
+		const answer = Promise.withResolvers<Response>();
+		const notebook = withJournal();
+		const page = await typeMug(notebook, (request) =>
+			request.method === 'PATCH' ? answer.promise : undefined
+		);
+		await press(m.correct_save());
+		leaveFor();
+		await page.rerender({ params: {} });
+		await noSheet();
+		correct(notebook, 'inn', mug);
+
+		answer.reject(new TypeError());
+
+		expect(await screen.findByRole('link', { name: /Mug/ })).toBeTruthy();
+	});
+
 	it('says on the lists what became of a save that the browser left behind', async () => {
 		const answer = Promise.withResolvers<Response>();
 		const notebook = withJournal();
@@ -5158,6 +5202,26 @@ describe('moving an entity to another list on the page', { tags: ['medium'] }, (
 			expect(line.closest('[aria-live]')).toBeTruthy();
 		}
 	);
+
+	it('is read from the server as Back closes the sheet after a try without an answer, which may have arrived', async () => {
+		const notebook = withJournal();
+		const { rerender } = openInn(
+			notebook,
+			moves(() => {
+				correct(notebook, 'inn', { list_id: 'quests' });
+				return Promise.reject(new TypeError());
+			})
+		);
+		await chooseMove();
+		await tapList(/Quests/);
+		expect(await refusal()).toContain(m.server_unreachable());
+
+		leaveFor(undefined);
+		await rerender({ params: {} });
+
+		await noListsSheet();
+		await within(screen.getByRole('list', { name: 'Quests' })).findByRole('link', { name: /Cup/ });
+	});
 
 	it('opens again on a move that is under way, and closes when that worked', async () => {
 		const answer = later();
