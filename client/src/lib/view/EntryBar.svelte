@@ -201,7 +201,11 @@ SPDX-License-Identifier: MIT
 		min-width: 0;
 		box-sizing: border-box;
 		min-height: 3.5rem;
-		max-height: clamp(3.5rem, 0.3 * var(--visible-height, 100dvh), 9.5rem);
+		max-height: clamp(
+			3.5rem,
+			0.3 * var(--visible-height, 100dvh) - var(--less-field, 0rem),
+			9.5rem
+		);
 		padding: 1rem 1.25rem;
 		border: none;
 		border-radius: var(--m3-shape-extra-large);
@@ -211,6 +215,12 @@ SPDX-License-Identifier: MIT
 		color: var(--m3c-on-surface);
 		/* The theme's body type (body-large), in place of a field's own. */
 		font: inherit;
+	}
+
+	/* Under both warnings it is a line lower where little is on screen: in a wide font they
+	   take that line more (#580). */
+	.not-saved ~ .not-kept:not(:empty) ~ textarea {
+		--less-field: 1.5rem;
 	}
 
 	/* Send centred on a one-line field, and at its foot as it grows. */
