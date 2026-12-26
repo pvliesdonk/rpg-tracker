@@ -259,6 +259,8 @@ passing.
   Chromium; `iphone`, WebKit); run `make install-browser` once first, and set
   `WEBKIT_IN_DOCKER=1` on a Linux other than Debian or Ubuntu. Never run it
   while `make check` runs: both write `client/.svelte-kit/output`.
+  `BROWSER_TEST_ARGS` passes arguments on to Playwright: one project
+  (`--project=phone`), one file, or fewer workers (`--workers=4`).
 - `make coverage` holds the floors of section 8; `make check` runs every
   gate but the browser tests.
 - One size: `uv run pytest -m small`; in `client/`,

@@ -58,6 +58,10 @@ function developerServer(port: number): string {
 
 export default defineConfig({
 	testDir: './e2e',
+	// Tests of one file run side by side too. Without it CI could only divide
+	// whole files over its runners, and one file has most of the tests (#565;
+	// docs/design/reference/playwright-browser-tests.md, Sharding).
+	fullyParallel: true,
 	// The same bound as every other test, and no retry, which would hide a
 	// flaky test (the writing-tests skill, Isolation).
 	timeout: 300_000,

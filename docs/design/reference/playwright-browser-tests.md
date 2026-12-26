@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: Playwright browser tests, and how many combinations to run
-description: What a browser test is for once lower levels exist, Playwright's own practice on locators, web-first assertions, isolation, waiting and retries, what automated accessibility checks with axe find and miss, published practice on combinatorial and pairwise selection, and this repository's browser tests measured per file, project and check, with which check depends on the colour scheme, reduced motion and the engine.
+description: What a browser test is for once lower levels exist, Playwright's own practice on locators, web-first assertions, isolation, waiting, retries and sharding, what automated accessibility checks with axe find and miss, published practice on combinatorial and pairwise selection, and this repository's browser tests measured per file, project and check, with which check depends on the colour scheme, reduced motion and the engine.
 subject_version: "Playwright 1.66.1 (Chromium and WebKit as it builds them); @axe-core/playwright and axe-core 4.14.1; NIST SP 800-142 (October 2010); GOV.UK accessibility tool audit (2017 post; results page updated 13 April 2018); Deque's coverage study (10 March 2021); W3C WAI, Selecting Web Accessibility Evaluation Tools"
 valid_for: "Playwright 1.x; axe-core 4.x"
 generated:
@@ -43,6 +43,10 @@ sources:
     title: "Playwright 1.66.1, Parallelism (docs/src/test-parallel-js.md)"
     resource: https://github.com/microsoft/playwright/blob/v1.66.1/docs/src/test-parallel-js.md
     accessed: 2026-12-22
+  - id: pw-sharding
+    title: "Playwright 1.66.1, Sharding (docs/src/test-sharding-js.md)"
+    resource: https://github.com/microsoft/playwright/blob/v1.66.1/docs/src/test-sharding-js.md
+    accessed: 2026-12-26
   - id: pw-retries
     title: "Playwright 1.66.1, Retries (docs/src/test-retries-js.md)"
     resource: https://github.com/microsoft/playwright/blob/v1.66.1/docs/src/test-retries-js.md
@@ -95,9 +99,9 @@ What the client's Playwright tests (`client/e2e/`) rest on: what a browser test 
 
 ## Scope
 
-- Covers: the purpose of a browser test beside lower levels, locators, web-first assertions and auto-waiting, fixed waits and the clock, isolation and parallelism, retries, projects per engine, axe's coverage, combinatorial and pairwise selection, and the time this repository's browser tests take, per file, project and check.
-- Does not cover: how the quality floor's checks decide (the quality-floor page), Firefox, visual comparison of screenshots, sharding, CI's runner and the time CI takes.
-- Depended on by: `client/playwright.config.ts`, `client/e2e/` (`quality-floor.spec.ts` above all), #406, the `writing-tests` skill, and the test audit that #407 builds.
+- Covers: the purpose of a browser test beside lower levels, locators, web-first assertions and auto-waiting, fixed waits and the clock, isolation and parallelism, retries, sharding, projects per engine, axe's coverage, combinatorial and pairwise selection, and the time this repository's browser tests take, per file, project and check.
+- Does not cover: how the quality floor's checks decide (the quality-floor page), Firefox, visual comparison of screenshots, merging the reports of shards, CI's runner and the time CI takes.
+- Depended on by: `client/playwright.config.ts`, the job `test-browser` in `.github/workflows/ci.yml`, `client/e2e/` (`quality-floor.spec.ts` above all), #406, the `writing-tests` skill, and the test audit that #407 builds.
 
 ## Claims
 
@@ -123,6 +127,13 @@ What the client's Playwright tests (`client/e2e/`) rest on: what a browser test 
 - Playwright runs tests in worker processes, "each with its own isolated [BrowserContext]", so "cookies, storage and in-memory globals are already isolated"; flakiness comes from state outside a test, such as shared server data, for which it suggests an identifier derived from `testInfo.testId`. Serial mode "is not recommended". [source: pw-parallel] § Avoiding shared state in parallel tests; Serial mode
 - Retries are off by default. With retries, a test that fails and then passes is reported "flaky"; after any failure Playwright discards the worker and its browser and starts a new one. [source: pw-retries] § Failures; Retries
 - Playwright's best-practice guide records traces on CI "on the first retry of a failed test". [source: pw-best-practices] § Debugging on CI This repository sets `retries: 0` and `trace: 'retain-on-failure'`, with the comment that a retry "would hide a flaky test". [observed: `client/playwright.config.ts`, 22 December 2026] The published case against reruns is in [unit test design, test doubles and flaky tests](unit-test-design-and-doubles.md), Flaky tests.
+
+### Sharding
+
+- `--shard=x/y` runs one of `y` parts of the suite, each of which can be a CI job of its own. [source: pw-sharding] § Sharding tests between multiple machines
+- With `fullyParallel: true` the tests are divided one by one, "ensuring each shard receives an even distribution of tests"; without it whole files are, so files of uneven size make uneven parts. The balance is in the number of tests, and tests skipped statically are not counted. [source: pw-sharding] § Balancing Shards
+- Observed on this repository's 1,060 tests (530 in each project): in two parts without `fullyParallel`, a project divides into 488 and 42 tests, since `quality-floor.spec.ts` alone has 375; with it, into 265 and 265. [observed: `npx playwright test --list --project=phone --shard=1/2` and its like, with and without `--fully-parallel`, at b801d3d, 26 December 2026]
+- `--project` and `--shard` together divide that project's tests only: the six lists of `phone` and `iphone` in three parts each (177, 177 and 176 tests) hold every test of the whole suite's list, each once. [observed: the same command with `--shard=1/3` to `3/3`, the lists joined, sorted and compared with the whole] `client/tests/browser-test-parts.test.ts` holds that CI names every project and every part.
 
 ### Engines and emulated devices
 

@@ -2,6 +2,7 @@
 
 ## 2026-12-26
 
+- For #565: added to [Playwright browser tests](playwright-browser-tests.md) how `--shard` divides a suite with and without `fullyParallel`, from Playwright's documentation and observed on this repository's tests. Its other claims were not re-read, so its `verified` date stays.
 - For #513: added to [the popover menu](popover-menu.md) where an open popover can be placed, which browsers have CSS anchor positioning, that a click's listeners run before the button opens the popover, and what `showModal()` does to an open popover and to focus, from the drafts of CSS Positioned Layout, the DOM and HTML standards and MDN's compatibility data, and observed in Chromium and WebKit. Its other claims were not re-read, so its `verified` date stays.
 
 ## 2026-12-25

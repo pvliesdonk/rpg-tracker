@@ -175,7 +175,14 @@ carries `{ tag: '@large' }`; nothing checks that it does ([#108](https://github.
   ([threat model](threat-model.md), T11). `CI Success` accepts the job as
   skipped on any other pull request; on `main` it requires the job, so a
   break the browser tests find there keeps the image from being published
-  (owner, [#406](https://github.com/pvliesdonk/whatshisname/issues/406)). Before a push whose
+  (owner, [#406](https://github.com/pvliesdonk/whatshisname/issues/406)). The job
+  runs in parts, each on a runner of its own: by browser first, then each
+  browser's tests in even parts by Playwright's `--shard`, since one
+  runner took longer over all of them than the job's limit of 25 minutes
+  (owner, [#565](https://github.com/pvliesdonk/whatshisname/issues/565)). Every
+  test still runs once in each browser, and
+  `client/tests/browser-test-parts.test.ts` fails when a browser or a part is
+  left out of the job. Before a push whose
   changes reach `client/`, `src/`, the lockfiles or `client/e2e/`,
   `AGENTS.md` asks for them locally (Hard PR Acceptance Gates, 7). The
   client's coverage run leaves large tests out (`--tags-filter='!large'`).
