@@ -11,6 +11,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 import { entry } from '../tests/support/campaign.ts';
 import { NOT_LOGGED_IN, sessionMovedOn } from '../tests/support/problems.ts';
 import {
+	answerCorrection,
 	answerStart,
 	answerText,
 	giveEntities,
@@ -20,6 +21,7 @@ import {
 	giveSessions,
 	latestSession,
 	loseFirstAnswer,
+	refuseAsChanged,
 	refuseToKeep,
 	returnToPage,
 	servedCampaign
@@ -557,8 +559,85 @@ const WRITINGS_ON_MATCH: State[] = [
 	}
 ];
 
+/** Opens the sheet that corrects an entity, changes both its fields, and has `answer` decide what becomes of saving that. */
+async function correctEntity(page: Page, answer: (route: Route) => unknown): Promise<void> {
+	await openEntity(page);
+	await answerCorrection(page, answer);
+	await page.getByRole('button', { name: m.panel_edit() }).click();
+	const sheet = page.getByRole('dialog', { name: m.correct_heading() });
+	await sheet.getByRole('textbox', { name: m.correct_title() }).fill('The hooded woman');
+	await sheet.getByRole('textbox', { name: m.correct_summary() }).fill('Pays in new coins now.');
+	await sheet.getByRole('button', { name: m.correct_save() }).click();
+}
+
+/** Leaves a correction that met someone else's. */
+async function refuseCorrection(page: Page): Promise<void> {
+	await correctEntity(page, (route) =>
+		refuseAsChanged(route, { title: 'The man with the coins', summary: 'Gone by morning.' })
+	);
+	await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
+	await atRest(page);
+}
+
+/** What the sheet that corrects an entity shows, on a phone and on a tablet. */
+const CORRECTIONS: State[] = [
+	{
+		name: "the sheet with an entity's title and summary to correct",
+		reach: async (page) => {
+			await openEntity(page);
+			await page.getByRole('button', { name: m.panel_edit() }).click();
+			await expect(page.getByRole('dialog', { name: m.correct_heading() })).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with a correction that someone else came before',
+		reach: refuseCorrection
+	},
+	{
+		name: 'the sheet while a correction is being saved',
+		reach: async (page) => {
+			// Never answered.
+			await correctEntity(page, () => undefined);
+			await expect(page.getByText(m.sheet_saving())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with a correction that was not saved and that the browser does not keep',
+		reach: async (page) => {
+			await refuseToKeep(page);
+			await correctEntity(page, (route) => route.abort('connectionrefused'));
+			await expect(page.getByRole('button', { name: m.sheet_retry() })).toBeVisible();
+			await atRest(page);
+		}
+	}
+];
+
 const STATES: State[] = [
 	...STARTS,
+	...CORRECTIONS,
+	...CORRECTIONS.slice(0, 2).map(({ name, reach }) => ({
+		name: `${name}, above an on-screen keyboard`,
+		reach: async (page: Page) => {
+			// What a keyboard left of the page on the owner's phone (#548).
+			await page.setViewportSize({ width: 411, height: 334 });
+			await reach(page);
+		}
+	})),
+	{
+		name: 'the main screen saying that a correction is not saved',
+		reach: async (page) => {
+			const [list] = (await servedCampaign(page.request)).lists;
+			await refuseCorrection(page);
+			await page.keyboard.press('Escape');
+			await page.getByRole('button', { name: m.panel_back({ list: list.name }) }).click();
+			await expect(
+				page.getByText(m.correction_not_saved({ title: 'The hooded stranger' }))
+			).toBeVisible();
+			await atRest(page);
+		}
+	},
 	...WRITINGS_ON_MATCH,
 	...WRITINGS_ON_MATCH.slice(0, 2).map(({ name, reach }) => ({
 		name: `${name}, above an on-screen keyboard`,
@@ -937,10 +1016,12 @@ const TABLET_STATES: State[] = [
 		name: "a tablet with one of the campaign's entities chosen",
 		reach: (page) => openEntity(page)
 	},
-	...[...FIRST_ENTRIES, ...JOURNALS, ...WRITINGS, ...CHOICES].map(({ name, reach }) => ({
-		name: `a tablet with ${name}`,
-		reach
-	})),
+	...[...FIRST_ENTRIES, ...JOURNALS, ...WRITINGS, ...CHOICES, ...CORRECTIONS].map(
+		({ name, reach }) => ({
+			name: `a tablet with ${name}`,
+			reach
+		})
+	),
 	{ name: "a tablet with the sheet of the campaign's latest session", reach: openSession },
 	{
 		name: 'a tablet with an entity chosen and another just added, both rows marked',

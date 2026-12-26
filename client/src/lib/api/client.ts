@@ -35,6 +35,10 @@ export type TextToAdd = Pick<components['schemas']['TextToAdd'], 'request_id' | 
 export type EntityToAdd = Omit<components['schemas']['EntityToAdd'], 'first_entry'> & {
 	readonly first_entry?: { readonly text: string } & SessionOfText;
 };
+/** What can be corrected of an entity: only the fields that a correction is about. */
+export type EntityFields = Readonly<components['schemas']['RefusedEntityFields']>;
+/** The fields to correct, and the position of the read that the user started from. */
+export type EntityToCorrect = Readonly<components['schemas']['EntityToCorrect']>;
 
 /**
  * What a read of the campaign's data gives. `position` says up to which change
@@ -99,6 +103,19 @@ export type AddTextFailure =
 	| { reason: 'no-such-entity' }
 	| { reason: 'no-such-session' }
 	| { reason: 'saved-before'; saved: EntityWithJournal };
+
+/**
+ * Why an entity was not corrected: a failure any call can have, the user has no
+ * member in the campaign (any more), the campaign does not have the entity (any
+ * more), or some of the fields were changed after `based_on`: those are in `now`, as
+ * they were at `position`, and nothing of the correction is saved
+ * (docs/design/errors.md, changed-since).
+ */
+export type CorrectEntityFailure =
+	| Failure
+	| { reason: 'not-a-member' }
+	| { reason: 'no-such-entity' }
+	| { reason: 'changed-since'; position: string; now: EntityFields };
 
 /** The session a start means, and whether it was there before the start arrived. */
 export interface StartedSession {
@@ -387,10 +404,13 @@ export function startSession(
 	);
 }
 
+/** The words of the 404 for an entity the campaign does not have, as for a session. */
+const NO_SUCH_ENTITY = 'There is no such entity in this campaign';
+
 /** The refusals that adding text has beside those of any call. */
 function refusalToAddText(error: unknown): Exclude<AddTextFailure, Failure> | undefined {
 	switch (notThere(error)) {
-		case 'There is no such entity in this campaign':
+		case NO_SUCH_ENTITY:
 			return { reason: 'no-such-entity' };
 		case NO_SUCH_SESSION:
 			return { reason: 'no-such-session' };
@@ -418,6 +438,39 @@ export function addText(
 			signal: AbortSignal.timeout(SAVE_TIMEOUT)
 		}),
 		refusalToAddText
+	);
+}
+
+const CHANGED_SINCE: components['schemas']['ChangedSince_RefusedEntityFields_']['type'] =
+	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#changed-since';
+
+/** The refusals that correcting an entity has beside those of any call. */
+function refusalToCorrect(error: unknown): Exclude<CorrectEntityFailure, Failure> | undefined {
+	if (notThere(error) === NO_SUCH_ENTITY) return { reason: 'no-such-entity' };
+	if (isProblem(error, NOT_A_MEMBER)) return { reason: 'not-a-member' };
+	if (isProblem<components['schemas']['ChangedSince_RefusedEntityFields_']>(error, CHANGED_SINCE))
+		return { reason: 'changed-since', position: error.position, now: error.data };
+	return undefined;
+}
+
+/**
+ * Ask the server to correct an entity's title, its summary or both
+ * (docs/design/api.md, Changing: `based_on`). The same correction can be sent again
+ * after any failure: a field that has the value already is not changed, nor refused.
+ */
+export function correctEntity(
+	api: Api,
+	campaign: string,
+	entity: string,
+	correction: EntityToCorrect
+): Promise<Answer<Read<EntityWithJournal>, CorrectEntityFailure>> {
+	return answerOf(
+		api.PATCH('/api/campaigns/{campaign_id}/entities/{entity_id}', {
+			params: { path: { campaign_id: campaign, entity_id: entity } },
+			body: correction,
+			signal: AbortSignal.timeout(SAVE_TIMEOUT)
+		}),
+		refusalToCorrect
 	);
 }
 

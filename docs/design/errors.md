@@ -92,7 +92,9 @@ Two more members show what is there: `data` has each refused field with its valu
 }
 ```
 
-The client shows its user both texts. It sends what they choose, with every field that is still to change, based on the `position` of the refusal: if someone changed a refused field once more in between, that is refused again. A field that was not refused can go with it: nobody had changed it up to that position, or it already had the value sent.
+A client shows its user both texts and sends what they choose, with every field that is still to change, based on the `position` of the refusal: if someone changed a refused field once more in between, that is refused again. A field that was not refused can go with it: nobody had changed it up to that position, or it already had the value sent.
+
+The notebook's own page says what each refused field is now and keeps what its user typed; it has no choice between the two yet. By itself it sends a correction again for one case only: when each refused field has a value that the same user sent before, in a try whose answer was lost ([The look](look.md), The panel, Edit corrects the title and the summary).
 
 ### session-moved-on
 

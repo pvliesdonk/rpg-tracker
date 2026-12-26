@@ -4,13 +4,23 @@
 // A server that has a campaign, for tests that read one: a stand-in for the
 // routes under /api/campaigns and for /api/me (docs/design/api.md). It adds every
 // entity, with its first entry, and every text it is asked to, and knows no request
-// again; it starts a session as the server does. Its answers have the generated
-// types, so one that no longer matches the API's description fails the type check.
+// again; it starts a session, and corrects an entity or refuses to, as the server does.
+// Its answers have the generated types, so one that no longer matches the API's
+// description fails the type check.
 
 import type { components } from '#lib/api/generated/schema.ts';
-import { noSuchEntity, noSuchSession, savedBefore, sessionMovedOn } from './problems.ts';
+import {
+	changedSince,
+	noSuchEntity,
+	noSuchSession,
+	savedBefore,
+	sessionMovedOn
+} from './problems.ts';
 
 type Schemas = components['schemas'];
+
+/** The title or the summary of an entity, or both. */
+type Fields = Schemas['RefusedEntityFields'];
 
 /** What the server holds: the campaigns, what it gives of any of them, and who it takes everyone for. */
 export interface Notebook {
@@ -22,6 +32,8 @@ export interface Notebook {
 	sessions: Schemas['Session'][];
 	members: Schemas['Member'][];
 	user: Schemas['User'];
+	/** Every correction so far, the oldest first: which entity and which of its fields. */
+	corrections: { entity: string; fields: Fields }[];
 }
 
 /** The positions of the reads: another one each, as when a change came in between. */
@@ -85,7 +97,8 @@ export function saltRoad(): Notebook {
 			{ id: 'joost', name: 'Joost', user_id: null, archived: false },
 			{ id: 'zoe', name: 'Zoë', user_id: 'user-zoe', archived: false }
 		],
-		user: { id: 'user-zoe', name: 'Zoë', subject: 'subject-z' }
+		user: { id: 'user-zoe', name: 'Zoë', subject: 'subject-z' },
+		corrections: []
 	};
 }
 
@@ -268,6 +281,51 @@ async function append(id: string, request: Request, notebook: Notebook): Promise
 	return Response.json(body, { status: 201 });
 }
 
+/** The position of an answer, which says too how many corrections came before it. */
+function afterCorrections(position: string, { corrections }: Notebook): string {
+	return corrections.length === 0 ? position : `${position}-after-${String(corrections.length)}`;
+}
+
+/** Corrects an entity, as any user of the campaign can. */
+export function correct(notebook: Notebook, id: string, fields: Fields): void {
+	notebook.corrections.push({ entity: id, fields });
+	notebook.entities = notebook.entities
+		.map((each) => (each.id === id ? { ...each, ...fields } : each))
+		.toSorted((one, other) => Number(other.id === id) - Number(one.id === id));
+}
+
+/** The fields for which `is` holds. */
+function fieldsWhere(fields: Fields, is: (name: keyof Fields) => boolean): Fields {
+	return Object.fromEntries(Object.entries(fields).filter(([name]) => is(name as keyof Fields)));
+}
+
+/**
+ * Corrects an entity's title and summary, or refuses each that would become different and
+ * was corrected after `based_on` (docs/design/api.md, Changing: `based_on`).
+ */
+async function correctOne(id: string, request: Request, notebook: Notebook): Promise<Response> {
+	const { based_on, ...sent } = (await request.json()) as Schemas['EntityToCorrect'];
+	const entity = notebook.entities.find((each) => each.id === id);
+	if (!entity) return noSuchEntity();
+	const fields = fieldsWhere(sent, (name) => sent[name] !== entity[name]);
+	const read = Number(/-after-(\d+)$/.exec(based_on)?.[1] ?? 0);
+	const since = notebook.corrections.slice(read).filter((each) => each.entity === id);
+	const isRefused = (name: keyof Fields) => since.some((each) => each.fields[name] !== undefined);
+	if (Object.keys(fieldsWhere(fields, isRefused)).length > 0)
+		return changedSince(
+			afterCorrections('position-12', notebook),
+			fieldsWhere({ title: entity.title, summary: entity.summary }, (name) => {
+				return fields[name] !== undefined && isRefused(name);
+			})
+		);
+	if (Object.keys(fields).length > 0) correct(notebook, id, fields);
+	const body: Schemas['Answer_EntityWithJournal_'] = {
+		position: afterCorrections('position-11', notebook),
+		data: { ...entity, ...fields, journal: notebook.journals[id] ?? [] }
+	};
+	return Response.json(body);
+}
+
 /** The answer to a read of one of a campaign's parts, or `undefined` for one it does not have. */
 function partOf(part: string, query: URLSearchParams, notebook: Notebook): Response | undefined {
 	switch (part) {
@@ -280,7 +338,7 @@ function partOf(part: string, query: URLSearchParams, notebook: Notebook): Respo
 		}
 		case 'entities': {
 			const body: Schemas['Answer_list_Entity__'] = {
-				position: POSITIONS.entities,
+				position: afterCorrections(POSITIONS.entities, notebook),
 				data: notebook.entities
 			};
 			return Response.json(body);
@@ -353,8 +411,8 @@ async function write(
 
 /**
  * A `fetch` answered by a server that holds `notebook`, read at each request. An
- * entity or a text it is asked to add, or a session to start, goes into `notebook`,
- * for the reads after it.
+ * entity or a text it is asked to add, a correction, or a session to start, goes into
+ * `notebook`, for the reads after it.
  *
  * @param notebook - What the server holds; a test may change it between requests.
  * @param instead - What answers a request first, for a refusal or another route.
@@ -368,6 +426,8 @@ export function serving(
 		const path = url.pathname;
 		const first = instead(path, request);
 		if (first) return first;
+		const corrects = request.method === 'PATCH' && /\/entities\/([^/]+)$/.exec(path)?.[1];
+		if (corrects) return correctOne(corrects, request, notebook);
 		const reads = request.method === 'GET' ? answerTo(url, notebook) : undefined;
 		const writes = request.method === 'POST' ? await write(path, request, notebook) : undefined;
 		return reads ?? writes ?? new Response(null, { status: 404 });

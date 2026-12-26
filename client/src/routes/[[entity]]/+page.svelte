@@ -8,6 +8,7 @@ SPDX-License-Identifier: MIT
 	import { goto, onNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import BothTexts from '#lib/view/BothTexts.svelte';
+	import EditEntitySheet from '#lib/view/EditEntitySheet.svelte';
 	import EntityPanel from '#lib/view/EntityPanel.svelte';
 	import MainAndPanel from '#lib/view/MainAndPanel.svelte';
 	import MainScreen from '#lib/view/MainScreen.svelte';
@@ -22,14 +23,23 @@ SPDX-License-Identifier: MIT
 		logOut,
 		type AddedText,
 		type Entity,
+		type EntityFields,
 		type EntityWithJournal,
 		type Failure,
+		type Read,
 		type Session,
 		type SessionOfText,
 		type StartSessionFailure
 	} from '#lib/api/client.ts';
 	import { CampaignReader, type CampaignContent } from '#lib/campaign.svelte.ts';
 	import { apiBaseUrl } from '#lib/config.ts';
+	import {
+		alsoCorrected,
+		startOf,
+		withCorrected,
+		type CorrectedSince,
+		type UnsavedCorrection
+	} from '#lib/correction.svelte.ts';
 	import { endLogin, endLoginByLoggingOut, login, onShownAgain } from '#lib/login.svelte.ts';
 	import {
 		type EntityChoice,
@@ -45,11 +55,11 @@ SPDX-License-Identifier: MIT
 		type UnsavedText
 	} from '#lib/journal.svelte.ts';
 	import {
+		KeptCorrections,
 		KeptSheets,
 		KeptTexts,
 		lastTyped,
-		type TypedIn,
-		type WaitingText
+		type TypedIn
 	} from '#lib/kept-texts.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { SessionChoice } from '#lib/session-choice.svelte.ts';
@@ -92,6 +102,7 @@ SPDX-License-Identifier: MIT
 			if (user !== undefined) {
 				keptTexts.showAgain(user);
 				keptSheets.showAgain(user);
+				keptCorrections.showAgain(user);
 			}
 			read();
 		});
@@ -108,6 +119,8 @@ SPDX-License-Identifier: MIT
 	// Before the page is at the entity's address, so that it knows by then that an
 	// entity it does not have may still come.
 	onNavigate(({ to }) => {
+		// What is typed in it stays, for Edit.
+		correcting = undefined;
 		if (to?.params?.entity === undefined) return undefined;
 		// This page went there itself, on what it has just read.
 		if (reader.content && !hasOpened) return undefined;
@@ -127,7 +140,10 @@ SPDX-License-Identifier: MIT
 	// that ends on its own does: what was being read stays, under the layout's notice.
 	// Nor does any of it show before the page is where the user goes on, so that the
 	// lists do not flash past.
-	const content = $derived(login.loggedOut || !hasOpened ? undefined : reader.content);
+	const asRead = $derived(login.loggedOut || !hasOpened ? undefined : reader.content);
+	/** What the answers to corrections gave, until the campaign is read again. */
+	let corrected: CorrectedSince | undefined = $state.raw();
+	const content = $derived(asRead && withCorrected(asRead, corrected));
 
 	const campaignId = $derived(content?.campaign.id);
 	/** The entity the address names, once the campaign as it was read has it. */
@@ -148,7 +164,7 @@ SPDX-License-Identifier: MIT
 
 	/** What a start's answer said of the latest session, until the campaign is read again. */
 	let latestFromStart: LatestFromStart | undefined = $state.raw();
-	const sessions = $derived(content && sessionsNow(content, latestFromStart));
+	const sessions = $derived(asRead && sessionsNow(asRead, latestFromStart));
 	const latestSession = $derived(sessions?.latest);
 	/** The number of the session this user can start, if they can and it is known. */
 	const nextSession = $derived(content?.member && sessions?.next);
@@ -183,7 +199,7 @@ SPDX-License-Identifier: MIT
 	// Only when the campaign was read, not as the clock goes on: by what an old read
 	// says, an answer that another user gave since, in another tab, would be removed.
 	$effect(() => {
-		if (content)
+		if (asRead)
 			untrack(() => {
 				sessionChoice.refresh();
 			});
@@ -194,6 +210,7 @@ SPDX-License-Identifier: MIT
 			untrack(() => {
 				keptTexts.refresh(read.user.id);
 				keptSheets.refresh(read.user.id);
+				keptCorrections.refresh(read.user.id);
 				if (!opens) void goOn(read);
 			});
 	});
@@ -207,7 +224,9 @@ SPDX-License-Identifier: MIT
 	 * typed elsewhere then waits there. So does a text whose entity is gone: the lists show it.
 	 */
 	function whereToGoOn(read: CampaignContent): TypedIn | undefined {
-		const last = login.loggedOut ? undefined : lastTyped(read.user.id, keptTexts, keptSheets);
+		const last = login.loggedOut
+			? undefined
+			: lastTyped(read.user.id, keptTexts, keptSheets, keptCorrections);
 		if (!last) return undefined;
 		if (params.entity !== undefined && params.entity !== panelOf(last)) return undefined;
 		return 'sheet' in last || hasPanel(last.entity, read) ? last : undefined;
@@ -228,8 +247,17 @@ SPDX-License-Identifier: MIT
 		if (!last) return;
 		if ('sheet' in last) openSheet(last.sheet.list);
 		await tick();
-		if ('entity' in last && params.entity === last.entity) openPanel?.focusField();
-		chooseIfAny();
+		if ('entity' in last && params.entity === last.entity) goOnAbout(last);
+		else chooseIfAny();
+	}
+
+	/** Goes on in the open panel: in its field, or in the sheet that corrects its entity. */
+	function goOnAbout({ corrects }: Extract<TypedIn, { entity: string }>): void {
+		if (corrects) openCorrection();
+		else {
+			openPanel?.focusField();
+			chooseIfAny();
+		}
 	}
 
 	/** Keeps the answer to the question, for whatever is written next. */
@@ -272,6 +300,9 @@ SPDX-License-Identifier: MIT
 	/** What each user typed in the sheet and has not saved, also in an earlier page. */
 	const keptSheets = new KeptSheets(() => localStorage);
 	onMount(() => keptSheets.followTabs(window));
+	/** What each user typed to correct an entity's title or summary and has not saved, also in an earlier page. */
+	const keptCorrections = new KeptCorrections(() => localStorage);
+	onMount(() => keptCorrections.followTabs(window));
 	/** What this user typed in it, also while the sheet is closed: ＋ brings it back. */
 	const unsaved = $derived(user === undefined ? undefined : keptSheets.waitingFor(user));
 	/** What the open sheet holds, and whose it is; it stays until the sheet has closed. */
@@ -305,13 +336,16 @@ SPDX-License-Identifier: MIT
 	let choosing: UnsavedText | UnsavedEntity | undefined = $state.raw();
 	/** The two versions to choose from, while the sheet for that is open. */
 	const versions = $derived.by(() => {
-		if (!inFront?.choice || inFront !== choosing) return undefined;
+		// Not over what the user is typing in another sheet.
+		if (correction || !inFront?.choice || inFront !== choosing) return undefined;
 		const { choice } = inFront;
 		return 'title' in choice ? versionsOfEntity(choice) : versionsOfText(choice);
 	});
 
 	function versionsOfText({ saved, isSame }: TextChoice) {
-		const title = inSheet?.writingOn?.entity.title ?? titleOf(openEntity ?? '');
+		const title = inSheet?.writingOn
+			? titleNow(inSheet.writingOn.entity)
+			: titleOf(openEntity ?? '');
 		return {
 			about: m.both_about_text({ title }),
 			savedLabel: m.both_in_journal(),
@@ -379,6 +413,11 @@ SPDX-License-Identifier: MIT
 		return content?.entities.data.find(({ id }) => id === entity)?.title ?? '';
 	}
 
+	/** An entity's title as it is now, or as it was when it was last seen once it is gone. */
+	function titleNow({ id, title }: Pick<Entity, 'id' | 'title'>): string {
+		return titleOf(id) || title;
+	}
+
 	/** Whether an entity has a panel: it is there, in a list that is shown. */
 	function hasPanel(entity: string, from = content): boolean {
 		const found = from?.entities.data.find(({ id }) => id === entity);
@@ -394,12 +433,41 @@ SPDX-License-Identifier: MIT
 	);
 	/** Those whose entity's panel has them in its field. */
 	const leftUnsaved = $derived(waiting.filter(({ entity }) => hasPanel(entity)));
-	/** Those whose entity is gone, which no panel can show. */
-	const leftOver = $derived(waiting.filter(({ entity }) => !hasPanel(entity)));
+	/** This user's corrections that are not saved nor on their way, apart from the one in the open sheet. */
+	const waitingCorrections = $derived(
+		user === undefined
+			? []
+			: keptCorrections
+					.waitingOf(user)
+					.filter(({ text }) => !text.saving && text !== correction?.typed)
+	);
+	/** What was typed about each entity that is gone, which no panel can show. */
+	const leftOver = $derived([
+		...waiting
+			.filter(({ entity }) => !hasPanel(entity))
+			.map(({ entity, title, text }) => ({
+				id: `text-${entity}`,
+				about: m.text_left_over({ title }),
+				words: text.text,
+				empty: () => {
+					text.text = '';
+				}
+			})),
+		...waitingCorrections
+			.filter(({ entity }) => !hasPanel(entity))
+			.map(({ entity, title, text }) => ({
+				id: `correction-${entity}`,
+				about: m.correction_left_over({ title }),
+				words: `${text.title}\n${text.summary}`.trim(),
+				empty: () => {
+					text.discard();
+				}
+			}))
+	]);
 
-	/** Throws away a text whose entity is gone. */
-	async function throwAway({ text }: WaitingText): Promise<void> {
-		text.text = '';
+	/** Throws away what was typed about an entity that is gone. */
+	async function throwAway(empty: () => void): Promise<void> {
+		empty();
 		await tick();
 		mainElement?.focus({ preventScroll: true });
 	}
@@ -480,7 +548,99 @@ SPDX-License-Identifier: MIT
 		};
 	});
 
-	/** What to say in the bar of a text that is not saved. */
+	/** The open sheet that corrects an entity: whose it is, which entity it is about and what is typed. */
+	let correcting:
+		| { readonly user: string; readonly entity: string; readonly typed: UnsavedCorrection }
+		| undefined = $state.raw();
+	/** The same while its user is logged in. It stays when a read finds the entity gone, with what is typed. */
+	const correction = $derived(correcting?.user === user ? correcting : undefined);
+	/** Whether there is Edit: for a member, and for whoever typed a correction before they lost theirs. */
+	const canCorrect = $derived(
+		!!content?.member ||
+			!!correction ||
+			waitingCorrections.some(({ entity }) => entity === openEntity)
+	);
+	let correctionSheet: { close: () => void } | undefined = $state();
+
+	/** Why a correction is refused that says that what this page shows is out of date. */
+	const BEHIND: ReadonlySet<string> = new Set(['not-a-member', 'no-such-entity']);
+
+	/** Opens the sheet on the open entity's title and summary, or on what was typed there and not saved. */
+	function openCorrection(): void {
+		const entity = content?.entities.data.find(({ id }) => id === openEntity);
+		if (!asRead || !entity || user === undefined) return;
+		stopSaying();
+		const typed = keptCorrections.of({ user, entity: entity.id, title: entity.title });
+		typed.begin(startOf(entity, asRead, corrected));
+		correcting = { user, entity: entity.id, typed };
+	}
+
+	/** Gives focus to what shows once the sheet has closed, if Edit did not take it back. */
+	async function leaveCorrection(): Promise<void> {
+		correcting = undefined;
+		await tick();
+		if (document.activeElement === document.body) focusWhatShows();
+	}
+
+	/**
+	 * Saves a correction, shows the entity as it is then, and closes the sheet. With
+	 * nothing corrected it only closes. The campaign is read again after a save, and when
+	 * a refusal says that what this page shows is out of date.
+	 */
+	async function saveCorrection(
+		{ user: by, entity, typed }: NonNullable<typeof correcting>,
+		campaign: string
+	): Promise<void> {
+		if (typed.isBlank) {
+			correctionSheet?.close();
+			return;
+		}
+		const saved = await typed.save(api, campaign, entity);
+		// Another user's page neither shows nor closes anything for it.
+		if (by !== user) return;
+		if (saved) showCorrected(saved, typed);
+		// Without a problem it was saved, or changed by someone else or in another tab. What is
+		// typed stays on the screen when the read finds the entity gone.
+		if (!typed.problem || BEHIND.has(typed.problem.reason)) read();
+	}
+
+	/** Shows an entity as it is once it is corrected, and closes the sheet, unless another tab typed on in it. */
+	function showCorrected(saved: Read<EntityWithJournal>, typed: UnsavedCorrection): void {
+		if (reader.content) corrected = alsoCorrected(reader.content, corrected, saved);
+		if (correction?.typed === typed && typed.isBlank) correctionSheet?.close();
+	}
+
+	/** Throws away what is typed. A save that seemed to fail may have arrived: a read shows it. */
+	function discardCorrection(typed: UnsavedCorrection): void {
+		const isBehind = typed.problem ?? typed.changed ?? typed.mayHaveArrived;
+		typed.discard();
+		if (isBehind) read();
+	}
+
+	/** What to say of fields that were changed since the user began to correct them, each as it is now. */
+	function whatChanged({ title, summary }: EntityFields): string {
+		const said = [
+			title !== undefined && m.correct_title_changed({ title }),
+			summary === '' && m.correct_summary_emptied(),
+			summary && m.correct_summary_changed({ summary })
+		];
+		return said.filter(Boolean).join(' ');
+	}
+
+	/** Why the correction in the open sheet is not saved, if a save failed, also in an earlier page. */
+	function whyNotCorrected({ problem, changed, tried }: UnsavedCorrection): string | undefined {
+		if (changed) return whatChanged(changed.now);
+		if (problem) return whyNotAdded(problem);
+		return tried ? m.correct_unconfirmed() : undefined;
+	}
+
+	/** The same as the sheet says it, and that the text is kept, for as long as the browser does. */
+	function notCorrected(typed: UnsavedCorrection): string | undefined {
+		const why = typed.saving ? undefined : whyNotCorrected(typed);
+		return why && typed.kept ? `${why} ${m.text_kept()}` : why;
+	}
+
+	/** What to say of a text or a correction that is not saved, where it is typed in or from the panel. */
 	function whyNotAdded(problem: TextProblem): string | undefined {
 		switch (problem.reason) {
 			case 'login-ended':
@@ -641,7 +801,7 @@ SPDX-License-Identifier: MIT
 		if (!unsaved || inSheet || unsaved.toSave.saving) return undefined;
 		const { writingOn, title, hasText } = unsaved;
 		if (writingOn)
-			return hasText ? m.sheet_text_not_saved({ title: writingOn.entity.title }) : undefined;
+			return hasText ? m.sheet_text_not_saved({ title: titleNow(writingOn.entity) }) : undefined;
 		return title.trim() === '' ? m.first_entry_not_saved() : m.entity_not_saved({ title });
 	});
 
@@ -813,9 +973,10 @@ SPDX-License-Identifier: MIT
 	function whyNotInSheet({ problem, writingOn, choice, tried }: UnsavedEntity): string | undefined {
 		if (writingOn) {
 			const { text, entity } = writingOn;
-			if (text.problem) return whyNotWritten(text.problem, entity.title);
+			const title = titleNow(entity);
+			if (text.problem) return whyNotWritten(text.problem, title);
 			if (text.isBlank) return undefined;
-			if (text.choice) return m.not_saved_match_before({ title: entity.title });
+			if (text.choice) return m.not_saved_match_before({ title });
 			return text.tried ? m.not_saved_unconfirmed() : undefined;
 		}
 		if (problem) return whyNotSaved(problem);
@@ -1005,14 +1166,17 @@ SPDX-License-Identifier: MIT
 				{#each leftUnsaved as { entity } (entity)}
 					<p class="notice">{m.text_not_saved({ title: titleOf(entity) })}</p>
 				{/each}
-				{#each leftOver as left (left.entity)}
+				{#each waitingCorrections as { entity } (entity)}
+					{#if hasPanel(entity)}
+						<p class="notice">{m.correction_not_saved({ title: titleOf(entity) })}</p>
+					{/if}
+				{/each}
+				{#each leftOver as { id, about, words, empty } (id)}
 					<div class="notice">
-						<p id="left-over-{left.entity}">{m.text_left_over({ title: left.title })}</p>
+						<p id="left-over-{id}">{about}</p>
 						<!-- A field, which a keyboard can scroll and copy from. -->
-						<textarea readonly rows="3" aria-labelledby="left-over-{left.entity}"
-							>{left.text.text}</textarea
-						>
-						<Button variant="text" onclick={() => throwAway(left)}>{m.text_throw_away()}</Button>
+						<textarea readonly rows="3" aria-labelledby="left-over-{id}">{words}</textarea>
+						<Button variant="text" onclick={() => throwAway(empty)}>{m.text_throw_away()}</Button>
 					</div>
 				{/each}
 			</div>
@@ -1043,7 +1207,7 @@ SPDX-License-Identifier: MIT
 		beside: boolean,
 		onback: () => void
 	)}
-		<!-- No Edit, no More and no Correct: each comes with what it does (#509, #511, #513). -->
+		<!-- No More and no Correct: each comes with what it does (#511, #513). -->
 		<EntityPanel
 			bind:this={openPanel}
 			{entity}
@@ -1051,6 +1215,7 @@ SPDX-License-Identifier: MIT
 			{aboutJournal}
 			{listName}
 			{...bar}
+			{...canCorrect && { onedit: openCorrection }}
 			{beside}
 			{onback}
 		/>
@@ -1086,6 +1251,7 @@ SPDX-License-Identifier: MIT
 		lists={content.lists.data}
 		list={entity.list}
 		unsaved={entity}
+		titleNow={entity.writingOn && titleNow(entity.writingOn.entity)}
 		notSaved={notSavedInSheet(entity)}
 		{...sheetText}
 		matches={matches.entities}
@@ -1096,6 +1262,21 @@ SPDX-License-Identifier: MIT
 			discard(entity, by);
 		}}
 		onclose={() => void leaveSheet()}
+	/>
+{/if}
+
+{#if correction && content}
+	{const open = $derived(correction)}
+	{const campaign = $derived(content.campaign.id)}
+	<EditEntitySheet
+		bind:this={correctionSheet}
+		unsaved={open.typed}
+		notSaved={notCorrected(open.typed)}
+		onsave={() => void saveCorrection(open, campaign)}
+		oncancel={() => {
+			discardCorrection(open.typed);
+		}}
+		onclose={() => void leaveCorrection()}
 	/>
 {/if}
 

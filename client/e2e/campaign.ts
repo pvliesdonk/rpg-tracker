@@ -9,7 +9,7 @@
 import type { APIRequestContext, Page, Route } from '@playwright/test';
 import type { components } from '#lib/api/generated/schema.ts';
 import { entry } from '../tests/support/campaign.ts';
-import { savedBefore } from '../tests/support/problems.ts';
+import { changedSince, savedBefore } from '../tests/support/problems.ts';
 
 /** The developer's fixed name the tests' servers run with, a member by scripts/developer_roster.toml. */
 export const TESTS_USER = 'dev';
@@ -127,6 +127,29 @@ export async function answerStart(page: Page, answer: (route: Route) => unknown)
 /** Has `answer` decide what becomes of the texts this page adds to a journal, so that none reaches the server. */
 export async function answerText(page: Page, answer: (route: Route) => unknown): Promise<void> {
 	await page.route('**/api/campaigns/*/entities/*/journal/append', answer);
+}
+
+/** Has `answer` decide what becomes of this page's corrections of an entity, so that none reaches the server. */
+export async function answerCorrection(
+	page: Page,
+	answer: (route: Route) => unknown
+): Promise<void> {
+	await page.route('**/api/campaigns/*/entities/*', (route) =>
+		route.request().method() === 'PATCH' ? answer(route) : route.fallback()
+	);
+}
+
+/** Refuses a correction as one of fields that someone else changed meanwhile, each as it is now. */
+export async function refuseAsChanged(
+	route: Route,
+	now: Schemas['RefusedEntityFields']
+): Promise<void> {
+	const refusal = changedSince('another-position', now);
+	await route.fulfill({
+		status: refusal.status,
+		contentType: 'application/problem+json',
+		json: (await refusal.json()) as unknown
+	});
 }
 
 /**

@@ -499,7 +499,7 @@ After a reload, in a new tab or on logging in again the notebook opens on the te
 
 ### 25b. feat(client): let the user choose between the saved text and the changed one
 
-Branch `feat/508-both-texts`. Closes #508.
+Branch `feat/508-both-texts`. Closes #508. Done: [#569](https://github.com/pvliesdonk/whatshisname/pull/569).
 
 The text was changed after "Not saved" and the first attempt had arrived. The notebook then says so, shows both, and the user chooses, in the panel, in the sheet that adds an entity, and in that sheet writing on an entity. How it works: [The look](../../design/look.md), The panel, When an earlier try did arrive.
 
@@ -508,7 +508,7 @@ The text was changed after "Not saved" and the first attempt had arrived. The no
 - **To confirm by the owner:** that the choice is between adding the changed text too and throwing it away; that for an entity, adding makes another one; that a text can be changed in the choice; the words.
 - **`BothTexts.svelte`** shows two versions and knows nothing of requests. Its caller gives the heading, what happened, both versions and the words of the choice to add.
 - **For section 27 and 31:** it can show a correction that met another too: the canvas has the same sheet for both. It needs its words as parameters then: "Yours, not saved", "Throw mine away" and what is said when both are the same are in it now. The choices mean something else there: a correction takes the place of what is there. `choice` and `sentTexts` are of additions and no use for a correction, which has `based_on` and no `request_id`.
-- **For sections 26, 28 and 30:** what arrived is found by its own words in the journal, and for an entity by its title and list. Once these can be corrected or moved, someone can have done so between the try and the refusal. The words then count as not known, and nothing is claimed.
+- **For sections 28 and 30:** what arrived is found by its own words in the journal, and for an entity by its title and list. A title can be corrected since section 26, and once a list and an entry can be changed too, someone can have done so between the try and the refusal. The words then count as not known, and nothing is claimed.
 - **For section 30:** `saved-and-removed` is another refusal for the same moment: what arrived was taken out since. There is no saved version to show then.
 - **For section 33:** a text goes to the server from the choice through the same saves as from the bar and the sheet (`saveText`, `saveSheet`).
 
@@ -518,9 +518,23 @@ The text was changed after "Not saved" and the first attempt had arrived. The no
 
 Branch `feat/509-correct-entity`. Refs #509.
 
+Edit in the panel opens a sheet with the title and the summary, and Save corrects them. A correction that meets another's overwrites nothing and says what the field is now; what was typed is kept, also over a reload. How it works: [The look](../../design/look.md), The panel, Edit corrects the title and the summary.
+
+- **`UnsavedCorrection`** (`client/src/lib/correction.svelte.ts`) holds both fields as typed, what the user began from, and what became of a save. `EditEntitySheet.svelte` shows it. In `+page.svelte`, `correcting` is the open sheet, `saveCorrection` saves it and `showCorrected` shows the answer.
+- **What is kept:** `KeptCorrections`, one value for each user and entity. What the builds before this kept is read as before. `lastTyped` counts corrections too, and `goOnAbout` opens the sheet on one.
+- **A retry after a lost answer** needs nothing from the server but its rule that a field that has the value already is no conflict. When the user typed on in between, the refusal names their own earlier words: these are known by `sent`, and the correction goes once more, based on the refusal's `position`.
+- **For section 27:** `changed` gives the refused fields as they are now (`now`) and the `position` of that, also after a reload; `title` and `summary` are what is typed. To take the user's own, send it based on `changed.position`; to take the other, those fields become `now`, and the start moves to that `position`. Neither method exists yet. `now` can name a field that was changed and changed back, so that it equals what the user began from. Until section 27, a user who is refused can only take the field back or begin again. `whatChanged` in `+page.svelte` has the sentences this shows instead of the choice. `BothTexts.svelte` needs the words that section 25b lists as parameters, and it is not shown while the sheet that corrects is open (`versions`).
+- **For section 28:** the client sends `correctEntity` only the title and the summary, and a refusal names only fields that were sent, so a `list_id` in both shapes changes nothing for this sheet. `EntityFields` and `EntityToCorrect` in `client/src/lib/api/client.ts` are the server's shapes and get it by themselves; `fieldsWhere` and the read-back checks know the title and the summary alone.
+- **For section 29:** an entity that moves is one more correction of the same resource: `correctEntity` and its refusals are there, and `alsoCorrected` and `withCorrected` show its answer at once in the lists and the panel, each corrected entity with the `position` of its own answer (`startOf`), until the campaign is read again. More is still left out of the panel (#513).
+- **For section 31:** `KeptByPlace` keeps by user and entity; an entry needs its own identifier in the key. `UnsavedCorrection` is of a title and a summary; what it does about a lost answer, a refusal and another tab holds for an entry's text too.
+- **For tests:** `serving()` corrects as the server does, with `correct()` for what someone else does meanwhile, and `changedSince()` is the refusal; in a browser test, `answerCorrection` and `refuseAsChanged` of `client/e2e/campaign.ts`.
+- **To confirm by the owner:** the words; that an empty title only holds Save back; that a save says nothing when it worked; that the panel does not say that a correction waits, though the main screen does; that a correction that waits opens the notebook as a text does.
+
 ### 27. feat(client): show both versions when a correction meets another
 
 Branch `feat/509-two-versions`. Closes #509.
+
+What it starts from: section 26, For section 27, and section 25b, `BothTexts.svelte`.
 
 ### 28. feat(api): move an entity to another list
 
