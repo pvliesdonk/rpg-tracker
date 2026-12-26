@@ -128,7 +128,7 @@ SPDX-License-Identifier: MIT
 			</Button>
 			<Button
 				variant="filled"
-				disabled={text?.trim() === ''}
+				disabled={(text ?? typed?.title)?.trim() === ''}
 				onclick={() => {
 					choose(onadd);
 				}}

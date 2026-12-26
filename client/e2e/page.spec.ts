@@ -613,6 +613,40 @@ test(
 	}
 );
 
+// On the real server: its own refusal has to tell which words arrived. What is made of it:
+// src/lib/journal.test.ts.
+test(
+	'a text changed after its answer was lost is shown beside the words that arrived, and added after them',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await haveSession(page.request, (await servedCampaign(page.request)).id);
+		const { id, title } = await haveEntity(page);
+		await answerText(page, async (route) => {
+			await route.fetch();
+			await route.abort('connectionreset');
+		});
+		await page.goto(`/#/${id}`);
+		const panel = page.getByRole('article', { name: title });
+		const field = panel.getByRole('textbox', { name: m.bar_label() });
+		await field.fill('Empty.\nNobody in sight. ');
+		await panel.getByRole('button', { name: m.bar_send() }).click();
+		await expect(panel.getByRole('alert')).toBeVisible();
+		await page.unrouteAll();
+		await field.fill('Since the flood.');
+
+		await panel.getByRole('button', { name: m.bar_send() }).click();
+
+		const choice = page.getByRole('dialog', { name: m.both_heading() });
+		const saved = choice.getByRole('group', { name: m.both_in_journal() });
+		await expect(saved).toContainText(/Empty\.\s+Nobody in sight\./);
+		await choice.getByRole('button', { name: m.both_add_text() }).click();
+		await expect(panel.getByRole('status')).toHaveText(/^Added to Session \d+/);
+		await page.reload();
+		await expect(panel.getByText('Since the flood.')).toHaveCount(1);
+		await expect(panel.getByText('Nobody in sight.')).toHaveCount(1);
+	}
+);
+
 test(
 	'a text typed in a tab that was closed is in its field in the next one',
 	{ tag: '@large' },
@@ -1107,6 +1141,37 @@ test(
 		await page.reload();
 		await expect(page.getByRole('link', { name: title })).toHaveCount(1);
 		await expect(page.getByText(m.entity_not_saved({ title }))).toHaveCount(0);
+	}
+);
+
+// As for a changed text, above, on the real server.
+test(
+	'an entity changed after its answer was lost is shown beside what was added, and thrown away on request',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const { id, lists } = await servedCampaign(page.request);
+		await haveSession(page.request, id);
+		await page.route('**/api/campaigns/*/entities', async (route) => {
+			if (route.request().method() !== 'POST') return route.fallback();
+			await route.fetch();
+			return route.abort('connectionreset');
+		});
+		const title = `The Old Mill ${randomUUID()}`;
+		const sheet = await typeEntity(page, title);
+		await sheet.getByRole('textbox', { name: m.sheet_first_entry() }).fill('Empty.');
+		await sheet.getByRole('button', { name: m.sheet_add(), exact: true }).click();
+		await expect(sheet.getByRole('alert')).toBeVisible();
+		await page.unrouteAll();
+		await sheet.getByRole('textbox', { name: m.sheet_title() }).fill(`${title}, burnt`);
+
+		await sheet.getByRole('button', { name: m.sheet_retry() }).click();
+
+		const choice = page.getByRole('dialog', { name: m.both_heading() });
+		const saved = choice.getByRole('group', { name: m.both_in_notebook() });
+		for (const part of [title, lists[0].name, 'Empty.']) await expect(saved).toContainText(part);
+		await choice.getByRole('button', { name: m.both_leave() }).click();
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await expect(page.getByRole('link', { name: title })).toHaveCount(1);
 	}
 );
 

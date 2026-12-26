@@ -14,6 +14,7 @@ import {
 	addSession,
 	afterTwoSessions,
 	entry,
+	losingFirstAnswer,
 	saltRoad,
 	serving,
 	type Notebook
@@ -116,28 +117,6 @@ function tearDown(): void {
 
 /** What an alert says of a text that is not saved, and that the browser keeps. */
 const notSaved = (why: string) => `${m.sheet_not_saved()} ${why} ${m.text_kept()}`;
-
-/**
- * A server that holds `notebook` and has the first save, though its answer is lost, so that
- * another one with that `request_id` is refused with what the first one wrote.
- */
-function losingFirstAnswer(notebook: Notebook): (request: Request) => Promise<Response> {
-	const server = serving(notebook);
-	let first: string | undefined;
-	return async (request) => {
-		if (request.method !== 'POST') return server(request);
-		const { request_id: id } = (await request.clone().json()) as { request_id: string };
-		if (id !== first && first !== undefined) return server(request);
-		if (first === undefined) {
-			first = id;
-			await server(request);
-			throw new TypeError('connection lost');
-		}
-		const [written] = notebook.entities;
-		if (!written) throw new Error('the first save wrote nothing');
-		return savedBefore({ ...written, journal: notebook.journals[written.id] ?? [] });
-	};
-}
 
 /** The sheet with both versions, once it is there to choose in. */
 const bothTexts = async () => within(await screen.findByRole('dialog', { name: m.both_heading() }));
@@ -3732,6 +3711,17 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 				expect(Object.keys(localStorage)).toEqual([]);
 				await tapPlus();
 				expect(title()).toHaveProperty('value', '');
+			});
+
+			it('adds no entity without a title, which only its own sheet can give it', async () => {
+				await changeAfterLoss();
+				await closeChoice();
+				await fireEvent.input(title(), { target: { value: ' ' } });
+
+				await loadAgain();
+
+				const add = (await bothTexts()).getByRole('button', { name: m.both_add_entity() });
+				expect(add).toHaveProperty('disabled', true);
 			});
 
 			it('goes back to the sheet on Esc, where everything can still be changed', async () => {
