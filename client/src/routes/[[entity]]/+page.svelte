@@ -1292,12 +1292,13 @@ SPDX-License-Identifier: MIT
 	{const entity = $derived(inSheet)}
 	{const campaign = $derived(content.campaign.id)}
 	{const by = $derived(user)}
+	{const writesOn = $derived(entity.writingOn?.entity.id)}
 	<NewEntitySheet
 		bind:this={sheet}
 		lists={content.lists.data}
 		list={entity.list}
 		unsaved={entity}
-		titleNow={entity.writingOn && titleNow(entity.writingOn.entity)}
+		entityNow={content.entities.data.find(({ id }) => id === writesOn)}
 		notSaved={notSavedInSheet(entity)}
 		{...sheetText}
 		matches={matches.entities}

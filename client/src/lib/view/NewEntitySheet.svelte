@@ -39,7 +39,7 @@ SPDX-License-Identifier: MIT
 		lists,
 		list,
 		unsaved = new UnsavedEntity(list),
-		titleNow,
+		entityNow,
 		notSaved,
 		matches,
 		session,
@@ -55,8 +55,8 @@ SPDX-License-Identifier: MIT
 		list: string;
 		/** What is typed, which the caller keeps when the sheet closes; without it, that goes with the sheet. */
 		unsaved?: UnsavedEntity;
-		/** The title that the entity it writes on has now, which may have been corrected since the user chose it. */
-		titleNow?: string | undefined;
+		/** The entity it writes on as its caller shows it elsewhere, which may have been corrected since the user chose it; none once it is gone. */
+		entityNow?: Match | undefined;
 		/** Why the last save failed, in the user's words, if it did. */
 		notSaved?: string | undefined;
 		/** The entities whose title matches the one typed, the best first. */
@@ -86,7 +86,7 @@ SPDX-License-Identifier: MIT
 	const writingOn = $derived(unsaved.writingOn);
 	const heading = $derived(
 		writingOn
-			? m.sheet_heading_write_on({ title: titleNow ?? writingOn.entity.title })
+			? m.sheet_heading_write_on({ title: (entityNow ?? writingOn.entity).title })
 			: m.sheet_heading()
 	);
 
@@ -153,7 +153,8 @@ SPDX-License-Identifier: MIT
 		{#if unsaved.kept === false}<p class="type-body-medium">{m.text_not_kept()}</p>{/if}
 	</div>
 	{#if writingOn}
-		{const { entity, text } = $derived(writingOn)}
+		{const { text } = $derived(writingOn)}
+		{const entity = $derived(entityNow ?? writingOn.entity)}
 		<div class="written-on">
 			<!-- Nothing of one whose list is gone since. -->
 			<p>

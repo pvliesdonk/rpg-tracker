@@ -444,15 +444,17 @@ describe('a correction that is not saved yet', { tags: ['small'] }, () => {
 });
 
 describe('withCorrected', { tags: ['small'] }, () => {
-	const [inn, well] = saltRoad().entities;
-	if (!inn || !well) throw new Error('the campaign has no such entities');
-	const content = { entities: { position: 'p', data: [well, inn] } } as unknown as CampaignContent;
+	const [inn, well, ferryman] = saltRoad().entities;
+	if (!inn || !well || !ferryman) throw new Error('the campaign has no such entities');
+	const content = {
+		entities: { position: 'p', data: [ferryman, well, inn] }
+	} as unknown as CampaignContent;
 	const answer = (title: string, position: string): Read<typeof inn & { journal: [] }> => ({
 		position,
 		data: { ...inn, title, journal: [] }
 	});
 
-	it('shows each corrected entity in its place, and has the next correction start from the answer', () => {
+	it('shows the corrected entities first, the last one on top, and has the next correction start from the answer', () => {
 		const first = alsoCorrected(content, undefined, answer('The Bitter Mug', 'q'));
 		const since = alsoCorrected(content, first, {
 			position: 'r',
@@ -461,8 +463,29 @@ describe('withCorrected', { tags: ['small'] }, () => {
 
 		const { data } = withCorrected(content, since).entities;
 
-		expect(data.map(({ title }) => title)).toEqual(['The well hums', 'The Bitter Mug']);
+		expect(data.map(({ title }) => title)).toEqual([
+			'The well hums',
+			'The Bitter Mug',
+			'Find the ferryman'
+		]);
 		expect(startOf(inn, content, since).position).toBe('q');
+	});
+
+	it('shows one that is corrected again on top again, once and as the last answer has it', () => {
+		const well2 = { position: 'r', data: { ...well, title: 'The well hums', journal: [] } };
+		const twice = [well2, answer('The Bitter Jug', 's')].reduce(
+			(since, saved) => alsoCorrected(content, since, saved),
+			alsoCorrected(content, undefined, answer('The Bitter Mug', 'q'))
+		);
+
+		const { data } = withCorrected(content, twice).entities;
+
+		expect(data.map(({ title }) => title)).toEqual([
+			'The Bitter Jug',
+			'The well hums',
+			'Find the ferryman'
+		]);
+		expect(startOf(inn, content, twice).position).toBe('s');
 	});
 
 	it('says nothing of a campaign that was read since', () => {
@@ -475,6 +498,17 @@ describe('withCorrected', { tags: ['small'] }, () => {
 			...answer('', 's'),
 			data: { ...well, journal: [] }
 		});
-		expect(Object.keys(next.entities)).toEqual([well.id]);
+		expect(withCorrected(readSince, next).entities.data).toEqual([
+			{ ...well, journal: [] },
+			ferryman,
+			inn
+		]);
+	});
+
+	it('does not bring back an entity that a read found gone before its answer came', () => {
+		const without = { ...content, entities: { position: 'p', data: [ferryman] } };
+		const since = alsoCorrected(without, undefined, answer('The Bitter Mug', 'q'));
+
+		expect(withCorrected(without, since).entities.data).toEqual([ferryman]);
 	});
 });

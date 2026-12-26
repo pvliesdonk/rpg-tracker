@@ -525,7 +525,7 @@ Edit in the panel opens a sheet with the title and the summary, and Save correct
 - **A retry after a lost answer** needs nothing from the server but its rule that a field that has the value already is no conflict. When the user typed on in between, the refusal names their own earlier words: these are known by `sent`, and the correction goes once more, based on the refusal's `position`.
 - **For section 27:** `changed` gives the refused fields as they are now (`now`) and the `position` of that, also after a reload; `title` and `summary` are what is typed. `whatChanged` in `+page.svelte` has the sentences for the sheet itself.
 - **For section 28:** the client sends `correctEntity` only the title and the summary, and a refusal names only fields that were sent, so a `list_id` in both shapes changes nothing for this sheet. `EntityFields` and `EntityToCorrect` in `client/src/lib/api/client.ts` are the server's shapes and get it by themselves; `fieldsWhere` and the read-back checks know the title and the summary alone.
-- **For section 29:** an entity that moves is one more correction of the same resource: `correctEntity` and its refusals are there, and `alsoCorrected` and `withCorrected` show its answer at once in the lists and the panel, each corrected entity with the `position` of its own answer (`startOf`), until the campaign is read again. More is still left out of the panel (#513).
+- **For section 29b:** an entity that moves is one more correction of the same resource: `correctEntity` and its refusals are there, and `alsoCorrected` and `withCorrected` show its answer at once in the lists and the panel, each corrected entity with the `position` of its own answer (`startOf`), until the campaign is read again. More is still left out of the panel (#513).
 - **For section 31:** `KeptByPlace` keeps by user and entity; an entry needs its own identifier in the key. `UnsavedCorrection` is of a title and a summary; what it does about a lost answer, a refusal and another tab holds for an entry's text too.
 - **For tests:** `serving()` corrects as the server does, with `correct()` for what someone else does meanwhile, and `changedSince()` is the refusal; in a browser test, `answerCorrection` and `refuseAsChanged` of `client/e2e/campaign.ts`.
 - **To confirm by the owner:** the words; that an empty title only holds Save back; that a save says nothing when it worked; that the panel does not say that a correction waits, though the main screen does; that a correction that waits opens the notebook as a text does.
@@ -538,25 +538,44 @@ Both versions show in `BothTexts.svelte`, over the sheet that corrects, and one 
 
 - **`choice`** of `UnsavedCorrection` gives both versions of the refused fields and what else is to be saved (`besides`), and `choose` goes on with one. `goOnWith` in `+page.svelte` saves then, through the same `saveCorrection` as Save.
 - **The start's `position` does not move to that of the refusal,** as this page said before. A refusal names only fields that were sent: a field the user corrects after the choice can have been changed too, and would be overwritten unseen. So `choose` puts the other's version in the start, and `#replacingKnown` sends once more, based on the refusal's `position`, when the refusal names nothing else. What is kept has the same shape as in section 26.
-- **For section 29:** a refusal of `list_id` alone has no version to type over; whether a move needs this choice is open. `choice` knows the title and the summary alone (`NAMES`, `fieldsWhere`). When both are sent in one correction, the rule above holds for the list too: it can be refused though the user chose about the title.
+- **For section 29b:** a refusal of `list_id` alone has no version to type over, so a move does not use this choice. `choice` knows the title and the summary alone (`NAMES`, `fieldsWhere`). When both are sent in one correction, the rule above holds for the list too: it can be refused though the user chose about the title.
 - **For section 31:** the sheet serves an entry as it is: the canvas's "Two versions of an entry" has the user's text changed in it, which is `text`, bindable, where a correction of an entity gives `typed`. `heading`, `about`, `savedLabel`, `add` and `leave` are the caller's; `versions_now`, `versions_leave` and `versions_save` hold for an entry, `versions_about` as well. In the page, `inFront` and `choosing` say what the sheet is open for, and `orChoose` around a save opens it when the save ends in a choice. An entry is one text, so nothing is `besides`, and its `position` can move with the choice.
 - **For tests:** `refuseMug`, `versionsOf` and `chooseVersion` in the page's test; in a browser test, `refuseAsChanged`, after which the choice is a dialog over the one with the fields.
 - **To confirm by the owner:** one choice for both fields, and not one for each; that the user's own version is changed in the sheet beneath and not in the choice, as the canvas has it for an entry; that a field changed and changed back is saved without a question; the words, among them that the other's version "stays in the history", which no screen shows yet.
 
 ### 28. feat(api): move an entity to another list
 
-Branch `feat/512-move-entity`. Closes #512.
+Branch `feat/512-move-entity`. Closes #512. Done: [#572](https://github.com/pvliesdonk/whatshisname/pull/572).
 
 `list_id` is one more field of the correction of an entity, with the same `based_on` and the same refusals. How it answers: [API](../../design/api.md), Changing: `based_on`; in what order it is refused: [Storage](../../design/storage.md), A correction that meets another.
 
-- **For section 29:** `correctEntity` takes `list_id` and gives the entity in its new list; a `changed-since` can name `list_id`, the list the entity is in now. `refusalToCorrect` does not know the 404 "There is no such list in this campaign" yet, which now comes back as a plain status. The entity comes first of its campaign, so at the top of its new list, after the next read; `withCorrected` leaves it in its old place among the entities until then.
-- **For tests in section 29:** `serving()` moves an entity that is sent a `list_id`, but does not name the list when it refuses, and refuses no unknown list.
+- **For section 29b:** `correctEntity` takes `list_id` and gives the entity in its new list; a `changed-since` can name `list_id`, the list the entity is in now. `refusalToCorrect` does not know the 404 "There is no such list in this campaign" yet, which now comes back as a plain status. The entity comes first of its campaign, so at the top of its new list, after the next read and, since section 29a, in `withCorrected` before it.
+- **For tests in section 29b:** `serving()` moves an entity that is sent a `list_id`, but does not name the list when it refuses, and refuses no unknown list.
 - **`EntityWords`** in `client/src/lib/correction.svelte.ts` is the title and the summary only, now that `EntityFields` has the list too.
 - **Parents:** a move takes the entity alone, and does not clear a parent. Nothing sets one. What builds parents has to do both, also as a field that the move changes without naming it ([API design](../specs/2026-12-23-api-design.md), section 4).
 
-### 29. feat(client): move an entity to another list
+### 29a. fix(client): keep up with an entity that was corrected
+
+Branch `fix/513-corrected-entity`. Refs #513.
+
+Every place shows an entity as it is after a correction. Its row comes to the top of its list at once, and the sheet of ＋ that writes on it names its title, its list and its latest session as the main screen has them. Both were wrong before anything moved an entity from the client.
+
+- **For section 29b:** the answer to a move, given to `alsoCorrected`, puts the entity first of its campaign, so at the top of its new list. `CorrectedSince.entities` is a list, the last answer first. `NewEntitySheet` takes the entity as the page shows it (`entityNow`), so its list follows a move by itself.
+
+### 29b. feat(client): move an entity to another list
 
 Branch `feat/513-move-entity`. Closes #513.
+
+Section 29 came to six source files, so it was split before it was coded. The design for this half:
+
+- **More** opens a popover menu with one choice, "Move to another list", as the top bar's menu does. The panel's header scrolls and the top bar does not, so the menu needs a place of its own: with plain CSS and no anchor positioning, or, if that cannot be done, with a reference page first.
+- **The sheet** follows the canvas's "Move to another list": a button for each list, "In this list now" on the one it is in, and Cancel. A tap on another list moves the entity at once. A tap on the one it is in only closes the sheet, unless an earlier try failed.
+- **The request** is a `correctEntity` of its own with `list_id` alone, once the server has said who is logged in. It does not go through `UnsavedCorrection`: a title that waits would go along, and nothing of a move is kept over a reload.
+- **A move that meets another's** has no version to choose from. The sheet stays, says that the entity was moved meanwhile and which list it is in now, and the next tap is based on the refusal's `position`, also when the read after it fails.
+- **Any other refusal** is said in the sheet, and a tap tries again. For an entity that is gone it offers no lists.
+- **While a move is under way** the sheet is held against Esc and a second tap does nothing. The browser's Back closes the sheet, and the main screen says what became of the move.
+- **Once it worked,** "Moved to Places." stands in the panel's header, in a status region, since a phone hides the main screen's lines under the panel. It goes with the next action, another entity, another user and a logout. Focus goes back to More, or to the panel when More is gone.
+- **On a tablet** the list it moved to keeps how far it was scrolled, so the row can be out of sight at its top. That stays so, and [The look](../../design/look.md) is to say it.
 
 ### 30. feat(api): correct an entry
 
