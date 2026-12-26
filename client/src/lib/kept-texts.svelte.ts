@@ -3,9 +3,9 @@
 
 // What is typed and not saved, kept in the browser until the server has it: the
 // texts for entities' journals, what the sheet holds that adds an entity, and the
-// corrections of entities' titles and summaries. What a browser keeps, when, and how
-// it refuses: docs/design/reference/kept-text.md. What is kept, for how long, and who
-// can read it: docs/design/threat-model.md, Assets, On the phone.
+// corrections of entities' titles and summaries and of entries. What a browser keeps,
+// when, and how it refuses: docs/design/reference/kept-text.md. What is kept, for how
+// long, and who can read it: docs/design/threat-model.md, Assets, On the phone.
 
 import { SvelteMap } from 'svelte/reactivity';
 import type { EntityToAdd, TextToAdd } from '#lib/api/client.ts';
@@ -14,6 +14,11 @@ import {
 	UnsavedCorrection,
 	type CorrectionAsTyped
 } from '#lib/correction.svelte.ts';
+import {
+	ENTRY_FIELDS,
+	UnsavedEntryCorrection,
+	type EntryCorrectionAsTyped
+} from '#lib/entry-correction.svelte.ts';
 import { UnsavedText, type TextAsTyped } from '#lib/journal.svelte.ts';
 import {
 	UnsavedEntity,
@@ -37,12 +42,16 @@ interface Unsaved<Typed> {
 }
 
 /** What differs between the kinds of text that are kept. */
-interface Kind<Typed, Text extends Unsaved<Typed>> {
+interface Kind<Typed, Text extends Unsaved<Typed>, Where extends Place> {
 	/**
-	 * What each key starts with; the user's id, a dot and the entity's id follow. It is
-	 * this kind's alone: `refresh` removes whatever else it finds under it.
+	 * What each key starts with; the user's id and the `ids` follow, with dots between
+	 * them. It is this kind's alone: `refresh` removes whatever else it finds under it.
 	 */
 	readonly prefix: string;
+	/** Which ids of its place a key has after the user's, in this order. */
+	readonly ids: readonly (keyof Where)[];
+	/** What else of its place is kept, beside the text: what to name it by. */
+	readonly names: readonly (keyof Where)[];
 	/** Whether a value from the storage is one of these. */
 	readonly isKept: (value: unknown) => value is Kept<Typed>;
 	/** Makes one, with what was kept of it. */
@@ -58,19 +67,29 @@ interface Keeper<Typed> extends Omit<EntityKeeper, 'keep' | 'news' | 'peek'> {
 	peek: () => Typed | undefined;
 }
 
-/** A text that is not saved, and what it is about. */
-interface Waiting<Text> {
+/** The place of a text: whose it is, and which entity it is about. */
+interface Place {
 	/** The id of the user who typed it. */
 	readonly user: string;
 	/** The id of the entity. */
 	readonly entity: string;
 	/** The entity's title as it was when the text was typed. */
 	readonly title: string;
-	readonly text: Text;
 }
 
-/** The place of a text: whose it is, and which entity it is about. */
-type Place = Omit<Waiting<unknown>, 'text'>;
+/** The place of a correction of an entry: which one in the entity's journal. */
+interface EntryPlace extends Place {
+	/** The id of the entry. */
+	readonly entry: string;
+	/** The number of the entry's session as it was when the text was typed. */
+	readonly session: number;
+}
+
+/** A text that is not saved, and what it is about. */
+type Waiting<Text, Where extends Place = Place> = Where & { readonly text: Text };
+
+/** What a key and its value have of the place of a text that is about an entity and no more. */
+const ABOUT_ENTITY = { ids: ['entity'], names: ['title'] } as const;
 
 /**
  * Gives what a user is typing in a place, the same each time while it is not saved,
@@ -81,15 +100,15 @@ type Place = Omit<Waiting<unknown>, 'text'>;
  * but not under the hands of someone who types: while the page has the focus, a field
  * with text in it changes only by a save of its own.
  */
-class KeptByPlace<Typed, Text extends Unsaved<Typed>> {
-	readonly #kind: Kind<Typed, Text>;
+class KeptByPlace<Typed, Text extends Unsaved<Typed>, Where extends Place = Place> {
+	readonly #kind: Kind<Typed, Text, Where>;
 	readonly #storage: () => Storage;
 	/** By key, the text of each place that was opened, an empty one too. Nothing on the screen follows it, and `of` fills it while a value is derived. */
 	readonly #texts = new Map<string, Text>();
 	/** By key, what this page last wrote or read there: anything else was written by another tab since. Nothing on the screen follows it either. */
 	readonly #known = new Map<string, string>();
 	/** By key, the texts that are not empty. */
-	readonly #waiting = new SvelteMap<string, Waiting<Text>>();
+	readonly #waiting = new SvelteMap<string, Waiting<Text, Where>>();
 	/** The page's window, once it follows other tabs. */
 	#window: Window | undefined;
 
@@ -98,13 +117,13 @@ class KeptByPlace<Typed, Text extends Unsaved<Typed>> {
 	 * @param storage - Gives the browser's storage. It may throw, as may the
 	 *     storage: then a text lasts as long as the page, and says so (`kept`).
 	 */
-	constructor(kind: Kind<Typed, Text>, storage: () => Storage) {
+	constructor(kind: Kind<Typed, Text, Where>, storage: () => Storage) {
 		this.#kind = kind;
 		this.#storage = storage;
 	}
 
 	/** The text a user is typing about an entity. */
-	of(place: Place): Text {
+	of(place: Where): Text {
 		const key = this.#keyOf(place);
 		const open = this.#texts.get(key);
 		// One that is emptied after a try that may have arrived still has its request: typed
@@ -114,7 +133,7 @@ class KeptByPlace<Typed, Text extends Unsaved<Typed>> {
 	}
 
 	/** The texts of a user that are not saved, as far as this page knows of them. */
-	waitingOf(user: string): Waiting<Text>[] {
+	waitingOf(user: string): Waiting<Text, Where>[] {
 		return [...this.#waiting.values()].filter((each) => each.user === user);
 	}
 
@@ -122,7 +141,7 @@ class KeptByPlace<Typed, Text extends Unsaved<Typed>> {
 	 * Let go of the text in a place, once it is saved or thrown away: the next one there
 	 * starts afresh, or from what another tab has typed since.
 	 */
-	letGo(place: Place): void {
+	letGo(place: Where): void {
 		const key = this.#keyOf(place);
 		this.#texts.delete(key);
 		this.#forget(key);
@@ -195,7 +214,7 @@ class KeptByPlace<Typed, Text extends Unsaved<Typed>> {
 		const isNews = this.#item(key) !== this.#known.get(key);
 		const kept = this.#read(key);
 		if (!kept) return;
-		const place = { ...this.#placeOf(key), title: kept.title };
+		const place = this.#placeOf(key, kept);
 		const open = this.#texts.get(key);
 		if (open && isNews && open.kept !== false) open.take(kept);
 		const text = open ?? this.#open(key, place, kept);
@@ -203,7 +222,7 @@ class KeptByPlace<Typed, Text extends Unsaved<Typed>> {
 	}
 
 	/** Makes the text of a place, with what is kept of it. */
-	#open(key: string, place: Place, kept: Kept<Typed> | undefined): Text {
+	#open(key: string, place: Where, kept: Kept<Typed> | undefined): Text {
 		const keeper: Keeper<Typed> = {
 			user: place.user,
 			keep: (typed) => this.#keep(key, { ...place, text }, typed),
@@ -219,7 +238,7 @@ class KeptByPlace<Typed, Text extends Unsaved<Typed>> {
 		return text;
 	}
 
-	#wait(key: string, waiting: Waiting<Text>): void {
+	#wait(key: string, waiting: Waiting<Text, Where>): void {
 		if (this.#waiting.get(key)?.text !== waiting.text) this.#waiting.set(key, waiting);
 	}
 
@@ -229,14 +248,14 @@ class KeptByPlace<Typed, Text extends Unsaved<Typed>> {
 	}
 
 	/** Keeps a text, or nothing of an empty one. Gives whether the browser took it; `undefined` for an empty one. */
-	#keep(key: string, waiting: Waiting<Text>, typed: Typed): boolean | undefined {
+	#keep(key: string, waiting: Waiting<Text, Where>, typed: Typed): boolean | undefined {
 		if (waiting.text.isBlank) {
 			this.#forget(key);
 			this.#remove(key);
 			return undefined;
 		}
 		this.#wait(key, waiting);
-		const value = JSON.stringify({ title: waiting.title, ...typed });
+		const value = JSON.stringify({ ...this.#partOf(waiting, this.#kind.names), ...typed });
 		const took = this.#try((storage) => {
 			storage.setItem(key, value);
 			return true;
@@ -278,27 +297,45 @@ class KeptByPlace<Typed, Text extends Unsaved<Typed>> {
 
 	/** Every key for a user's texts. The storage has those of other applications on this host too. */
 	#keysOf(user: string): string[] {
-		const start = this.#keyOf({ user, entity: '' });
+		const start = `${this.#kind.prefix}${user}.`;
 		const keys = this.#try((storage) =>
 			Array.from({ length: storage.length }, (_, at) => storage.key(at) ?? '')
 		);
 		return (keys ?? []).filter((key) => key.startsWith(start));
 	}
 
-	#keyOf({ user, entity }: Pick<Place, 'user' | 'entity'>): string {
-		return `${this.#kind.prefix}${user}.${entity}`;
+	#keyOf(place: Where): string {
+		const ids = this.#kind.ids.map((name) => String(place[name]));
+		return `${this.#kind.prefix}${[place.user, ...ids].join('.')}`;
 	}
 
-	/** Whose text a key is for, and about which entity: neither id has a dot in it. */
-	#placeOf(key: string): Pick<Place, 'user' | 'entity'> {
-		const [user = '', entity = ''] = key.slice(this.#kind.prefix.length).split('.');
-		return { user, entity };
+	/** The ids in a key, the user's first: none of them has a dot in it. */
+	#idsIn(key: string): string[] {
+		return key.slice(this.#kind.prefix.length).split('.');
+	}
+
+	/** Whose text a key is for and what it is about, by what is kept there. */
+	#placeOf(key: string, kept: Kept<Typed>): Where {
+		const [user, ...ids] = this.#idsIn(key);
+		const about = this.#kind.ids.map((name, at) => [name, ids[at]]);
+		return {
+			user,
+			...Object.fromEntries(about),
+			...this.#partOf(kept, this.#kind.names)
+		} as Where;
+	}
+
+	/** Some of what a place has, from it or from what is kept there. */
+	#partOf(from: object, names: readonly (keyof Where)[]): Partial<Where> {
+		return Object.fromEntries(
+			Object.entries(from).filter(([name]) => names.includes(name as keyof Where))
+		) as Partial<Where>;
 	}
 
 	/** Whether a key is one this module makes, so that no two stand for one place. */
 	#isKey(key: string): boolean {
-		const place = this.#placeOf(key);
-		return place.entity !== '' && this.#keyOf(place) === key;
+		const ids = this.#idsIn(key);
+		return ids.length === this.#kind.ids.length + 1 && !ids.includes('');
 	}
 
 	/** The text a value from the storage holds, or `undefined` when it holds something else. */
@@ -329,6 +366,7 @@ export class KeptTexts extends KeptByPlace<TextAsTyped, UnsavedText> {
 		super(
 			{
 				prefix: 'whatshisname.text.',
+				...ABOUT_ENTITY,
 				isKept: isKeptText,
 				open: (keeper, kept) => new UnsavedText(keeper, kept),
 				toSave: (text) => text
@@ -348,6 +386,7 @@ export class KeptSheets extends KeptByPlace<EntityAsTyped, UnsavedEntity> {
 		super(
 			{
 				prefix: 'whatshisname.sheet.',
+				...ABOUT_ENTITY,
 				isKept: isKeptSheet,
 				open: (keeper, kept) => new UnsavedEntity(kept?.list ?? '', keeper, kept),
 				toSave: (typed) => typed.toSave
@@ -379,8 +418,32 @@ export class KeptCorrections extends KeptByPlace<CorrectionAsTyped, UnsavedCorre
 		super(
 			{
 				prefix: 'whatshisname.correction.',
+				...ABOUT_ENTITY,
 				isKept: isKeptCorrection,
 				open: (keeper, kept) => new UnsavedCorrection(keeper, kept),
+				toSave: (correction) => correction
+			},
+			storage
+		);
+	}
+}
+
+/** Keeps the corrections of entries a user types, one for each entry. */
+export class KeptEntryCorrections extends KeptByPlace<
+	EntryCorrectionAsTyped,
+	UnsavedEntryCorrection,
+	EntryPlace
+> {
+	/** @param storage - Gives the browser's storage, which may refuse. */
+	constructor(storage: () => Storage) {
+		super(
+			{
+				// Not under that of the corrections of entities, which would remove these.
+				prefix: 'whatshisname.entry.',
+				ids: ['entity', 'entry'],
+				names: ['title', 'session'],
+				isKept: isKeptEntryCorrection,
+				open: (keeper, kept) => new UnsavedEntryCorrection(keeper, kept),
 				toSave: (correction) => correction
 			},
 			storage
@@ -477,6 +540,23 @@ const ENTITY_RULES: FieldRules<(typeof ENTITY_FIELDS)[number]> = {
 
 function isKeptCorrection(value: unknown): value is Kept<CorrectionAsTyped> {
 	return areKeptFields(value, ENTITY_RULES);
+}
+
+/** An entry's text can be any, an empty one too. */
+const ENTRY_RULES: FieldRules<(typeof ENTRY_FIELDS)[number]> = {
+	names: ENTRY_FIELDS,
+	isField: isText
+};
+
+function isKeptEntryCorrection(value: unknown): value is Kept<EntryCorrectionAsTyped> {
+	if (!areKeptFields(value, ENTRY_RULES) || !('session' in value)) return false;
+	// What is typed has no spaces alone. What came from the server can: what is blank there
+	// is not the same to a character.
+	const typed = [value.words, ...(value.sent ?? [])];
+	// A campaign can give its first session any whole number (docs/design/ontology.md, Session).
+	return (
+		Number.isSafeInteger(value.session) && typed.every(({ text }) => text === '' || isFilled(text))
+	);
 }
 
 /** Whether a value is a correction of these fields, by a title to name it by. */

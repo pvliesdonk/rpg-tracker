@@ -631,7 +631,7 @@ What the client says once an entry that it added was removed: a text whose answe
 
 ### 31b. refactor(client): share what holds for every correction
 
-Branch `refactor/511-shared-correction`. Refs #511.
+Branch `refactor/511-shared-correction`. Refs #511. Done: [#578](https://github.com/pvliesdonk/whatshisname/pull/578).
 
 What `UnsavedCorrection` does about a lost answer, a refusal and another tab, apart from the title and the summary. No behaviour and no test changes. It is `UnsavedFields` in `client/src/lib/unsaved-fields.svelte.ts`, over the names of the fields.
 
@@ -647,6 +647,11 @@ Branch `feat/511-keep-entry-correction`. Refs #511.
 `correctEntry` in the API client, and a correction of an entry that is kept until the server has it. No screen uses it before section 31d.
 
 - **Its key is its own,** `whatshisname.entry.<user>.<entity>.<entry>`: what reads the corrections of entities removes what it does not know under theirs.
+- **For section 31d:** `KeptEntryCorrections` in `kept-texts.svelte.ts` keeps them, by a place with the `entry`, the `title` of its entity and the number of its `session`. Each `UnsavedEntryCorrection` begins from `{ position, text }` and is saved with `save(api, campaign, entry)`. The page still has to make one, with `refresh`, `showAgain` and `followTabs` beside the others, and `lastTyped` has to know of them.
+- **For section 31d:** its `problem` can be `no-such-entry`, which has no words yet. Its `isComplete` is always true, since blank text removes the entry: that Save waits for text until section 31e is for the sheet to say.
+- **For section 31d:** the threat model (Today, Assets, On the phone) and the architecture say that no screen uses this yet.
+- **For section 31e:** a text of only spaces and line breaks shows as it is typed and is kept and sent as an empty one.
+- **For sections 31d to 31f:** `correctText` in `client/tests/support/campaign.ts` corrects an entry as someone else, and `serving()` answers `correctEntry` as the server does.
 
 ### 31d. feat(client): correct an entry
 
