@@ -3,11 +3,11 @@ SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 SPDX-License-Identifier: MIT
 -->
 <script lang="ts" module>
-	/** One of two versions of what a user wrote: a text, and for an entity its title and its list's name. */
+	/** One of two versions: a text, and of an entity its title, its list's name or its summary as the text. */
 	export interface Version {
-		readonly title?: string;
+		readonly title?: string | undefined;
 		readonly list?: string | undefined;
-		/** Empty for an entity without a first entry. */
+		/** Empty for a version that is a title alone, or an entity without a first entry. */
 		readonly text: string;
 	}
 </script>
@@ -19,11 +19,12 @@ SPDX-License-Identifier: MIT
 	import Sheet from './Sheet.svelte';
 
 	/**
-	 * The sheet that shows two versions of what a user wrote, for them to choose
-	 * (capture flow, section 12), as the canvas draws "Two versions of an entry":
-	 * what the notebook has, and what is typed and not saved. Its caller says what
-	 * happened and what the choice to add does. Nothing is thrown away without the
-	 * choice that says so: Esc and a tap on the scrim only close the sheet.
+	 * The sheet that shows two versions, for the user to choose (capture flow, sections 2
+	 * and 12), as the canvas draws "Two versions of an entry": what the notebook has, and
+	 * what is typed and not saved. Its caller says what happened, whether an earlier try
+	 * of the user's own arrived or someone else changed what they correct, and what each
+	 * choice does. Nothing is thrown away without the choice that says so: Esc and a tap
+	 * on the scrim only close the sheet.
 	 *
 	 * It opens with focus on what it has to say, and not on a choice. A text can
 	 * still be changed in it, as when it repeats words that are there already.
@@ -36,8 +37,9 @@ SPDX-License-Identifier: MIT
 		notKnown,
 		typed,
 		text = $bindable(),
-		isSame,
+		isSame = false,
 		add,
+		leave = m.both_leave(),
 		onadd,
 		onleave,
 		onclose
@@ -51,15 +53,17 @@ SPDX-License-Identifier: MIT
 		/** The saved version; `undefined` when its words are not known. */
 		saved: Version | undefined;
 		/** What to say then. */
-		notKnown: string;
+		notKnown?: string;
 		/** What is typed, when it is more than a text; it is changed where it was typed. */
 		typed?: Version | undefined;
 		/** The text that is typed, when it is only that. */
 		text?: string | undefined;
 		/** Whether what is typed is in the saved version already, so that there is nothing to choose. */
-		isSame: boolean;
-		/** The words of the choice to add what is typed too. */
+		isSame?: boolean;
+		/** The words of the choice to save what is typed. */
 		add: string;
+		/** The words of the choice to throw it away. */
+		leave?: string;
 		/** Called when that is chosen. */
 		onadd: () => void;
 		/** Called when what is typed is to be thrown away. */
@@ -124,7 +128,7 @@ SPDX-License-Identifier: MIT
 					choose(onleave);
 				}}
 			>
-				{m.both_leave()}
+				{leave}
 			</Button>
 			<Button
 				variant="filled"

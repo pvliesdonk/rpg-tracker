@@ -84,8 +84,13 @@ describe('KeptCorrections', { tags: ['small'] }, () => {
 		await server(notebook).save(correction);
 
 		expect(titleIn(notebook)).toBe('The Better Cup');
-		// Also after a reload.
-		expect(loaded().of(place).changed?.now).toEqual({ title: 'The Better Cup' });
+		// Also after a reload, and what the user chose then after another one.
+		const later = loaded().of(place);
+		expect(later.choice?.theirs).toEqual({ title: 'The Better Cup' });
+		expect([later.tried, later.retries]).toEqual([false, false]);
+		later.choose('mine');
+		await server(notebook).save(loaded().of(place));
+		expect(titleIn(notebook)).toBe('The Bitter Mug');
 	});
 
 	it.each([
@@ -206,6 +211,48 @@ describe('KeptCorrections', { tags: ['small'] }, () => {
 			expect(here.title).toBe('The Bitter Jug');
 		});
 
+		it.each([
+			['before this one hears of it', () => undefined],
+			['and this one hears of it', (hear: () => void) => hear]
+		])(
+			'counts what is typed there as never tried while this one asked who is logged in, %s',
+			async (_, listen) => {
+				const { here, there, hear } = tabs();
+				here.title = 'The Bitter Mug';
+				const { sent, save } = server(saltRoad());
+
+				const saving = save(here);
+				there.title = 'The Bitter Jug';
+				listen(hear)?.();
+
+				expect(await saving).toBeUndefined();
+				expect(sent).toEqual([]);
+				expect(here.title).toBe('The Bitter Jug');
+				expect([here.tried, here.retries]).toEqual([false, false]);
+			}
+		);
+
+		it('still counts it as tried when that tab says so, or an earlier try may have arrived', async () => {
+			const notebook = saltRoad();
+			const { here, there } = tabs();
+			here.title = 'The Bitter Mug';
+			const { save } = server(notebook);
+
+			const saving = save(here);
+			// Loaded meanwhile, so it knows of the try.
+			loaded().of(place).title = 'The Bitter Jug';
+			await saving;
+			expect(here.tried).toBe(true);
+
+			here.discard();
+			here.title = 'The Bitter Mug';
+			await server(notebook, lost).save(here);
+			const again = save(here);
+			there.title = 'The Bitter Bowl';
+			await again;
+			expect([here.title, here.tried]).toEqual(['The Bitter Bowl', true]);
+		});
+
 		it('sends nothing that was thrown away there while this one asked who is logged in', async () => {
 			const { here, there, hear } = tabs();
 			here.title = 'The Bitter Mug';
@@ -251,6 +298,36 @@ describe('KeptCorrections', { tags: ['small'] }, () => {
 			await server(notebook).save(here);
 
 			expect(titleIn(notebook)).toBe('The Bitter Jug');
+		});
+
+		it('chooses nothing about what another tab typed since, and shows that', async () => {
+			const notebook = saltRoad();
+			const { here, there } = tabs();
+			here.title = 'The Bitter Mug';
+			correct(notebook, 'inn', { title: 'The Better Cup' });
+			await server(notebook).save(here);
+			there.title = 'The Bitter Jug';
+
+			expect(here.choose('theirs')).toBe(false);
+
+			expect(here.title).toBe('The Bitter Jug');
+		});
+
+		it('has no choice any more once the other tab chose', async () => {
+			const notebook = saltRoad();
+			const { here, there, hear } = tabs();
+			there.title = 'The Bitter Mug';
+			there.summary = 'Burned down.';
+			correct(notebook, 'inn', { title: 'The Better Cup' });
+			await server(notebook).save(there);
+			hear();
+			expect(here.choice).toBeDefined();
+
+			there.choose('theirs');
+			hear();
+
+			expect(here.choice).toBeUndefined();
+			expect(wordsOf(here)).toEqual(['The Better Cup', 'Burned down.']);
 		});
 
 		it('says nothing of a next correction that was begun there when this one fails', async () => {

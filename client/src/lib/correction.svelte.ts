@@ -21,7 +21,11 @@ import { notTheirs } from '#lib/journal.svelte.ts';
 /** The title and the summary of an entity, as they are or as someone types them. */
 export type EntityWords = Required<EntityFields>;
 
-/** What a user corrects: an entity's title and summary as they read them, and up to which change that read is true. */
+/**
+ * What a user corrects: an entity's title and summary as they last read each, and the
+ * `position` of the first of those reads. Of a field that was changed after that, what they
+ * read is what they chose about (`choose`).
+ */
 export interface CorrectionStart extends EntityWords {
 	readonly position: string;
 }
@@ -30,6 +34,16 @@ export interface CorrectionStart extends EntityWords {
 export interface ChangedMeanwhile {
 	readonly position: string;
 	readonly now: EntityFields;
+}
+
+/** Two versions of each field that was changed meanwhile, for the user to choose from. */
+export interface CorrectionChoice {
+	/** What the entity has now. */
+	readonly theirs: EntityFields;
+	/** What the user typed. */
+	readonly mine: EntityFields;
+	/** What else they corrected, which a save sends whichever they choose. */
+	readonly besides: EntityFields;
 }
 
 /** Why a correction is not saved, but for a field that was changed meanwhile, which is in `changed`. */
@@ -196,6 +210,50 @@ export class UnsavedCorrection {
 		return this.#changed;
 	}
 
+	/**
+	 * What the user has to choose about before a save can go through: what is typed for each
+	 * field that was changed meanwhile, or what the entity has there now. None while it is
+	 * being saved or has no title, nor of a field that is typed as it is now or taken back.
+	 */
+	get choice(): CorrectionChoice | undefined {
+		const now = this.#changed?.now;
+		if (!now || this.saving || !this.isComplete) return undefined;
+		const fields = this.#fields;
+		const theirs = fieldsWhere(
+			now,
+			(name) => fields[name] !== undefined && fields[name] !== now[name]
+		);
+		if (!hasFields(theirs)) return undefined;
+		return {
+			theirs,
+			mine: fieldsWhere(fields, (name) => theirs[name] !== undefined),
+			besides: fieldsWhere(fields, (name) => now[name] === undefined)
+		};
+	}
+
+	/**
+	 * Choose one version of the fields in `choice`, which a save then goes on with: with the
+	 * user's own it replaces what they saw there, and nothing that came after that.
+	 *
+	 * The start keeps its `position`: a refusal names only what was sent, so of another field
+	 * nobody knows yet whether it was changed as well.
+	 *
+	 * @returns Whether that holds: not when another tab has made something else of it, which then shows here.
+	 */
+	choose(version: 'mine' | 'theirs'): boolean {
+		if (this.#catchUp()) return false;
+		const theirs = this.choice?.theirs;
+		if (!theirs) return false;
+		this.#start = { ...this.#start, ...theirs };
+		if (version === 'theirs') {
+			this.#title = theirs.title ?? this.#title;
+			this.#summary = theirs.summary ?? this.#summary;
+		}
+		this.#changed = undefined;
+		this.#keep();
+		return true;
+	}
+
 	/** Whether a next save tries the same again, as the same user. */
 	get retries(): boolean {
 		return this.#tried && !this.saving && this.problem?.reason !== 'another-user';
@@ -208,14 +266,15 @@ export class UnsavedCorrection {
 
 	/** Go on from what was kept, by an earlier page or another tab. */
 	take({ words, start, sent = [], tried, changed, typedAt }: CorrectionAsTyped): void {
-		// Of the same correction the other tab may not have heard yet what this one sent.
+		// Of the same correction the other tab may not have heard yet what this one sent. Before
+		// anything was, what is typed there was never tried, whatever was tried here.
 		const goesOn = start.position === this.#start.position;
 		if (!goesOn) this.problem = undefined;
 		this.#title = words.title;
 		this.#summary = words.summary;
 		this.#start = start;
 		this.#sent = goesOn ? withFields(this.#sent, sent) : sent;
-		this.#tried = tried ?? (goesOn && this.#tried);
+		this.#tried = tried ?? (goesOn && this.#tried && this.mayHaveArrived);
 		this.#changed = changed;
 		this.#typedAt = typedAt;
 		this.kept = true;
@@ -286,7 +345,7 @@ export class UnsavedCorrection {
 		this.#tried = true;
 		this.#keep();
 		const [{ position }, words] = [this.#start, this.#words];
-		const answer = await this.#send(api, campaign, entity);
+		const answer = await this.#send(api, campaign, entity, words);
 		this.#catchUp();
 		this.saving = false;
 		// Unless another tab has saved this one and begun another.
@@ -303,19 +362,20 @@ export class UnsavedCorrection {
 	async #send(
 		api: Api,
 		campaign: string,
-		entity: string
+		entity: string,
+		words: EntityWords
 	): Promise<
 		Answer<Read<EntityWithJournal>, CorrectEntityFailure | CorrectionProblem> | undefined
 	> {
 		const refused = this.#keeper && (await notTheirs(api, this.#keeper.user));
 		// Nothing went, so nothing counts as sent.
 		if (refused) return refused;
-		if (!this.#canGo()) return undefined;
+		if (!this.#canGo() || !isSame(words, this.#words)) return undefined;
 		const [fields, before] = [this.#fields, this.#sent];
 		// Kept before it goes, so that a page loaded before the answer knows it for the user's own.
 		this.#sent = withFields(before, [fields]);
 		this.#keep();
-		const answer = await this.#replacingOwn((position) =>
+		const answer = await this.#replacingKnown((position) =>
 			correctEntity(api, campaign, entity, { based_on: position, ...fields })
 		);
 		const wasSent = before.some((each) => isSame(each, fields));
@@ -325,26 +385,27 @@ export class UnsavedCorrection {
 	}
 
 	/**
-	 * Sends a correction, and once more when what it was refused for is the user's own: an
-	 * earlier try did arrive, its answer lost, and they typed on. The second is based on
-	 * what the refusal gave, so that it overwrites nobody who changed the field after that.
+	 * Sends a correction, and once more when the user knows what it was refused for: it is
+	 * what they started from or chose to replace, or their own, of an earlier try that did
+	 * arrive, its answer lost, after which they typed on. The second is based on what the
+	 * refusal gave, so that it overwrites nobody who changed the field after that.
 	 */
-	async #replacingOwn(
+	async #replacingKnown(
 		correct: (position: string) => ReturnType<typeof correctEntity>
 	): ReturnType<typeof correctEntity> {
 		const answer = await correct(this.#start.position);
-		const isOwn = !answer.ok && answer.reason === 'changed-since' && this.#isOwn(answer.now);
-		return isOwn ? correct(answer.position) : answer;
+		const isKnown =
+			!answer.ok && answer.reason === 'changed-since' && !hasFields(this.#news(answer.now));
+		return isKnown ? correct(answer.position) : answer;
 	}
 
-	/** Whether these are all values that were sent from here. */
-	#isOwn(now: EntityFields): boolean {
-		return !hasFields(this.#notOwn(now));
-	}
-
-	/** Those that were not sent from here. */
-	#notOwn(now: EntityFields): EntityFields {
-		return fieldsWhere(now, (name) => !this.#sent.some((each) => each[name] === now[name]));
+	/** Those that are neither what the user read there last nor sent from here. */
+	#news(now: EntityFields): EntityFields {
+		return fieldsWhere(
+			now,
+			(name) =>
+				now[name] !== this.#start[name] && !this.#sent.some((each) => each[name] === now[name])
+		);
 	}
 
 	#settleWith(
@@ -358,7 +419,8 @@ export class UnsavedCorrection {
 
 	#fail(failure: CorrectEntityFailure | CorrectionProblem): void {
 		if (failure.reason === 'changed-since') {
-			const now = this.#isOwn(failure.now) ? failure.now : this.#notOwn(failure.now);
+			const news = this.#news(failure.now);
+			const now = hasFields(news) ? news : failure.now;
 			this.#changed = { position: failure.position, now };
 			this.#tried = false;
 			// What came of earlier tries of these is known now: it is not what the entity has.
@@ -382,11 +444,12 @@ export class UnsavedCorrection {
 		this.#keep();
 	}
 
-	/** Takes what another tab wrote, before this one writes over it. */
-	#catchUp(): void {
+	/** Takes what another tab wrote, before this one writes over it. Gives whether there was anything. */
+	#catchUp(): boolean {
 		// What the browser refused is newer than what it has.
 		const news = this.kept === false ? undefined : this.#keeper?.news();
 		if (news) this.take(news);
+		return news !== undefined;
 	}
 
 	/** Takes what another tab wrote, and gives whether that is another text. */

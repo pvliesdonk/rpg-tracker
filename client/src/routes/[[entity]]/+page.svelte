@@ -37,8 +37,9 @@ SPDX-License-Identifier: MIT
 		alsoCorrected,
 		startOf,
 		withCorrected,
+		UnsavedCorrection,
 		type CorrectedSince,
-		type UnsavedCorrection
+		type CorrectionChoice
 	} from '#lib/correction.svelte.ts';
 	import { endLogin, endLoginByLoggingOut, login, onShownAgain } from '#lib/login.svelte.ts';
 	import {
@@ -254,10 +255,8 @@ SPDX-License-Identifier: MIT
 	/** Goes on in the open panel: in its field, or in the sheet that corrects its entity. */
 	function goOnAbout({ corrects }: Extract<TypedIn, { entity: string }>): void {
 		if (corrects) openCorrection();
-		else {
-			openPanel?.focusField();
-			chooseIfAny();
-		}
+		else openPanel?.focusField();
+		chooseIfAny();
 	}
 
 	/** Keeps the answer to the question, for whatever is written next. */
@@ -327,26 +326,65 @@ SPDX-License-Identifier: MIT
 		return text.tried ? m.not_saved_unconfirmed() : undefined;
 	});
 
-	/** What is typed where the user is: in the sheet, or else in the open panel. */
-	const inFront = $derived(inSheet?.toSave ?? text);
+	/** The open sheet that corrects an entity: whose it is, which entity it is about and what is typed. */
+	let correcting:
+		| { readonly user: string; readonly entity: string; readonly typed: UnsavedCorrection }
+		| undefined = $state.raw();
+	/** The same while its user is logged in. It stays when a read finds the entity gone, with what is typed. */
+	const correction = $derived(correcting?.user === user ? correcting : undefined);
+
+	/** What is typed to be added where the user is: in the sheet, or else in the open panel. */
+	const toAdd = $derived(inSheet?.toSave ?? text);
+	/** What is typed where the user is: in the sheet that corrects an entity, or else to be added. */
+	const inFront = $derived(correction?.typed ?? toAdd);
 	/**
-	 * Where the user is to choose between what an earlier try saved and what they typed since:
-	 * the sheet for that opens as soon as there is something to choose there, also when a save ends so.
+	 * Where the user is to choose between what the notebook has and what they typed: the
+	 * sheet for that opens as soon as there is something to choose there, also when a save
+	 * ends so. It never lies over what they type in another sheet.
 	 */
-	let choosing: UnsavedText | UnsavedEntity | undefined = $state.raw();
+	let choosing: typeof inFront = $state.raw();
 	/** The two versions to choose from, while the sheet for that is open. */
 	const versions = $derived.by(() => {
-		// Not over what the user is typing in another sheet.
-		if (correction || !inFront?.choice || inFront !== choosing) return undefined;
-		const { choice } = inFront;
+		const choice = inFront === choosing ? inFront?.choice : undefined;
+		if (!choice) return undefined;
+		if ('theirs' in choice) return versionsOfCorrection(choice);
 		return 'title' in choice ? versionsOfEntity(choice) : versionsOfText(choice);
 	});
+
+	/** What someone else changed meanwhile and what the user typed there, and what else they corrected, which either choice saves. */
+	function versionsOfCorrection({ theirs, mine, besides }: CorrectionChoice) {
+		const about = [
+			m.versions_about(),
+			besides.title !== undefined && m.versions_title_besides(),
+			besides.summary !== undefined && m.versions_summary_besides()
+		];
+		return {
+			heading: headingOfChanged(theirs),
+			about: about.filter(Boolean).join(' '),
+			savedLabel: m.versions_now(),
+			saved: versionOfFields(theirs),
+			typed: versionOfFields(mine),
+			add: m.versions_save(),
+			leave: m.versions_leave()
+		};
+	}
+
+	function headingOfChanged({ title, summary }: EntityFields): string {
+		if (title === undefined) return m.versions_summary_heading();
+		return summary === undefined ? m.versions_title_heading() : m.versions_both_heading();
+	}
+
+	/** An entity's title, its summary or both as the user reads them, one without a summary too. */
+	function versionOfFields({ title, summary }: EntityFields) {
+		return { title, text: summary === '' ? m.versions_no_summary() : (summary ?? '') };
+	}
 
 	function versionsOfText({ saved, isSame }: TextChoice) {
 		const title = inSheet?.writingOn
 			? titleNow(inSheet.writingOn.entity)
 			: titleOf(openEntity ?? '');
 		return {
+			heading: m.both_heading(),
 			about: m.both_about_text({ title }),
 			savedLabel: m.both_in_journal(),
 			saved: saved === undefined ? undefined : { text: saved },
@@ -358,6 +396,7 @@ SPDX-License-Identifier: MIT
 
 	function versionsOfEntity({ title, saved, isSame }: EntityChoice) {
 		return {
+			heading: m.both_heading(),
 			about: m.both_about_entity({ title }),
 			savedLabel: m.both_in_notebook(),
 			saved: saved && versionOf(saved),
@@ -373,10 +412,13 @@ SPDX-License-Identifier: MIT
 	const isChoosing = $derived(versions !== undefined);
 	$effect(() => {
 		if (!isChoosing) return undefined;
+		const corrects = untrack(() => choosing) instanceof UnsavedCorrection;
 		return () => {
 			void tick().then(() => {
 				stopChoosing();
-				if (document.activeElement === document.body) openPanel?.focusField();
+				if (document.activeElement !== document.body) return;
+				if (corrects) correctionSheet?.takeFocus();
+				else openPanel?.focusField();
 			});
 		};
 	});
@@ -399,7 +441,7 @@ SPDX-License-Identifier: MIT
 
 	/** Has a save open the sheet with both versions when it ends in a choice, and not for anything later. */
 	async function orChoose<Saved>(
-		typed: UnsavedText | UnsavedEntity,
+		typed: NonNullable<typeof inFront>,
 		save: () => Promise<Saved>
 	): Promise<Saved> {
 		choosing = typed;
@@ -548,19 +590,13 @@ SPDX-License-Identifier: MIT
 		};
 	});
 
-	/** The open sheet that corrects an entity: whose it is, which entity it is about and what is typed. */
-	let correcting:
-		| { readonly user: string; readonly entity: string; readonly typed: UnsavedCorrection }
-		| undefined = $state.raw();
-	/** The same while its user is logged in. It stays when a read finds the entity gone, with what is typed. */
-	const correction = $derived(correcting?.user === user ? correcting : undefined);
 	/** Whether there is Edit: for a member, and for whoever typed a correction before they lost theirs. */
 	const canCorrect = $derived(
 		!!content?.member ||
 			!!correction ||
 			waitingCorrections.some(({ entity }) => entity === openEntity)
 	);
-	let correctionSheet: { close: () => void } | undefined = $state();
+	let correctionSheet: { close: () => void; takeFocus: () => void } | undefined = $state();
 
 	/** Why a correction is refused that says that what this page shows is out of date. */
 	const BEHIND: ReadonlySet<string> = new Set(['not-a-member', 'no-such-entity']);
@@ -595,13 +631,22 @@ SPDX-License-Identifier: MIT
 			correctionSheet?.close();
 			return;
 		}
-		const saved = await typed.save(api, campaign, entity);
+		const saved = await orChoose(typed, () => typed.save(api, campaign, entity));
 		// Another user's page neither shows nor closes anything for it.
 		if (by !== user) return;
 		if (saved) showCorrected(saved, typed);
 		// Without a problem it was saved, or changed by someone else or in another tab. What is
 		// typed stays on the screen when the read finds the entity gone.
 		if (!typed.problem || BEHIND.has(typed.problem.reason)) read();
+	}
+
+	/** Goes on with the version of a correction that the user chose, and saves what is left of it to save. */
+	function goOnWith(
+		version: 'mine' | 'theirs',
+		open: NonNullable<typeof correcting>,
+		campaign: string
+	): void {
+		if (open.typed.choose(version)) void saveCorrection(open, campaign);
 	}
 
 	/** Shows an entity as it is once it is corrected, and closes the sheet, unless another tab typed on in it. */
@@ -628,15 +673,16 @@ SPDX-License-Identifier: MIT
 	}
 
 	/** Why the correction in the open sheet is not saved, if a save failed, also in an earlier page. */
-	function whyNotCorrected({ problem, changed, tried }: UnsavedCorrection): string | undefined {
-		if (changed) return whatChanged(changed.now);
+	function whyNotCorrected(typed: UnsavedCorrection): string | undefined {
+		const { problem, changed, choice, tried } = typed;
+		if (changed) return `${whatChanged(changed.now)}${choice ? ` ${m.correct_choose()}` : ''}`;
 		if (problem) return whyNotAdded(problem);
 		return tried ? m.correct_unconfirmed() : undefined;
 	}
 
 	/** The same as the sheet says it, and that the text is kept, for as long as the browser does. */
 	function notCorrected(typed: UnsavedCorrection): string | undefined {
-		const why = typed.saving ? undefined : whyNotCorrected(typed);
+		const why = typed.saving || versions ? undefined : whyNotCorrected(typed);
 		return why && typed.kept ? `${why} ${m.text_kept()}` : why;
 	}
 
@@ -876,7 +922,7 @@ SPDX-License-Identifier: MIT
 	/** Adds what is typed where the user is too, beside what an earlier try saved. */
 	function addToo(campaign: string, by: string): void {
 		const sheetOpen = inSheet;
-		if (!inFront?.addToo()) return;
+		if (!toAdd?.addToo()) return;
 		if (sheetOpen) saveSheet(sheetOpen, campaign, by);
 		else if (text && openEntity !== undefined) void saveText(text, openEntity, campaign);
 	}
@@ -1285,7 +1331,6 @@ SPDX-License-Identifier: MIT
 	{const campaign = $derived(content.campaign.id)}
 	{const by = $derived(user)}
 	<BothTexts
-		heading={m.both_heading()}
 		{...versions}
 		bind:text={
 			() => ('text' in typed ? typed.text : undefined),
@@ -1294,10 +1339,12 @@ SPDX-License-Identifier: MIT
 			}
 		}
 		onadd={() => {
-			addToo(campaign, by);
+			if (correction) goOnWith('mine', correction, campaign);
+			else addToo(campaign, by);
 		}}
 		onleave={() => {
-			leaveIt(by);
+			if (correction) goOnWith('theirs', correction, campaign);
+			else leaveIt(by);
 		}}
 		onclose={stopChoosing}
 	/>

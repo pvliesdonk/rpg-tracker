@@ -575,7 +575,7 @@ async function refuseCorrection(page: Page): Promise<void> {
 	await correctEntity(page, (route) =>
 		refuseAsChanged(route, { title: 'The man with the coins', summary: 'Gone by morning.' })
 	);
-	await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
+	await expect(page.getByRole('dialog', { name: m.versions_both_heading() })).toBeVisible();
 	await atRest(page);
 }
 
@@ -591,8 +591,17 @@ const CORRECTIONS: State[] = [
 		}
 	},
 	{
-		name: 'the sheet with a correction that someone else came before',
+		name: 'both versions to choose from, once a correction met that of someone else',
 		reach: refuseCorrection
+	},
+	{
+		name: 'the sheet with a correction that someone else came before, the choice closed',
+		reach: async (page) => {
+			await refuseCorrection(page);
+			await page.keyboard.press('Escape');
+			await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
+			await atRest(page);
+		}
 	},
 	{
 		name: 'the sheet while a correction is being saved',
@@ -617,7 +626,7 @@ const CORRECTIONS: State[] = [
 const STATES: State[] = [
 	...STARTS,
 	...CORRECTIONS,
-	...CORRECTIONS.slice(0, 2).map(({ name, reach }) => ({
+	...CORRECTIONS.slice(0, 3).map(({ name, reach }) => ({
 		name: `${name}, above an on-screen keyboard`,
 		reach: async (page: Page) => {
 			// What a keyboard left of the page on the owner's phone (#548).
@@ -630,6 +639,8 @@ const STATES: State[] = [
 		reach: async (page) => {
 			const [list] = (await servedCampaign(page.request)).lists;
 			await refuseCorrection(page);
+			// The choice, and then the sheet under it.
+			await page.keyboard.press('Escape');
 			await page.keyboard.press('Escape');
 			await page.getByRole('button', { name: m.panel_back({ list: list.name }) }).click();
 			await expect(

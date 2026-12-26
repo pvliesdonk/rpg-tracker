@@ -170,6 +170,102 @@ describe('a correction that is not saved yet', { tags: ['small'] }, () => {
 			expect([correction.retries, correction.mayHaveArrived]).toEqual([false, false]);
 		});
 
+		it('gives both versions of what was refused, and what else is to be saved', async () => {
+			const { correction } = await refused();
+
+			expect(correction.choice).toEqual({
+				theirs: { title: 'The Better Cup' },
+				mine: { title: 'The Bitter Mug' },
+				besides: { summary: 'Burned down.' }
+			});
+		});
+
+		it.each([
+			['is typed as it is there', 'The Better Cup'],
+			['is taken back', innAsRead.title],
+			['is emptied', '']
+		])('has nothing to choose once the title %s', async (_, title) => {
+			const { correction } = await refused();
+
+			correction.title = title;
+
+			expect(correction.choice).toBeUndefined();
+			expect(correction.choose('mine')).toBe(false);
+		});
+
+		it("replaces what the user saw with their own, in the next save, based on that one's refusal", async () => {
+			const { notebook, sent, save, correction } = await refused();
+
+			expect(correction.choose('mine')).toBe(true);
+			expect([correction.choice, correction.changed]).toEqual([undefined, undefined]);
+			expect(await save(correction)).toBeDefined();
+
+			expect(inn(notebook)).toEqual(['The Bitter Mug', 'Burned down.']);
+			expect(sent.at(-1)).toMatchObject({ based_on: 'position-12-after-1' });
+			expect(correction.isBlank).toBe(true);
+		});
+
+		it("saves the rest alone with the other's version", async () => {
+			const { notebook, sent, save, correction } = await refused();
+
+			expect(correction.choose('theirs')).toBe(true);
+			expect(correction.title).toBe('The Better Cup');
+			await save(correction);
+
+			expect(inn(notebook)).toEqual(['The Better Cup', 'Burned down.']);
+			expect(sent.at(-1)).toEqual({ based_on: 'position-3', summary: 'Burned down.' });
+		});
+
+		it("has nothing left to save with the other's version when nothing else was corrected", async () => {
+			const { correction } = await refused();
+			correction.summary = innAsRead.summary;
+
+			correction.choose('theirs');
+
+			expect(correction.isBlank).toBe(true);
+		});
+
+		it('is refused again, with the newer version, when someone changed it once more', async () => {
+			const { notebook, save, correction } = await refused();
+			correct(notebook, 'inn', { title: 'The Best Cup' });
+
+			correction.choose('mine');
+			expect(await save(correction)).toBeUndefined();
+
+			expect(inn(notebook)).toEqual(['The Best Cup', 'The only inn.']);
+			expect(correction.choice?.theirs).toEqual({ title: 'The Best Cup' });
+		});
+
+		it('puts back what the user began from, when that is their own version by then', async () => {
+			const { notebook, save, correction } = await refused();
+			correction.choose('mine');
+
+			correction.title = innAsRead.title;
+			await save(correction);
+
+			expect(inn(notebook)[0]).toBe(innAsRead.title);
+		});
+
+		it('does not overwrite a field that was changed as well and that the user corrects only after the choice', async () => {
+			const notebook = saltRoad();
+			correct(notebook, 'inn', { title: 'The Better Cup', summary: 'Rebuilt.' });
+			const { save } = serverWith(notebook);
+			const correction = correcting();
+			correction.title = 'The Bitter Mug';
+			await save(correction);
+			expect(correction.choice?.theirs).toEqual({ title: 'The Better Cup' });
+			correction.choose('mine');
+
+			correction.summary = 'Burned down.';
+			await save(correction);
+
+			expect(inn(notebook)).toEqual(['The Better Cup', 'Rebuilt.']);
+			expect(correction.choice?.theirs).toEqual({ summary: 'Rebuilt.' });
+			correction.choose('mine');
+			await save(correction);
+			expect(inn(notebook)).toEqual(['The Bitter Mug', 'Burned down.']);
+		});
+
 		it('is refused each time it is saved again', async () => {
 			const { notebook, save, correction } = await refused();
 
@@ -198,6 +294,19 @@ describe('a correction that is not saved yet', { tags: ['small'] }, () => {
 			expect(correction.isBlank).toBe(true);
 			expect(correction.changed).toBeUndefined();
 		});
+	});
+
+	it('is saved over a field that was changed and changed back, since the user has seen what it is', async () => {
+		const notebook = saltRoad();
+		correct(notebook, 'inn', { title: 'The Better Cup' });
+		correct(notebook, 'inn', { title: innAsRead.title });
+		const { save } = serverWith(notebook);
+		const correction = correcting();
+		correction.title = 'The Bitter Mug';
+
+		expect(await save(correction)).toBeDefined();
+
+		expect(inn(notebook)[0]).toBe('The Bitter Mug');
 	});
 
 	it('is saved beside what someone else corrected in the other field', async () => {
