@@ -1,74 +1,100 @@
 // SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 // SPDX-License-Identifier: MIT
 
-// The texts for entities' journals that are typed and not saved, kept in the
-// browser until the server has them. What a browser keeps, when, and how it
-// refuses: docs/design/reference/kept-text.md. What is kept, for how long, and who
-// can read it: docs/design/threat-model.md, Assets, On the phone.
+// What is typed and not saved, kept in the browser until the server has it: the
+// texts for entities' journals, and what the sheet holds that adds an entity. What a
+// browser keeps, when, and how it refuses: docs/design/reference/kept-text.md. What
+// is kept, for how long, and who can read it: docs/design/threat-model.md, Assets,
+// On the phone.
 
 import { SvelteMap } from 'svelte/reactivity';
-import type { TextToAdd } from '#lib/api/client.ts';
-import { UnsavedText, type TextAsTyped, type TextKeeper } from '#lib/journal.svelte.ts';
+import type { EntityToAdd, TextToAdd } from '#lib/api/client.ts';
+import { UnsavedText, type TextAsTyped } from '#lib/journal.svelte.ts';
+import { UnsavedEntity, type EntityAsTyped, type EntityKeeper } from '#lib/new-entity.svelte.ts';
 
-/**
- * What each key starts with; the user's id, a dot and the entity's id follow. It is
- * this module's alone: `refresh` removes whatever else it finds under it.
- */
-const PREFIX = 'whatshisname.text.';
+/** What is kept under one key, so that no crash can part it, by a title to name it by. */
+type Kept<Typed> = Typed & { readonly title: string };
 
-/** What is kept of one text, under one key, so that no crash can part it. */
-interface KeptText extends TextAsTyped {
-	/** The entity's title, to name it by when the entity is gone. */
-	readonly title: string;
+/** Something that is typed in one place, and what is known of saving it. */
+interface Unsaved<Typed> {
+	readonly saving: boolean;
+	readonly isBlank: boolean;
+	readonly mayHaveArrived: boolean;
+	readonly kept: boolean | undefined;
+	take: (typed: Typed) => void;
+	drop: () => void;
+}
+
+/** What differs between the kinds of text that are kept. */
+interface Kind<Typed, Text extends Unsaved<Typed>> {
+	/**
+	 * What each key starts with; the user's id, a dot and the entity's id follow. It is
+	 * this kind's alone: `refresh` removes whatever else it finds under it.
+	 */
+	readonly prefix: string;
+	/** Whether a value from the storage is one of these. */
+	readonly isKept: (value: unknown) => value is Kept<Typed>;
+	/** Makes one, with what was kept of it. */
+	readonly open: (keeper: Keeper<Typed>, kept: Kept<Typed> | undefined) => Text;
+	/** What a save of it sends, which says why that failed. */
+	readonly toSave: (text: Text) => { problem: { readonly reason: string } | undefined };
+}
+
+/** What each text gets to keep itself with. */
+interface Keeper<Typed> extends Omit<EntityKeeper, 'keep' | 'news' | 'peek'> {
+	keep: (typed: Typed) => boolean | undefined;
+	news: () => Typed | undefined;
+	peek: () => Typed | undefined;
 }
 
 /** A text that is not saved, and what it is about. */
-export interface WaitingText {
+interface Waiting<Text> {
 	/** The id of the user who typed it. */
 	readonly user: string;
 	/** The id of the entity. */
 	readonly entity: string;
 	/** The entity's title as it was when the text was typed. */
 	readonly title: string;
-	readonly text: UnsavedText;
+	readonly text: Text;
 }
 
 /** The place of a text: whose it is, and which entity it is about. */
-type Place = Omit<WaitingText, 'text'>;
+type Place = Omit<Waiting<unknown>, 'text'>;
 
 /**
- * Gives the text a user is typing about an entity, the same one each time while it
- * is not saved, also to a page loaded later. Each user has their own, which stay
- * when the login ends and show to nobody else.
+ * Gives what a user is typing in a place, the same each time while it is not saved,
+ * also to a page loaded later. Each user has their own, which stay when the login
+ * ends and show to nobody else.
  *
  * With one text open in two tabs the last input wins, and the other tab follows it,
  * but not under the hands of someone who types: while the page has the focus, a field
  * with text in it changes only by a save of its own.
  */
-export class KeptTexts {
+class KeptByPlace<Typed, Text extends Unsaved<Typed>> {
+	readonly #kind: Kind<Typed, Text>;
 	readonly #storage: () => Storage;
-	/** By key, the text of each place that was opened, an empty one too. */
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing on the screen follows it, and `of` fills it while a value is derived
-	readonly #texts = new Map<string, UnsavedText>();
-	/** By key, what this page last wrote or read there: anything else was written by another tab since. */
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- nothing on the screen follows it, and `of` fills it while a value is derived
+	/** By key, the text of each place that was opened, an empty one too. Nothing on the screen follows it, and `of` fills it while a value is derived. */
+	readonly #texts = new Map<string, Text>();
+	/** By key, what this page last wrote or read there: anything else was written by another tab since. Nothing on the screen follows it either. */
 	readonly #known = new Map<string, string>();
 	/** By key, the texts that are not empty. */
-	readonly #waiting = new SvelteMap<string, WaitingText>();
+	readonly #waiting = new SvelteMap<string, Waiting<Text>>();
 	/** The page's window, once it follows other tabs. */
 	#window: Window | undefined;
 
 	/**
+	 * @param kind - Which texts these are.
 	 * @param storage - Gives the browser's storage. It may throw, as may the
 	 *     storage: then a text lasts as long as the page, and says so (`kept`).
 	 */
-	constructor(storage: () => Storage) {
+	constructor(kind: Kind<Typed, Text>, storage: () => Storage) {
+		this.#kind = kind;
 		this.#storage = storage;
 	}
 
 	/** The text a user is typing about an entity. */
-	of(place: Place): UnsavedText {
-		const key = keyOf(place);
+	of(place: Place): Text {
+		const key = this.#keyOf(place);
 		const open = this.#texts.get(key);
 		// One that is emptied after a try that may have arrived still has its request: typed
 		// again in this page, the same text goes as the same.
@@ -77,8 +103,19 @@ export class KeptTexts {
 	}
 
 	/** The texts of a user that are not saved, as far as this page knows of them. */
-	waitingOf(user: string): WaitingText[] {
+	waitingOf(user: string): Waiting<Text>[] {
 		return [...this.#waiting.values()].filter((each) => each.user === user);
+	}
+
+	/**
+	 * Let go of the text in a place, once it is saved or thrown away: the next one there
+	 * starts afresh, or from what another tab has typed since.
+	 */
+	letGo(place: Place): void {
+		const key = this.#keyOf(place);
+		this.#texts.delete(key);
+		this.#forget(key);
+		this.#takeUp(key);
 	}
 
 	/**
@@ -88,22 +125,26 @@ export class KeptTexts {
 	 */
 	refresh(user: string): void {
 		for (const key of this.#keysOf(user))
-			if (!isKey(key)) this.#remove(key);
+			if (!this.#isKey(key)) this.#remove(key);
 			else if (!this.#isTypedIn(key)) this.#takeUp(key);
-		for (const { text } of this.waitingOf(user))
-			if (text.problem?.reason === 'another-user') text.problem = undefined;
+		for (const { text } of this.waitingOf(user)) {
+			const toSave = this.#kind.toSave(text);
+			if (toSave.problem?.reason === 'another-user') toSave.problem = undefined;
+		}
 	}
 
 	/**
 	 * Take up what another tab wrote while this page was out of sight. To be called as
 	 * the page is shown again, before anyone can type in it: a page that was frozen
-	 * heard of nothing, and its next input would go over what was typed there.
+	 * heard of nothing, and its next input would go over what was typed there. At any
+	 * other moment `refresh` is the one to call: this changes a field also under the
+	 * hands of someone who types in it.
 	 *
 	 * A text whose key is gone stays: whether it was saved there or the browser deleted
 	 * it does not show. Sent again, its `request_id` keeps it from being added twice.
 	 */
 	showAgain(user: string): void {
-		for (const key of this.#keysOf(user).filter(isKey)) this.#takeUp(key);
+		for (const key of this.#keysOf(user).filter((each) => this.#isKey(each))) this.#takeUp(key);
 	}
 
 	/**
@@ -143,27 +184,32 @@ export class KeptTexts {
 		const isNews = this.#item(key) !== this.#known.get(key);
 		const kept = this.#read(key);
 		if (!kept) return;
-		const place = { ...placeOf(key), title: kept.title };
+		const place = { ...this.#placeOf(key), title: kept.title };
 		const open = this.#texts.get(key);
 		if (open && isNews && open.kept !== false) open.take(kept);
 		const text = open ?? this.#open(key, place, kept);
-		if (!text.isBlank) this.#wait(key, place, text);
+		if (!text.isBlank) this.#wait(key, { ...place, text });
 	}
 
 	/** Makes the text of a place, with what is kept of it. */
-	#open(key: string, place: Place, kept: KeptText | undefined): UnsavedText {
-		const keeper: TextKeeper = {
+	#open(key: string, place: Place, kept: Kept<Typed> | undefined): Text {
+		const keeper: Keeper<Typed> = {
 			user: place.user,
-			keep: (typed) => this.#keep(key, place, typed),
-			news: () => this.#news(key)
+			keep: (typed) => this.#keep(key, { ...place, text }, typed),
+			news: () => this.#news(key),
+			peek: () => this.#peek(key),
+			remove: () => {
+				this.#forget(key);
+				this.#remove(key);
+			}
 		};
-		const text = new UnsavedText(keeper, kept);
+		const text = this.#kind.open(keeper, kept);
 		this.#texts.set(key, text);
 		return text;
 	}
 
-	#wait(key: string, place: Place, text: UnsavedText): void {
-		if (!this.#waiting.has(key)) this.#waiting.set(key, { ...place, text });
+	#wait(key: string, waiting: Waiting<Text>): void {
+		if (this.#waiting.get(key)?.text !== waiting.text) this.#waiting.set(key, waiting);
 	}
 
 	#forget(key: string): void {
@@ -172,16 +218,14 @@ export class KeptTexts {
 	}
 
 	/** Keeps a text, or nothing of an empty one. Gives whether the browser took it; `undefined` for an empty one. */
-	#keep(key: string, place: Place, typed: TextAsTyped): boolean | undefined {
-		if (typed.text.trim() === '') {
+	#keep(key: string, waiting: Waiting<Text>, typed: Typed): boolean | undefined {
+		if (waiting.text.isBlank) {
 			this.#forget(key);
 			this.#remove(key);
 			return undefined;
 		}
-		const text = this.#texts.get(key);
-		if (text) this.#wait(key, place, text);
-		const kept: KeptText = { ...typed, title: place.title };
-		const value = JSON.stringify(kept);
+		this.#wait(key, waiting);
+		const value = JSON.stringify({ title: waiting.title, ...typed });
 		const took = this.#try((storage) => {
 			storage.setItem(key, value);
 			return true;
@@ -191,16 +235,21 @@ export class KeptTexts {
 	}
 
 	/** What another tab wrote since this page last read or wrote there, which counts as read then. */
-	#news(key: string): KeptText | undefined {
+	#news(key: string): Kept<Typed> | undefined {
+		return this.#peek(key) && this.#read(key);
+	}
+
+	/** What another tab wrote since this page last read or wrote there, which goes on being news. */
+	#peek(key: string): Kept<Typed> | undefined {
 		const value = this.#item(key);
-		return value === null || value === this.#known.get(key) ? undefined : this.#read(key);
+		return value === null || value === this.#known.get(key) ? undefined : this.#parsed(value);
 	}
 
 	/** What the browser keeps under a key, unless there is nothing to trust, which is then removed. */
-	#read(key: string): KeptText | undefined {
+	#read(key: string): Kept<Typed> | undefined {
 		const value = this.#item(key);
 		if (value === null) return undefined;
-		const kept = parsed(value);
+		const kept = this.#parsed(value);
 		if (kept) this.#known.set(key, value);
 		else this.#remove(key);
 		return kept;
@@ -218,11 +267,38 @@ export class KeptTexts {
 
 	/** Every key for a user's texts. The storage has those of other applications on this host too. */
 	#keysOf(user: string): string[] {
-		const start = keyOf({ user, entity: '' });
+		const start = this.#keyOf({ user, entity: '' });
 		const keys = this.#try((storage) =>
 			Array.from({ length: storage.length }, (_, at) => storage.key(at) ?? '')
 		);
 		return (keys ?? []).filter((key) => key.startsWith(start));
+	}
+
+	#keyOf({ user, entity }: Pick<Place, 'user' | 'entity'>): string {
+		return `${this.#kind.prefix}${user}.${entity}`;
+	}
+
+	/** Whose text a key is for, and about which entity: neither id has a dot in it. */
+	#placeOf(key: string): Pick<Place, 'user' | 'entity'> {
+		const [user = '', entity = ''] = key.slice(this.#kind.prefix.length).split('.');
+		return { user, entity };
+	}
+
+	/** Whether a key is one this module makes, so that no two stand for one place. */
+	#isKey(key: string): boolean {
+		const place = this.#placeOf(key);
+		return place.entity !== '' && this.#keyOf(place) === key;
+	}
+
+	/** The text a value from the storage holds, or `undefined` when it holds something else. */
+	#parsed(value: string): Kept<Typed> | undefined {
+		let kept: unknown;
+		try {
+			kept = JSON.parse(value);
+		} catch {
+			return undefined;
+		}
+		return this.#kind.isKept(kept) ? kept : undefined;
 	}
 
 	/** Does something with the storage; `undefined` from a browser that refuses. */
@@ -235,65 +311,139 @@ export class KeptTexts {
 	}
 }
 
-function keyOf({ user, entity }: Pick<Place, 'user' | 'entity'>): string {
-	return `${PREFIX}${user}.${entity}`;
-}
+/** A text for an entity's journal that is not saved, and which entity it is about. */
+export type WaitingText = Waiting<UnsavedText>;
 
-/** Whose text a key is for, and about which entity: neither id has a dot in it. */
-function placeOf(key: string): Pick<Place, 'user' | 'entity'> {
-	const [user = '', entity = ''] = key.slice(PREFIX.length).split('.');
-	return { user, entity };
-}
-
-/** Whether a key is one this module makes, so that no two stand for one place. */
-function isKey(key: string): boolean {
-	const place = placeOf(key);
-	return place.entity !== '' && keyOf(place) === key;
-}
-
-/** The text a value from the storage holds, or `undefined` when it holds something else. */
-function parsed(value: string): KeptText | undefined {
-	let kept: unknown;
-	try {
-		kept = JSON.parse(value);
-	} catch {
-		return undefined;
+/** Keeps the texts a user types in the panels, one for each entity. */
+export class KeptTexts extends KeptByPlace<TextAsTyped, UnsavedText> {
+	/** @param storage - Gives the browser's storage, which may refuse. */
+	constructor(storage: () => Storage) {
+		super(
+			{
+				prefix: 'whatshisname.text.',
+				isKept: isKeptText,
+				open: (keeper, kept) => new UnsavedText(keeper, kept),
+				toSave: (text) => text
+			},
+			storage
+		);
 	}
-	return isKeptText(kept) ? kept : undefined;
+}
+
+/** Where a user types an entity that is not there yet, so without an id: there is one sheet. */
+const inSheet = (user: string): Place => ({ user, entity: 'new', title: '' });
+
+/** Keeps what a user types in the sheet that adds an entity, turned into writing on another one or not: one for each user. */
+export class KeptSheets extends KeptByPlace<EntityAsTyped, UnsavedEntity> {
+	/** @param storage - Gives the browser's storage, which may refuse. */
+	constructor(storage: () => Storage) {
+		super(
+			{
+				prefix: 'whatshisname.sheet.',
+				isKept: isKeptSheet,
+				open: (keeper, kept) => new UnsavedEntity(kept?.list ?? '', keeper, kept),
+				toSave: (typed) => typed.toSave
+			},
+			storage
+		);
+	}
+
+	/** What a user types in the sheet; without a list to start on when nothing was typed yet. */
+	ofUser(user: string): UnsavedEntity {
+		return this.of(inSheet(user));
+	}
+
+	/** What a user typed in the sheet and has not saved, as far as this page knows, if anything. */
+	waitingFor(user: string): UnsavedEntity | undefined {
+		return this.waitingOf(user).find(({ entity }) => entity === inSheet(user).entity)?.text;
+	}
+
+	/** Let go of what a user typed in the sheet, once it is saved or thrown away. */
+	letGoOf(user: string): void {
+		this.letGo(inSheet(user));
+	}
 }
 
 const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
 
-function isKeptText(value: unknown): value is KeptText {
-	if (!isRecord(value)) return false;
-	const { title, text, requestId, sent, arrived, typedAt } = value;
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null;
+}
+
+/** Whether a value has a request's own value and a moment, as whatever is kept has. */
+function isRequested({ requestId, typedAt }: Record<string, unknown>): boolean {
+	// The server refuses any other request_id, and would for good.
+	return typeof requestId === 'string' && UUID.test(requestId) && Number.isSafeInteger(typedAt);
+}
+
+function isKeptText(value: unknown): value is Kept<TextAsTyped> {
+	return isTextAsTyped(value) && 'title' in value && isText(value.title) && isFilled(value.text);
+}
+
+function isTextAsTyped(value: unknown): value is TextAsTyped {
+	if (!isRecord(value) || !isRequested(value)) return false;
+	const { text, requestId, sent, arrived } = value;
 	return (
-		typeof title === 'string' &&
-		typeof text === 'string' &&
-		text.trim() !== '' &&
-		typeof requestId === 'string' &&
-		// The server refuses any other, and would for good.
-		UUID.test(requestId) &&
-		(sent === undefined || isSent(sent, requestId)) &&
-		typeof arrived === 'boolean' &&
-		Number.isSafeInteger(typedAt)
+		isText(text) &&
+		isAbsentOr(sent, (request) => isSentText(request, requestId)) &&
+		typeof arrived === 'boolean'
 	);
+}
+
+function isKeptSheet(value: unknown): value is EntityAsTyped {
+	if (!isRecord(value) || !isRequested(value)) return false;
+	const { title, list, entry, requestId, sent, arrived, writingOn } = value;
+	return (
+		[title, list, entry].every(isText) &&
+		([title, entry].some(isFilled) || writingOn !== undefined) &&
+		isAbsentOr(sent, (request) => isSentEntity(request, requestId)) &&
+		isAbsentOr(arrived, isText) &&
+		isAbsentOr(writingOn, isWritingOn)
+	);
+}
+
+/** Whether a value is an entity to write on and the text for it. */
+function isWritingOn(value: unknown): boolean {
+	if (!isRecord(value) || !isRecord(value['entity']) || !isTextAsTyped(value['text'])) return false;
+	const { id, title, list_id, latest_session_number: latest } = value['entity'];
+	return [id, title, list_id].every(isText) && (latest === null || Number.isSafeInteger(latest));
+}
+
+function isText(value: unknown): value is string {
+	return typeof value === 'string';
+}
+
+function isAbsentOr(value: unknown, is: (value: unknown) => boolean): boolean {
+	return value === undefined || is(value);
+}
+
+function isFilled(value: unknown): boolean {
+	return isText(value) && value.trim() !== '';
 }
 
 /** Whether a value is a request to add a text, of the text it is kept with. */
-function isSent(value: unknown, requestId: string): value is TextToAdd {
-	if (!isRecord(value)) return false;
-	const { request_id, text, session_id, start } = value;
-	if (request_id !== requestId || typeof text !== 'string') return false;
-	if (start === undefined) return typeof session_id === 'string';
+function isSentText(value: unknown, requestId: unknown): value is TextToAdd {
+	return isRecord(value) && value['request_id'] === requestId && isForSession(value);
+}
+
+/** Whether a value is a request to add an entity, of the entity it is kept with. */
+function isSentEntity(value: unknown, requestId: unknown): value is EntityToAdd {
+	if (!isRecord(value) || value['request_id'] !== requestId) return false;
+	const { list_id, title, summary, first_entry: first } = value;
 	return (
-		session_id === undefined &&
-		isRecord(start) &&
-		(start['follows'] === null || typeof start['follows'] === 'string') &&
-		typeof start['date'] === 'string'
+		[list_id, title, summary].every(isText) &&
+		isAbsentOr(first, (entry) => isRecord(entry) && isForSession(entry))
 	);
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null;
+/** Whether a value has a text and the session it goes into. */
+function isForSession({ text, session_id, start }: Record<string, unknown>): boolean {
+	if (!isText(text)) return false;
+	if (start === undefined) return isText(session_id);
+	return (
+		session_id === undefined &&
+		isRecord(start) &&
+		(start['follows'] === null || isText(start['follows'])) &&
+		isText(start['date'])
+	);
 }

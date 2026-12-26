@@ -104,6 +104,16 @@ export interface TextKeeper {
 	news: () => TextAsTyped | undefined;
 }
 
+/** Why what a user typed cannot go as theirs: the server says someone else is logged in, or does not say who. */
+export async function notTheirs(
+	api: Api,
+	user: string
+): Promise<({ ok: false } & (Failure | { reason: 'another-user' })) | undefined> {
+	const answer = await readCurrentUser(api, AbortSignal.timeout(SAVE_TIMEOUT));
+	if (!answer.ok) return answer;
+	return answer.value.id === user ? undefined : { ok: false, reason: 'another-user' };
+}
+
 /** What is typed to add to one entity's journal, and what became of saving it. */
 export class UnsavedText {
 	/** Whether a save is under way. */
@@ -241,16 +251,17 @@ export class UnsavedText {
 		this.problem = undefined;
 		this.added = undefined;
 		this.#unsent = undefined;
+		const id = this.#requestId;
 		const request = await this.#request(sessionOfText);
 		if (!request) {
 			this.saving = false;
-			this.problem = { reason: 'which-session' };
+			if (id === this.#requestId) this.problem = { reason: 'which-session' };
 			return undefined;
 		}
 		const answer = await this.#send(api, campaign, entity, request);
 		this.saving = false;
 		this.#catchUp();
-		if (!answer.ok) {
+		if (!answer?.ok) {
 			this.#fail(answer, request);
 			return undefined;
 		}
@@ -262,15 +273,14 @@ export class UnsavedText {
 
 	/** Sends a request, unless it cannot go as the user's whose text it is. */
 	async #send(api: Api, campaign: string, entity: string, request: TextToAdd) {
-		const refused = await this.#notTheirs(api);
+		const refused = this.#keeper && (await notTheirs(api, this.#keeper.user));
 		if (refused) {
 			// Nothing went, so nothing counts as sent: a next try works out its session again.
 			if (refused.reason !== 'another-user') this.#unsent = request.text;
 			return refused;
 		}
 		this.#catchUp();
-		this.#keepSent(request);
-		return addText(api, campaign, entity, request);
+		return this.#keepSent(request) ? addText(api, campaign, entity, request) : undefined;
 	}
 
 	/**
@@ -282,22 +292,12 @@ export class UnsavedText {
 		if (news) this.take(news);
 	}
 
-	/** Keeps a request before it goes, so that a page loaded before the answer sends the same again. */
-	#keepSent(request: TextToAdd): void {
-		// Another tab can have saved it meanwhile, and gone on to a next text.
-		if (request.request_id !== this.#requestId) return;
+	/** Keeps a request before it goes, so that a page loaded before the answer sends the same again. Gives false, and it is not to go, when another tab saved it or threw it away. */
+	#keepSent(request: TextToAdd): boolean {
+		if (request.request_id !== this.#requestId) return false;
 		this.#sent = request;
 		this.#keep();
-	}
-
-	/** Why the text cannot go as its user's: the server says someone else is logged in, or does not say who. */
-	async #notTheirs(api: Api): Promise<({ ok: false } & TextProblem) | undefined> {
-		if (!this.#keeper) return undefined;
-		const answer = await readCurrentUser(api, AbortSignal.timeout(SAVE_TIMEOUT));
-		if (!answer.ok) return answer;
-		return answer.value.id === this.#keeper.user
-			? undefined
-			: { ok: false, reason: 'another-user' };
+		return true;
 	}
 
 	/** Takes what was saved from the field, unless another tab has gone on to a next text already. */
@@ -324,9 +324,9 @@ export class UnsavedText {
 		return session && { ...asked, ...session };
 	}
 
-	#fail(problem: TextProblem, request: TextToAdd): void {
+	#fail(problem: TextProblem | undefined, request: TextToAdd): void {
+		if (!problem || request.request_id !== this.#requestId) return;
 		this.problem = problem;
-		if (request.request_id !== this.#requestId) return;
 		// The value belongs to what was saved then. The user is told so, and a save
 		// they still ask for is of another text.
 		if (problem.reason === 'saved-before') {

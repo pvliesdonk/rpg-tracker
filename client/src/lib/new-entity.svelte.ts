@@ -4,10 +4,12 @@
 // An entity that is being added and is not saved yet, with its first entry, or
 // the text for an entity that is there already, which the user chose to write on
 // instead. It is kept apart from the sheet it is typed in, which goes from the
-// page when it closes.
+// page when it closes, and in the browser until the server has it
+// (`kept-texts.svelte.ts`).
 
 import {
 	addEntity,
+	type AddedText,
 	type AddEntityFailure,
 	type Api,
 	type Entity,
@@ -15,10 +17,14 @@ import {
 	type Session,
 	type SessionOfText
 } from '#lib/api/client.ts';
-import { UnsavedText } from '#lib/journal.svelte.ts';
+import { notTheirs, UnsavedText, type TextAsTyped } from '#lib/journal.svelte.ts';
 
-/** Why an entity is not saved: its save failed, or the user has yet to say which session its first entry goes into. */
-export type EntityProblem = AddEntityFailure | { reason: 'which-session' };
+/**
+ * Why an entity is not saved: its save failed, the user has yet to say which session
+ * its first entry goes into, or someone else than who typed it is logged in now.
+ */
+export type EntityProblem =
+	AddEntityFailure | { reason: 'which-session' } | { reason: 'another-user' };
 
 /** An entity the server has now. */
 export interface SavedEntity {
@@ -29,10 +35,45 @@ export interface SavedEntity {
 	readonly wasThere: boolean;
 }
 
+/** What the sheet shows of an entity that is in the notebook already. */
+export type Match = Pick<Entity, 'id' | 'title' | 'list_id' | 'latest_session_number'>;
+
 /** An entity that is in the notebook already, and what is typed to add to its journal. */
 export interface WritingOn {
-	readonly entity: Entity;
+	readonly entity: Match;
 	readonly text: UnsavedText;
+}
+
+/** What the sheet needs to go on after the page is gone, without anything being saved twice. */
+export interface EntityAsTyped {
+	readonly title: string;
+	/** The id of the list. */
+	readonly list: string;
+	readonly entry: string;
+	/** What the server recognises a repeat by. */
+	readonly requestId: string;
+	/** What was sent and may have arrived, if anything was. */
+	readonly sent?: EntityToAdd | undefined;
+	/** The title of the entity that an earlier try did add, with other content, if one did. */
+	readonly arrived?: string | undefined;
+	/** The moment of the last input, in the text for another entity too, in milliseconds since 1970. */
+	readonly typedAt: number;
+	/** The entity to write on in place of adding this one, and the text for it. */
+	readonly writingOn?: { readonly entity: Match; readonly text: TextAsTyped } | undefined;
+}
+
+/** Keeps what one user typed in the sheet over the end of the page (`kept-texts.svelte.ts`). */
+export interface EntityKeeper {
+	/** The id of the user who typed it. */
+	readonly user: string;
+	/** Keep it in place of what was kept, or nothing when it is empty. Gives whether that worked; `undefined` when empty. */
+	keep: (typed: EntityAsTyped) => boolean | undefined;
+	/** What another tab kept since it was last kept or read here, if anything. */
+	news: () => EntityAsTyped | undefined;
+	/** The same, which goes on being news. */
+	peek: () => EntityAsTyped | undefined;
+	/** Keep nothing any more. */
+	remove: () => void;
 }
 
 /** After these what was sent last is not saved, and is out of date, so it is not sent again as it was. */
@@ -42,40 +83,257 @@ const NOT_AGAIN: ReadonlySet<EntityProblem['reason']> = new Set<EntityProblem['r
 	'no-such-session'
 ]);
 
+/** After these what is sent next is another request: another entity, or one for another list, session or user. */
+const ANOTHER_REQUEST: ReadonlySet<EntityProblem['reason']> = new Set<EntityProblem['reason']>([
+	...NOT_AGAIN,
+	'no-such-list',
+	'which-session',
+	'another-user'
+]);
+
 /** What is typed of an entity to add, and what became of saving it. */
 export class UnsavedEntity {
-	/** The title, as it is typed. */
-	title: string = $state('');
-	/** The id of the list it goes into. */
-	list: string;
-	/** The first entry, as it is typed; blank for none. */
-	entry: string = $state('');
 	/** Whether a save is under way. */
 	saving: boolean = $state(false);
 	/** Why the last save failed; none before one, while one is under way and after one that did not. */
 	problem: EntityProblem | undefined = $state.raw();
-	/** The entity to write on in place of adding this one, once the user chose one that matches. */
-	writingOn: WritingOn | undefined = $state.raw();
+	/** Whether the browser keeps all of it as it is now, or refused to; `undefined` with nothing typed or without a keeper. */
+	kept: boolean | undefined = $state();
 
+	#title = $state('');
+	#list: string;
+	#entry = $state('');
+	#writingOn: WritingOn | undefined = $state.raw();
+	/** What to keep of the text for the entity that is written on. */
+	#text: TextAsTyped | undefined;
+	/** Whether that text is being saved. */
+	#writing = false;
+	#typedAt = 0;
 	/**
 	 * What the server recognises a repeat by, so that a second try after a lost
 	 * answer adds nothing twice. It stays when the text is edited
 	 * (docs/design/api.md, Adding: `request_id`).
 	 */
-	#requestId = crypto.randomUUID();
+	#requestId: string = crypto.randomUUID();
 	/** What was sent and may have arrived, which a next try of the same text sends again, its session included. */
 	#sent: EntityToAdd | undefined = $state.raw();
-	/** Whether an earlier try did arrive, with other content: that entity is in the notebook, whatever becomes of a next try. */
-	#arrived = $state(false);
+	/** The title of what an earlier try did add, with other content: that entity is in the notebook, whatever becomes of a next try. */
+	#arrived: string | undefined = $state();
+	readonly #keeper: EntityKeeper | undefined;
 
-	/** @param list - The id of the list to start on. */
-	constructor(list: string) {
-		this.list = $state(list);
+	/**
+	 * @param list - The id of the list to start on.
+	 * @param keeper - Keeps what is typed, at each input; without one it goes with the page.
+	 * @param typed - What was kept, to go on from.
+	 */
+	constructor(list: string, keeper?: EntityKeeper, typed?: EntityAsTyped) {
+		this.#list = $state(list);
+		this.#keeper = keeper;
+		if (typed) this.take(typed);
+	}
+
+	/** The title, as it is typed. */
+	get title(): string {
+		return this.#title;
+	}
+
+	set title(title: string) {
+		this.#title = title;
+		this.#keepInput();
+	}
+
+	/** The id of the list it goes into. */
+	get list(): string {
+		return this.#list;
+	}
+
+	set list(list: string) {
+		this.#list = list;
+		this.#keepInput();
+	}
+
+	/** The first entry, as it is typed; blank for none. */
+	get entry(): string {
+		return this.#entry;
+	}
+
+	set entry(entry: string) {
+		this.#entry = entry;
+		this.#keepInput();
+	}
+
+	/** The entity to write on in place of adding this one, once the user chose one that matches. */
+	get writingOn(): WritingOn | undefined {
+		return this.#writingOn;
+	}
+
+	/** Whether nothing is typed: blanks are nothing, and a list alone is not either. */
+	get isBlank(): boolean {
+		return this.#title.trim() === '' && !this.hasText;
+	}
+
+	/** Whether a try to add this entity arrived or may have, so that it may be in the notebook already. */
+	get mayHaveArrived(): boolean {
+		return this.#sent !== undefined || this.#arrived !== undefined;
+	}
+
+	/** The title of what an earlier try did add, with other content than what is typed now. */
+	get arrivedBefore(): string | undefined {
+		return this.#arrived;
+	}
+
+	/** Whether a next try is the same request as one that failed, also one that never left the page. */
+	get retries(): boolean {
+		if (this.saving) return false;
+		// Without a reason, as in a page loaded since, by what was sent.
+		return this.problem ? !ANOTHER_REQUEST.has(this.problem.reason) : this.#repeats;
+	}
+
+	/** Go on from what was kept, by an earlier page or another tab. */
+	take(typed: EntityAsTyped): void {
+		const isSame = typed.requestId === this.#requestId;
+		// Why what was typed before was not saved says nothing of the next.
+		if (!isSame) this.problem = undefined;
+		this.#title = typed.title;
+		this.#list = typed.list;
+		this.#requestId = typed.requestId;
+		// The other tab may not have heard yet that this one sent it.
+		this.#sent = typed.sent ?? (isSame ? this.#sent : undefined);
+		this.#arrived = typed.arrived;
+		this.#typedAt = typed.typedAt;
+		this.kept = true;
+		if (isSame && (this.saving || this.#writing) && this.toSave.mayHaveArrived)
+			this.#takeOnItsWay(typed);
+		else {
+			this.#entry = typed.entry;
+			this.#turnTo(typed.writingOn);
+		}
+	}
+
+	/** Start afresh, as when another tab saved it or threw it away. The list stays. */
+	drop(): void {
+		this.#title = '';
+		this.#entry = '';
+		this.#requestId = crypto.randomUUID();
+		this.#sent = undefined;
+		this.#arrived = undefined;
+		this.#turnTo(undefined);
+		this.kept = undefined;
+		this.problem = undefined;
+	}
+
+	/** Keep nothing of it any more, as when the user throws it away. */
+	discard(): void {
+		this.#keeper?.remove();
+	}
+
+	#keepInput(): void {
+		this.#typedAt = Date.now();
+		this.#keep();
+	}
+
+	/** Keeps everything that is typed in one go. */
+	#keep(): void {
+		this.kept = this.#keeper?.keep({
+			title: this.#title,
+			list: this.#list,
+			entry: this.#entry,
+			requestId: this.#requestId,
+			sent: this.#sent,
+			arrived: this.#arrived,
+			typedAt: this.#typedAt,
+			writingOn: this.#writingOn &&
+				this.#text && { entity: matchOf(this.#writingOn.entity), text: this.#text }
+		});
+	}
+
+	/**
+	 * What was sent stays what it is, whatever another tab made of it meanwhile: only
+	 * its words follow. The same text could go to two places otherwise.
+	 */
+	#takeOnItsWay({ entry, writingOn }: EntityAsTyped): void {
+		const words = writingOn?.text.text ?? entry;
+		if (!this.#writingOn) this.#entry = words;
+		else if (writingOn?.entity.id === this.#writingOn.entity.id) this.#takeText(writingOn.text);
+		else if (this.#text) this.#takeText({ ...this.#text, text: words });
+	}
+
+	/** Writes on the entity that was kept, or on none. */
+	#turnTo(writingOn: EntityAsTyped['writingOn']): void {
+		if (writingOn && writingOn.entity.id === this.#writingOn?.entity.id)
+			this.#takeText(writingOn.text);
+		else {
+			this.#writingOn?.text.drop(); // So that a save of it that has not left yet sends nothing.
+			this.#text = writingOn?.text;
+			this.#writingOn = writingOn && {
+				entity: writingOn.entity,
+				text: this.#newText(writingOn.text)
+			};
+		}
+	}
+
+	/** Has the text for the entity that is written on go on from what was kept of it. */
+	#takeText(typed: TextAsTyped): void {
+		const sent = typed.requestId === this.#text?.requestId ? this.#text.sent : undefined;
+		this.#text = { ...typed, sent: typed.sent ?? sent };
+		this.#writingOn?.text.take(this.#text);
+	}
+
+	/** Makes a text for another entity, which is kept as a part of all that is typed here. */
+	#newText(typed?: TextAsTyped): UnsavedText {
+		const keeper = this.#keeper;
+		if (!keeper) return new UnsavedText();
+		const text: UnsavedText = new UnsavedText(
+			{
+				user: keeper.user,
+				keep: (now) => this.#keepText(text, now),
+				news: () => this.#newsOf(text)
+			},
+			typed
+		);
+		return text;
+	}
+
+	/** Keeps a text for another entity with the rest, unless another one took its place. */
+	#keepText(text: UnsavedText, typed: TextAsTyped): boolean | undefined {
+		if (this.#writingOn?.text !== text) return this.kept;
+		// Nothing of it is in the journal of an entity that is gone, so it can go elsewhere.
+		const isGone = text.problem?.reason === 'no-such-entity';
+		this.#text = isGone ? { ...typed, sent: undefined, arrived: false } : typed;
+		this.#typedAt = typed.typedAt;
+		this.#keep();
+		return this.kept;
+	}
+
+	/** Takes what another tab kept, and gives what that has for a text. */
+	#newsOf(text: UnsavedText): TextAsTyped | undefined {
+		const isNews = this.#writingOn?.text === text && this.#catchUp();
+		return isNews && this.#writingOn?.text === text ? this.#text : undefined;
+	}
+
+	/** Takes what another tab wrote, before this one writes over it. Gives whether there was anything. */
+	#catchUp(): boolean {
+		// What the browser refused is newer than what it has.
+		const news = this.kept === false ? undefined : this.#keeper?.news();
+		if (news) this.take(news);
+		return news !== undefined;
+	}
+
+	/**
+	 * Before a save: whether another tab has made something else of it, such as a text for
+	 * another entity. That is taken up then: the same text could go to two places otherwise.
+	 */
+	#isElsewhere(): boolean {
+		const there = this.kept === false ? undefined : this.#keeper?.peek();
+		if (!there) return false;
+		const isSame = there.requestId === this.#requestId;
+		if (isSame && there.writingOn?.entity.id === this.#writingOn?.entity.id) return false;
+		return this.#catchUp();
 	}
 
 	/** Whether there is a first entry, so that a session is needed. */
 	get hasEntry(): boolean {
-		return this.entry.trim() !== '';
+		return this.#entry.trim() !== '';
 	}
 
 	/**
@@ -93,7 +351,7 @@ export class UnsavedEntity {
 
 	/** Whether something is typed for a journal, of this entity or of the one that is written on. */
 	get hasText(): boolean {
-		return this.writingOn ? this.writingOn.text.text.trim() !== '' : this.hasEntry;
+		return this.writingOn ? !this.writingOn.text.isBlank : this.hasEntry;
 	}
 
 	/**
@@ -102,15 +360,18 @@ export class UnsavedEntity {
 	 * entity may have been added after all, and its first entry would then be on both.
 	 */
 	get canWriteOn(): boolean {
-		return !this.writingOn && !this.saving && !this.problem && !this.#sent && !this.#arrived;
+		return !this.writingOn && !this.saving && !this.problem && !this.mayHaveArrived;
 	}
 
 	/** Write on an entity that is there already, with the first entry typed so far as the text for it. */
-	writeOn(entity: Entity): void {
+	writeOn(entity: Match): void {
 		if (!this.canWriteOn) return;
-		const text = new UnsavedText();
-		text.text = this.entry;
-		this.writingOn = { entity, text };
+		const text = this.#newText();
+		const entry = this.#entry;
+		this.#entry = '';
+		this.#writingOn = { entity, text };
+		// Which keeps all of it, once.
+		text.text = entry;
 	}
 
 	/**
@@ -126,23 +387,32 @@ export class UnsavedEntity {
 	/** Go back to adding this entity, with the title and the list as they were and the text as its first entry. */
 	addInstead(): void {
 		if (!this.writingOn || !this.canAddInstead) return;
-		this.entry = this.writingOn.text.text;
-		this.writingOn = undefined;
+		const { text } = this.writingOn.text;
+		this.#turnTo(undefined);
+		this.entry = text;
 	}
 
 	/** Whether what is typed is what was sent before. */
 	get #repeats(): boolean {
-		const sent = this.#sent;
+		return this.#sent !== undefined && this.#is(this.#sent);
+	}
+
+	/** Whether what is typed is just what a request adds. */
+	#is({ request_id, title, list_id, first_entry }: EntityToAdd): boolean {
 		return (
-			sent?.title === this.title &&
-			sent.list_id === this.list &&
-			(sent.first_entry?.text ?? '') === (this.hasEntry ? this.entry : '')
+			!this.#writingOn &&
+			request_id === this.#requestId &&
+			title === this.#title &&
+			list_id === this.#list &&
+			(first_entry?.text ?? '') === (this.hasEntry ? this.#entry : '')
 		);
 	}
 
 	/**
-	 * Save it. A failure is kept in `problem`, and the same text can then be
-	 * saved again. While one save is under way, another does nothing.
+	 * Save it. A failure is kept in `problem`, and the same text can then be saved again.
+	 * While one save is under way, another does nothing. The server is asked first who is
+	 * logged in, as for an `UnsavedText`. Nothing is sent either when another tab has made
+	 * something else of it, also while this one asked, which then shows here.
 	 *
 	 * @param sessionOfText - Which session the first entry goes into, asked only when
 	 *     there is one and this repeats no request; `undefined` when the user has
@@ -154,25 +424,68 @@ export class UnsavedEntity {
 		campaign: string,
 		sessionOfText: () => Promise<SessionOfText | undefined>
 	): Promise<SavedEntity | undefined> {
-		if (this.saving) return undefined;
+		if (this.saving || this.#isElsewhere()) return undefined;
 		this.saving = true;
 		this.problem = undefined;
+		const id = this.#requestId;
 		const request = await this.#request(sessionOfText);
 		if (!request) {
 			this.saving = false;
-			this.problem = { reason: 'which-session' };
+			if (this.#stillAdds(id)) this.problem = { reason: 'which-session' };
 			return undefined;
 		}
-		this.#sent = request;
-		const answer = await addEntity(api, campaign, request);
+		const answer = await this.#send(api, campaign, request);
+		this.#catchUp();
 		this.saving = false;
-		if (!answer.ok) {
-			this.#fail(answer);
+		if (!answer?.ok) {
+			this.#fail(answer, request);
 			return undefined;
 		}
+		// What another tab typed since stays there.
+		if (this.#is(request)) this.discard();
 		const { data, session, session_started } = answer.value;
 		const starts = request.first_entry !== undefined && 'start' in request.first_entry;
 		return { entity: data, session, wasThere: starts && !session_started };
+	}
+
+	/**
+	 * Save the text for the entity that is written on. Once it is saved, nothing of
+	 * what was typed for a new entity is kept either.
+	 *
+	 * @param sessionOfText - As for `save`.
+	 * @returns The server's answer, or `undefined` when nothing was saved: why is in
+	 *     that text's `problem`, but for what another tab did to it.
+	 */
+	async saveText(
+		api: Api,
+		campaign: string,
+		sessionOfText: () => Promise<SessionOfText | undefined>
+	): Promise<AddedText | undefined> {
+		if (!this.#writingOn || this.#writing || this.#isElsewhere()) return undefined;
+		const { entity, text } = this.#writingOn;
+		this.#writing = true;
+		const saved = await text.save(api, campaign, entity.id, sessionOfText);
+		this.#writing = false;
+		// What another tab typed since stays there, and it may have saved the same or begun another.
+		if (saved && this.writingOn?.text === text && text.isBlank) this.discard();
+		return saved;
+	}
+
+	/** Whether this is still the entity of a request: not saved or thrown away by another tab, nor turned. */
+	#stillAdds(requestId: string): boolean {
+		return requestId === this.#requestId && !this.#writingOn;
+	}
+
+	/** Sends a request, unless it cannot go as the user's who typed it, or is not what is here any more. */
+	async #send(api: Api, campaign: string, request: EntityToAdd) {
+		const refused = this.#keeper && (await notTheirs(api, this.#keeper.user));
+		if (refused) return refused;
+		this.#catchUp();
+		if (!this.#stillAdds(request.request_id)) return undefined;
+		// Kept before it goes, so that a page loaded before the answer sends the same again.
+		this.#sent = request;
+		this.#keep();
+		return addEntity(api, campaign, request);
 	}
 
 	/** The request to send: the last one again for the same text, and otherwise a new one. */
@@ -182,24 +495,31 @@ export class UnsavedEntity {
 		if (this.#repeats) return this.#sent;
 		const entity = {
 			request_id: this.#requestId,
-			list_id: this.list,
-			title: this.title,
+			list_id: this.#list,
+			title: this.#title,
 			summary: ''
 		};
 		if (!this.hasEntry) return entity;
-		const text = this.entry;
+		const text = this.#entry;
 		const session = await sessionOfText();
 		return session && { ...entity, first_entry: { text, ...session } };
 	}
 
-	#fail(problem: AddEntityFailure): void {
+	#fail(problem: EntityProblem | undefined, request: EntityToAdd): void {
+		if (!problem || !this.#stillAdds(request.request_id)) return;
 		this.problem = problem;
 		// The value belongs to what was saved then. The user is told so, and a
 		// save they still ask for is of another entity.
 		if (problem.reason === 'saved-before') {
 			this.#requestId = crypto.randomUUID();
-			this.#arrived = true;
+			this.#arrived = problem.saved.title;
 		}
 		if (NOT_AGAIN.has(problem.reason)) this.#sent = undefined;
+		this.#keep();
 	}
+}
+
+/** What is kept of an entity to write on: not its summary, which the sheet does not show. */
+function matchOf({ id, title, list_id, latest_session_number }: Match): Match {
+	return { id, title, list_id, latest_session_number };
 }

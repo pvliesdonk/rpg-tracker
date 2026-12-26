@@ -936,6 +936,44 @@ test(
 	}
 );
 
+// As for a text in a panel's field, above. On the real server, in the session there is (see the
+// text written in a panel). What is kept, for whom, and what is made of it:
+// src/lib/kept-sheets.test.ts.
+test(
+	'an entity whose answer was lost is still in the sheet after a reload, and saving it again adds it once',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const { id, lists } = await servedCampaign(page.request);
+		await haveSession(page.request, id);
+		// It arrives, and the connection is gone before the answer.
+		await page.route('**/api/campaigns/*/entities', async (route) => {
+			if (route.request().method() !== 'POST') return route.fallback();
+			await route.fetch();
+			return route.abort('connectionreset');
+		});
+		// A title of its own: the entity stays in the database every test shares.
+		const title = `The Old Mill ${randomUUID()}`;
+		const sheet = await typeEntity(page, title);
+		const field = sheet.getByRole('textbox', { name: m.sheet_first_entry() });
+		await field.fill('Empty.');
+		await sheet.getByRole('button', { name: m.sheet_add(), exact: true }).click();
+		await expect(sheet.getByRole('alert')).toContainText(m.text_kept());
+		await page.unrouteAll();
+
+		await page.reload();
+		await expect(page.getByText(m.entity_not_saved({ title }))).toBeVisible();
+		await page.getByRole('button', { name: m.add_entity() }).click();
+		await expect(sheet.getByRole('textbox', { name: m.sheet_title() })).toHaveValue(title);
+		await expect(field).toHaveValue('Empty.');
+		await sheet.getByRole('button', { name: m.sheet_retry() }).click();
+
+		await expect(page.getByText(m.entity_added({ title, list: lists[0].name }))).toBeVisible();
+		await page.reload();
+		await expect(page.getByRole('link', { name: title })).toHaveCount(1);
+		await expect(page.getByText(m.entity_not_saved({ title }))).toHaveCount(0);
+	}
+);
+
 // On the real server, in the session there is (see the text written in a panel): its own
 // matching, of an entity added after the page read the campaign.
 test(
@@ -1214,6 +1252,34 @@ for (const { width, height } of WINDOWS)
 			await expect(alert).toBeVisible();
 			await expect
 				.poll(() => allClear(alert, sheet.getByRole('button', { name: m.sheet_retry() })))
+				.toBe(true);
+		}
+	);
+
+for (const { width, height } of WINDOWS)
+	test(
+		`the field being written stays in sight above Add as the sheet says that the browser keeps nothing, at ${String(width)} × ${String(height)}`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize({ width, height });
+			await refuseToKeep(page);
+			await giveSessions(page, [latestSession(20)]);
+			await giveMatches(page, []);
+			const sheet = await typeEntity(page, '');
+			const title = sheet.getByRole('textbox', { name: m.sheet_title() });
+			const add = sheet.getByRole('button', { name: m.sheet_add(), exact: true });
+			const clear = async (...controls: Locator[]) =>
+				(await Promise.all(controls.map((each) => isClear(each, height)))).every(Boolean);
+
+			await title.click();
+			await page.keyboard.type('The Ferry');
+			const warning = sheet.getByText(m.text_not_kept());
+			await expect.poll(() => clear(warning, title, add)).toBe(true);
+
+			await sheet.getByRole('textbox', { name: m.sheet_first_entry() }).click();
+			await page.keyboard.type('Moored at the far bank.');
+			await expect
+				.poll(() => clear(sheet.getByRole('textbox', { name: m.sheet_first_entry() }), add))
 				.toBe(true);
 		}
 	);
