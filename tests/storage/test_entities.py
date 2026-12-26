@@ -480,9 +480,10 @@ def test_a_move_that_meets_another_is_refused_and_so_is_the_title_with_it(
         for each in rows(database, LIST)
         if each["campaign_id"] == quests["campaign_id"] and each["name"] == "Loot"
     ]
+    titled_too = also(aldric, title="Aldric", list_id=other)
 
     with pytest.raises(ChangedSinceError) as refused:
-        correct_entity(database, also(aldric, title="Aldric", list_id=other), user_id=anna)
+        correct_entity(database, titled_too, user_id=anna)
 
     assert refused.value.present == {"list_id": places}
     assert rows(database, CHANGE) == before
