@@ -632,6 +632,8 @@ export class UnsavedEntity {
 		// Nothing more to say of earlier tries, while the sheet closes.
 		this.#tried = false;
 		this.#arrived = undefined;
+		this.#arrivedContent = undefined;
+		this.#chosen = false;
 		// What another tab typed since stays there.
 		if (this.#is(request)) this.discard();
 		const { data, session, session_started } = answer.value;

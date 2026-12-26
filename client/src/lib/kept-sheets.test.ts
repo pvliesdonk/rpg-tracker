@@ -422,6 +422,26 @@ describe('KeptSheets', { tags: ['small'] }, () => {
 		});
 	});
 
+	it('keeps nothing of an earlier try with what is typed once the entity the user chose to add too is saved', async () => {
+		const sheet = typeMill(loaded());
+		sheet.entry = '';
+		const mill = { ...inn, title: 'The Old Mill', journal: [] };
+		const zoe = server('user-zoe', lost, () => savedBefore(mill), answered);
+		await save(sheet, zoe);
+		sheet.title = 'The Older Mill';
+		await save(sheet, zoe);
+		expect(sheet.choice?.saved).toBeDefined();
+		sheet.addToo();
+		await save(sheet, zoe);
+
+		sheet.title = 'The Ferry';
+
+		const kept = JSON.parse(sessionStorage.getItem(KEY) ?? '') as Record<string, unknown>;
+		expect(kept).toMatchObject({ title: 'The Ferry' });
+		for (const name of ['arrived', 'arrivedContent', 'chosen'])
+			expect(kept).not.toHaveProperty(name);
+	});
+
 	it('sends the same request for an entity that is emptied after a lost answer and typed again', async () => {
 		const page = loaded();
 		const { api, sent } = server('user-zoe', lost, answered);
