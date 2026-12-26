@@ -229,7 +229,7 @@ SPDX-License-Identifier: MIT
 		if ('sheet' in last) openSheet(last.sheet.list);
 		await tick();
 		if ('entity' in last && params.entity === last.entity) openPanel?.focusField();
-		choosing = inFront;
+		chooseIfAny();
 	}
 
 	/** Keeps the answer to the question, for whatever is written next. */
@@ -347,6 +347,11 @@ SPDX-License-Identifier: MIT
 		};
 	});
 
+	/** Opens the sheet with both versions if there is something to choose where the user is. */
+	function chooseIfAny(): void {
+		if (inFront?.choice) choosing = inFront;
+	}
+
 	/** Closes the sheet with both versions, unless a save is under way that may open it again. */
 	function stopChoosing(): void {
 		if (!choosing?.saving) choosing = undefined;
@@ -365,7 +370,8 @@ SPDX-License-Identifier: MIT
 	): Promise<Saved> {
 		choosing = typed;
 		const saved = await save();
-		if (choosing === typed && !typed.choice) choosing = undefined;
+		// A second tap while a save is under way ends at once, and leaves that one its sheet.
+		if (choosing === typed && !typed.choice) stopChoosing();
 		return saved;
 	}
 

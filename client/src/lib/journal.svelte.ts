@@ -288,11 +288,6 @@ export class UnsavedText {
 		});
 	}
 
-	/** Whether an earlier try did arrive, with another text, which the field may still hold too. */
-	get arrivedBefore(): boolean {
-		return this.#arrived;
-	}
-
 	/**
 	 * What the user has to choose about, before anything more of it is saved: an earlier
 	 * try did arrive, with another text. None once they chose, nor while a save is under way.

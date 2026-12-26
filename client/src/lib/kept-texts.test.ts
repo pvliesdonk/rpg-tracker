@@ -206,12 +206,12 @@ describe('KeptTexts', { tags: ['small'] }, () => {
 			);
 
 			const later = loaded();
-			expect(later.of(inn).arrivedBefore).toBe(true);
+			expect(later.of(inn).choice).toBeDefined();
 			expect(later.of(inn).repeats).toBe(false);
 			const text = later.of(inn);
 			await save(later, server('user-zoe', answered));
 
-			expect(text.arrivedBefore).toBe(false);
+			expect(text.mayHaveArrived).toBe(false);
 		});
 
 		it('knows after a reload between the tries which words arrived, and still after a next one', async () => {
@@ -245,7 +245,7 @@ describe('KeptTexts', { tags: ['small'] }, () => {
 			page.of(inn).addToo();
 
 			const later = loaded().of(inn);
-			expect([later.text, later.choice, later.arrivedBefore]).toEqual([
+			expect([later.text, later.choice, later.mayHaveArrived]).toEqual([
 				'Closed for good.',
 				undefined,
 				true

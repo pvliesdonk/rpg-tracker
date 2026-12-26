@@ -278,11 +278,6 @@ export class UnsavedEntity {
 		return this.#sent !== undefined || this.#arrived !== undefined;
 	}
 
-	/** The title of what an earlier try did add, with other content than what is typed now. */
-	get arrivedBefore(): string | undefined {
-		return this.#arrived;
-	}
-
 	/**
 	 * What the user has to choose about, before this is saved: an earlier try did add an
 	 * entity, with other content. None once they chose, nor while a save is under way.
@@ -485,7 +480,13 @@ export class UnsavedEntity {
 		// Nothing of it is in the journal of an entity that is gone, so it can go elsewhere.
 		const isGone = text.problem?.reason === 'no-such-entity';
 		this.#text = isGone
-			? { ...typed, sent: undefined, sentTexts: undefined, arrived: false, chosen: undefined }
+			? {
+					text: typed.text,
+					requestId: typed.requestId,
+					tried: typed.tried,
+					arrived: false,
+					typedAt: typed.typedAt
+				}
 			: typed;
 		this.#typedAt = typed.typedAt;
 		this.#keep();

@@ -199,7 +199,7 @@ describe('KeptSheets', { tags: ['small'] }, () => {
 			await save(sheetOf(page), server('user-zoe', answered));
 			// The sheet shows it until it has closed.
 			expect(toSave.tried).toBe(false);
-			expect(toSave.arrivedBefore).toBeFalsy();
+			expect(toSave.choice).toBeUndefined();
 			page.letGoOf('user-zoe');
 
 			expect(sessionStorage).toHaveLength(0);
@@ -319,7 +319,7 @@ describe('KeptSheets', { tags: ['small'] }, () => {
 
 			const sheet = sheetOf(loaded());
 
-			expect(sheet.toSave.arrivedBefore).toBeTruthy();
+			expect(sheet.toSave.choice).toBeDefined();
 			expect(sheet.toSave.retries).toBe(false);
 			expect([sheet.canWriteOn, sheet.canAddInstead]).toEqual([false, false]);
 

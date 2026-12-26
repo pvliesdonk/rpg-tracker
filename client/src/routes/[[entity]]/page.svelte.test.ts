@@ -1842,6 +1842,45 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			expect(within(screen.getByRole('article')).queryByRole('alert')).toBeNull();
 		});
 
+		it('opens by itself too when send was tapped twice', async () => {
+			const held = Promise.withResolvers<Response>();
+			const notebook = withJournal();
+			const inn = notebook.entities[0];
+			if (!inn) throw new Error('the campaign has no inn');
+			open(notebook, () => held.promise);
+			await write('Dark by ten.');
+			await press(m.bar_send());
+
+			held.resolve(savedBefore({ ...inn, journal: [entry(2, 'Dark by nine.')] }));
+
+			expect(await bothTexts()).toBeTruthy();
+		});
+
+		it('does not open by itself for what another tab learnt since this page was loaded', async () => {
+			const notebook = withJournal();
+			const key = `whatshisname.text.${notebook.user.id}.inn`;
+			const typed = {
+				title: 'The Bitter Cup',
+				text: 'Dark by ten.',
+				requestId: crypto.randomUUID(),
+				arrived: false,
+				typedAt: 1
+			};
+			localStorage.setItem(key, JSON.stringify(typed));
+			open(notebook);
+			expect((await field()).value).toBe('Dark by ten.');
+			vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+
+			const newValue = JSON.stringify({ ...typed, arrived: true });
+			localStorage.setItem(key, newValue);
+			window.dispatchEvent(new StorageEvent('storage', { key, newValue }));
+
+			await vi.waitFor(() => {
+				expect(alert()).toBe(notSaved(m.not_saved_text_before()));
+			});
+			expect(noChoice()).toBeNull();
+		});
+
 		it('goes from the screen when another tab chose, and does not come back by itself', async () => {
 			await changeAfterLoss();
 			await bothTexts();
