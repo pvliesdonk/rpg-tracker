@@ -623,8 +623,117 @@ const CORRECTIONS: State[] = [
 	}
 ];
 
+/** Opens the menu under More, and chooses its one choice. */
+async function openMove(page: Page): Promise<void> {
+	await page.getByRole('button', { name: m.panel_more() }).click();
+	await page.getByRole('button', { name: m.move_heading() }).click();
+	await expect(page.getByRole('dialog', { name: m.move_heading() })).toBeVisible();
+}
+
+/** Moves an entity to the campaign's second list, and has `answer` decide what becomes of that. Gives that list. */
+async function moveEntity(
+	page: Page,
+	answer: (route: Route, to: string) => unknown
+): Promise<{ id: string; name: string }> {
+	const [, to] = (await servedCampaign(page.request)).lists;
+	if (!to) throw new Error('the campaign has one list');
+	await openEntity(page);
+	await answerCorrection(page, (route) => answer(route, to.id));
+	await openMove(page);
+	await page.getByRole('dialog').getByRole('button', { name: to.name }).click();
+	return to;
+}
+
+/** Has the reads after a move give the first entity in another list than the second one. */
+async function giveMoved(page: Page, list: string): Promise<void> {
+	const [first] = (await servedCampaign(page.request)).lists;
+	const [moved, stayed] = TWO_ENTITIES;
+	await giveEntities(page, [
+		{ ...moved, list_id: list },
+		{ ...stayed, list_id: first.id }
+	]);
+	await giveJournal(page, { ...moved, list_id: list }, JOURNAL);
+}
+
+/** What moving an entity to another list shows, on a phone and on a tablet. */
+const MOVES: State[] = [
+	{
+		name: 'the menu under More',
+		reach: async (page) => {
+			await openEntity(page);
+			await page.getByRole('button', { name: m.panel_more() }).click();
+			await expect(page.getByRole('button', { name: m.move_heading() })).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with the lists to move an entity to',
+		reach: async (page) => {
+			await openEntity(page);
+			await openMove(page);
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet while an entity is being moved',
+		reach: async (page) => {
+			// Never answered.
+			await moveEntity(page, () => undefined);
+			await expect(page.getByText(m.sheet_saving())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet saying that an entity was moved by someone else meanwhile',
+		reach: async (page) => {
+			const last = (await servedCampaign(page.request)).lists.at(-1);
+			if (!last) throw new Error('the campaign has no list');
+			await moveEntity(page, async (route) => {
+				await giveMoved(page, last.id);
+				await refuseAsChanged(route, { list_id: last.id });
+			});
+			const sheet = page.getByRole('dialog');
+			await expect(sheet.getByRole('alert')).toContainText(m.move_met({ list: last.name }));
+			await atRest(page);
+		}
+	},
+	{
+		name: "an entity's panel saying where it was moved to",
+		reach: async (page) => {
+			const to = await moveEntity(page, async (route, list_id) => {
+				await giveMoved(page, list_id);
+				await route.fulfill({
+					json: {
+						position: 'another-position',
+						data: { ...TWO_ENTITIES[0], list_id, journal: JOURNAL }
+					}
+				});
+			});
+			await expect(page.getByText(m.move_done({ list: to.name }))).toBeVisible();
+			await atRest(page);
+		}
+	}
+];
+
 const STATES: State[] = [
 	...STARTS,
+	...MOVES,
+	{
+		name: 'the main screen saying that an entity was not moved',
+		reach: async (page) => {
+			const answer = Promise.withResolvers();
+			await moveEntity(page, async (route) => {
+				await answer.promise;
+				await route.fulfill({ status: 503 });
+			});
+			await expect(page.getByText(m.sheet_saving())).toBeVisible();
+			await page.goBack();
+			await expect(page.getByRole('article')).toHaveCount(0);
+			answer.resolve(undefined);
+			await expect(page.getByText(m.move_failed({ title: 'The hooded stranger' }))).toBeVisible();
+			await atRest(page);
+		}
+	},
 	...CORRECTIONS,
 	...CORRECTIONS.slice(0, 3).map(({ name, reach }) => ({
 		name: `${name}, above an on-screen keyboard`,
@@ -1027,7 +1136,7 @@ const TABLET_STATES: State[] = [
 		name: "a tablet with one of the campaign's entities chosen",
 		reach: (page) => openEntity(page)
 	},
-	...[...FIRST_ENTRIES, ...JOURNALS, ...WRITINGS, ...CHOICES, ...CORRECTIONS].map(
+	...[...FIRST_ENTRIES, ...JOURNALS, ...WRITINGS, ...CHOICES, ...CORRECTIONS, ...MOVES].map(
 		({ name, reach }) => ({
 			name: `a tablet with ${name}`,
 			reach

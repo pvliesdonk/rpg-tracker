@@ -198,7 +198,7 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 			asks: undefined,
 			onanswer: vi.fn(),
 			onedit: vi.fn(),
-			onmore: vi.fn(),
+			onmove: vi.fn(),
 			beside: true,
 			onback: vi.fn()
 		});
@@ -221,7 +221,7 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 		expect(onback).toHaveBeenCalledOnce();
 	});
 
-	it('says so when Edit, More or Correct is chosen', async () => {
+	it('says so when Edit, the choice under More or Correct is chosen', async () => {
 		const chosen: string[] = [];
 		render(EntityPanel, {
 			entity: stranger,
@@ -230,15 +230,36 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 			beside: false,
 			onback: vi.fn(),
 			onedit: () => chosen.push('edit'),
-			onmore: () => chosen.push('more'),
+			onmove: () => chosen.push('move'),
 			oncorrect: () => chosen.push('correct')
 		});
 
-		for (const name of [m.panel_edit(), m.panel_more(), m.entry_correct_session({ number: 2 })]) {
-			await fireEvent.click(screen.getByRole('button', { name }));
+		for (const name of [m.panel_edit(), m.move_heading(), m.entry_correct_session({ number: 2 })]) {
+			// The menu under More is closed: jsdom cannot open a popover.
+			await fireEvent.click(screen.getByRole('button', { name, hidden: true }));
 		}
 
-		expect(chosen).toEqual(['edit', 'more', 'correct']);
+		expect(chosen).toEqual(['edit', 'move', 'correct']);
+	});
+
+	it('says what became of a move where More is, politely, and beside the list also without a control', async () => {
+		const shown = render(EntityPanel, {
+			entity: stranger,
+			listName: 'Places',
+			beside: true,
+			onback: vi.fn(),
+			onmove: vi.fn()
+		});
+		const more = screen.getByRole('button', { name: m.panel_more() });
+
+		await shown.rerender({ aboutMove: 'Moved to Places.' });
+
+		const said = screen.getByText('Moved to Places.');
+		expect(said.closest('header')?.contains(more)).toBe(true);
+		expect(said.getAttribute('aria-live')).toBe('polite');
+		await shown.rerender({ onmove: undefined });
+		expect(screen.queryByRole('button', { name: m.panel_more() })).toBeNull();
+		expect(screen.getByText('Moved to Places.')).toBeTruthy();
 	});
 
 	it.each([

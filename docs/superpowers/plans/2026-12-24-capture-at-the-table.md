@@ -556,7 +556,7 @@ Branch `feat/512-move-entity`. Closes #512. Done: [#572](https://github.com/pvli
 
 ### 29a. fix(client): keep up with an entity that was corrected
 
-Branch `fix/513-corrected-entity`. Refs #513.
+Branch `fix/513-corrected-entity`. Refs #513. Done: [#573](https://github.com/pvliesdonk/whatshisname/pull/573).
 
 Every place shows an entity as it is after a correction. Its row comes to the top of its list at once, and the sheet of ＋ that writes on it names its title, its list and its latest session as the main screen has them. Both were wrong before anything moved an entity from the client.
 
@@ -568,14 +568,23 @@ Branch `feat/513-move-entity`. Closes #513.
 
 Section 29 came to six source files, so it was split before it was coded. The design for this half:
 
-- **More** opens a popover menu with one choice, "Move to another list", as the top bar's menu does. The panel's header scrolls and the top bar does not, so the menu needs a place of its own: with plain CSS and no anchor positioning, or, if that cannot be done, with a reference page first.
+- **More** opens a popover menu with one choice, "Move to another list", as the top bar's menu does. The panel's header scrolls and the top bar does not, so the menu needs a place of its own: with plain CSS and no anchor positioning, or, if that cannot be done, with a reference page first. It cannot: the panel measures where More is as it is chosen ([reference](../../design/reference/popover-menu.md), Placing a popover).
 - **The sheet** follows the canvas's "Move to another list": a button for each list, "In this list now" on the one it is in, and Cancel. A tap on another list moves the entity at once. A tap on the one it is in only closes the sheet, unless an earlier try failed.
 - **The request** is a `correctEntity` of its own with `list_id` alone, once the server has said who is logged in. It does not go through `UnsavedCorrection`: a title that waits would go along, and nothing of a move is kept over a reload.
 - **A move that meets another's** has no version to choose from. The sheet stays, says that the entity was moved meanwhile and which list it is in now, and the next tap is based on the refusal's `position`, also when the read after it fails.
 - **Any other refusal** is said in the sheet, and a tap tries again. For an entity that is gone it offers no lists.
 - **While a move is under way** the sheet is held against Esc and a second tap does nothing. The browser's Back closes the sheet, and the main screen says what became of the move.
-- **Once it worked,** "Moved to Places." stands in the panel's header, in a status region, since a phone hides the main screen's lines under the panel. It goes with the next action, another entity, another user and a logout. Focus goes back to More, or to the panel when More is gone.
-- **On a tablet** the list it moved to keeps how far it was scrolled, so the row can be out of sight at its top. That stays so, and [The look](../../design/look.md) is to say it.
+- **Once it worked,** "Moved to Places." stands in the panel's header, in a polite live region, since a phone hides the main screen's lines under the panel. It goes with the next action, another entity, another user and a logout. Focus goes back to More, or to the panel when More is gone.
+- **On a tablet** the list it moved to keeps how far it was scrolled, so the row can be out of sight at its top. That stays so, and [The look](../../design/look.md) says it.
+
+What later sections can rely on or will meet:
+
+- **More** is there when `EntityPanel` gets `onmove`, and its menu has that one choice. Another choice is another button in the same `Menu`, with a prop of its own; `onmore` is gone. `focusMore` gives More focus back after what it opened.
+- **For section 31:** Correct is the last control of the panel that does nothing on the front page. `aboutMove` is what the panel says of a move; `stopSaying` in the page takes it away, so a new action calls that.
+- **`EntityMove`** (`client/src/lib/move.svelte.ts`) is the pattern for a write with nothing typed: no keeper, `place` for what the next try is based on. The page has `moveTo`, `endMove` and `leaveMove` for it.
+- **For tests:** `serving()` names the list when it refuses a move. It still takes a list the campaign does not have. The client has no words of its own for that 404: nothing removes a list, so it shows as an error of the server's.
+- **For sections 34 to 36:** a mention leads to an entity whatever list it is in, so a move changes nothing there.
+- **For section 37:** the sample's `onmove` does nothing and goes with the page.
 
 ### 30. feat(api): correct an entry
 

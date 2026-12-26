@@ -45,7 +45,7 @@ SPDX-License-Identifier: MIT
 			: undefined
 	);
 
-	// What Edit, More and Correct do on the sample, which shows them so that the
+	// What Edit, the choice under More and Correct do on the sample, which shows them so that the
 	// quality floor measures them.
 	function notYet(): void {
 		// Nothing: the sample saves nothing and opens nothing.
@@ -105,7 +105,7 @@ SPDX-License-Identifier: MIT
 				answer = session;
 			}}
 			onedit={notYet}
-			onmore={notYet}
+			onmove={notYet}
 			oncorrect={notYet}
 			{beside}
 			{onback}
