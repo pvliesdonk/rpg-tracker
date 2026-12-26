@@ -21,6 +21,7 @@ from whatshisname.api.campaigns import CAMPAIGN_PATH, campaign_router, campaigns
 from whatshisname.api.changes import changes_router
 from whatshisname.api.client_files import CLIENT_DIR_VARIABLE, ClientCacheControl, client_router
 from whatshisname.api.entities import entities_router
+from whatshisname.api.entries import entries_router
 from whatshisname.api.forgery import SAFE_METHODS, RefuseForgedRequests
 from whatshisname.api.login import (
     API_DESCRIPTION_PATH,
@@ -59,6 +60,7 @@ __all__ = ["CLIENT_DIR_VARIABLE", "create_app"]
 
 # Once, and not for each application: an included router stays included.
 campaign_router.include_router(entities_router)
+campaign_router.include_router(entries_router)
 campaign_router.include_router(changes_router)
 campaign_router.include_router(title_matches_router)
 campaign_router.include_router(sessions_router)

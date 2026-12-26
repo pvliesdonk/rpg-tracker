@@ -79,6 +79,11 @@ CHANGED_SINCE: Final = (
 )
 """The type of a correction of what was changed since it was read. It never changes."""
 
+SAVED_AND_REMOVED: Final = (
+    "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#saved-and-removed"
+)
+"""The type of a repeated addition whose entry was emptied since. It never changes."""
+
 POSITION_UNKNOWN: Final = (
     "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#position-unknown"
 )

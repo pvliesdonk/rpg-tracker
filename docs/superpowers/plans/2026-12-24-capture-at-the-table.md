@@ -590,7 +590,7 @@ Section 30 came to eight source files, so it was split before it was coded: the 
 
 ### 30a. feat(storage): correct an entry, unless someone else did since
 
-Branch `feat/510-correct-entry-storage`. Refs #510.
+Branch `feat/510-correct-entry-storage`. Refs #510. Done: [#575](https://github.com/pvliesdonk/whatshisname/pull/575).
 
 The write that replaces an entry's text, and empties it when the text is blank. An emptied entry no longer exists, and its versions stay. Writing there again continues the same entry ([ontology](../../design/ontology.md), Entry). How it works: [Storage](../../design/storage.md), Correcting an entry.
 
@@ -604,9 +604,17 @@ Branch `feat/510-correct-entry`. Closes #510.
 
 `PATCH /entries/{entry_id}`, answered with the entity and its journal, and the refusal `saved-and-removed`.
 
-- **`saved-and-removed` is for a repeat of adding text to a journal only.** What adding an entity makes is the entity, which is still there when its first entry was emptied since, so its repeat gets 200 with the entity as it is now ([API design](../specs/2026-12-23-api-design.md), section 4). [API](../../design/api.md) has to say so.
-- **The generated tests** need several known entries: with one, every correction after the first that succeeds is refused.
-- **An entry that is brought back with the text it had** has an empty `changed` in the history, and `removed` false. [API](../../design/api.md) has to say so.
+- **`saved-and-removed` is for a repeat of adding text to a journal only.** What adding an entity makes is the entity, which is still there when its first entry was emptied since, so its repeat gets 200 with the entity as it is now ([API design](../specs/2026-12-23-api-design.md), section 4).
+- **The generated tests** have an entry for each known entity. With one, a correction that is saved makes the known positions too old for the next: 9 of 144 requests then succeeded, just above the least the test takes, and 27 do now.
+- **An entry that is brought back with the text it had** has an empty `changed` in the history, and `removed` false.
+
+How it works: [API](../../design/api.md), Correcting an entry. What later sections can rely on or will meet:
+
+- **For section 31:** the operation is `correct_entry`, so the client's call is `correctEntry`; it is not made yet. It sends `based_on` and `text`, both always, and is answered as `correctEntity` is, with the entity and its journal. Its refusal is `ChangedSince_RefusedEntryFields_`, whose `data` always has `text`. A 404 has the `detail` "There is no such entry in this campaign".
+- **For section 31:** `add_text` can answer 410 `saved-and-removed` now, and `refusalToAddText` in `client.ts` does not know it: `addText` gives `{ reason: 'status', status: 410 }` for it, as for any answer it does not know.
+- **For whoever shows the history:** an empty `changed` does not say that nothing happened. The entry was removed in an earlier change and is back.
+- **For sections 32, 33 and 36:** `EntryToCorrect` is the second request that carries a text for an entry, beside `TextForSession`. Its `text` has no pattern, since blank text means something there. `read_whole` in `whatshisname.api.entities` gives the answer of both corrections.
+- **For sections 34 and 35:** nothing here changes what they use.
 
 ### 31. feat(client): correct an entry
 

@@ -1,6 +1,6 @@
 # API
 
-What the routes under `/api` share, and the resources they serve. It is the built part of the [API design](../superpowers/specs/2026-12-23-api-design.md) (decisions [0015](../decisions/0015-api-resources.md), [0016](../decisions/0016-writes-that-meet-and-repeat.md) and [0018](../decisions/0018-shape-of-a-change.md)): reading, the history too, adding an entity, with a first entry or without one, and correcting one, its list included, adding text to its journal, and starting a session, by itself or with a text. What fails is in [Errors](errors.md), who may ask in [Login](login.md). The shapes themselves are in the API's description (`/api/openapi.json`, or `/api/docs` for a person), which the client's types are made from ([Architecture](architecture.md), Contract between server and client).
+What the routes under `/api` share, and the resources they serve. It is the built part of the [API design](../superpowers/specs/2026-12-23-api-design.md) (decisions [0015](../decisions/0015-api-resources.md), [0016](../decisions/0016-writes-that-meet-and-repeat.md) and [0018](../decisions/0018-shape-of-a-change.md)): reading, the history too, adding an entity, with a first entry or without one, and correcting one, its list included, adding text to its journal, correcting an entry there, and starting a session, by itself or with a text. What fails is in [Errors](errors.md), who may ask in [Login](login.md). The shapes themselves are in the API's description (`/api/openapi.json`, or `/api/docs` for a person), which the client's types are made from ([Architecture](architecture.md), Contract between server and client).
 
 ## Resources
 
@@ -26,10 +26,11 @@ What the routes under `/api` share, and the resources they serve. It is the buil
 | `PATCH` | Does |
 |---|---|
 | `/api/campaigns/{campaign_id}/entities/{entity_id}` | Corrects an entity's `title` or its `summary`, or moves it to another list, `list_id`: `based_on` and the fields it changes, one or more (Changing: `based_on`, below) |
+| `/api/campaigns/{campaign_id}/entries/{entry_id}` | Replaces the text of an entry in an entity's journal, for any session, or empties the entry: `based_on`, `text` (Correcting an entry, below) |
 
 The client reads the campaigns, the lists, the entities, the members and the sessions ([The look](look.md), Main screen and The session sheet), and one entity for its journal ([The look](look.md), The panel), adds entities, adds text to an entity's journal, also with the start of a session ([The look](look.md), The panel and The sheet), starts sessions, asks for the titles that match while one is typed ([The look](look.md), The sheet), and corrects an entity's title and summary ([The look](look.md), The panel). It uses none of the others yet.
 
-- **Everything in a campaign has its address under that campaign.** A campaign there is not gives a 404 on every one of them, with the `detail` "There is no such campaign". An entity that is not in the campaign of the address is a 404 too, also when another campaign has it, with the `detail` "There is no such entity in this campaign". A list or a session that a write names in its body likewise has to be in that campaign. An identifier that is no UUID gives a 422.
+- **Everything in a campaign has its address under that campaign.** A campaign there is not gives a 404 on every one of them, with the `detail` "There is no such campaign". An entity that is not in the campaign of the address is a 404 too, also when another campaign has it, with the `detail` "There is no such entity in this campaign", and so is an entry, with "There is no such entry in this campaign". A list or a session that a write names in its body likewise has to be in that campaign. An identifier that is no UUID gives a 422.
 - **An identifier is a UUID as text.** A client reads nothing from it.
 - **Names** are the ontology's words in `snake_case`: collections in the plural, fields as storage names them.
 - **A collection comes whole**, except the history and the titles that match. Two lists with the same `place` come in the order of their `id`.
@@ -48,7 +49,7 @@ The client reads the campaigns, the lists, the entities, the members and the ses
 
 ### A journal
 
-An entity comes with its journal wherever it comes alone: at its own address, in the answer to a write that adds it, corrects it or adds to its journal, and in [`request-id-reused`](errors.md#request-id-reused). The entities of a campaign, and the titles that match, come without. The journal of an entity nobody wrote about is an empty array.
+An entity comes with its journal wherever it comes alone: at its own address, in the answer to a write that adds it, corrects it, adds to its journal or corrects an entry there, and in [`request-id-reused`](errors.md#request-id-reused). The entities of a campaign, and the titles that match, come without. The journal of an entity nobody wrote about is an empty array.
 
 ```json
 "journal": [
@@ -132,7 +133,7 @@ Every read of what the notebook records answers this:
 - **`value` is the whole thing as the change left it**, with the names and forms the resources have. It has what is recorded and nothing worked out, which a later change would make untrue. The thing's `id` stands beside it, and its campaign is the one in the address.
 - **A session has its `date`, its `title` (null for none) and its `place`** among the campaign's sessions of that date. Its number is worked out, so it is not here: a session added before it later would change it.
 - **An entry has its `entity_id`, its `session_id` and its whole `text`.** Adding to an entry makes a version with all of it, what was there before included. `entity_id` is null for an entry in the campaign's own journal, which no route writes yet.
-- **`changed` names the members of `value` that differ from the version before**, all of them for a new thing. A thing that was `removed` has the `value` it had before, and so nothing in `changed`.
+- **`changed` names the members of `value` that differ from the version before**, all of them for a new thing. A thing that was `removed` has the `value` it had before, and so nothing in `changed`. An emptied entry is such a thing. When it is brought back, it is there with `removed` false and is held against what it had before: `changed` has `text`, or nothing when it got the same text back.
 - **A client passes over a `kind` it does not know**: later parts of the notebook add kinds.
 - **What a request to add something was recognised by is not shown** (Adding: `request_id`, below).
 
@@ -168,7 +169,7 @@ def read_lists(campaign_id: CampaignId, database: DatabaseDep) -> Answer[list[Li
 - **`DatabaseDep`** (`whatshisname.api.reads`) gives the open database the application was made with, never a connection: FastAPI may run a dependency and its route on different threads ([reference](reference/python-sqlite-access.md), FastAPI: its tutorial and its threads), and a connection is one thread's at a time. In an application made without a database, as to export the description, the routes are there and fail when asked.
 - **The route is a `def`**, so FastAPI runs it in a thread and the event loop never waits for the disk.
 - **One `read_notebook` block** (`whatshisname.storage.reading`) holds everything the route reads: one database transaction, whose first read is the position.
-- **A route in a campaign hangs on `campaign_router`** (`whatshisname.api.campaigns`), itself or in a router that one includes, as `entities_router` (`whatshisname.api.entities`), `changes_router` (`whatshisname.api.changes`), `title_matches_router` (`whatshisname.api.title_matches`) and `sessions_router` (`whatshisname.api.sessions`) are, and takes `campaign_id` as `CampaignId`, from the address and nowhere else ([reference](reference/fastapi-shared-checks.md), A check that reads a path parameter). It has the check for a member, which lets every read pass.
+- **A route in a campaign hangs on `campaign_router`** (`whatshisname.api.campaigns`), itself or in a router that one includes, as `entities_router` (`whatshisname.api.entities`), `changes_router` (`whatshisname.api.changes`), `entries_router` (`whatshisname.api.entries`), `title_matches_router` (`whatshisname.api.title_matches`) and `sessions_router` (`whatshisname.api.sessions`) are, and takes `campaign_id` as `CampaignId`, from the address and nowhere else ([reference](reference/fastapi-shared-checks.md), A check that reads a path parameter). It has the check for a member, which lets every read pass.
 
 ## Who may change something in a campaign
 
@@ -193,19 +194,19 @@ def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...)
 ```
 
 - **It says what makes it safe** to meet another write and to arrive twice, in its body (decision [0016](../decisions/0016-writes-that-meet-and-repeat.md)): `request_id` when it adds something, `based_on` when it changes something, `follows` when it starts a session.
-- **Its body is a `RequestBody`** (`whatshisname.api.schemas`), which refuses a field it does not know; one that adds something is an `Addition`, which has the `request_id`, such as `EntityToAdd` and `TextToAdd`, one that changes something a `Correction`, which has the `based_on`, and the one that starts a session `SessionToStart`. That one is also the `start` inside a text. A text for a session is a `TextForSession`: a `TextToAdd` is one, and the `first_entry` of an `EntityToAdd` is another.
-- **The write is a function of `whatshisname.storage`**, with the user of the login session as the one who made the change. What the request names in the notebook, such as a list or a session, is looked at there, in the database transaction of the write.
+- **Its body is a `RequestBody`** (`whatshisname.api.schemas`), which refuses a field it does not know; one that adds something is an `Addition`, which has the `request_id`, such as `EntityToAdd` and `TextToAdd`, one that changes something a `Correction`, which has the `based_on`, such as `EntityToCorrect` and `EntryToCorrect`, and the one that starts a session `SessionToStart`. That one is also the `start` inside a text. A text for a session is a `TextForSession`: a `TextToAdd` is one, and the `first_entry` of an `EntityToAdd` is another.
+- **The write is a function of `whatshisname.storage`**, with the user of the login session as the one who made the change. What the request names in the notebook, such as a list, a session or an entry, is looked at there, in the database transaction of the write.
 - **It answers with the envelope and the resource as it now is**, read after the write in a database transaction of its own. The `position` can so be later than the write's own change, and is true of what is given.
 - **`saving()`** (`whatshisname.api.writes`) answers 503 when SQLite says it cannot do the write now, or no connection comes free: mostly because another write held the database for longer than ten seconds, or its disk is full. The log gets the error, with the statement that failed and nothing of what was sent. Anything else that goes wrong is a 500. After either, and after no answer at all, the client can send the same request again.
 
 ### Adding: `request_id`
 
 - **It is a random UUID the client makes for a text that is not saved yet.** It stays with that text, also when the user edits it or the page is loaded again, and is replaced by a new one once the server has confirmed the save.
-- **The first arrival of a request is answered with 201.** Every later one adds nothing and gets 200 with the resource as it is now, whatever became of the resource and its list.
+- **The first arrival of a request is answered with 201.** Every later one adds nothing and gets 200 with the resource as it is now, whatever became of the resource and its list, except for a text whose entry is gone (below).
 - **With another request it is refused**, as [`request-id-reused`](errors.md#request-id-reused), with the entity the first one added or wrote about. That holds between the two kinds of addition as well: a value that added an entity cannot add a text, nor the other way round. The same entity with a first entry and without one are two requests too, and so are two that differ in the first entry only. It counts per user: the same value from another user is another request.
 - **Another request is one that says something else**: `sent_request` hashes the method, the address and the checked body, in one written form. Spaces between the fields, their order and the way an identifier is written make no difference; any change to a text does, a space at its end included. A field the client left out is left out of the hash too, so an optional field that is added to the API later changes no request that is still being repeated.
 - **Only what was saved is remembered**, for good ([Storage](storage.md), A request that arrives twice). After a refusal or a 503 the same `request_id` is still free.
-- **The error `saved-and-removed` of the API design is not built**: it is for a repeat whose resource has been removed since, and nothing removes an entity or an entry.
+- **A repeat of a text whose entry was emptied since is refused**, as [`saved-and-removed`](errors.md#saved-and-removed): the text did arrive, and there is nothing to send again. Once the entry has text again, whoever wrote that, the repeat gets 200 like any other. This is for a text added to a journal only. What the other addition makes is the entity, which is still there when its first entry was emptied, so its repeat gets 200 with the entity as it is now.
 - **An archived list takes a new entity**, and one that is moved to it. Nothing can archive a list yet; whether one still takes entities is for [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9).
 
 ### An entity with its first entry
@@ -242,6 +243,18 @@ def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...)
 - **With an unknown position every field that differs is refused**, with a 409 like any other: the server cannot tell what the user had seen.
 - **`list_id` moves an entity to another list of its campaign.** It is a field like the others: a move that meets another is refused with the list the entity is in now, and with a title in the same request both are saved or neither. A list the campaign does not have is a 404 with the `detail` "There is no such list in this campaign", as when an entity is added, also when a field of the request would be refused as well. The entity keeps its `id`, its journal and its latest session, and in the history the move is a change of `list_id`.
 - **An entity's parent, done and deleting are not corrected here yet**; a request that names one is a 422.
+
+### Correcting an entry
+
+`PATCH /api/campaigns/{campaign_id}/entries/{entry_id}` takes `based_on` and `text`, the whole text the entry has from now on. The entry can be of any session, and any member may correct it, whoever wrote it. It has one field to correct, for which everything above holds; the rest is in [Storage](storage.md), Correcting an entry.
+
+- **It is answered with the entity and its whole journal**, as adding text is, with 200.
+- **Blank text empties the entry**: the journal no longer has it, its session no longer counts for the entity's latest one, and its versions stay in the history. What is blank is the same as for an addition. Any other text is stored as it was sent, and has no longest length.
+- **`text` has to be sent.** Leaving it out is a 422 and so is null, so that nobody empties an entry by mistake.
+- **An emptied entry is still at its address**, with an empty text. Emptying it again is answered with 200 and changes nothing, and a text brings it back with its `id`.
+- **A refusal has the `text` as it is now**, an empty one for an entry that was emptied since. Someone's addition to the entry counts as a change too.
+- **An entry the campaign never had is a 404**, and so is one in the campaign's own journal, which comes with [Finding it again](https://github.com/pvliesdonk/whatshisname/milestone/6).
+- **Which session an entry is for cannot be corrected** ([ontology](ontology.md), Entry); a request that names one is a 422.
 
 ### Starting a session: `follows`
 

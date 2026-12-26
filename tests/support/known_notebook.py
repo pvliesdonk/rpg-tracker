@@ -57,6 +57,13 @@ ENTITY_IDS: Final = tuple(_known(3, number) for number in range(1, 61))
 CORRECTED_ENTITY_ID: Final = ENTITY_IDS[-1]
 """The one of them whose title and summary Alice has corrected since."""
 
+ENTRY_IDS: Final = tuple(_known(7, number) for number in range(1, len(ENTITY_IDS) + 2))
+"""Entries for ``SESSION_ID``, one of each entity and one, the second, of the campaign itself.
+
+Many, since a correction that is saved makes ``POSITION`` too old for the next one of
+the same entry.
+"""
+
 SESSION_ID: Final = _known(6, 1)
 """The one session of ``CAMPAIGN_ID``."""
 
@@ -207,13 +214,13 @@ def _add_sessions(database: Database, alice: UUID) -> None:
 
 
 def _add_entries(database: Database, alice: UUID) -> None:
-    # The second one is in the campaign's own journal.
     with record_change(database, user_id=alice, campaign_id=CAMPAIGN_ID) as write:
-        for number, entity_id in enumerate((ENTITY_IDS[0], None, ENTITY_IDS[1]), start=1):
+        its_entities = (ENTITY_IDS[0], None, *ENTITY_IDS[1:])
+        for entry_id, entity_id in zip(ENTRY_IDS, its_entities, strict=True):
             write.add(
                 ENTRY,
                 {
-                    "id": _known(7, number),
+                    "id": entry_id,
                     "campaign_id": CAMPAIGN_ID,
                     "entity_id": entity_id,
                     "session_id": SESSION_ID,
@@ -228,7 +235,7 @@ def _change_some(database: Database, guest: UUID) -> None:
         (None, CAMPAIGN, {"id": CAMPAIGN_ID, "archived": 1}),
         (None, MEMBER, {"id": _known(5, 2), "archived": 1}),
         (None, SESSION, {"id": SESSION_ID, "title": "The road north"}),
-        (None, ENTRY, {"id": _known(7, 1), "text": "He asked for Aldric."}),
+        (None, ENTRY, {"id": ENTRY_IDS[0], "text": "He asked for Aldric."}),
         (guest, ENTITY, {"id": CORRECTED_ENTITY_ID, "parent_id": ENTITY_IDS[0], "deleted": 1}),
     )
     for user_id, table, row in changed:
@@ -239,4 +246,4 @@ def _change_some(database: Database, guest: UUID) -> None:
     with record_change(database, user_id=None, campaign_id=CAMPAIGN_ID) as write:
         write.remove(SESSION, {"id": _known(6, 2)})
     with record_change(database, user_id=None, campaign_id=CAMPAIGN_ID) as write:
-        write.remove(ENTRY, {"id": _known(7, 3)})
+        write.remove(ENTRY, {"id": ENTRY_IDS[2]})
