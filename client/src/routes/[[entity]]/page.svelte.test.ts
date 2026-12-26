@@ -119,7 +119,7 @@ function tearDown(): void {
 /** What an alert says of a text that is not saved, and that the browser keeps. */
 const notSaved = (why: string) => `${m.sheet_not_saved()} ${why} ${m.text_kept()}`;
 
-/** The sheet with both versions, once it is there to choose in. */
+/** The sheet with what an earlier try saved and what was typed since, once it is there to choose in. */
 const bothTexts = async () => within(await screen.findByRole('dialog', { name: m.both_heading() }));
 const noChoice = () => screen.queryByRole('dialog', { name: m.both_heading() });
 /** The version that is saved, as the sheet shows it. */
@@ -4138,39 +4138,62 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 	});
 
 	describe('that someone else came before', () => {
+		const better = { title: 'The Better Cup' };
+		/** The sheet with both versions over the one with the fields, once it is there. */
+		const versionsOf = (which: { name: string } = { name: m.versions_title_heading() }) =>
+			screen.findByRole<HTMLDialogElement>('dialog', which);
+		const noVersions = () =>
+			vi.waitFor(() => {
+				expect(screen.queryByText(m.versions_now())).toBeNull();
+			});
+		const chooseVersion = async (name: string) =>
+			fireEvent.click(within(await versionsOf()).getByRole('button', { name }));
+		/** The page with a title typed that Joost has corrected meanwhile, saved and refused. */
+		async function refuseMug(...[notebook, answer]: Parameters<typeof open>) {
+			const page = await typeMug(notebook, answer);
+			correct(notebook, 'inn', better);
+			await press(m.correct_save());
+			await versionsOf();
+			return page;
+		}
+
 		it.each([
-			[
-				'the title',
-				mug.title,
-				'Burned down.',
-				{ title: 'The Better Cup' },
-				() => m.correct_title_changed({ title: 'The Better Cup' })
-			],
-			[
-				'the summary',
-				cup.title,
-				'Burned down.',
-				{ summary: 'Rebuilt.' },
-				() => m.correct_summary_changed({ summary: 'Rebuilt.' })
-			],
-			[
-				'a summary they removed',
-				cup.title,
-				'Burned down.',
-				{ summary: '' },
-				() => m.correct_summary_emptied()
-			],
-			[
-				'both',
-				mug.title,
-				'Burned down.',
-				{ title: 'The Better Cup', summary: 'Rebuilt.' },
-				() =>
-					`${m.correct_title_changed({ title: 'The Better Cup' })} ${m.correct_summary_changed({ summary: 'Rebuilt.' })}`
-			]
+			{
+				what: 'the title',
+				typed: [mug.title, 'The only inn.'],
+				theirs: better,
+				heading: { name: m.versions_title_heading() },
+				shown: [better.title, mug.title],
+				said: () => m.correct_title_changed(better)
+			},
+			{
+				what: 'the summary',
+				typed: [cup.title, 'Burned down.'],
+				theirs: { summary: 'Rebuilt.' },
+				heading: { name: m.versions_summary_heading() },
+				shown: ['Rebuilt.', 'Burned down.'],
+				said: () => m.correct_summary_changed({ summary: 'Rebuilt.' })
+			},
+			{
+				what: 'a summary they removed',
+				typed: [cup.title, 'Burned down.'],
+				theirs: { summary: '' },
+				heading: { name: m.versions_summary_heading() },
+				shown: [m.versions_no_summary(), 'Burned down.'],
+				said: () => m.correct_summary_emptied()
+			},
+			{
+				what: 'both',
+				typed: [mug.title, 'Burned down.'],
+				theirs: { ...better, summary: 'Rebuilt.' },
+				heading: { name: m.versions_both_heading() },
+				shown: [`${better.title}  Rebuilt.`, `${mug.title}  Burned down.`],
+				said: () =>
+					`${m.correct_title_changed(better)} ${m.correct_summary_changed({ summary: 'Rebuilt.' })}`
+			}
 		])(
-			'says what is there now of %s, keeps what is typed and shows theirs in the panel',
-			async (_, title, summary, theirs, said) => {
+			'shows both versions of $what, theirs in the panel too, and says so in the sheet once closed',
+			async ({ typed: [title = '', summary = ''], theirs, heading, shown, said }) => {
 				const notebook = withJournal();
 				open(notebook);
 				await edit();
@@ -4180,26 +4203,169 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 
 				await press(m.correct_save());
 
-				expect(await alert()).toBe(notSaved(said()));
-				expect(words()).toEqual([title, summary]);
-				await panel('title' in theirs ? theirs.title : cup.title);
+				const versions = await versionsOf(heading);
+				const version = (name: string) =>
+					within(versions).getByRole('group', { name }).textContent.replace(name, '').trim();
+				expect([version(m.versions_now()), version(m.both_yours())]).toEqual(shown);
+				expect(document.activeElement).toBe(within(versions).getByText(m.versions_about()));
+				expect(screen.queryByRole('alert')).toBeNull();
+				const article = await panel(('title' in theirs ? theirs : cup).title);
+				if ('summary' in theirs)
+					await vi.waitFor(() => {
+						expect(within(article).queryByText('The only inn.')).toBeNull();
+					});
 				expect(notebook.corrections).toHaveLength(1);
+				versions.close();
+				expect(await alert()).toBe(notSaved(`${said()} ${m.correct_choose()}`));
+				expect(words()).toEqual([title, summary]);
 			}
 		);
 
-		it('still says so in a page loaded afresh', async () => {
+		it("saves the user's own over it when they choose that, and closes both sheets", async () => {
 			const notebook = withJournal();
-			await typeMug(notebook);
-			correct(notebook, 'inn', { title: 'The Better Cup' });
-			await press(m.correct_save());
-			await alert();
+			await refuseMug(notebook);
+
+			await chooseVersion(m.versions_save());
+
+			await noSheet();
+			await noVersions();
+			await panel(mug.title);
+			expect(localStorage).toHaveLength(0);
+		});
+
+		it('leaves it as it is when they choose that, and sends nothing more', async () => {
+			const notebook = withJournal();
+			const { sent } = await refuseMug(notebook);
+
+			await chooseVersion(m.versions_leave());
+
+			await noSheet();
+			await noVersions();
+			await panel(better.title);
+			expect(sent).toHaveLength(1);
+			expect(localStorage).toHaveLength(0);
+		});
+
+		it.each([
+			[
+				'summary',
+				better,
+				{ name: m.versions_title_heading() },
+				() => m.versions_summary_besides(),
+				[better.title, 'Burned down.']
+			],
+			[
+				'title',
+				{ summary: 'Rebuilt.' },
+				{ name: m.versions_summary_heading() },
+				() => m.versions_title_besides(),
+				[mug.title, 'Rebuilt.']
+			]
+		])(
+			'says that the %s they corrected too is saved whichever they choose, and saves it',
+			async (_, theirs, heading, besides, after) => {
+				const notebook = withJournal();
+				await typeMug(notebook);
+				await typeInto(m.correct_summary(), 'Burned down.');
+				correct(notebook, 'inn', theirs);
+				await press(m.correct_save());
+				const versions = within(await versionsOf(heading));
+				expect(versions.getByText(`${m.versions_about()} ${besides()}`)).toBeTruthy();
+
+				await fireEvent.click(versions.getByRole('button', { name: m.versions_leave() }));
+
+				await noSheet();
+				const inn = notebook.entities.find(({ id }) => id === 'inn');
+				expect([inn?.title, inn?.summary]).toEqual(after);
+			}
+		);
+
+		it('shows the newer version when someone changed it once more before they chose', async () => {
+			const notebook = withJournal();
+			await refuseMug(notebook);
+			correct(notebook, 'inn', { title: 'The Best Cup' });
+
+			await chooseVersion(m.versions_save());
+
+			await vi.waitFor(() => {
+				const now = screen.getByRole('group', { name: m.versions_now() });
+				expect(now.textContent).toContain('The Best Cup');
+			});
+			await panel('The Best Cup');
+		});
+
+		it('opens on both in a page loaded afresh, over the sheet with what is typed', async () => {
+			const notebook = withJournal();
+			await refuseMug(notebook);
 			cleanup();
 
 			open(notebook);
 
-			expect(await alert()).toBe(notSaved(m.correct_title_changed({ title: 'The Better Cup' })));
+			await versionsOf();
 			expect(fieldNamed(m.correct_title()).value).toBe(mug.title);
-			expect(screen.getByRole('button', { name: m.correct_save() })).toBeTruthy();
+			await chooseVersion(m.versions_leave());
+			await noSheet();
+			// The sheets opened by themselves, so nothing takes the focus back.
+			expect(document.activeElement).toBe(await panel(better.title));
+		});
+
+		it('says why their own is not saved when the entity is gone by then, and keeps it', async () => {
+			let isGone = false;
+			await refuseMug(withJournal(), ({ method }) =>
+				isGone && method === 'PATCH' ? noSuchEntity() : undefined
+			);
+			isGone = true;
+
+			await chooseVersion(m.versions_save());
+
+			expect(await alert()).toBe(notSaved(m.not_saved_no_entity()));
+			await noVersions();
+			expect(fieldNamed(m.correct_title()).value).toBe(mug.title);
+		});
+
+		it('takes the choice off the screen when another tab chose, with focus in the title', async () => {
+			await refuseMug(withJournal());
+			const key = localStorage.key(0) ?? '';
+			const { changed, ...kept } = JSON.parse(localStorage.getItem(key) ?? '') as Record<
+				string,
+				unknown
+			>;
+			expect(changed).toBeDefined();
+			const chosen = JSON.stringify(kept);
+			vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+			localStorage.setItem(key, chosen);
+
+			window.dispatchEvent(new StorageEvent('storage', { key, newValue: chosen }));
+
+			await noVersions();
+			await vi.waitFor(() => {
+				expect(document.activeElement).toBe(fieldNamed(m.correct_title()));
+			});
+		});
+
+		it('leaves the screen with Back, after which it waits for Edit and Save', async () => {
+			const notebook = withJournal();
+			const page = await refuseMug(notebook);
+			leaveFor();
+			await page.rerender({ params: {} });
+			await noVersions();
+			leaveFor('inn');
+			await page.rerender({ params: { entity: 'inn' } });
+			await edit();
+			expect(await alert()).toContain(m.correct_choose());
+			expect(screen.queryByText(m.versions_now())).toBeNull();
+			await press(m.correct_save());
+			await versionsOf();
+		});
+
+		it('leaves the screen with the login', async () => {
+			await refuseMug(withJournal());
+
+			login.ended = true;
+			login.loggedOut = true;
+			flushSync();
+
+			expect(screen.queryByRole('dialog')).toBeNull();
 		});
 	});
 
@@ -4254,7 +4420,7 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 		await panel('The Better Cup');
 		expect(words()).toEqual([mug.title, 'The only inn.']);
 		await press(m.correct_save());
-		await alert();
+		await screen.findByRole('dialog', { name: m.versions_title_heading() });
 		expect(sent[0]).toEqual({ based_on: 'position-3', title: mug.title });
 	});
 

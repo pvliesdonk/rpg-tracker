@@ -44,6 +44,13 @@ SPDX-License-Identifier: MIT
 		sheet?.close();
 	}
 
+	let start: HTMLElement | undefined;
+
+	/** Gives the title focus, as when what lay over the sheet went by itself. */
+	export function takeFocus(): void {
+		start?.parentElement?.querySelector('input')?.focus();
+	}
+
 	let fields: { keepFieldInSight: () => void } | undefined = $state();
 	// That nothing is kept pushes the field down that someone types in.
 	$effect(() => {
@@ -58,7 +65,7 @@ SPDX-License-Identifier: MIT
 
 <Sheet bind:this={sheet} heading={m.correct_heading()} held={unsaved.saving} {onclose}>
 	<!-- Kept while it is empty, so that what it says is announced, once and not at each letter. -->
-	<div class="not-kept" aria-live="polite">
+	<div class="not-kept" aria-live="polite" bind:this={start}>
 		{#if unsaved.kept === false}<p class="type-body-medium">{m.text_not_kept()}</p>{/if}
 	</div>
 	<!-- What is being saved cannot be changed meanwhile: the change would be lost. -->

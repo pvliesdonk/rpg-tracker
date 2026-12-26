@@ -1924,18 +1924,49 @@ test(
 		await summary.fill('It grinds again.');
 		await correctElsewhere({ summary: 'It burns.' });
 		await save.click();
-		await expect(sheet.getByRole('alert')).toContainText(
-			m.correct_summary_changed({ summary: 'It burns.' })
-		);
+		await expect(page.getByRole('group', { name: m.versions_now() })).toContainText('It burns.');
 		await expect(summary).toHaveValue('It grinds again.');
-		// Behind the sheet, the panel has what the notebook has.
+		// Behind the sheets, the panel has what the notebook has.
 		await expect(page.locator('article').getByText('It burns.')).toBeVisible();
+	}
+);
+
+// On the real server, whose own rule it is what a choice may overwrite, and in real dialogs, for where focus goes.
+test(
+	"the user's own version takes the place of what they saw, and not of what came after that",
+	{ tag: '@large' },
+	async ({ page }) => {
+		const { title: before, correctElsewhere } = await addAndOpen(page, '');
+		const { sheet, title, summary, save } = await chooseEdit(page);
+		await title.fill(`${before}, burnt`);
+		await summary.fill('It grinds again.');
+		await correctElsewhere({ title: `${before}, sold` });
+		await save.click();
+		const choice = page.getByRole('dialog', { name: m.versions_title_heading() });
+		await expect(choice.getByText(m.versions_about())).toBeFocused();
+		await page.keyboard.press('Escape');
+		await expect(choice).toHaveCount(0);
+		await expect(save).toBeFocused();
+		await save.click();
+		await expect(choice).toBeVisible();
+		await correctElsewhere({ title: `${before}, sunk` });
+
+		await choice.getByRole('button', { name: m.versions_save() }).click();
+
+		const now = choice.getByRole('group', { name: m.versions_now() });
+		await expect(now).toContainText(`${before}, sunk`);
+		await choice.getByRole('button', { name: m.versions_save() }).click();
+		await expect(sheet).toHaveCount(0);
+		await expect(choice).toHaveCount(0);
+		await expect(page.getByRole('button', { name: m.panel_edit() })).toBeFocused();
+		const panel = page.getByRole('article', { name: `${before}, burnt` });
+		await expect(panel.getByText('It grinds again.')).toBeVisible();
 	}
 );
 
 for (const { width, height } of WINDOWS)
 	test(
-		`the sheet that corrects an entity keeps the field someone types in and Save in sight, with long texts and once refused, at ${String(width)} × ${String(height)}`,
+		`the sheet that corrects an entity keeps the field someone types in and Save in sight, with long texts and both choices once refused, at ${String(width)} × ${String(height)}`,
 		{ tag: '@large' },
 		async ({ page }) => {
 			await page.setViewportSize({ width, height });
@@ -1950,7 +1981,7 @@ for (const { width, height } of WINDOWS)
 			};
 			await giveEntities(page, [entity]);
 			await answerCorrection(page, (route) =>
-				refuseAsChanged(route, { title: entity.title, summary: entity.summary })
+				refuseAsChanged(route, { title: `Old ${entity.title}`, summary: `Old. ${entity.summary}` })
 			);
 			await page.goto('/#/ferryman');
 			const { sheet, title, summary, save } = await chooseEdit(page);
@@ -1969,8 +2000,20 @@ for (const { width, height } of WINDOWS)
 			await page.keyboard.press('ControlOrMeta+End');
 			await page.keyboard.type(' So they say.');
 			await expect.poll(() => inSight(summary)).toBe(true);
+			await title.fill(`${entity.title} So they say.`);
 
 			await save.click();
+
+			const choice = page.getByRole('dialog', { name: m.versions_both_heading() });
+			for (const name of [m.versions_leave(), m.versions_save()])
+				await expect(choice.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+			expect(await choice.evaluate((each) => each.scrollWidth - each.clientWidth)).toBe(0);
+			for (const name of [m.versions_now(), m.both_yours()]) {
+				const version = choice.getByRole('group', { name });
+				await version.scrollIntoViewIfNeeded();
+				await expect(version).toBeInViewport({ ratio: 0.9 });
+			}
+			await page.keyboard.press('Escape');
 
 			const alert = sheet.getByRole('alert');
 			await expect(alert).toBeVisible();

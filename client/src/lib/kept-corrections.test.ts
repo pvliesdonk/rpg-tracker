@@ -84,8 +84,13 @@ describe('KeptCorrections', { tags: ['small'] }, () => {
 		await server(notebook).save(correction);
 
 		expect(titleIn(notebook)).toBe('The Better Cup');
-		// Also after a reload.
-		expect(loaded().of(place).changed?.now).toEqual({ title: 'The Better Cup' });
+		// Also after a reload, and what the user chose then after another one.
+		const later = loaded().of(place);
+		expect(later.choice?.theirs).toEqual({ title: 'The Better Cup' });
+		expect([later.tried, later.retries]).toEqual([false, false]);
+		later.choose('mine');
+		await server(notebook).save(loaded().of(place));
+		expect(titleIn(notebook)).toBe('The Bitter Mug');
 	});
 
 	it.each([
@@ -293,6 +298,36 @@ describe('KeptCorrections', { tags: ['small'] }, () => {
 			await server(notebook).save(here);
 
 			expect(titleIn(notebook)).toBe('The Bitter Jug');
+		});
+
+		it('chooses nothing about what another tab typed since, and shows that', async () => {
+			const notebook = saltRoad();
+			const { here, there } = tabs();
+			here.title = 'The Bitter Mug';
+			correct(notebook, 'inn', { title: 'The Better Cup' });
+			await server(notebook).save(here);
+			there.title = 'The Bitter Jug';
+
+			expect(here.choose('theirs')).toBe(false);
+
+			expect(here.title).toBe('The Bitter Jug');
+		});
+
+		it('has no choice any more once the other tab chose', async () => {
+			const notebook = saltRoad();
+			const { here, there, hear } = tabs();
+			there.title = 'The Bitter Mug';
+			there.summary = 'Burned down.';
+			correct(notebook, 'inn', { title: 'The Better Cup' });
+			await server(notebook).save(there);
+			hear();
+			expect(here.choice).toBeDefined();
+
+			there.choose('theirs');
+			hear();
+
+			expect(here.choice).toBeUndefined();
+			expect(wordsOf(here)).toEqual(['The Better Cup', 'Burned down.']);
 		});
 
 		it('says nothing of a next correction that was begun there when this one fails', async () => {
