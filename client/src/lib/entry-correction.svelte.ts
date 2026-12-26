@@ -55,6 +55,13 @@ export class UnsavedEntryCorrection extends UnsavedFields<EntryField, 'no-such-e
 	/** Whether it can be saved: any text can, and an empty one removes the entry. */
 	override readonly isComplete = true;
 
+	/** Go on from what was kept, by an earlier page or another tab: the spaces typed here are not in it. */
+	override take(typed: EntryCorrectionAsTyped): void {
+		super.take(typed);
+		// The base class takes what was kept as it is made, before this field is there.
+		if (#blank in this) this.#blank = '';
+	}
+
 	/** Correct nothing any more, as when another tab saved it or threw it away. */
 	override drop(): void {
 		super.drop();

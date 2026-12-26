@@ -549,8 +549,13 @@ const ENTRY_RULES: FieldRules<(typeof ENTRY_FIELDS)[number]> = {
 };
 
 function isKeptEntryCorrection(value: unknown): value is Kept<EntryCorrectionAsTyped> {
+	if (!areKeptFields(value, ENTRY_RULES) || !('session' in value)) return false;
+	// What is typed has no spaces alone. What came from the server can: what is blank there
+	// is not the same to a character.
+	const typed = [value.words, ...(value.sent ?? [])];
+	// A campaign can give its first session any whole number (docs/design/ontology.md, Session).
 	return (
-		areKeptFields(value, ENTRY_RULES) && isRecord(value) && Number.isSafeInteger(value['session'])
+		Number.isSafeInteger(value.session) && typed.every(({ text }) => text === '' || isFilled(text))
 	);
 }
 

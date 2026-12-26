@@ -119,6 +119,18 @@ describe('a correction of an entry that is not saved yet', { tags: ['small'] }, 
 		expect(correction.text).toBe('');
 	});
 
+	it('shows no spaces any more once another tab emptied the text', () => {
+		const correction = correcting(' \n ');
+
+		correction.take({
+			words: { text: '' },
+			start: { position: 'position-9', text: BEFORE },
+			typedAt: 2
+		});
+
+		expect([correction.text, correction.isBlank]).toEqual(['', false]);
+	});
+
 	describe('whose answer was lost', () => {
 		it('can be sent again as it is, and is then saved', async () => {
 			const { sent, save } = serverWith(withJournal(), 'answer lost');

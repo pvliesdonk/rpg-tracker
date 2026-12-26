@@ -255,9 +255,29 @@ describe('KeptEntryCorrections', { tags: ['small'] }, () => {
 			expect(waiting?.text.choice?.theirs).toEqual({ text: '' });
 		});
 
+		it('takes one of an entry for a session 0, since a group can number its first session so', () => {
+			sessionStorage.setItem(KEY, JSON.stringify({ ...good, session: 0 }));
+			const page = loaded();
+
+			page.refresh('user-zoe');
+
+			expect(page.waitingOf('user-zoe')).toMatchObject([{ ...place, session: 0 }]);
+		});
+
+		it('takes one of an entry that the server has for filled and the page for blank', () => {
+			// JavaScript counts this character as a space and Python does not.
+			const theirs = '\uFEFF';
+			const value = { ...good, start: { ...start, text: theirs }, changed: undefined };
+			sessionStorage.setItem(KEY, JSON.stringify(value));
+
+			expect(loaded().of(place).text).toBe(good.words.text);
+		});
+
 		it.each<[string, unknown]>([
 			['no session', { ...good, session: undefined }],
 			['a session that is no number', { ...good, session: '3' }],
+			['a text of only spaces', { ...good, words: { text: ' \n' } }],
+			['a try with only spaces', { ...good, sent: [{ text: ' ' }] }],
 			['a text that is none', { ...good, words: { text: 7 } }],
 			['no text', { ...good, words: {} }],
 			['the fields of an entity', { ...good, words: { title: 'x', summary: '' } }],
