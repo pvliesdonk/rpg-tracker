@@ -59,6 +59,18 @@ def quests(database: Database) -> dict[str, Any]:
     return next(each for each in rows(database, LIST) if each["name"] == "Quests")
 
 
+@pytest.fixture
+def places(database: Database, quests: dict[str, Any]) -> UUID:
+    """The list Places of the same campaign."""
+    [found] = [
+        each["id"]
+        for each in rows(database, LIST)
+        if (each["campaign_id"], each["name"]) == (quests["campaign_id"], "Places")
+    ]
+    assert isinstance(found, UUID)
+    return found
+
+
 def stranger(quests: dict[str, Any]) -> NewEntity:
     """The hooded stranger, for that list."""
     return NewEntity(
@@ -145,19 +157,23 @@ def test_one_request_that_arrives_twice_at_once_adds_one_entity(
     assert answers == [(entity["id"], False), (entity["id"], True)]
 
 
-def test_a_list_of_no_or_another_campaign_is_refused_and_the_request_forgotten(
-    database: Database, quests: dict[str, Any], anna: UUID
-) -> None:
-    another = uuid7()
-    elsewhere = {**quests, "id": uuid7(), "campaign_id": another}
+def list_elsewhere(database: Database, quests: dict[str, Any]) -> UUID:
+    """A list like Quests in another campaign, made here."""
+    another, list_id = uuid7(), uuid7()
     with record_change(database, user_id=None, campaign_id=another) as write:
         write.add(
             CAMPAIGN, {"id": another, "name": "Another", "archived": 0, "first_session_number": 1}
         )
-        write.add(LIST, elsewhere)
+        write.add(LIST, {**quests, "id": list_id, "campaign_id": another})
+    return list_id
+
+
+def test_a_list_of_no_or_another_campaign_is_refused_and_the_request_forgotten(
+    database: Database, quests: dict[str, Any], anna: UUID
+) -> None:
     new, request = stranger(quests), a_request()
 
-    for list_id in (uuid7(), elsewhere["id"]):
+    for list_id in (uuid7(), list_elsewhere(database, quests)):
         with pytest.raises(NoSuchListError):
             add_entity(
                 database,
@@ -171,13 +187,12 @@ def test_a_list_of_no_or_another_campaign_is_refused_and_the_request_forgotten(
 
 
 def test_a_parent_is_in_the_same_list_once_the_change_is_whole(
-    database: Database, quests: dict[str, Any], anna: UUID
+    database: Database, quests: dict[str, Any], places: UUID, anna: UUID
 ) -> None:
     parent, child = (
         add_entity(database, stranger(quests), user_id=anna, request=a_request()).entity_id
         for _ in range(2)
     )
-    places = next(each for each in rows(database, LIST) if each["name"] == "Places")
     campaign_id = quests["campaign_id"]
     with record_change(database, user_id=anna, campaign_id=campaign_id) as write:
         write.change(ENTITY, {"id": child, "parent_id": parent})
@@ -187,12 +202,12 @@ def test_a_parent_is_in_the_same_list_once_the_change_is_whole(
         pytest.raises(IntegrityError, match="FOREIGN KEY"),
         record_change(database, user_id=anna, campaign_id=campaign_id) as write,
     ):
-        write.change(ENTITY, {"id": parent, "list_id": places["id"]})
+        write.change(ENTITY, {"id": parent, "list_id": places})
     with record_change(database, user_id=anna, campaign_id=campaign_id) as write:
-        write.change(ENTITY, {"id": parent, "list_id": places["id"]})
-        write.change(ENTITY, {"id": child, "list_id": places["id"]})
+        write.change(ENTITY, {"id": parent, "list_id": places})
+        write.change(ENTITY, {"id": child, "list_id": places})
 
-    assert {each["list_id"] for each in rows(database, ENTITY)} == {places["id"]}
+    assert {each["list_id"] for each in rows(database, ENTITY)} == {places}
 
 
 def test_a_database_from_before_requests_were_kept_goes_on(tmp_path: Path) -> None:
@@ -238,14 +253,20 @@ def aldric(database: Database, quests: dict[str, Any], anna: UUID) -> EntityCorr
 
 
 def also(
-    correction: EntityCorrection, *, title: str | None = None, summary: str | None = None
+    correction: EntityCorrection,
+    *,
+    title: str | None = None,
+    summary: str | None = None,
+    list_id: UUID | None = None,
 ) -> EntityCorrection:
     """Another correction from the same read, of the fields that are given."""
-    fields: dict[Correctable, str] = {}
+    fields: dict[Correctable, str | UUID] = {}
     if title is not None:
         fields["title"] = title
     if summary is not None:
         fields["summary"] = summary
+    if list_id is not None:
+        fields["list_id"] = list_id
     return replace(correction, fields=fields)
 
 
@@ -415,7 +436,7 @@ def test_of_two_corrections_at_once_the_second_is_refused_with_the_first(
 ) -> None:
     together = Barrier(2)
 
-    def arrive(title: str) -> tuple[str, str | None]:
+    def arrive(title: str) -> tuple[str, str | UUID | None]:
         """Correct the title, and say what it was instead when that is refused."""
         together.wait(timeout=30)
         try:
@@ -431,6 +452,72 @@ def test_of_two_corrections_at_once_the_second_is_refused_with_the_first(
     other = "Aldrik" if entity["title"] == "Aldric" else "Aldric"
     assert answers == {entity["title"]: None, other: entity["title"]}
     assert len(rows(database, ENTITY_VERSION)) == 2
+
+
+def test_a_move_changes_the_list_alone_and_meets_no_other_correction(
+    database: Database, aldric: EntityCorrection, places: UUID, anna: UUID
+) -> None:
+    correct_entity(database, aldric, user_id=anna)
+
+    correct_entity(database, also(aldric, list_id=places), user_id=anna)
+
+    [entity] = rows(database, ENTITY)
+    assert (entity["list_id"], entity["title"]) == (places, "Aldric")
+    assert rows(database, ENTITY_VERSION)[-1] == {
+        **entity,
+        "change_number": rows(database, CHANGE)[-1]["number"],
+        "removed": 0,
+    }
+
+
+def test_a_move_that_meets_another_is_refused_and_so_is_the_title_with_it(
+    database: Database, quests: dict[str, Any], places: UUID, aldric: EntityCorrection, anna: UUID
+) -> None:
+    correct_entity(database, also(aldric, list_id=places), user_id=anna)
+    before = rows(database, CHANGE)
+    [other] = [
+        each["id"]
+        for each in rows(database, LIST)
+        if each["campaign_id"] == quests["campaign_id"] and each["name"] == "Loot"
+    ]
+
+    with pytest.raises(ChangedSinceError) as refused:
+        correct_entity(database, also(aldric, title="Aldric", list_id=other), user_id=anna)
+
+    assert refused.value.present == {"list_id": places}
+    assert rows(database, CHANGE) == before
+    [entity] = rows(database, ENTITY)
+    assert (entity["list_id"], entity["title"]) == (places, " The hooded stranger ")
+
+
+def test_a_move_to_the_list_it_is_in_changes_nothing_whatever_was_read(
+    database: Database, places: UUID, aldric: EntityCorrection, anna: UUID
+) -> None:
+    move = also(aldric, list_id=places)
+    correct_entity(database, move, user_id=anna)
+    before = rows(database, CHANGE)
+
+    # As when its answer was lost, and as after a restore.
+    correct_entity(database, move, user_id=anna)
+    correct_entity(database, replace(move, based_on=None), user_id=anna)
+
+    assert rows(database, CHANGE) == before
+
+
+def test_a_list_of_no_or_another_campaign_takes_no_entity_of_this_one(
+    database: Database, quests: dict[str, Any], aldric: EntityCorrection, anna: UUID
+) -> None:
+    lists = (uuid7(), list_elsewhere(database, quests))
+    before = rows(database, CHANGE)
+
+    for list_id in lists:
+        # Also with a position that would have it refused as changed since.
+        for based_on in (aldric.based_on, None):
+            move = also(aldric, title="Aldric", list_id=list_id)
+            with pytest.raises(NoSuchListError):
+                correct_entity(database, replace(move, based_on=based_on), user_id=anna)
+
+    assert rows(database, CHANGE) == before
 
 
 def titles_in_order(database: Database, campaign_id: UUID) -> list[str]:
@@ -462,6 +549,28 @@ def test_a_correction_moves_an_entity_to_the_top_unless_it_changes_nothing(
 
     # The second is the summary the mill had already.
     assert titles_in_order(database, campaign_id) == ["Mira", "The brass key", "The Old Mill"]
+
+
+def test_an_entity_that_is_moved_to_another_list_comes_to_the_top_there(
+    database: Database, quests: dict[str, Any], places: UUID, anna: UUID
+) -> None:
+    mira, _mill = (
+        add_entity(
+            database,
+            replace(stranger(quests), title=title, list_id=in_list),
+            user_id=anna,
+            request=a_request(),
+        ).entity_id
+        for title, in_list in (("Mira", quests["id"]), ("The Old Mill", places))
+    )
+
+    correct_entity(
+        database,
+        EntityCorrection(quests["campaign_id"], mira, {"list_id": places}, position(database)),
+        user_id=anna,
+    )
+
+    assert titles_in_order(database, quests["campaign_id"]) == ["Mira", "The Old Mill"]
 
 
 def test_a_change_of_its_entry_moves_an_entity_to_the_top(

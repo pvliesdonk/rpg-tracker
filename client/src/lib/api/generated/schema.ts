@@ -217,7 +217,9 @@ export interface paths {
         head?: never;
         /**
          * Correct Entity
-         * @description Correct an entity's title or summary, unless someone else did since the user read it.
+         * @description Correct an entity's title or summary, or move it to another list of the campaign.
+         *
+         *     Nothing is saved when someone else changed one of the fields since the user read it.
          */
         patch: operations["correct_entity"];
         trace?: never;
@@ -596,6 +598,12 @@ export interface components {
             title?: string;
             /** Summary */
             summary?: string;
+            /**
+             * List Id
+             * Format: uuid
+             * @description One of the campaign's lists, which the entity moves to
+             */
+            list_id?: string;
         };
         /**
          * EntityValue
@@ -820,6 +828,11 @@ export interface components {
             title?: string;
             /** Summary */
             summary?: string;
+            /**
+             * List Id
+             * Format: uuid
+             */
+            list_id?: string;
         };
         /** RequestIdReused[EntityWithJournal] */
         RequestIdReused_EntityWithJournal_: {
@@ -1930,7 +1943,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ForgedRequest"] | components["schemas"]["NotAMember"];
                 };
             };
-            /** @description There is no such campaign, or no such entity */
+            /** @description There is no such campaign, no such entity, or no such list */
             404: {
                 headers: {
                     [name: string]: unknown;

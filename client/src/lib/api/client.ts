@@ -454,9 +454,10 @@ function refusalToCorrect(error: unknown): Exclude<CorrectEntityFailure, Failure
 }
 
 /**
- * Ask the server to correct an entity's title, its summary or both
- * (docs/design/api.md, Changing: `based_on`). The same correction can be sent again
- * after any failure: a field that has the value already is not changed, nor refused.
+ * Ask the server to correct an entity's title, its summary, the list it is in, or
+ * several of these (docs/design/api.md, Changing: `based_on`). The same correction
+ * can be sent again after any failure: a field that has the value already is not
+ * changed, nor refused.
  */
 export function correctEntity(
 	api: Api,

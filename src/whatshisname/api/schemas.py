@@ -400,6 +400,11 @@ class EntityToCorrect(Correction):
     # The defaults are never read: only what was sent is corrected.
     title: Title = Field(default="", json_schema_extra=_without_default)
     summary: Summary = Field(default="", json_schema_extra=_without_default)
+    list_id: UUID = Field(
+        default=UUID(int=0),
+        description="One of the campaign's lists, which the entity moves to",
+        json_schema_extra=_without_default,
+    )
 
 
 class SessionToStart(RequestBody):
@@ -533,6 +538,7 @@ class RefusedEntityFields(BaseModel):
 
     title: str = Field(default="", json_schema_extra=_without_default)
     summary: str = Field(default="", json_schema_extra=_without_default)
+    list_id: UUID = Field(default=UUID(int=0), json_schema_extra=_without_default)
 
 
 class ChangedSince[Fields](Problem):
