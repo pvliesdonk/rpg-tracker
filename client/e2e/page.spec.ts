@@ -8,6 +8,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { entry } from '../tests/support/campaign.ts';
 import { NOT_LOGGED_IN } from '../tests/support/problems.ts';
 import {
+	answerCorrection,
 	answerStart,
 	answerText,
 	giveEntities,
@@ -19,6 +20,7 @@ import {
 	haveSession,
 	latestSession,
 	loseFirstAnswer,
+	refuseAsChanged,
 	refuseToKeep,
 	returnToPage,
 	servedCampaign,
@@ -1821,6 +1823,163 @@ test(
 		await expect(page.getByRole('button', { name: m.add_entity() })).toBeFocused();
 	}
 );
+
+/** Adds an entity to the real server's campaign, in its first list, and opens its panel. */
+async function addAndOpen(page: Page, summary: string) {
+	const { id, lists } = await servedCampaign(page.request);
+	// A title of its own: the entity stays in the database every test shares.
+	const title = `The Old Mill ${randomUUID()}`;
+	const headers = { 'X-Requested-With': 'whatshisname' };
+	const added = await page.request.post(`/api/campaigns/${id}/entities`, {
+		headers,
+		data: { request_id: randomUUID(), list_id: lists[0].id, title, summary }
+	});
+	const { data } = (await added.json()) as Schemas['AnswerToNewEntity'];
+	await page.goto(`/#/${data.id}`);
+	await expect(page.getByRole('article', { name: title })).toBeVisible();
+	/** Corrects it as another device does that has read it as it is now. */
+	const correctElsewhere = async (fields: Schemas['RefusedEntityFields']) => {
+		const read = (await (
+			await page.request.get(`/api/campaigns/${id}/entities/${data.id}`)
+		).json()) as Schemas['Answer_EntityWithJournal_'];
+		const corrected = await page.request.patch(`/api/campaigns/${id}/entities/${data.id}`, {
+			headers,
+			data: { based_on: read.position, ...fields }
+		});
+		expect(corrected.status()).toBe(200);
+	};
+	return { title, correctElsewhere };
+}
+
+/** Chooses Edit in the open panel, and gives the sheet with its two fields. */
+async function chooseEdit(page: Page) {
+	await page.getByRole('button', { name: m.panel_edit() }).click();
+	const sheet = page.getByRole('dialog', { name: m.correct_heading() });
+	return {
+		sheet,
+		title: sheet.getByRole('textbox', { name: m.correct_title() }),
+		summary: sheet.getByRole('textbox', { name: m.correct_summary() }),
+		save: sheet.getByRole('button', { name: m.correct_save() })
+	};
+}
+
+// On the real server. What each refusal says: src/routes/[[entity]]/page.svelte.test.ts.
+test(
+	'a corrected title and summary show in the panel, its row and the window title at once, with focus back on Edit',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 800 });
+		const { title: before } = await addAndOpen(page, 'Empty since the flood.');
+		const after = `${before}, rebuilt`;
+		const { sheet, title, summary, save } = await chooseEdit(page);
+		await expect(title).toBeFocused();
+		await expect(title).toHaveValue(before);
+		await title.fill(after);
+		await summary.fill('It grinds');
+		// A summary is one line.
+		await summary.press('Enter');
+		await page.keyboard.type('again.');
+
+		await save.click();
+
+		await expect(sheet).toHaveCount(0);
+		const panel = page.getByRole('article', { name: after });
+		await expect(panel.getByText('It grinds again.')).toBeVisible();
+		await expect(page.getByRole('link', { name: after })).toBeVisible();
+		await expect(page).toHaveTitle(new RegExp(after));
+		await expect(page.getByRole('button', { name: m.panel_edit() })).toBeFocused();
+		await page.reload();
+		await expect(panel.getByText('It grinds again.')).toBeVisible();
+	}
+);
+
+// On the real server, whose own rule it is what counts as changed since. What is kept, for
+// whom, and what is made of it: src/lib/kept-corrections.test.ts.
+test(
+	"a correction whose answer was lost goes on after a reload over the user's own words, and not over someone else's",
+	{ tag: '@large' },
+	async ({ page }) => {
+		const { title: before, correctElsewhere } = await addAndOpen(page, '');
+		// It arrives, and the connection is gone before the answer.
+		await page.route('**/api/campaigns/*/entities/*', async (route) => {
+			if (route.request().method() !== 'PATCH') return route.fallback();
+			await route.fetch();
+			return route.abort('connectionreset');
+		});
+		const { sheet, title, summary, save } = await chooseEdit(page);
+		await title.fill(`${before}, burnt`);
+		await save.click();
+		await expect(sheet.getByRole('alert')).toContainText(m.text_kept());
+		await page.unrouteAll();
+
+		await page.goto('/');
+		await page.reload();
+		await expect(title).toHaveValue(`${before}, burnt`);
+		await title.fill(`${before}, rebuilt`);
+		await sheet.getByRole('button', { name: m.sheet_retry() }).click();
+		await expect(sheet).toHaveCount(0);
+		await expect(page.getByRole('article', { name: `${before}, rebuilt` })).toBeFocused();
+
+		await page.getByRole('button', { name: m.panel_edit() }).click();
+		await summary.fill('It grinds again.');
+		await correctElsewhere({ summary: 'It burns.' });
+		await save.click();
+		await expect(sheet.getByRole('alert')).toContainText(
+			m.correct_summary_changed({ summary: 'It burns.' })
+		);
+		await expect(summary).toHaveValue('It grinds again.');
+		// Behind the sheet, the panel has what the notebook has.
+		await expect(page.locator('article').getByText('It burns.')).toBeVisible();
+	}
+);
+
+for (const { width, height } of WINDOWS)
+	test(
+		`the sheet that corrects an entity keeps the field someone types in and Save in sight, with long texts and once refused, at ${String(width)} × ${String(height)}`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize({ width, height });
+			const [list] = (await servedCampaign(page.request)).lists;
+			const long = 'Kraghenvorsteldunnemarkerwaldenstein, the ferryman nobody has seen since. ';
+			const entity = {
+				id: 'ferryman',
+				list_id: list.id,
+				title: long.repeat(2).trim(),
+				summary: long.repeat(6).trim(),
+				latest_session_number: null
+			};
+			await giveEntities(page, [entity]);
+			await answerCorrection(page, (route) =>
+				refuseAsChanged(route, { title: entity.title, summary: entity.summary })
+			);
+			await page.goto('/#/ferryman');
+			const { sheet, title, summary, save } = await chooseEdit(page);
+			/** Whether the last line of a field is on screen, above Save. */
+			const inSight = async (field: Locator) => {
+				const [box, foot] = [await field.boundingBox(), await save.boundingBox()];
+				if (!box || !foot) throw new Error('the field or Save has no box');
+				const end = box.y + box.height;
+				return (await isClear(save, height)) && end > 24 && end <= foot.y;
+			};
+			const tooWide = () => sheet.evaluate((each) => each.scrollWidth - each.clientWidth);
+			await expect(title).toBeFocused();
+			await expect.poll(() => inSight(title)).toBe(true);
+			expect(await tooWide()).toBe(0);
+			await summary.focus();
+			await page.keyboard.press('ControlOrMeta+End');
+			await page.keyboard.type(' So they say.');
+			await expect.poll(() => inSight(summary)).toBe(true);
+
+			await save.click();
+
+			const alert = sheet.getByRole('alert');
+			await expect(alert).toBeVisible();
+			await expect.poll(() => isClear(save, height)).toBe(true);
+			await alert.scrollIntoViewIfNeeded();
+			await expect(alert).toBeInViewport();
+			expect(await tooWide()).toBe(0);
+		}
+	);
 
 /** As long as a login service may make a subject: 255 characters (OpenID Connect Core, section 2). */
 const LONG_SUBJECT = 'Zq7-'.repeat(64).slice(0, 255);

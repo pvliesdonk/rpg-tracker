@@ -2,13 +2,18 @@
 // SPDX-License-Identifier: MIT
 
 // What is typed and not saved, kept in the browser until the server has it: the
-// texts for entities' journals, and what the sheet holds that adds an entity. What a
-// browser keeps, when, and how it refuses: docs/design/reference/kept-text.md. What
-// is kept, for how long, and who can read it: docs/design/threat-model.md, Assets,
-// On the phone.
+// texts for entities' journals, what the sheet holds that adds an entity, and the
+// corrections of entities' titles and summaries. What a browser keeps, when, and how
+// it refuses: docs/design/reference/kept-text.md. What is kept, for how long, and who
+// can read it: docs/design/threat-model.md, Assets, On the phone.
 
 import { SvelteMap } from 'svelte/reactivity';
-import type { EntityToAdd, TextToAdd } from '#lib/api/client.ts';
+import type { EntityFields, EntityToAdd, TextToAdd } from '#lib/api/client.ts';
+import {
+	UnsavedCorrection,
+	type CorrectionAsTyped,
+	type CorrectionStart
+} from '#lib/correction.svelte.ts';
 import { UnsavedText, type TextAsTyped } from '#lib/journal.svelte.ts';
 import {
 	UnsavedEntity,
@@ -316,9 +321,6 @@ class KeptByPlace<Typed, Text extends Unsaved<Typed>> {
 	}
 }
 
-/** A text for an entity's journal that is not saved, and which entity it is about. */
-export type WaitingText = Waiting<UnsavedText>;
-
 /** Keeps the texts a user types in the panels, one for each entity. */
 export class KeptTexts extends KeptByPlace<TextAsTyped, UnsavedText> {
 	/** @param storage - Gives the browser's storage, which may refuse. */
@@ -369,24 +371,51 @@ export class KeptSheets extends KeptByPlace<EntityAsTyped, UnsavedEntity> {
 	}
 }
 
-/** Where a user typed something that is not saved: in the panel of an entity, or in the sheet. */
-export type TypedIn = { readonly entity: string } | { readonly sheet: UnsavedEntity };
+/** Keeps the corrections a user types, one for each entity. */
+export class KeptCorrections extends KeptByPlace<CorrectionAsTyped, UnsavedCorrection> {
+	/** @param storage - Gives the browser's storage, which may refuse. */
+	constructor(storage: () => Storage) {
+		super(
+			{
+				prefix: 'whatshisname.correction.',
+				isKept: isKeptCorrection,
+				open: (keeper, kept) => new UnsavedCorrection(keeper, kept),
+				toSave: (correction) => correction
+			},
+			storage
+		);
+	}
+}
+
+/** Where a user typed something that is not saved: in the panel of an entity, in the sheet that corrects that entity, or in the one that adds one. */
+export type TypedIn =
+	{ readonly entity: string; readonly corrects: boolean } | { readonly sheet: UnsavedEntity };
 
 /**
  * Where a user typed last, of all that is not saved, as far as this page knows; `undefined`
  * with nothing to go on with. A sheet turned to an entity without a text for it is nothing.
  */
-export function lastTyped(user: string, texts: KeptTexts, sheets: KeptSheets): TypedIn | undefined {
-	const inPanels = texts.waitingOf(user).map(({ entity, text: { typedAt } }) => {
-		return { typedAt, where: { entity } };
-	});
+export function lastTyped(
+	user: string,
+	texts: KeptTexts,
+	sheets: KeptSheets,
+	corrections: KeptCorrections
+): TypedIn | undefined {
+	const aboutEntities = [texts, corrections].flatMap((kept) =>
+		kept.waitingOf(user).map(({ entity, text: { typedAt } }) => {
+			return { typedAt, where: { entity, corrects: kept === corrections } };
+		})
+	);
 	const sheet = sheets.waitingFor(user);
 	const inSheet =
 		sheet && (sheet.hasText || !sheet.writingOn)
 			? [{ typedAt: sheet.typedAt, where: { sheet } }]
 			: [];
-	return [...inPanels, ...inSheet].toSorted((a, b) => b.typedAt - a.typedAt)[0]?.where;
+	return [...aboutEntities, ...inSheet].toSorted((a, b) => b.typedAt - a.typedAt)[0]?.where;
 }
+
+/** A position as the server gives it: it refuses any other, and would for good. */
+const POSITION = /^[\w-]{1,100}$/;
 
 const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
 
@@ -429,6 +458,51 @@ function isKeptSheet(value: unknown): value is EntityAsTyped {
 		isArrival(value) &&
 		isAbsentOr(beside, isText) &&
 		isAbsentOr(writingOn, isWritingOn)
+	);
+}
+
+function isKeptCorrection(value: unknown): value is Kept<CorrectionAsTyped> {
+	if (!isRecord(value) || !isText(value['title']) || !Number.isSafeInteger(value['typedAt']))
+		return false;
+	const { words, start, sent } = value;
+	return (
+		isEntityWords(words) &&
+		isCorrectionStart(start) &&
+		areItsTries(value) &&
+		// Of anything else there is nothing to go on with.
+		(sent !== undefined || words.title !== start.title || words.summary !== start.summary)
+	);
+}
+
+/** Whether what a value has of earlier tries to save a correction is of the right kind. */
+function areItsTries({ sent, tried, changed }: Record<string, unknown>): boolean {
+	return (
+		isAbsentOr(sent, (all) => Array.isArray(all) && all.every(isEntityFields)) &&
+		isAbsentOr(tried, isFlag) &&
+		isAbsentOr(changed, (now) => isRecord(now) && isPosition(now) && isEntityFields(now['now']))
+	);
+}
+
+function isPosition({ position }: Record<string, unknown>): boolean {
+	return isText(position) && POSITION.test(position);
+}
+
+function isCorrectionStart(value: unknown): value is CorrectionStart {
+	return isEntityWords(value) && isPosition({ ...value });
+}
+
+function isEntityWords(value: unknown): value is CorrectionAsTyped['words'] {
+	return isEntityFields(value) && 'title' in value && 'summary' in value;
+}
+
+/** Whether a value has a title or a summary, or both, that the server takes: a summary is one line. */
+function isEntityFields(value: unknown): value is EntityFields {
+	if (!isRecord(value)) return false;
+	const { title, summary } = value;
+	return (
+		(title !== undefined || summary !== undefined) &&
+		isAbsentOr(title, isText) &&
+		isAbsentOr(summary, (line) => isText(line) && !/[\r\n]/.test(line))
 	);
 }
 

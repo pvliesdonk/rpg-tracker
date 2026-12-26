@@ -58,6 +58,21 @@ export function sessionMovedOn(latest: components['schemas']['Session'] | null):
 	return Response.json(problem, { status: problem.status });
 }
 
+/** What the server answers to a correction of fields that were changed after its `based_on`, with each as it is now. */
+export function changedSince(
+	position: string,
+	now: components['schemas']['RefusedEntityFields']
+): Response {
+	const problem: components['schemas']['ChangedSince_RefusedEntityFields_'] = {
+		type: 'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#changed-since',
+		title: 'What the correction would overwrite was changed after based_on',
+		status: 409,
+		position,
+		data: now
+	};
+	return Response.json(problem, { status: problem.status });
+}
+
 function notThere(detail: string): Response {
 	const problem: components['schemas']['PlainProblem'] = {
 		type: 'about:blank',

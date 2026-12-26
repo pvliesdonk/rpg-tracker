@@ -39,6 +39,7 @@ SPDX-License-Identifier: MIT
 		lists,
 		list,
 		unsaved = new UnsavedEntity(list),
+		titleNow,
 		notSaved,
 		matches,
 		session,
@@ -54,6 +55,8 @@ SPDX-License-Identifier: MIT
 		list: string;
 		/** What is typed, which the caller keeps when the sheet closes; without it, that goes with the sheet. */
 		unsaved?: UnsavedEntity;
+		/** The title that the entity it writes on has now, which may have been corrected since the user chose it. */
+		titleNow?: string | undefined;
 		/** Why the last save failed, in the user's words, if it did. */
 		notSaved?: string | undefined;
 		/** The entities whose title matches the one typed, the best first. */
@@ -82,7 +85,9 @@ SPDX-License-Identifier: MIT
 	/** The entity the sheet writes on, if it does not add one, and the text for it. */
 	const writingOn = $derived(unsaved.writingOn);
 	const heading = $derived(
-		writingOn ? m.sheet_heading_write_on({ title: writingOn.entity.title }) : m.sheet_heading()
+		writingOn
+			? m.sheet_heading_write_on({ title: titleNow ?? writingOn.entity.title })
+			: m.sheet_heading()
 	);
 
 	// A list that a read found gone is no choice: the field is then empty, and

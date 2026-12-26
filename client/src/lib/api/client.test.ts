@@ -3,6 +3,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import {
+	changedSince,
 	noSuchEntity,
 	noSuchList,
 	noSuchSession,
@@ -24,6 +25,7 @@ import {
 	type User,
 	addEntity,
 	addText,
+	correctEntity,
 	createApi,
 	logOut,
 	readCampaigns,
@@ -572,6 +574,62 @@ describe('addText', { tags: ['small'] }, () => {
 		const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(clock.signal);
 
 		const answer = append(
+			(request) =>
+				new Promise((_, reject) => {
+					request.signal.addEventListener('abort', () => {
+						reject(request.signal.reason as Error);
+					});
+				})
+		);
+		clock.abort(new DOMException('signal timed out', 'TimeoutError'));
+
+		expect(await answer).toEqual({ ok: false, reason: 'unreachable' });
+		timeout.mockRestore();
+	});
+});
+
+describe('correctEntity', { tags: ['small'] }, () => {
+	const toCorrect = { based_on: 'p', title: 'The Bitter Mug' };
+	const correct = (fetch: (request: Request) => Promise<Response>) =>
+		correctEntity(createApi({ baseUrl: BASE, fetch }), 'salt-road', 'inn', toCorrect);
+
+	it('patches only the fields to correct, and gives the entity as it is then', async () => {
+		const body = { position: 'q', data: { id: 'inn', title: 'The Bitter Mug', journal: [] } };
+		const server = answering(() => Response.json(body));
+
+		expect(await correct(server.fetch)).toEqual({ ok: true, value: body });
+
+		const [request] = server.requests;
+		expect([request?.method, request?.url]).toEqual([
+			'PATCH',
+			'http://api.test/api/campaigns/salt-road/entities/inn'
+		]);
+		expect(await request?.json()).toEqual(toCorrect);
+	});
+
+	it.each([
+		['the user has no member', notAMember, { reason: 'not-a-member' }],
+		['the campaign has no such entity', noSuchEntity, { reason: 'no-such-entity' }],
+		[
+			'someone changed a field meanwhile',
+			() => changedSince('q', { title: 'The Better Cup' }),
+			{ reason: 'changed-since', position: 'q', now: { title: 'The Better Cup' } }
+		],
+		['the login has ended', notLoggedIn, { reason: 'login-ended' }],
+		[
+			'something in front of the server knows no such address',
+			() => new Response('Not Found', { status: 404 }),
+			{ reason: 'status', status: 404 }
+		]
+	])('says when %s', async (_, response, failure) => {
+		expect(await correct(answering(response).fetch)).toEqual({ ok: false, ...failure });
+	});
+
+	it('gives up on a server that never answers', async () => {
+		const clock = new AbortController();
+		const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(clock.signal);
+
+		const answer = correct(
 			(request) =>
 				new Promise((_, reject) => {
 					request.signal.addEventListener('abort', () => {

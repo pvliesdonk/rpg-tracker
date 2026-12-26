@@ -14,7 +14,7 @@ import {
 } from '../../tests/support/problems.ts';
 import { FakeWindow, full, refused } from '../../tests/support/storage.ts';
 import { createApi } from './api/client.ts';
-import { KeptSheets, KeptTexts, lastTyped } from './kept-texts.svelte.ts';
+import { KeptCorrections, KeptSheets, KeptTexts, lastTyped } from './kept-texts.svelte.ts';
 import type { UnsavedEntity } from './new-entity.svelte.ts';
 
 const NOW = new Date('2026-12-25T20:00:00Z');
@@ -864,10 +864,11 @@ describe('lastTyped', { tags: ['small'] }, () => {
 	/** Where Zoë typed last, as a page loaded now finds it. */
 	function found() {
 		const [texts, sheets] = [new KeptTexts(() => sessionStorage), loaded()];
-		texts.refresh('user-zoe');
-		sheets.refresh('user-zoe');
-		const last = lastTyped('user-zoe', texts, sheets);
-		return last && ('sheet' in last ? 'the sheet' : last.entity);
+		const corrections = new KeptCorrections(() => sessionStorage);
+		for (const kept of [texts, sheets, corrections]) kept.refresh('user-zoe');
+		const last = lastTyped('user-zoe', texts, sheets, corrections);
+		if (!last || 'sheet' in last) return last && 'the sheet';
+		return last.corrects ? `a correction of ${last.entity}` : last.entity;
 	}
 
 	it('is nowhere with nothing typed, also when another user did', () => {
@@ -890,6 +891,23 @@ describe('lastTyped', { tags: ['small'] }, () => {
 		expect(found()).toBe('the sheet');
 
 		typeAbout('inn');
+		expect(found()).toBe('inn');
+	});
+
+	it('is a correction with the last input, and not once it is taken back', () => {
+		typeAbout('inn');
+		later();
+		const correction = new KeptCorrections(() => sessionStorage).of({
+			user: 'user-zoe',
+			entity: 'mill',
+			title: 'The Old Mill'
+		});
+		correction.begin({ position: 'p', title: 'The Old Mill', summary: '' });
+
+		correction.title = 'The Mill';
+		expect(found()).toBe('a correction of mill');
+		correction.title = 'The Old Mill';
+
 		expect(found()).toBe('inn');
 	});
 
