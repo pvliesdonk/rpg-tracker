@@ -71,9 +71,11 @@ export function sessionMovedOn(latest: components['schemas']['Session'] | null):
 /** What the server answers to a correction of fields that were changed after its `based_on`, with each as it is now. */
 export function changedSince(
 	position: string,
-	now: components['schemas']['RefusedEntityFields']
+	now: components['schemas']['RefusedEntityFields'] | components['schemas']['RefusedEntryFields']
 ): Response {
-	const problem: components['schemas']['ChangedSince_RefusedEntityFields_'] = {
+	const problem: Omit<components['schemas']['ChangedSince_RefusedEntityFields_'], 'data'> & {
+		data: typeof now;
+	} = {
 		type: 'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#changed-since',
 		title: 'What the correction would overwrite was changed after based_on',
 		status: 409,
@@ -101,6 +103,11 @@ export function noSuchList(): Response {
 /** What the server answers to a text about an entity the campaign does not have. */
 export function noSuchEntity(): Response {
 	return notThere('There is no such entity in this campaign');
+}
+
+/** What the server answers to the correction of an entry the campaign does not have. */
+export function noSuchEntry(): Response {
+	return notThere('There is no such entry in this campaign');
 }
 
 /** What the server answers to a text for a session the campaign does not have. */

@@ -40,6 +40,11 @@ export type EntityFields = Readonly<components['schemas']['RefusedEntityFields']
 /** The fields to correct, and the position of the read that the user started from. */
 export type EntityToCorrect = Readonly<components['schemas']['EntityToCorrect']>;
 
+/** What can be corrected of an entry: its whole text, an empty one for an entry that is removed. */
+export type EntryFields = Readonly<components['schemas']['RefusedEntryFields']>;
+/** The whole text an entry is to have, and the position of the read that the user started from. */
+export type EntryToCorrect = Readonly<components['schemas']['EntryToCorrect']>;
+
 /**
  * What a read of the campaign's data gives. `position` says up to which change
  * the data is true: a text to keep beside it and hand back, not to read
@@ -118,6 +123,16 @@ export type CorrectEntityFailure =
 	| { reason: 'not-a-member' }
 	| { reason: 'no-such-entity' }
 	| { reason: 'changed-since'; position: string; now: EntityFields };
+
+/**
+ * Why an entry was not corrected: as for an entity, but that the campaign does not have
+ * the entry. A removed entry is one it has, and `now` has an empty text for it.
+ */
+export type CorrectEntryFailure =
+	| Failure
+	| { reason: 'not-a-member' }
+	| { reason: 'no-such-entry' }
+	| { reason: 'changed-since'; position: string; now: EntryFields };
 
 /** The session a start means, and whether it was there before the start arrived. */
 export interface StartedSession {
@@ -478,6 +493,40 @@ export function correctEntity(
 			signal: AbortSignal.timeout(SAVE_TIMEOUT)
 		}),
 		refusalToCorrect
+	);
+}
+
+/** The `detail` of the 404 for such an entry (docs/design/errors.md, Common failures). */
+const NO_SUCH_ENTRY = 'There is no such entry in this campaign';
+
+/** The refusals that correcting an entry has beside those of any call. */
+function refusalToCorrectEntry(error: unknown): Exclude<CorrectEntryFailure, Failure> | undefined {
+	if (notThere(error) === NO_SUCH_ENTRY) return { reason: 'no-such-entry' };
+	if (isProblem(error, NOT_A_MEMBER)) return { reason: 'not-a-member' };
+	if (isProblem<components['schemas']['ChangedSince_RefusedEntryFields_']>(error, CHANGED_SINCE))
+		return { reason: 'changed-since', position: error.position, now: error.data };
+	return undefined;
+}
+
+/**
+ * Ask the server to replace the text of an entry, or to remove the entry with an empty
+ * text (docs/design/api.md, Correcting an entry). The answer is the entity whose journal
+ * the entry is in. The same correction can be sent again after any failure, as one of an
+ * entity can.
+ */
+export function correctEntry(
+	api: Api,
+	campaign: string,
+	entry: string,
+	correction: EntryToCorrect
+): Promise<Answer<Read<EntityWithJournal>, CorrectEntryFailure>> {
+	return answerOf(
+		api.PATCH('/api/campaigns/{campaign_id}/entries/{entry_id}', {
+			params: { path: { campaign_id: campaign, entry_id: entry } },
+			body: correction,
+			signal: AbortSignal.timeout(SAVE_TIMEOUT)
+		}),
+		refusalToCorrectEntry
 	);
 }
 

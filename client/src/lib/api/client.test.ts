@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
 	changedSince,
 	noSuchEntity,
+	noSuchEntry,
 	noSuchList,
 	noSuchSession,
 	notAMember,
@@ -27,6 +28,7 @@ import {
 	addEntity,
 	addText,
 	correctEntity,
+	correctEntry,
 	createApi,
 	logOut,
 	readCampaigns,
@@ -587,6 +589,44 @@ describe('addText', { tags: ['small'] }, () => {
 
 		expect(await answer).toEqual({ ok: false, reason: 'unreachable' });
 		timeout.mockRestore();
+	});
+});
+
+describe('correctEntry', { tags: ['small'] }, () => {
+	const toCorrect = { based_on: 'p', text: 'The inn burned down.' };
+	const correct = (fetch: (request: Request) => Promise<Response>) =>
+		correctEntry(createApi({ baseUrl: BASE, fetch }), 'salt-road', 'entry-3', toCorrect);
+
+	it('patches the entry with its whole text, and gives the entity whose journal it is in', async () => {
+		const body = { position: 'q', data: { id: 'inn', journal: [] } };
+		const server = answering(() => Response.json(body));
+
+		expect(await correct(server.fetch)).toEqual({ ok: true, value: body });
+
+		const [request] = server.requests;
+		expect([request?.method, request?.url]).toEqual([
+			'PATCH',
+			'http://api.test/api/campaigns/salt-road/entries/entry-3'
+		]);
+		expect(await request?.json()).toEqual(toCorrect);
+	});
+
+	it.each([
+		['the user has no member', notAMember, { reason: 'not-a-member' }],
+		['the campaign has no such entry', noSuchEntry, { reason: 'no-such-entry' }],
+		[
+			'someone removed the entry meanwhile',
+			() => changedSince('q', { text: '' }),
+			{ reason: 'changed-since', position: 'q', now: { text: '' } }
+		],
+		['the login has ended', notLoggedIn, { reason: 'login-ended' }],
+		[
+			'something in front of the server knows no such address',
+			() => new Response('Not Found', { status: 404 }),
+			{ reason: 'status', status: 404 }
+		]
+	])('says when %s', async (_, response, failure) => {
+		expect(await correct(answering(response).fetch)).toEqual({ ok: false, ...failure });
 	});
 });
 

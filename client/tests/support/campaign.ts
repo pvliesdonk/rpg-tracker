@@ -4,7 +4,7 @@
 // A server that has a campaign, for tests that read one: a stand-in for the
 // routes under /api/campaigns and for /api/me (docs/design/api.md). It adds every
 // entity, with its first entry, and every text it is asked to, and knows no request
-// again; it starts a session, and corrects an entity or refuses to, as the server does.
+// again; it starts a session, and corrects an entity or an entry or refuses to, as the server does.
 // Its answers have the generated types, so one that no longer matches the API's
 // description fails the type check.
 
@@ -12,6 +12,7 @@ import type { components } from '#lib/api/generated/schema.ts';
 import {
 	changedSince,
 	noSuchEntity,
+	noSuchEntry,
 	noSuchSession,
 	savedBefore,
 	sessionMovedOn
@@ -32,8 +33,10 @@ export interface Notebook {
 	sessions: Schemas['Session'][];
 	members: Schemas['Member'][];
 	user: Schemas['User'];
-	/** Every correction so far, the oldest first: which entity and which of its fields. */
-	corrections: { entity: string; fields: Fields }[];
+	/** Every correction so far, the oldest first: which entity and which of its fields, or which entry. */
+	corrections: ({ entity: string; fields: Fields } | { entry: string })[];
+	/** By its id, each entry that was removed, with its entity's id. */
+	removed: Record<string, { entity: string; entry: Schemas['Entry'] }>;
 }
 
 /** The positions of the reads: another one each, as when a change came in between. */
@@ -98,7 +101,8 @@ export function saltRoad(): Notebook {
 			{ id: 'zoe', name: 'Zoë', user_id: 'user-zoe', archived: false }
 		],
 		user: { id: 'user-zoe', name: 'Zoë', subject: 'subject-z' },
-		corrections: []
+		corrections: [],
+		removed: {}
 	};
 }
 
@@ -286,6 +290,11 @@ function afterCorrections(position: string, { corrections }: Notebook): string {
 	return corrections.length === 0 ? position : `${position}-after-${String(corrections.length)}`;
 }
 
+/** How many corrections came before a read with this position. */
+function correctionsBefore(basedOn: string): number {
+	return Number(/-after-(\d+)$/.exec(basedOn)?.[1] ?? 0);
+}
+
 /** Corrects an entity, as any user of the campaign can. */
 export function correct(notebook: Notebook, id: string, fields: Fields): void {
 	notebook.corrections.push({ entity: id, fields });
@@ -308,9 +317,9 @@ async function correctOne(id: string, request: Request, notebook: Notebook): Pro
 	const entity = notebook.entities.find((each) => each.id === id);
 	if (!entity) return noSuchEntity();
 	const fields = fieldsWhere(sent, (name) => sent[name] !== entity[name]);
-	const read = Number(/-after-(\d+)$/.exec(based_on)?.[1] ?? 0);
-	const since = notebook.corrections.slice(read).filter((each) => each.entity === id);
-	const isRefused = (name: keyof Fields) => since.some((each) => each.fields[name] !== undefined);
+	const since = notebook.corrections.slice(correctionsBefore(based_on));
+	const isRefused = (name: keyof Fields) =>
+		since.some((each) => 'fields' in each && each.entity === id && each.fields[name] !== undefined);
 	if (Object.keys(fieldsWhere(fields, isRefused)).length > 0)
 		return changedSince(
 			afterCorrections('position-12', notebook),
@@ -323,6 +332,57 @@ async function correctOne(id: string, request: Request, notebook: Notebook): Pro
 	const body: Schemas['Answer_EntityWithJournal_'] = {
 		position: afterCorrections('position-11', notebook),
 		data: { ...entity, ...fields, journal: notebook.journals[id] ?? [] }
+	};
+	return Response.json(body);
+}
+
+/** An entry with the id of its entity, one that was removed with an empty text. */
+function entryOf(id: string, { journals, removed }: Notebook) {
+	const gone = removed[id];
+	if (gone) return { ...gone, entry: { ...gone.entry, text: '' } };
+	for (const [entity, journal] of Object.entries(journals)) {
+		const found = journal.find((each) => each.id === id);
+		if (found) return { entity, entry: found };
+	}
+	return undefined;
+}
+
+/** Corrects an entry, as any user of the campaign can: an empty text removes it, and another brings it back. */
+export function correctText(notebook: Notebook, id: string, text: string): void {
+	const found = entryOf(id, notebook);
+	if (!found) throw new Error('the campaign has no such entry');
+	const { entity, entry: before } = found;
+	const removed = Object.fromEntries(
+		Object.entries(notebook.removed).filter(([each]) => each !== id)
+	);
+	const others = (notebook.journals[entity] ?? []).filter((each) => each.id !== id);
+	const journal = [...others, { ...before, text }].toSorted(
+		(one, other) => one.session_number - other.session_number
+	);
+	notebook.corrections.push({ entry: id });
+	notebook.removed = text === '' ? { ...removed, [id]: { entity, entry: before } } : removed;
+	notebook.journals[entity] = text === '' ? others : journal;
+}
+
+/**
+ * Replaces the text of an entry, a blank one with an empty one, or refuses when it would
+ * become different and was corrected after `based_on` (docs/design/api.md, Correcting an entry).
+ */
+async function correctEntryOf(id: string, request: Request, notebook: Notebook): Promise<Response> {
+	const sent = (await request.json()) as Schemas['EntryToCorrect'];
+	const found = entryOf(id, notebook);
+	const entity = notebook.entities.find((each) => each.id === found?.entity);
+	if (!found || !entity) return noSuchEntry();
+	const text = sent.text.trim() === '' ? '' : sent.text;
+	const since = notebook.corrections.slice(correctionsBefore(sent.based_on));
+	if (text !== found.entry.text) {
+		if (since.some((each) => 'entry' in each && each.entry === id))
+			return changedSince(afterCorrections('position-12', notebook), { text: found.entry.text });
+		correctText(notebook, id, text);
+	}
+	const body: Schemas['Answer_EntityWithJournal_'] = {
+		position: afterCorrections('position-11', notebook),
+		data: { ...entity, journal: notebook.journals[entity.id] ?? [] }
 	};
 	return Response.json(body);
 }
@@ -410,6 +470,13 @@ async function write(
 	return path.endsWith('/sessions/start') ? start(request, notebook) : undefined;
 }
 
+/** Corrects the entity or the entry at an address, or refuses. */
+async function correctAt(path: string, request: Request, notebook: Notebook): Promise<Response> {
+	const [, what, id = ''] = /\/(entities|entries)\/([^/]+)$/.exec(path) ?? [];
+	if (what === 'entities') return correctOne(id, request, notebook);
+	return what ? correctEntryOf(id, request, notebook) : new Response(null, { status: 404 });
+}
+
 /**
  * A `fetch` answered by a server that holds `notebook`, read at each request. An
  * entity or a text it is asked to add, a correction, or a session to start, goes into
@@ -427,8 +494,7 @@ export function serving(
 		const path = url.pathname;
 		const first = instead(path, request);
 		if (first) return first;
-		const corrects = request.method === 'PATCH' && /\/entities\/([^/]+)$/.exec(path)?.[1];
-		if (corrects) return correctOne(corrects, request, notebook);
+		if (request.method === 'PATCH') return correctAt(path, request, notebook);
 		const reads = request.method === 'GET' ? answerTo(url, notebook) : undefined;
 		const writes = request.method === 'POST' ? await write(path, request, notebook) : undefined;
 		return reads ?? writes ?? new Response(null, { status: 404 });

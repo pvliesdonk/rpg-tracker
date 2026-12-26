@@ -37,7 +37,7 @@ export type CorrectionChoice = FieldsChoice<EntityField>;
 export type CorrectionAsTyped = FieldsAsTyped<EntityField>;
 
 /** What a user types to correct an entity, and what became of saving it. */
-export class UnsavedCorrection extends UnsavedFields<EntityField> {
+export class UnsavedCorrection extends UnsavedFields<EntityField, 'no-such-entity'> {
 	/**
 	 * @param keeper - Keeps what is typed, at each input; without one it goes with the page.
 	 * @param typed - What was kept, to go on from.
