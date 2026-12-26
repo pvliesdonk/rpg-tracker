@@ -2082,6 +2082,20 @@ for (const { width, height } of WINDOWS)
 		}
 	);
 
+/** An open panel of an entity, and what corrects its entry of a session there. */
+function correctingOn(page: Page, { title, session }: { title: string; session: number }) {
+	const panel = page.getByRole('article', { name: title });
+	const name = m.entry_correct_session({ number: session });
+	const sheet = page.getByRole('dialog', { name });
+	return {
+		panel,
+		sheet,
+		correct: panel.getByRole('button', { name }),
+		field: sheet.getByRole('textbox', { name: m.correct_entry_text() }),
+		save: sheet.getByRole('button', { name: m.correct_save() })
+	};
+}
+
 /** Opens an entity with one entry, in the session the real server is in, and gives what a test does with that entry. */
 async function openWithEntry(page: Page, text: string) {
 	const { id: campaign } = await servedCampaign(page.request);
@@ -2106,15 +2120,10 @@ async function openWithEntry(page: Page, text: string) {
 	const [written] = (await read()).data.journal;
 	if (!written) throw new Error('the text is in no entry');
 	await page.goto(`/#/${id}`);
-	const panel = page.getByRole('article', { name: title });
-	const name = m.entry_correct_session({ number: written.session_number });
-	const sheet = page.getByRole('dialog', { name });
+	const place = { title, session: written.session_number };
 	return {
-		panel,
-		sheet,
-		correct: panel.getByRole('button', { name }),
-		field: sheet.getByRole('textbox', { name: m.correct_entry_text() }),
-		save: sheet.getByRole('button', { name: m.correct_save() }),
+		...place,
+		...correctingOn(page, place),
 		/** Corrects it as another device does that has read it as it is now. */
 		correctElsewhere: async (now: string) => {
 			const corrected = await page.request.patch(
@@ -2230,19 +2239,96 @@ test(
 		await field.fill('Rebuilt.');
 		await correctElsewhere('Sold.');
 		await save.click();
-		const now = sheet.getByRole('textbox', { name: m.versions_now() });
-		await expect(now).toHaveValue('Sold.');
+		await expect(page.getByRole('group', { name: m.versions_now() })).toContainText('Sold.');
 		await expect(field).toHaveValue('Rebuilt.');
-		await sheet.getByRole('button', { name: m.correct_save() }).click();
-		await expect(sheet.getByRole('alert')).toBeVisible();
-		// Behind the sheet, the panel has what the notebook has.
+		// Behind the sheets, the panel has what the notebook has.
 		await expect(page.locator('article').getByText('Sold.')).toBeVisible();
+	}
+);
+
+/** Empties the field, checks that Remove is in sight where Save then asks, and types the text again. */
+async function askToRemove(
+	page: Page,
+	{ field, save, height }: { field: Locator; save: Locator; height: number }
+): Promise<void> {
+	const typed = await field.inputValue();
+	await field.fill('');
+	await save.click();
+	const remove = page.getByRole('button', { name: m.remove_entry(), exact: true });
+	await expect.poll(() => isClear(remove, height)).toBe(true);
+	await page.getByRole('button', { name: m.sheet_cancel() }).click();
+	await field.fill(typed);
+}
+
+// On the real server, which takes both phones for the same user: what it refuses goes by what
+// a phone had read. Two users: tests/api/test_correcting_an_entry.py.
+test(
+	'of two phones that correct the same entry each shows what the other made of it, and overwrites or removes nothing unseen',
+	{ tag: '@large' },
+	async ({ page, browser }) => {
+		const mine = await openWithEntry(page, 'Empty.');
+		const context = await browser.newContext();
+		const other = await context.newPage();
+		await other.goto(page.url());
+		const theirs = correctingOn(other, mine);
+		await mine.correct.click();
+		await mine.field.fill('Burnt.');
+		await theirs.correct.click();
+		await theirs.field.fill('Sold.');
+		await theirs.save.click();
+		await expect(theirs.sheet).toHaveCount(0);
+
+		await mine.save.click();
+
+		const choice = page.getByRole('dialog', { name: m.versions_entry_heading() });
+		await expect(choice.getByText(m.versions_entry_about())).toBeFocused();
+		await expect(choice.getByRole('group', { name: m.versions_now() })).toContainText('Sold.');
+		await page.keyboard.press('Escape');
+		await expect(choice).toHaveCount(0);
+		await expect(mine.save).toBeFocused();
+		await mine.save.click();
+		// Changed once more while this user chooses.
+		await theirs.correct.click();
+		await theirs.field.fill('Sold to Joost.');
+		await theirs.save.click();
+		await expect(theirs.sheet).toHaveCount(0);
+		await choice.getByRole('button', { name: m.versions_save() }).click();
+		await expect(choice.getByRole('group', { name: m.versions_now() })).toContainText('to Joost.');
+		await choice.getByRole('textbox', { name: m.both_yours() }).fill('Sold to Joost, and burnt.');
+		await choice.getByRole('button', { name: m.versions_save() }).click();
+		await expect(choice).toHaveCount(0);
+		await expect(mine.sheet).toHaveCount(0);
+		await expect(mine.correct).toBeFocused();
+		await expect(mine.panel.getByText('Sold to Joost, and burnt.')).toBeVisible();
+
+		// The other phone, which has not read that yet, removes it.
+		await theirs.correct.click();
+		await theirs.field.fill('');
+		await theirs.save.click();
+		await other.getByRole('button', { name: m.remove_entry(), exact: true }).click();
+		const removing = other.getByRole('dialog', { name: m.versions_entry_heading() });
+		await expect(removing.getByText(m.versions_entry_removing_about())).toBeFocused();
+		await removing.getByRole('button', { name: m.versions_entry_remove() }).click();
+		await expect(theirs.panel.getByText(m.panel_no_entries())).toBeVisible();
+		await expect(theirs.panel).toBeFocused();
+		await expect(other.getByRole('dialog')).toHaveCount(0);
+
+		// This one, which has not read that either, has it back.
+		await mine.correct.click();
+		await mine.field.fill('Rebuilt.');
+		await mine.save.click();
+		const removed = page.getByRole('dialog', { name: m.versions_entry_removed_heading() });
+		await expect(removed.getByText(m.versions_entry_removed())).toBeVisible();
+		await removed.getByRole('button', { name: m.versions_save() }).click();
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await expect(mine.panel.getByText('Rebuilt.')).toBeVisible();
+		await context.close();
 	}
 );
 
 for (const { width, height } of WINDOWS)
 	test(
-		`the sheet that corrects an entry keeps the field someone types in and Save in sight, with a long text and once refused, at ${String(width)} × ${String(height)}`,
+		`the sheet that corrects an entry keeps the field someone types in and Save in sight, with a long text and both choices once refused, at ${String(width)} × ${String(height)}`,
 		{ tag: '@large' },
 		async ({ page }) => {
 			await page.setViewportSize({ width, height });
@@ -2271,15 +2357,35 @@ for (const { width, height } of WINDOWS)
 			await expect.poll(inSight).toBe(true);
 			expect(await tooWide()).toBe(0);
 
+			// Without text it asks first.
+			await askToRemove(page, { field, save, height });
 			await save.click();
+
+			const choice = page.getByRole('dialog', { name: m.versions_entry_heading() });
+			for (const name of [m.versions_leave(), m.versions_save()])
+				await expect(choice.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+			expect(await choice.evaluate((each) => each.scrollWidth - each.clientWidth)).toBe(0);
+			const now = choice.getByRole('group', { name: m.versions_now() });
+			await now.scrollIntoViewIfNeeded();
+			await expect(now).toBeInViewport({ ratio: 0.9 });
+			const yours = choice.getByRole('textbox', { name: m.both_yours() });
+			await yours.focus();
+			await page.keyboard.press('ControlOrMeta+End');
+			await page.keyboard.type(' Still.');
+			const choose = choice.getByRole('button', { name: m.versions_save() });
+			await expect
+				.poll(async () => {
+					const [box, foot] = [await yours.boundingBox(), await choose.boundingBox()];
+					return !!box && !!foot && box.y + box.height > 24 && box.y + box.height <= foot.y;
+				})
+				.toBe(true);
+			await page.keyboard.press('Escape');
 
 			const alert = sheet.getByRole('alert');
 			await expect(alert).toBeVisible();
 			await expect.poll(() => isClear(save, height)).toBe(true);
-			for (const part of [alert, sheet.getByRole('textbox', { name: m.versions_now() })]) {
-				await part.scrollIntoViewIfNeeded();
-				await expect(part).toBeInViewport();
-			}
+			await alert.scrollIntoViewIfNeeded();
+			await expect(alert).toBeInViewport();
 			expect(await tooWide()).toBe(0);
 			await field.focus();
 			await page.keyboard.press('ControlOrMeta+End');
@@ -2287,8 +2393,8 @@ for (const { width, height } of WINDOWS)
 			await expect.poll(inSight).toBe(true);
 			await field.fill('');
 			await save.click();
-			const remove = page.getByRole('button', { name: m.remove_entry(), exact: true });
-			await expect.poll(() => isClear(remove, height)).toBe(true);
+			const chosen = choice.getByRole('button', { name: m.versions_entry_remove() });
+			await expect(chosen).toBeInViewport({ ratio: 1 });
 		}
 	);
 

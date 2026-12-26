@@ -14,7 +14,7 @@ from uuid import UUID, uuid7
 import httpx2
 import pytest
 
-from scripts.developer_server import DEVELOPER_ISSUER
+from scripts.developer_server import DEVELOPER_ISSUER, FixedNameLogin
 from tests.support.campaigns import add_entity_in, add_entry, add_member, add_session
 from tests.support.database import another_writing, rows
 from tests.support.login import AS_DEVELOPER, NOTEBOOK_URL, WITHOUT_A_LOGIN_SESSION
@@ -107,6 +107,28 @@ async def test_a_correction_that_meets_another_is_refused_with_the_text_it_has_n
         "data": {"text": "It burned down."},
     }
     assert (await writer.get(mill)).json() == now
+
+
+async def test_of_two_users_who_correct_an_entry_the_second_can_still_choose_their_own(
+    notebook: Database, writer: httpx2.AsyncClient, campaign_id: UUID, mill: str, burns: str
+) -> None:
+    bob = find_or_add_user(notebook, issuer=DEVELOPER_ISSUER, subject="bob")
+    add_member(notebook, campaign_id, name="Bob", user_id=bob, archived=0)
+    transport = httpx2.ASGITransport(app=create_app(FixedNameLogin(name="bob"), notebook))
+    bobs = correcting(notebook, "It stands.")
+    await writer.patch(burns, json=correcting(notebook, "It burned down."))
+
+    async with httpx2.AsyncClient(
+        transport=transport, base_url="http://testserver", headers=FROM_THE_PAGE
+    ) as other:
+        refused = await other.patch(burns, json=bobs)
+        chosen = await other.patch(burns, json={**bobs, "based_on": refused.json()["position"]})
+
+    assert (refused.status_code, refused.json()["data"]) == (409, {"text": "It burned down."})
+    [older, _] = (await writer.get(mill)).json()["data"]["journal"]
+    assert older == chosen.json()["data"]["journal"][0]
+    assert older["text"] == "It stands."
+    assert [each["name"] for each in older["written_by"]] == ["Alice", "Bob"]
 
 
 async def test_a_text_that_is_no_position_is_an_unknown_one(

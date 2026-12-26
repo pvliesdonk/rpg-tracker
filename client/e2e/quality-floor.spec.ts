@@ -684,7 +684,7 @@ async function refuseEntryCorrection(page: Page): Promise<void> {
 	await correctEntry(page, (route) =>
 		refuseAsChanged(route, { text: 'Met him at the inn.\n\nHe paid for the horses.' })
 	);
-	await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
+	await expect(page.getByRole('dialog', { name: m.versions_entry_heading() })).toBeVisible();
 	await atRest(page);
 }
 
@@ -701,8 +701,30 @@ const ENTRY_CORRECTIONS: State[] = [
 		}
 	},
 	{
-		name: 'the sheet with a corrected entry that someone else changed meanwhile',
+		name: 'both versions of an entry to choose from, once someone else changed it meanwhile',
 		reach: refuseEntryCorrection
+	},
+	{
+		name: 'both versions of an entry to choose from, once someone else changed one that is to be removed',
+		reach: async (page) => {
+			await openEntity(page);
+			await answerEntryCorrection(page, (route) =>
+				refuseAsChanged(route, { text: 'He paid for the horses.' })
+			);
+			await emptyEntry(page);
+			await page.getByRole('button', { name: m.remove_entry(), exact: true }).click();
+			await expect(page.getByRole('button', { name: m.versions_entry_remove() })).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with a corrected entry that someone else changed meanwhile, the choice closed',
+		reach: async (page) => {
+			await refuseEntryCorrection(page);
+			await page.keyboard.press('Escape');
+			await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
+			await atRest(page);
+		}
 	},
 	{
 		name: 'the sheet that asks whether to remove an entry',
@@ -738,7 +760,10 @@ const ENTRY_CORRECTIONS: State[] = [
 				await giveJournal(page, { ...TWO_ENTITIES[0], list_id: list.id }, JOURNAL.slice(1));
 				await refuseAsChanged(route, { text: '' });
 			});
-			await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
+			const versions = page.getByRole('dialog', { name: m.versions_entry_removed_heading() });
+			await expect(versions).toBeVisible();
+			await page.keyboard.press('Escape');
+			await expect(versions).toHaveCount(0);
 			await page.keyboard.press('Escape');
 			await expect(page.getByText(m.entry_correction_waits({ number: 1 }))).toBeVisible();
 			await atRest(page);
@@ -900,7 +925,7 @@ const STATES: State[] = [
 		}
 	},
 	...ENTRY_CORRECTIONS,
-	...ENTRY_CORRECTIONS.slice(0, 3).map(({ name, reach }) => ({
+	...ENTRY_CORRECTIONS.slice(0, 5).map(({ name, reach }) => ({
 		name: `${name}, above an on-screen keyboard`,
 		reach: async (page: Page) => {
 			// What a keyboard left of the page on the owner's phone (#548).
@@ -913,6 +938,8 @@ const STATES: State[] = [
 		reach: async (page) => {
 			const [list] = (await servedCampaign(page.request)).lists;
 			await refuseEntryCorrection(page);
+			await page.keyboard.press('Escape');
+			await expect(page.getByRole('dialog')).toHaveCount(1);
 			await page.keyboard.press('Escape');
 			await page.getByRole('button', { name: m.panel_back({ list: list.name }) }).click();
 			const about = { title: 'The hooded stranger', number: 1 };
@@ -927,6 +954,8 @@ const STATES: State[] = [
 			await giveEntities(page, []);
 			await returnToPage(page);
 			await expect(page.getByRole('article')).toHaveCount(0);
+			await page.keyboard.press('Escape');
+			await expect(page.getByRole('dialog')).toHaveCount(1);
 			await page.keyboard.press('Escape');
 			const about = { title: 'The hooded stranger', number: 1 };
 			const name = m.entry_correction_left_over(about);
