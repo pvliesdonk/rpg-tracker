@@ -565,6 +565,19 @@ async function haveEntity(page: Page): Promise<{ id: string; title: string }> {
 	return { id: ((await added.json()) as Schemas['Answer_EntityWithJournal_']).data.id, title };
 }
 
+/** Empties the one entry in an entity's journal on the real server, as any user can. */
+async function removeOnlyEntry(page: Page, entity: string): Promise<void> {
+	const campaign = `/api/campaigns/${(await servedCampaign(page.request)).id}`;
+	const read = await page.request.get(`${campaign}/entities/${entity}`);
+	const { position, data } = (await read.json()) as Schemas['Answer_EntityWithJournal_'];
+	expect(data.journal).toHaveLength(1);
+	const removed = await page.request.patch(`${campaign}/entries/${data.journal[0]?.id ?? ''}`, {
+		headers: { 'X-Requested-With': 'whatshisname' },
+		data: { based_on: position, text: '' }
+	});
+	expect(removed.status()).toBe(200);
+}
+
 // The two tests here that send a text, the one of an entity's first entry and the one of a
 // text written on a match write in a journal on the real server, in an entity of their own and
 // in the session there is: they start none, which could have another test's start refused.
@@ -619,6 +632,41 @@ test(
 		await expect(panel.getByRole('status')).toHaveText(/^Added to Session \d+/);
 		await expect(field).toHaveValue('');
 		await page.reload();
+		await expect(panel.getByText('Empty.', { exact: true })).toHaveCount(1);
+		await expect(field).toHaveValue('');
+	}
+);
+
+// On the real server: its own refusal has to say that the entry was removed. What is made of
+// it: src/lib/journal.test.ts and src/lib/kept-texts.test.ts.
+test(
+	'a text whose answer was lost and whose entry was removed since is said to be, and added again only when it is sent',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await haveSession(page.request, (await servedCampaign(page.request)).id);
+		const { id, title } = await haveEntity(page);
+		await answerText(page, async (route) => {
+			await route.fetch();
+			await route.abort('connectionreset');
+		});
+		await page.goto(`/#/${id}`);
+		const panel = page.getByRole('article', { name: title });
+		const field = panel.getByRole('textbox', { name: m.bar_label() });
+		await field.fill('Empty.');
+		await panel.getByRole('button', { name: m.bar_send() }).click();
+		await expect(panel.getByRole('alert')).toContainText(m.text_kept());
+		await page.unrouteAll();
+		await removeOnlyEntry(page, id);
+		await panel.getByRole('button', { name: m.sheet_retry() }).click();
+		await expect(panel.getByRole('alert')).toContainText(m.not_saved_text_removed());
+
+		await page.reload();
+
+		await expect(field).toHaveValue('Empty.');
+		await expect(panel.getByRole('alert')).toContainText(m.not_saved_text_removed());
+		await expect(panel.getByText(m.panel_no_entries())).toBeVisible();
+		await panel.getByRole('button', { name: m.bar_send() }).click();
+		await expect(panel.getByRole('status')).toHaveText(/^Added to Session \d+/);
 		await expect(panel.getByText('Empty.', { exact: true })).toHaveCount(1);
 		await expect(field).toHaveValue('');
 	}

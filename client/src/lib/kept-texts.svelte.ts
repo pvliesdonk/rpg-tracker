@@ -435,7 +435,7 @@ function isKeptText(value: unknown): value is Kept<TextAsTyped> {
 
 function isTextAsTyped(value: unknown): value is TextAsTyped {
 	if (!isRecord(value) || !isRequested(value)) return false;
-	const { text, requestId, sent, tried, sentTexts, arrived, arrivedText, chosen } = value;
+	const { text, requestId, sent, tried, sentTexts, arrived, arrivedText, chosen, removed } = value;
 	return (
 		isText(text) &&
 		isAbsentOr(sent, (request) => isSentText(request, requestId)) &&
@@ -443,7 +443,8 @@ function isTextAsTyped(value: unknown): value is TextAsTyped {
 		isAbsentOr(sentTexts, (texts) => Array.isArray(texts) && texts.every(isText)) &&
 		typeof arrived === 'boolean' &&
 		isAbsentOr(arrivedText, isText) &&
-		isAbsentOr(chosen, isFlag)
+		isAbsentOr(chosen, isFlag) &&
+		isAbsentOr(removed, isFlag)
 	);
 }
 

@@ -95,14 +95,16 @@ export type AddEntityFailure =
  * Why a text was not added to a journal: a failure any call can have, the user
  * has no member in the campaign (any more), the campaign does not have the
  * entity or the session (any more), an earlier request with this `request_id`
- * and other content was saved after all, about the entity `saved`, or nobody can
- * tell which session its start means (docs/design/errors.md).
+ * and other content was saved after all, about the entity `saved`, this one was, into
+ * an entry that was removed since, or nobody can tell which session its start means
+ * (docs/design/errors.md).
  */
 export type AddTextFailure =
 	| StartSessionFailure
 	| { reason: 'no-such-entity' }
 	| { reason: 'no-such-session' }
-	| { reason: 'saved-before'; saved: EntityWithJournal };
+	| { reason: 'saved-before'; saved: EntityWithJournal }
+	| { reason: 'saved-and-removed' };
 
 /**
  * Why an entity was not corrected: a failure any call can have, the user has no
@@ -407,6 +409,9 @@ export function startSession(
 /** The words of the 404 for an entity the campaign does not have, as for a session. */
 const NO_SUCH_ENTITY = 'There is no such entity in this campaign';
 
+const SAVED_AND_REMOVED: components['schemas']['SavedAndRemoved']['type'] =
+	'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#saved-and-removed';
+
 /** The refusals that adding text has beside those of any call. */
 function refusalToAddText(error: unknown): Exclude<AddTextFailure, Failure> | undefined {
 	switch (notThere(error)) {
@@ -415,6 +420,7 @@ function refusalToAddText(error: unknown): Exclude<AddTextFailure, Failure> | un
 		case NO_SUCH_SESSION:
 			return { reason: 'no-such-session' };
 		default:
+			if (isProblem(error, SAVED_AND_REMOVED)) return { reason: 'saved-and-removed' };
 			return refusalToStart(error) ?? refusalOfReuse(error);
 	}
 }

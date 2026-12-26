@@ -9,6 +9,7 @@
 
 import {
 	addEntity,
+	type AddedEntity,
 	type AddedText,
 	type AddEntityFailure,
 	type Api,
@@ -40,6 +41,8 @@ export interface SavedEntity {
 	readonly session: Session | null;
 	/** Whether that session was to be started and had been already. */
 	readonly wasThere: boolean;
+	/** Whether its first entry is gone: an earlier try had added both, and that entry was removed before this one came. */
+	readonly entryRemoved: boolean;
 }
 
 /** What the sheet shows of an entity that is in the notebook already. */
@@ -175,6 +178,20 @@ function contentAmong(
 	);
 	// Without an entry of it in the journal, it can only be one that was sent without.
 	return alike.find((each) => each.entry === (entry ?? ''));
+}
+
+/** What the server has now, by its answer to a request. */
+function savedBy(
+	{ first_entry }: EntityToAdd,
+	{ data, session, session_started }: AddedEntity
+): SavedEntity {
+	const starts = first_entry !== undefined && 'start' in first_entry;
+	return {
+		entity: data,
+		session,
+		wasThere: starts && !session_started,
+		entryRemoved: session !== null && !data.journal.some((each) => each.session_id === session.id)
+	};
 }
 
 /** What is typed of an entity to add, and what became of saving it. */
@@ -640,9 +657,7 @@ export class UnsavedEntity {
 		this.#chosen = false;
 		// What another tab typed since stays there.
 		if (this.#is(request)) this.discard();
-		const { data, session, session_started } = answer.value;
-		const starts = request.first_entry !== undefined && 'start' in request.first_entry;
-		return { entity: data, session, wasThere: starts && !session_started };
+		return savedBy(request, answer.value);
 	}
 
 	/**

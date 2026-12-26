@@ -6,7 +6,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import { flushSync, tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Answer, User, VersionInfo } from '#lib/api/client.ts';
+import type { AddedEntity, Answer, User, VersionInfo } from '#lib/api/client.ts';
 import { login } from '#lib/login.svelte.ts';
 import { m } from '#lib/paraglide/messages.js';
 import { shownDate } from '#lib/view/dates.ts';
@@ -35,6 +35,7 @@ import {
 	noSuchSession,
 	notAMember,
 	notLoggedIn,
+	savedAndRemoved,
 	savedBefore,
 	sessionMovedOn
 } from '../../../tests/support/problems.ts';
@@ -1945,6 +1946,103 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 		expect(screen.queryByText(said)).toBeNull();
 	});
 
+	describe('whose entry was removed after an earlier try did arrive', () => {
+		/** The first save gets no answer, the second says that, and the server takes any other. */
+		function lostThenRemoved() {
+			const answers = [() => Promise.reject(new TypeError()), savedAndRemoved];
+			return () => answers.shift()?.();
+		}
+		/** The inn's panel once the page has said it, of a journal without that entry. Gives what the server was sent, and holds. */
+		async function removedSince(notebook = withJournal(), server = serving(notebook)) {
+			const page = open(notebook, lostThenRemoved(), server);
+			await write('Dark by nine.');
+			await vi.waitFor(() => {
+				expect(alert()).toBe(notSaved(m.server_unreachable()));
+			});
+			await press(m.sheet_retry());
+			await vi.waitFor(() => {
+				expect(alert()).toBe(notSaved(m.not_saved_text_removed()));
+			});
+			return { ...page, notebook };
+		}
+
+		it('says so, keeps the text, and adds it as another request once the user sends it', async () => {
+			const { notebook, sent } = await removedSince();
+			expect((await field()).value).toBe('Dark by nine.');
+			expect(sent[1]).toEqual(sent[0]);
+
+			await press(m.bar_send());
+
+			await vi.waitFor(() => {
+				expect(state()).toBe(m.bar_added({ number: 2 }));
+			});
+			expect(sent).toHaveLength(3);
+			expect(sent[2]).toMatchObject({ text: 'Dark by nine.', session_id: 'second' });
+			expect(sent[2]?.['request_id']).not.toBe(sent[0]?.['request_id']);
+			expect(notebook.journals['inn']?.at(-1)?.text).toContain('Dark by nine.');
+			expect((await field()).value).toBe('');
+			expect(within(screen.getByRole('article')).queryByRole('alert')).toBeNull();
+		});
+
+		it('takes the entry off the screen, which it reads again for', async () => {
+			const notebook = withJournal();
+			open(notebook, lostThenRemoved());
+			await write('Dark by nine.');
+			await screen.findByText('Open again.');
+			await vi.waitFor(() => {
+				expect(alert()).toBe(notSaved(m.server_unreachable()));
+			});
+			notebook.journals['inn'] = [entry(1, 'Closed for the flood.')];
+
+			await press(m.sheet_retry());
+
+			await vi.waitFor(() => {
+				expect(screen.queryByText('Open again.')).toBeNull();
+			});
+			expect(alert()).toBe(notSaved(m.not_saved_text_removed()));
+		});
+
+		it('sends nothing by itself: not as the page is shown again, back online, read by Try again or loaded afresh', async () => {
+			const notebook = withJournal();
+			const server = serving(notebook);
+			let down = false;
+			const { sent } = await removedSince(notebook, (request) =>
+				down ? Promise.resolve(new Response(null, { status: 503 })) : server(request)
+			);
+
+			down = true;
+			returnToThePage();
+			await fireEvent.click(await screen.findByRole('button', { name: m.campaign_try_again() }));
+			down = false;
+			window.dispatchEvent(new Event('online'));
+			await fireEvent.click(await screen.findByRole('button', { name: m.campaign_try_again() }));
+			await vi.waitFor(() => {
+				expect(screen.queryByText(m.campaign_behind(), { exact: false })).toBeNull();
+			});
+			expect(alert()).toBe(notSaved(m.not_saved_text_removed()));
+
+			cleanup();
+			const later = open(notebook);
+			expect((await field()).value).toBe('Dark by nine.');
+			expect(alert()).toBe(notSaved(m.not_saved_text_removed()));
+			await vi.advanceTimersByTimeAsync(120_000);
+
+			expect(sent).toHaveLength(2);
+			expect(later.sent).toEqual([]);
+		});
+
+		it('says it no longer once the user empties the field, and keeps nothing', async () => {
+			await removedSince();
+
+			await type('');
+
+			await vi.waitFor(() => {
+				expect(within(screen.getByRole('article')).queryByRole('alert')).toBeNull();
+			});
+			expect(Object.keys(localStorage)).toEqual([]);
+		});
+	});
+
 	describe('a text that is not saved', () => {
 		/** The page loaded afresh, on what the browser keeps. */
 		const loadAgain = () => {
@@ -2538,6 +2636,39 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			expect(entryField().value).toBe('');
 		});
 
+		it('names no session for a first entry that was removed after an earlier try did arrive', async () => {
+			const notebook = afterTwoSessions();
+			const [, session] = notebook.sessions;
+			if (!session) throw new Error('there is no second session');
+			const entity = {
+				id: 'mill',
+				list_id: 'quests',
+				title: 'The Old Mill',
+				summary: '',
+				latest_session_number: null
+			};
+			const answers = [
+				() => new Response(null, { status: 503 }),
+				() => {
+					notebook.entities = [entity, ...notebook.entities];
+					const body: AddedEntity = {
+						position: 'a-position',
+						data: { ...entity, journal: [] },
+						session,
+						session_started: false
+					};
+					return Response.json(body);
+				}
+			];
+			await write(notebook, () => answers.shift()?.());
+			await press(m.sheet_add());
+			await alert();
+
+			await press(m.sheet_retry());
+
+			expect(await said()).toBe(addedIn(m.entity_added_entry_removed()));
+		});
+
 		it('starts the first session with it, without asking, and shows that also when nothing can be read after it', async () => {
 			const notebook = saltRoad();
 			let down = false;
@@ -3003,6 +3134,58 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			await pressIn(m.sheet_add());
 			expect(await screen.findByText(wroteIn(3))).toBeTruthy();
 			expect(sent[1]).toMatchObject({ body: { session_id: 'started-3' } });
+		});
+
+		describe('whose entry was removed after an earlier try did arrive', () => {
+			/** The sheet once it has said it. Gives what the server was sent. */
+			async function removedSince() {
+				const answers = [unavailable, savedAndRemoved];
+				const sent = await write(withJournal(), () => answers.shift()?.());
+				await pressIn(m.sheet_add());
+				await alert();
+				await pressIn(m.sheet_retry());
+				await vi.waitFor(async () => {
+					expect(await alert()).toBe(
+						notSaved(m.not_saved_match_removed({ title: 'The Bitter Cup' }))
+					);
+				});
+				expect(sheetField().value).toBe('Dark by nine.');
+				return sent;
+			}
+
+			it('says so, also in a page loaded afresh, and adds the text there as another request', async () => {
+				const sent = await removedSince();
+				loadAt();
+				await vi.waitFor(() => {
+					expect(turned()).toBeTruthy();
+				});
+
+				expect(await alert()).toBe(
+					notSaved(m.not_saved_match_removed({ title: 'The Bitter Cup' }))
+				);
+				expect(sent).toHaveLength(2);
+				await pressIn(m.sheet_add());
+
+				expect(await screen.findByText(wroteIn(2))).toBeTruthy();
+				expect(sent[2]).toMatchObject({
+					to: 'entities/inn/journal/append',
+					body: { text: 'Dark by nine.' }
+				});
+				expect(sent[2]?.body['request_id']).not.toBe(sent[0]?.body['request_id']);
+			});
+
+			it('lets the text go into a new entity, since it is in no journal', async () => {
+				const sent = await removedSince();
+
+				await pressIn(m.sheet_add_instead());
+				await press(m.sheet_add());
+
+				await screen.findByText(m.entity_added({ title: 'cup', list: 'Quests' }), { exact: false });
+				expect(sent[2]).toMatchObject({
+					to: 'entities',
+					body: { first_entry: { text: 'Dark by nine.' } }
+				});
+			});
 		});
 
 		it('names the session it goes into once a read finds the one another user started, after it asked which', async () => {
@@ -4506,6 +4689,50 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 		await noSheet();
 	});
 
+	it.each([
+		['Back', true],
+		['Esc', false]
+	])(
+		'reads the campaign as %s closes it after a try without an answer, which may have arrived',
+		async (_, isBack) => {
+			const notebook = withJournal();
+			const page = await typeMug(
+				notebook,
+				corrections(() => {
+					correct(notebook, 'inn', mug);
+					return lost();
+				})
+			);
+			await press(m.correct_save());
+			await alert();
+
+			if (isBack) {
+				leaveFor();
+				await page.rerender({ params: {} });
+			} else (await sheet()).close();
+
+			await noSheet();
+			expect(await screen.findByRole('link', { name: /Mug/, hidden: true })).toBeTruthy();
+		}
+	);
+
+	it('reads the campaign after a save without an answer whose sheet Back closed meanwhile', async () => {
+		const answer = Promise.withResolvers<Response>();
+		const notebook = withJournal();
+		const page = await typeMug(notebook, (request) =>
+			request.method === 'PATCH' ? answer.promise : undefined
+		);
+		await press(m.correct_save());
+		leaveFor();
+		await page.rerender({ params: {} });
+		await noSheet();
+		correct(notebook, 'inn', mug);
+
+		answer.reject(new TypeError());
+
+		expect(await screen.findByRole('link', { name: /Mug/ })).toBeTruthy();
+	});
+
 	it('says on the lists what became of a save that the browser left behind', async () => {
 		const answer = Promise.withResolvers<Response>();
 		const notebook = withJournal();
@@ -4975,6 +5202,26 @@ describe('moving an entity to another list on the page', { tags: ['medium'] }, (
 			expect(line.closest('[aria-live]')).toBeTruthy();
 		}
 	);
+
+	it('is read from the server as Back closes the sheet after a try without an answer, which may have arrived', async () => {
+		const notebook = withJournal();
+		const { rerender } = openInn(
+			notebook,
+			moves(() => {
+				correct(notebook, 'inn', { list_id: 'quests' });
+				return Promise.reject(new TypeError());
+			})
+		);
+		await chooseMove();
+		await tapList(/Quests/);
+		expect(await refusal()).toContain(m.server_unreachable());
+
+		leaveFor(undefined);
+		await rerender({ params: {} });
+
+		await noListsSheet();
+		await within(screen.getByRole('list', { name: 'Quests' })).findByRole('link', { name: /Cup/ });
+	});
 
 	it('opens again on a move that is under way, and closes when that worked', async () => {
 		const answer = later();

@@ -3,7 +3,12 @@
 
 import { describe, expect, it } from 'vitest';
 import { entry, saltRoad, serving } from '../../tests/support/campaign.ts';
-import { noSuchSession, savedBefore, sessionMovedOn } from '../../tests/support/problems.ts';
+import {
+	noSuchSession,
+	savedAndRemoved,
+	savedBefore,
+	sessionMovedOn
+} from '../../tests/support/problems.ts';
 import { createApi, type AddedText, type Session, type TextToAdd } from './api/client.ts';
 import { JournalReader, UnsavedText } from './journal.svelte.ts';
 
@@ -258,6 +263,66 @@ describe('a text that is not saved yet', { tags: ['small'] }, () => {
 				false
 			]);
 			expect(sent).toHaveLength(3);
+		});
+	});
+
+	describe('once its entry was removed after an earlier try did arrive', () => {
+		it('stays as it is typed, and goes again only as another request, for a session asked anew', async () => {
+			const { unsaved, sent, save } = typed('Closed.', lost, savedAndRemoved, () => added());
+			await save(into('third'));
+
+			await save();
+
+			expect(unsaved.problem).toMatchObject({ reason: 'saved-and-removed' });
+			expect([unsaved.text, unsaved.removed]).toEqual(['Closed.', true]);
+			expect([unsaved.repeats, unsaved.retries, unsaved.tried]).toEqual([false, false, false]);
+			// It is in no journal, so it may go into another one.
+			expect([unsaved.mayHaveArrived, unsaved.choice]).toEqual([false, undefined]);
+			await save(into('fourth'));
+			expect(sent[1]).toEqual(sent[0]);
+			expect(sent[2]).toMatchObject({ text: 'Closed.', session_id: 'fourth' });
+			expect(sent[2]?.request_id).not.toBe(sent[0]?.request_id);
+			expect([unsaved.text, unsaved.removed]).toEqual(['', false]);
+		});
+
+		it('keeps what was typed on during the save', async () => {
+			const answer = Promise.withResolvers<Response>();
+			const { unsaved, save } = typed('Closed.', lost, () => answer.promise);
+			await save();
+			const again = save();
+			unsaved.text = 'Closed. And dark.';
+
+			answer.resolve(savedAndRemoved());
+			await again;
+
+			expect([unsaved.text, unsaved.removed]).toEqual(['Closed. And dark.', true]);
+		});
+
+		it('is a text like any other once the next try gets no answer', async () => {
+			const { unsaved, sent, save } = typed('Closed.', lost, savedAndRemoved, lost, () => added());
+			await save();
+			await save();
+
+			await save();
+
+			expect([unsaved.removed, unsaved.retries, unsaved.mayHaveArrived]).toEqual([
+				false,
+				true,
+				true
+			]);
+			await save();
+			expect(sent[3]).toEqual(sent[2]);
+		});
+
+		it('says nothing of the next text once this one is emptied', async () => {
+			const { unsaved, save } = typed('Closed.', lost, savedAndRemoved);
+			await save();
+			await save();
+
+			unsaved.text = '';
+			unsaved.text = 'Open.';
+
+			expect([unsaved.removed, unsaved.problem]).toEqual([false, undefined]);
 		});
 	});
 
