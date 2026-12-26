@@ -6,7 +6,7 @@ SPDX-License-Identifier: MIT
 	import iconBack from '@ktibow/iconset-material-symbols/arrow-back';
 	import iconEdit from '@ktibow/iconset-material-symbols/edit-outline';
 	import iconMore from '@ktibow/iconset-material-symbols/more-vert';
-	import { Button, Icon } from 'm3-svelte';
+	import { Button, Icon, Menu } from 'm3-svelte';
 	import { onMount, type Snippet } from 'svelte';
 	import type { Entity } from '#lib/api/client.ts';
 	import type { UnsavedText } from '#lib/journal.svelte.ts';
@@ -21,7 +21,9 @@ SPDX-License-Identifier: MIT
 	 * and More, Back only full screen; the name of the entity's list, its title
 	 * and its summary; then its journal's entries in session order, each with its
 	 * session, who wrote it, its text and Correct. A mention in the text shows in
-	 * the accent. At its foot, a bar adds to tonight's entry.
+	 * the accent. At its foot, a bar adds to tonight's entry. More opens a menu with
+	 * its one choice, "Move to another list", a popover as the top bar's is
+	 * (docs/design/reference/popover-menu.md).
 	 *
 	 * What its caller cannot do yet it does not offer: without the entries and
 	 * without a word on them there is no journal, and without a control's
@@ -39,7 +41,8 @@ SPDX-License-Identifier: MIT
 		onanswer,
 		onsave,
 		onedit,
-		onmore,
+		onmove,
+		aboutMove,
 		oncorrect,
 		beside,
 		onback
@@ -66,8 +69,10 @@ SPDX-License-Identifier: MIT
 		onsave?: (() => void) | undefined;
 		/** Called when Edit is chosen. */
 		onedit?: () => void;
-		/** Called when More is chosen. */
-		onmore?: () => void;
+		/** Called when "Move to another list" is chosen under More; without it there is no More. */
+		onmove?: (() => void) | undefined;
+		/** What became of the last move of this entity, if there is something to say of it. */
+		aboutMove?: string | undefined;
 		/** Called when an entry's Correct is chosen. */
 		oncorrect?: () => void;
 		/** Whether the panel stands beside the list, which is then in view, so the panel has no Back. */
@@ -77,8 +82,10 @@ SPDX-License-Identifier: MIT
 	} = $props();
 
 	const titleId = $props.id();
+	const menuId = `${titleId}-menu`;
 
 	let panel: HTMLElement | undefined;
+	let menu: HTMLElement | undefined = $state();
 	/** Whether the panel was given its focus, and nobody went to it with a keyboard. */
 	let given = $state(false);
 
@@ -88,6 +95,28 @@ SPDX-License-Identifier: MIT
 		given = document.activeElement === panel;
 	}
 	onMount(takeFocus);
+
+	/** Gives keyboard focus to More, as when what it opened has closed, or to the panel when More is gone. */
+	export function focusMore(): void {
+		const more = panel?.querySelector<HTMLElement>('header > [popovertarget]');
+		if (more) more.focus();
+		else takeFocus();
+	}
+
+	/**
+	 * Where the menu under More opens: under it, at its trailing edge. A popover is placed in
+	 * the window and not beside its button, and this header scrolls and can have lines of the
+	 * page above it, so where that is, is known only as More is chosen.
+	 */
+	function placeMenu(more: EventTarget | null): void {
+		if (!(more instanceof Element)) return;
+		const { bottom, right } = more.getBoundingClientRect();
+		menu?.style.setProperty('--menu-top', `${String(bottom)}px`);
+		menu?.style.setProperty(
+			'--menu-right',
+			`${String(document.documentElement.clientWidth - right)}px`
+		);
+	}
 
 	/** Gives keyboard focus to the field of the bar, to go on at the end of the text, where a browser has the caret. */
 	export function focusField(): void {
@@ -118,7 +147,7 @@ SPDX-License-Identifier: MIT
 	}}
 	bind:this={panel}
 >
-	{#if !beside || onedit !== undefined || onmore !== undefined}
+	{#if !beside || onedit !== undefined || onmove !== undefined || aboutMove !== undefined}
 		<header>
 			{#if !beside}
 				<Button
@@ -130,16 +159,40 @@ SPDX-License-Identifier: MIT
 					<Icon icon={iconBack} />
 				</Button>
 			{/if}
-			<span class="spacer"></span>
+			<!-- Here and not on the main screen, which this panel covers on a phone. Kept while
+			     it is empty, so that what it says is announced. -->
+			<p class="about-move type-body-medium" aria-live="polite">{aboutMove}</p>
 			{#if onedit}
 				<Button variant="text" iconType="full" aria-label={m.panel_edit()} onclick={onedit}>
 					<Icon icon={iconEdit} />
 				</Button>
 			{/if}
-			{#if onmore}
-				<Button variant="text" iconType="full" aria-label={m.panel_more()} onclick={onmore}>
+			{#if onmove}
+				<Button
+					variant="text"
+					iconType="full"
+					type="button"
+					popovertarget={menuId}
+					aria-label={m.panel_more()}
+					onclick={({ currentTarget }: MouseEvent) => {
+						placeMenu(currentTarget);
+					}}
+				>
 					<Icon icon={iconMore} />
 				</Button>
+				<div id={menuId} popover="auto" class="menu" bind:this={menu}>
+					<Menu>
+						<!-- Closes the menu as it opens what it is for. -->
+						<Button
+							variant="text"
+							onclick={onmove}
+							popovertarget={menuId}
+							popovertargetaction="hide"
+						>
+							{m.move_heading()}
+						</Button>
+					</Menu>
+				</div>
 			{/if}
 		</header>
 	{/if}
@@ -256,8 +309,24 @@ SPDX-License-Identifier: MIT
 		padding-inline: 0.25rem;
 	}
 
-	.spacer {
+	/* Between Back and Edit, or, beside the list, in line with the text below; a long list's name wraps. */
+	.about-move {
 		flex: 1;
+		min-width: 0;
+		margin: 0;
+		padding-inline: calc(var(--panel-inset, 1rem) - 0.25rem) 0.75rem;
+		overflow-wrap: anywhere;
+	}
+
+	/* A popover is centred in the window by default; placeMenu says where this one is. */
+	.menu {
+		inset: var(--menu-top, 0) var(--menu-right, 0) auto auto;
+		margin: 0;
+		padding: 0;
+		border: none;
+		background: transparent;
+		color: inherit;
+		overflow: visible;
 	}
 
 	.about {

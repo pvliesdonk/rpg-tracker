@@ -1,5 +1,9 @@
 # Reference research log
 
+## 2026-12-26
+
+- For #513: added to [the popover menu](popover-menu.md) where an open popover can be placed, which browsers have CSS anchor positioning, that a click's listeners run before the button opens the popover, and what `showModal()` does to an open popover and to focus, from the drafts of CSS Positioned Layout, the DOM and HTML standards and MDN's compatibility data, and observed in Chromium and WebKit. Its other claims were not re-read, so its `verified` date stays.
+
 ## 2026-12-25
 
 - For #508: added to [moving between a screen and an entity's panel](sveltekit-hash-navigation.md) which history entries a browser's Back button skips when a script added one before the user touched the page, from Chromium's documentation and WebKit's source. What a real phone does stays unverified. Its other claims were not re-read, so its `verified` date stays.

@@ -179,9 +179,10 @@ frontmatter of every page and of this bundle.
   changing what the client's look is built on.
 - [A menu opened from a button: the popover attribute against details and summary](popover-menu.md):
   light dismiss, Escape, top layer, focus and `aria-expanded` for
-  `popover="auto"`, browser support, what a closed popover hides from
-  assistive technology, and jsdom. Read it before changing the top bar's
-  menu or adding another popover.
+  `popover="auto"`, browser support, what a popover can be placed by, what a
+  closed one hides from assistive technology, and jsdom. Read it before
+  changing the top bar's menu or the one under More, or adding another
+  popover.
 - [Holding a modal dialog open while something is saved](closing-a-dialog.md):
   what Esc, Android's Back and `closedby` do to a `showModal()` dialog, how
   often a page can stop them, where focus goes, and that nothing ends a

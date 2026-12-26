@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: "A menu opened from a button: the HTML popover attribute against details and summary"
-description: How popover="auto" and popovertarget behave (light dismiss, Escape, top layer, focus, aria-expanded), which browsers have them, how details and summary compare, what a hidden popover does to the content and live regions inside it, and what jsdom implements.
+description: How popover="auto" and popovertarget behave (light dismiss, Escape, top layer, focus, aria-expanded), which browsers have them, how details and summary compare, where a popover can be placed, what a hidden popover does to the content and live regions inside it, and what jsdom implements.
 subject_version: "WHATWG HTML Living Standard and HTML-AAM editor's draft as of 2026-12-20; browser-compat-data main; Safari 17 to 26.2 release notes; jsdom 31.3.0"
 valid_for: "HTML Living Standard (popover); jsdom 31.x"
 generated:
@@ -77,6 +77,22 @@ sources:
     title: Safari 18.4 release notes
     resource: https://developer.apple.com/documentation/safari-release-notes/safari-18_4-release-notes
     accessed: 2026-12-20
+  - id: css-position-4
+    title: "CSS Positioned Layout Module Level 4, Editor's Draft (§3 Top Layer; §3.1 Top Layer Styling)"
+    resource: https://drafts.csswg.org/css-position-4/
+    accessed: 2026-12-26
+  - id: dom
+    title: WHATWG DOM, Dispatching events (activation behavior)
+    resource: https://dom.spec.whatwg.org/
+    accessed: 2026-12-26
+  - id: html-dialog
+    title: WHATWG HTML, The dialog element (show a modal dialog)
+    resource: https://html.spec.whatwg.org/multipage/interactive-elements.html
+    accessed: 2026-12-26
+  - id: bcd-anchor
+    title: MDN browser-compat-data, css.properties.anchor-name and css.properties.position-anchor
+    resource: https://github.com/mdn/browser-compat-data
+    accessed: 2026-12-26
   - id: jsdom
     title: jsdom 31.3.0 at its tag (HTMLElement.webidl, test/web-platform-tests/to-run.yaml, browser/default-stylesheet.css)
     resource: https://github.com/jsdom/jsdom/tree/v31.3.0
@@ -85,13 +101,13 @@ sources:
 
 # A menu opened from a button: the HTML popover attribute against details and summary
 
-What the browser does for a small menu opened from a button, written for the top bar's menu (`client/src/lib/view/TopBar.svelte`, #334). It compares the HTML `popover` attribute with `<details>` and `<summary>`, the pattern m3-svelte's `SplitButton` uses. It leaves out ARIA's menu role and its arrow-key pattern, the CSS anchor positioning of popovers, and `<dialog>`.
+What the browser does for a small menu opened from a button, written for the top bar's menu (`client/src/lib/view/TopBar.svelte`, #334) and used for the one under More in an entity's panel (`client/src/lib/view/EntityPanel.svelte`, #513). It compares the HTML `popover` attribute with `<details>` and `<summary>`, the pattern m3-svelte's `SplitButton` uses. It leaves out ARIA's menu role and its arrow-key pattern, how CSS anchor positioning works, and `<dialog>` but for how it meets a popover.
 
 ## Scope
 
-- Covers: `popover="auto"` and `popovertarget`; light dismiss, Escape, top layer, focus and `aria-expanded`; browser support; whether hidden content, live regions included, is in the accessibility tree; `<details>` and `<summary>` on the same points; jsdom.
-- Does not cover: `popover="manual"` and `"hint"` beyond one line; anchor positioning; the Invoker Commands API (`command`/`commandfor`).
-- Depended on by: `client/src/lib/view/TopBar.svelte`, `client/src/routes/[[entity]]/+page.svelte` (its Log out button closes the menu), [The look](../look.md), Top bar.
+- Covers: `popover="auto"` and `popovertarget`; light dismiss, Escape, top layer, focus and `aria-expanded`; browser support; whether hidden content, live regions included, is in the accessibility tree; what a popover can be placed by; `<details>` and `<summary>` on the same points; jsdom.
+- Does not cover: `popover="manual"` and `"hint"` beyond one line; anchor positioning beyond its support; the Invoker Commands API (`command`/`commandfor`).
+- Depended on by: `client/src/lib/view/TopBar.svelte`, `client/src/lib/view/EntityPanel.svelte`, `client/src/routes/[[entity]]/+page.svelte` (its Log out button closes the menu), [The look](../look.md), Top bar.
 
 ## Claims
 
@@ -122,6 +138,17 @@ What the browser does for a small menu opened from a button, written for the top
 
 - The UA stylesheet has `[popover]:not(:popover-open):not(dialog[open]) { display:none; }`. [source: html-rendering] An element WAI-ARIA's host language does not display is excluded from the accessibility tree with its descendants. [source: aria] So a live region or status inside a closed menu is not in the tree, and what it says is reached only by opening the menu.
 
+### Placing a popover
+
+- Elements in the top layer "generate boxes as if they were siblings of the root element". "If its position property computes to fixed, its containing block is the viewport; otherwise, it's the initial containing block", and its static position "for left, right, and top is zero". [source: css-position-4] So no value of `position` or `inset` places an open popover beside its button: it does not see the scrolled box or the positioned element it stands in. A fixed offset does where the button never moves, as in the top bar.
+- CSS anchor positioning (`anchor-name`, `position-anchor`) does place it: Chrome 125, Firefox 147, Safari 26, and Safari on iOS as desktop Safari. [source: bcd-anchor] A phone with an earlier Safari would have the menu in the wrong place.
+- A click's listeners run before what the button does itself: the activation behavior runs at the end of the dispatch. [source: dom] So an `onclick` on a `popovertarget` button can measure the button, and the popover opens where that puts it. Held in Chromium and WebKit by `client/e2e/page.spec.ts`, "the menu opens under More".
+- An open popover stays where it was put when the page scrolls beneath it. That follows from its containing block. [source: css-position-4]
+
+### A dialog opened from a popover
+
+- `showModal()` keeps the element that has focus as the one to give it back to, and then hides the open popovers without moving focus. [source: html-dialog] A control in the popover that opens the dialog has that focus, and is not rendered once the dialog closes, so the page has to give focus to the popover's own button itself. The panel does. Held in Chromium and WebKit by `client/e2e/page.spec.ts`, "an entity moves to another list from the keyboard".
+
 ### details and summary
 
 - A closed `<details>` sets its content to `content-visibility: hidden`, which takes the content out of tab order, find-in-page and the accessibility tree. [source: html-rendering] [source: css-contain]
@@ -136,10 +163,10 @@ What the browser does for a small menu opened from a button, written for the top
 
 ## Where this project departs from the subject
 
-Nowhere. The top bar's menu is a `popover="auto"` opened by a `popovertarget` button ([The look](../look.md), Top bar). Its content is a name, a version and one button, not an ARIA menu with `menuitem`s and arrow keys.
+Nowhere. The top bar's menu is a `popover="auto"` opened by a `popovertarget` button ([The look](../look.md), Top bar). Its content is a name, a version and one button, not an ARIA menu with `menuitem`s and arrow keys. The menu under More is the same, with one button in it.
 
 ## Not covered
 
-- Safari's own behaviour: every observation here ran in Chromium. That waits for a WebKit project in the browser tests (#336) and for a phone.
+- Safari's own behaviour: the observations here ran in Chromium, and those marked so in Playwright's WebKit too, which is not Safari. That waits for a phone.
 - Whether a phone's back gesture closes the menu, which HTML allows but does not require.
 - Whether a screen reader announces the menu's live regions once it is open.

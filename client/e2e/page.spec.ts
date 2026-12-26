@@ -2024,6 +2024,152 @@ for (const { width, height } of WINDOWS)
 		}
 	);
 
+/** Chooses "Move to another list" under More in the open panel, and gives the sheet and its lists. */
+async function chooseMove(page: Page) {
+	await page.getByRole('button', { name: m.panel_more() }).click();
+	await page.getByRole('button', { name: m.move_heading() }).click();
+	const sheet = page.getByRole('dialog', { name: m.move_heading() });
+	return { sheet, list: (name: string) => sheet.getByRole('button', { name }) };
+}
+
+/** Two lists of the real server's campaign: the one `addAndOpen` adds in, and the last. */
+async function twoLists(page: Page) {
+	const { lists } = await servedCampaign(page.request);
+	const last = lists.at(-1);
+	if (!last || last === lists[0]) throw new Error('the campaign has one list');
+	return { from: lists[0], to: last };
+}
+
+// On the real server. What each refusal says: src/routes/[[entity]]/page.svelte.test.ts.
+test(
+	'an entity moves to another list from the keyboard, and Back leads to its row in that list',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const { from, to } = await twoLists(page);
+		const { title } = await addAndOpen(page, '');
+		const more = page.getByRole('button', { name: m.panel_more() });
+		await more.focus();
+		await page.keyboard.press('Enter');
+		await page.keyboard.press('Tab');
+		await expect(page.getByRole('button', { name: m.move_heading() })).toBeFocused();
+		await page.keyboard.press('Enter');
+		const sheet = page.getByRole('dialog', { name: m.move_heading() });
+		// Where a key held down moves nothing.
+		const current = sheet.getByRole('button', { name: m.move_in_now() });
+		await expect(current).toBeFocused();
+		await expect(current).toContainText(from.name);
+		await sheet.getByRole('button', { name: to.name }).focus();
+
+		await page.keyboard.press('Enter');
+
+		await expect(sheet).toHaveCount(0);
+		await expect(more).toBeFocused();
+		const panel = page.getByRole('article', { name: title });
+		await expect(panel.getByText(m.move_done({ list: to.name }))).toBeInViewport();
+		await page.reload();
+		await page.getByRole('button', { name: m.panel_back({ list: to.name }) }).click();
+		await expect(page.getByRole('radio', { name: to.name })).toBeChecked();
+		const row = page.getByRole('list', { name: to.name }).getByRole('link', { name: title });
+		await expect(row).toBeInViewport();
+		await expect(row).toBeFocused();
+	}
+);
+
+// On the real server, whose own rule it is what a move may replace.
+test(
+	'a move that meets one of another device says where the entity is now, and the next tap moves it from there',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const { lists } = await servedCampaign(page.request);
+		const [, theirs, mine] = lists;
+		if (!theirs || !mine) throw new Error('the campaign has fewer than three lists');
+		const { title, correctElsewhere } = await addAndOpen(page, '');
+		const { sheet, list } = await chooseMove(page);
+		await correctElsewhere({ list_id: theirs.id });
+
+		await list(mine.name).click();
+
+		await expect(sheet.getByRole('alert')).toContainText(m.move_met({ list: theirs.name }));
+		await expect(list(theirs.name)).toHaveAttribute('aria-current', 'true');
+		await list(mine.name).click();
+		await expect(sheet).toHaveCount(0);
+		const panel = page.getByRole('article', { name: title });
+		await expect(panel.getByText(m.move_done({ list: mine.name }))).toBeVisible();
+	}
+);
+
+test(
+	"the browser's Back during a move closes the sheet and the panel, and the main screen says where the entity went",
+	{ tag: '@large' },
+	async ({ page }) => {
+		const { to } = await twoLists(page);
+		const { title } = await addAndOpen(page, '');
+		await page.goto('/#/');
+		await page.getByRole('link', { name: title }).click();
+		const answer = Promise.withResolvers();
+		await answerCorrection(page, async (route) => {
+			await answer.promise;
+			await route.continue();
+		});
+		const { sheet, list } = await chooseMove(page);
+		await list(to.name).click();
+		await expect(sheet.getByRole('status')).toHaveText(m.sheet_saving());
+
+		await page.goBack();
+
+		await expect(sheet).toHaveCount(0);
+		await expect(page.getByRole('article')).toHaveCount(0);
+		answer.resolve(undefined);
+		await expect(page.getByText(m.move_done_title({ title, list: to.name }))).toBeVisible();
+	}
+);
+
+for (const { where, size } of [
+	{ where: 'on a phone', size: { width: 412, height: 500 } },
+	{ where: 'beside the list', size: { width: 1280, height: 400 } }
+])
+	test(
+		`the menu opens under More ${where}, also when a line stands above the panel and its header is scrolled`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize(size);
+			const [list] = (await servedCampaign(page.request)).lists;
+			const entity = {
+				id: 'ferryman',
+				list_id: list.id,
+				title: 'The Ferryman',
+				summary: 'He waits. '.repeat(200).trim(),
+				latest_session_number: null
+			};
+			await giveEntities(page, [entity]);
+			await page.goto('/#/ferryman');
+			const panel = page.getByRole('article');
+			await expect(panel).toBeVisible();
+			await page.route('**/api/campaigns', (route) => route.abort('connectionrefused'));
+			await returnToPage(page);
+			await expect(page.getByText(m.campaign_behind())).toBeVisible();
+			const more = page.getByRole('button', { name: m.panel_more() });
+			const before = await more.boundingBox();
+			await panel.evaluate((element) => {
+				element.scrollTop = 12;
+			});
+			await expect.poll(async () => (await more.boundingBox())?.y).not.toBe(before?.y);
+
+			await more.click();
+
+			const menu = page.locator('article [popover]');
+			await expect(menu).toBeVisible();
+			const [button, opened] = [await more.boundingBox(), await menu.boundingBox()];
+			if (!button || !opened) throw new Error('More or its menu has no box');
+			expect(opened.y).toBeCloseTo(button.y + button.height, 0);
+			expect(opened.x + opened.width).toBeCloseTo(button.x + button.width, 0);
+			await expect(menu).toBeInViewport({ ratio: 1 });
+			await page.keyboard.press('Escape');
+			await expect(menu).toBeHidden();
+			await expect(more).toBeFocused();
+		}
+	);
+
 /** As long as a login service may make a subject: 255 characters (OpenID Connect Core, section 2). */
 const LONG_SUBJECT = 'Zq7-'.repeat(64).slice(0, 255);
 

@@ -19,7 +19,7 @@ import {
 
 type Schemas = components['schemas'];
 
-/** The title or the summary of an entity, or both. */
+/** The title, the summary or the list of an entity, or several of these. */
 type Fields = Schemas['RefusedEntityFields'];
 
 /** What the server holds: the campaigns, what it gives of any of them, and who it takes everyone for. */
@@ -300,8 +300,8 @@ function fieldsWhere(fields: Fields, is: (name: keyof Fields) => boolean): Field
 }
 
 /**
- * Corrects an entity's title and summary, or refuses each that would become different and
- * was corrected after `based_on` (docs/design/api.md, Changing: `based_on`).
+ * Corrects an entity's title, its summary and the list it is in, or refuses each that would
+ * become different and was corrected after `based_on` (docs/design/api.md, Changing: `based_on`).
  */
 async function correctOne(id: string, request: Request, notebook: Notebook): Promise<Response> {
 	const { based_on, ...sent } = (await request.json()) as Schemas['EntityToCorrect'];
@@ -314,9 +314,10 @@ async function correctOne(id: string, request: Request, notebook: Notebook): Pro
 	if (Object.keys(fieldsWhere(fields, isRefused)).length > 0)
 		return changedSince(
 			afterCorrections('position-12', notebook),
-			fieldsWhere({ title: entity.title, summary: entity.summary }, (name) => {
-				return fields[name] !== undefined && isRefused(name);
-			})
+			fieldsWhere(
+				{ title: entity.title, summary: entity.summary, list_id: entity.list_id },
+				(name) => fields[name] !== undefined && isRefused(name)
+			)
 		);
 	if (Object.keys(fields).length > 0) correct(notebook, id, fields);
 	const body: Schemas['Answer_EntityWithJournal_'] = {
