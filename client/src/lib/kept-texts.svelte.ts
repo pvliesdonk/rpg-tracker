@@ -78,7 +78,7 @@ interface Place {
 }
 
 /** The place of a correction of an entry: which one in the entity's journal. */
-interface EntryPlace extends Place {
+export interface EntryPlace extends Place {
 	/** The id of the entry. */
 	readonly entry: string;
 	/** The number of the entry's session as it was when the text was typed. */
@@ -451,9 +451,10 @@ export class KeptEntryCorrections extends KeptByPlace<
 	}
 }
 
-/** Where a user typed something that is not saved: in the panel of an entity, in the sheet that corrects that entity, or in the one that adds one. */
+/** Where a user typed something that is not saved: in the panel of an entity, in the sheet that corrects that entity or an entry in its journal, or in the one that adds one. */
 export type TypedIn =
-	{ readonly entity: string; readonly corrects: boolean } | { readonly sheet: UnsavedEntity };
+	| { readonly entity: string; readonly corrects: boolean; readonly entry?: string }
+	| { readonly sheet: UnsavedEntity };
 
 /**
  * Where a user typed last, of all that is not saved, as far as this page knows; `undefined`
@@ -463,19 +464,26 @@ export function lastTyped(
 	user: string,
 	texts: KeptTexts,
 	sheets: KeptSheets,
-	corrections: KeptCorrections
+	corrections: KeptCorrections,
+	entryCorrections: KeptEntryCorrections
 ): TypedIn | undefined {
 	const aboutEntities = [texts, corrections].flatMap((kept) =>
 		kept.waitingOf(user).map(({ entity, text: { typedAt } }) => {
 			return { typedAt, where: { entity, corrects: kept === corrections } };
 		})
 	);
+	const aboutEntries = entryCorrections
+		.waitingOf(user)
+		.map(({ entity, entry, text: { typedAt } }) => {
+			return { typedAt, where: { entity, corrects: true, entry } };
+		});
 	const sheet = sheets.waitingFor(user);
 	const inSheet =
 		sheet && (sheet.hasText || !sheet.writingOn)
 			? [{ typedAt: sheet.typedAt, where: { sheet } }]
 			: [];
-	return [...aboutEntities, ...inSheet].toSorted((a, b) => b.typedAt - a.typedAt)[0]?.where;
+	const all = [...aboutEntities, ...aboutEntries, ...inSheet];
+	return all.toSorted((a, b) => b.typedAt - a.typedAt)[0]?.where;
 }
 
 /** A position as the server gives it: it refuses any other, and would for good. */

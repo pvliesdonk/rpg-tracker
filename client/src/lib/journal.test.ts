@@ -23,10 +23,12 @@ describe('JournalReader', { tags: ['small'] }, () => {
 			serving({ ...saltRoad(), journals: { inn: journal, ferryman: [entry(2, 'Gone.')] } })
 		);
 		expect(reader.entries).toBeUndefined();
+		expect(reader.position).toBeUndefined();
 
 		await reader.read();
 
 		expect(reader.entries).toEqual(journal);
+		expect(reader.position).toBe('position-9');
 		expect(reader.failure).toBeUndefined();
 		expect(reader.failed).toBe(false);
 	});
@@ -93,7 +95,19 @@ describe('JournalReader', { tags: ['small'] }, () => {
 		await late;
 
 		expect(reader.entries).toEqual(written);
+		expect(reader.position).toBeUndefined();
 		expect(reader.failed).toBe(false);
+	});
+
+	it('takes the position of an answer with its entries, and keeps the older one for an answer without', async () => {
+		const reader = readerOf(serving(saltRoad()));
+		await reader.read();
+
+		reader.take([entry(1, 'Closed.')]);
+		expect(reader.position).toBe('position-9');
+		reader.take([entry(1, 'Open.')], 'position-10');
+
+		expect(reader.position).toBe('position-10');
 	});
 });
 

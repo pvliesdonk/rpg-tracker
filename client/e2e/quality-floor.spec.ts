@@ -13,6 +13,7 @@ import { NOT_LOGGED_IN, sessionMovedOn } from '../tests/support/problems.ts';
 import {
 	answerAsRemoved,
 	answerCorrection,
+	answerEntryCorrection,
 	answerStart,
 	answerText,
 	giveEntities,
@@ -657,6 +658,90 @@ const CORRECTIONS: State[] = [
 	}
 ];
 
+/** Opens the sheet that corrects an entity's entry of session 1, replaces its text, and has `answer` decide what becomes of saving that. */
+async function correctEntry(page: Page, answer: (route: Route) => unknown): Promise<void> {
+	await openEntity(page);
+	await answerEntryCorrection(page, answer);
+	const name = m.entry_correct_session({ number: 1 });
+	await page.getByRole('button', { name }).click();
+	const sheet = page.getByRole('dialog', { name });
+	await sheet.getByRole('textbox', { name: m.correct_entry_text() }).fill('He paid for our rooms.');
+	await sheet.getByRole('button', { name: m.correct_save() }).click();
+}
+
+/** Leaves a corrected entry that met someone else's text. */
+async function refuseEntryCorrection(page: Page): Promise<void> {
+	await correctEntry(page, (route) =>
+		refuseAsChanged(route, { text: 'Met him at the inn.\n\nHe paid for the horses.' })
+	);
+	await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
+	await atRest(page);
+}
+
+/** What the sheet that corrects an entry shows, on a phone and on a tablet. */
+const ENTRY_CORRECTIONS: State[] = [
+	{
+		name: 'the sheet with the text of an entry to correct',
+		reach: async (page) => {
+			await openEntity(page);
+			const name = m.entry_correct_session({ number: 1 });
+			await page.getByRole('button', { name }).click();
+			await expect(page.getByRole('dialog', { name })).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with a corrected entry that someone else changed meanwhile',
+		reach: refuseEntryCorrection
+	},
+	{
+		name: 'the sheet with no text left in the entry',
+		reach: async (page) => {
+			await openEntity(page);
+			const name = m.entry_correct_session({ number: 1 });
+			await page.getByRole('button', { name }).click();
+			await page
+				.getByRole('dialog', { name })
+				.getByRole('textbox', { name: m.correct_entry_text() })
+				.fill('');
+			await expect(page.getByText(m.correct_entry_empty())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet while a corrected entry is being saved',
+		reach: async (page) => {
+			// Never answered.
+			await correctEntry(page, () => undefined);
+			await expect(page.getByText(m.sheet_saving())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the sheet with a corrected entry that was not saved and that the browser does not keep',
+		reach: async (page) => {
+			await refuseToKeep(page);
+			await correctEntry(page, (route) => route.abort('connectionrefused'));
+			await expect(page.getByRole('button', { name: m.sheet_retry() })).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: "an entity's panel saying that a corrected entry is not saved, once the entry was removed",
+		reach: async (page) => {
+			const [list] = (await servedCampaign(page.request)).lists;
+			await correctEntry(page, async (route) => {
+				await giveJournal(page, { ...TWO_ENTITIES[0], list_id: list.id }, JOURNAL.slice(1));
+				await refuseAsChanged(route, { text: '' });
+			});
+			await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
+			await page.keyboard.press('Escape');
+			await expect(page.getByText(m.entry_correction_waits({ number: 1 }))).toBeVisible();
+			await atRest(page);
+		}
+	}
+];
+
 /** Opens the menu under More, and chooses its one choice. */
 async function openMove(page: Page): Promise<void> {
 	await page.getByRole('button', { name: m.panel_more() }).click();
@@ -789,6 +874,41 @@ const STATES: State[] = [
 			await expect(
 				page.getByText(m.correction_not_saved({ title: 'The hooded stranger' }))
 			).toBeVisible();
+			await atRest(page);
+		}
+	},
+	...ENTRY_CORRECTIONS,
+	...ENTRY_CORRECTIONS.slice(0, 3).map(({ name, reach }) => ({
+		name: `${name}, above an on-screen keyboard`,
+		reach: async (page: Page) => {
+			// What a keyboard left of the page on the owner's phone (#548).
+			await page.setViewportSize({ width: 411, height: 334 });
+			await reach(page);
+		}
+	})),
+	{
+		name: 'the main screen saying that a corrected entry is not saved',
+		reach: async (page) => {
+			const [list] = (await servedCampaign(page.request)).lists;
+			await refuseEntryCorrection(page);
+			await page.keyboard.press('Escape');
+			await page.getByRole('button', { name: m.panel_back({ list: list.name }) }).click();
+			const about = { title: 'The hooded stranger', number: 1 };
+			await expect(page.getByText(m.entry_correction_not_saved(about))).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the main screen with a corrected entry of an entity that is gone',
+		reach: async (page) => {
+			await refuseEntryCorrection(page);
+			await giveEntities(page, []);
+			await returnToPage(page);
+			await expect(page.getByRole('article')).toHaveCount(0);
+			await page.keyboard.press('Escape');
+			const about = { title: 'The hooded stranger', number: 1 };
+			const name = m.entry_correction_left_over(about);
+			await expect(page.getByRole('textbox', { name })).toBeVisible();
 			await atRest(page);
 		}
 	},
@@ -1170,12 +1290,18 @@ const TABLET_STATES: State[] = [
 		name: "a tablet with one of the campaign's entities chosen",
 		reach: (page) => openEntity(page)
 	},
-	...[...FIRST_ENTRIES, ...JOURNALS, ...WRITINGS, ...CHOICES, ...CORRECTIONS, ...MOVES].map(
-		({ name, reach }) => ({
-			name: `a tablet with ${name}`,
-			reach
-		})
-	),
+	...[
+		...FIRST_ENTRIES,
+		...JOURNALS,
+		...WRITINGS,
+		...CHOICES,
+		...CORRECTIONS,
+		...ENTRY_CORRECTIONS,
+		...MOVES
+	].map(({ name, reach }) => ({
+		name: `a tablet with ${name}`,
+		reach
+	})),
 	{ name: "a tablet with the sheet of the campaign's latest session", reach: openSession },
 	{
 		name: 'a tablet with an entity chosen and another just added, both rows marked',

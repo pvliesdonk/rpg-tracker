@@ -25,8 +25,10 @@ import {
  * wrong panel.
  */
 export class JournalReader {
-	/** The entries in the order of their sessions; none until a read has succeeded, and a read that fails leaves them. */
-	entries: readonly Entry[] | undefined = $state.raw();
+	/** What the last answer had; none until a read has succeeded, and a read that fails leaves it. */
+	#journal:
+		{ readonly entries: readonly Entry[]; readonly position: string | undefined } | undefined =
+		$state.raw();
 	/** Why the last read failed; none while one is under way or after one that did not. */
 	failure: Failure | undefined = $state.raw();
 	/** Whether the last read to end failed, which stays so while the next one is under way. */
@@ -44,6 +46,16 @@ export class JournalReader {
 		this.#entity = entity;
 	}
 
+	/** The entries in the order of their sessions, once they are known. */
+	get entries(): readonly Entry[] | undefined {
+		return this.#journal?.entries;
+	}
+
+	/** The position up to which the entries are true, for a correction of one of them to start from. */
+	get position(): string | undefined {
+		return this.#journal?.position;
+	}
+
 	/**
 	 * Read the journal from the server, afresh each time. Of reads that overlap
 	 * only the one asked for last counts, whichever is answered last.
@@ -55,16 +67,24 @@ export class JournalReader {
 		const answer = await readEntity(this.#api, this.#campaign, this.#entity);
 		if (asked !== this.#asked) return;
 		this.failed = !answer.ok;
-		if (answer.ok) this.entries = answer.value.data.journal;
-		else this.failure = answer;
+		if (!answer.ok) {
+			this.failure = answer;
+			return;
+		}
+		const { position, data } = answer.value;
+		this.#journal = { entries: data.journal, position };
 	}
 
-	/** Take the entries that the answer to a write gave, which are newer than those of a read under way. */
-	take(entries: readonly Entry[]): void {
+	/**
+	 * Take the entries that the answer to a write gave, which are newer than those of a read
+	 * under way. Entries that come without a position keep the older one: a correction that
+	 * starts from it can be refused once more than needed, and overwrites nothing.
+	 */
+	take(entries: readonly Entry[], position = this.position): void {
 		this.#asked += 1;
 		this.failure = undefined;
 		this.failed = false;
-		this.entries = entries;
+		this.#journal = { entries, position };
 	}
 }
 

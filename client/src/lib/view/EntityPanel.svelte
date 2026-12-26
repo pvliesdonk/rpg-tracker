@@ -73,8 +73,8 @@ SPDX-License-Identifier: MIT
 		onmove?: (() => void) | undefined;
 		/** What became of the last move of this entity, if there is something to say of it. */
 		aboutMove?: string | undefined;
-		/** Called when an entry's Correct is chosen. */
-		oncorrect?: () => void;
+		/** Called with the number of its session when an entry's Correct is chosen; without it there is no Correct. */
+		oncorrect?: ((session: number) => void) | undefined;
 		/** Whether the panel stands beside the list, which is then in view, so the panel has no Back. */
 		beside: boolean;
 		/** Called when Back is chosen. */
@@ -234,7 +234,9 @@ SPDX-License-Identifier: MIT
 							<Button
 								variant="text"
 								aria-label={m.entry_correct_session({ number: entry.session })}
-								onclick={oncorrect}
+								onclick={() => {
+									oncorrect(entry.session);
+								}}
 							>
 								{m.entry_correct()}
 							</Button>

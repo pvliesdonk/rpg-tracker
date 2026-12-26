@@ -14,7 +14,13 @@ import {
 } from '../../tests/support/problems.ts';
 import { FakeWindow, full, refused } from '../../tests/support/storage.ts';
 import { createApi } from './api/client.ts';
-import { KeptCorrections, KeptSheets, KeptTexts, lastTyped } from './kept-texts.svelte.ts';
+import {
+	KeptCorrections,
+	KeptEntryCorrections,
+	KeptSheets,
+	KeptTexts,
+	lastTyped
+} from './kept-texts.svelte.ts';
 import type { UnsavedEntity } from './new-entity.svelte.ts';
 
 const NOW = new Date('2026-12-25T20:00:00Z');
@@ -886,9 +892,11 @@ describe('lastTyped', { tags: ['small'] }, () => {
 	function found() {
 		const [texts, sheets] = [new KeptTexts(() => sessionStorage), loaded()];
 		const corrections = new KeptCorrections(() => sessionStorage);
-		for (const kept of [texts, sheets, corrections]) kept.refresh('user-zoe');
-		const last = lastTyped('user-zoe', texts, sheets, corrections);
+		const entries = new KeptEntryCorrections(() => sessionStorage);
+		for (const kept of [texts, sheets, corrections, entries]) kept.refresh('user-zoe');
+		const last = lastTyped('user-zoe', texts, sheets, corrections, entries);
 		if (!last || 'sheet' in last) return last && 'the sheet';
+		if (last.entry) return `${last.entry} of ${last.entity}`;
 		return last.corrects ? `a correction of ${last.entity}` : last.entity;
 	}
 
@@ -930,6 +938,23 @@ describe('lastTyped', { tags: ['small'] }, () => {
 		correction.title = 'The Old Mill';
 
 		expect(found()).toBe('inn');
+	});
+
+	it('is a correction of an entry with the last input', () => {
+		typeAbout('mill');
+		later();
+		const place = { user: 'user-zoe', entity: 'inn', title: 'The Bitter Cup', session: 1 };
+		for (const entry of ['entry-1', 'entry-2']) {
+			const typed = new KeptEntryCorrections(() => sessionStorage).of({ ...place, entry });
+			typed.begin({ position: 'p', text: 'Closed.' });
+			later();
+			typed.text = 'Dark.';
+		}
+		expect(found()).toBe('entry-2 of inn');
+
+		typeAbout('mill');
+
+		expect(found()).toBe('mill');
 	});
 
 	it('is the sheet for a text that was typed in it for another entity, and not once that is emptied', () => {
