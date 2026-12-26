@@ -24,6 +24,7 @@ from whatshisname.api.problems import (
     NOT_LOGGED_IN,
     PROBLEM_MEDIA_TYPE,
     REQUEST_ID_REUSED,
+    SAVED_AND_REMOVED,
     SESSION_MOVED_ON,
     answer_errors_as_problems,
     describe_problems,
@@ -379,6 +380,7 @@ def test_describing_the_problems_again_changes_nothing() -> None:
         FORGED_REQUEST,
         NOT_A_MEMBER,
         REQUEST_ID_REUSED,
+        SAVED_AND_REMOVED,
         SESSION_MOVED_ON,
     ],
 )

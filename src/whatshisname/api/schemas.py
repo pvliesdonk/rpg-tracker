@@ -265,8 +265,9 @@ class Touched[Kind: str, Value](BaseModel):
     """A thing that a change touched, as the change left it.
 
     ``changed`` names the members of ``value`` that differ from the version
-    before, all of them for a new thing. A thing that was ``removed`` has the
-    value it had before.
+    before, all of them for a new thing. For a thing that had been removed it
+    names those that differ from what it had, so it can be empty. A thing that
+    was ``removed`` has the value it had before.
     """
 
     kind: Kind
@@ -407,6 +408,16 @@ class EntityToCorrect(Correction):
     )
 
 
+class EntryToCorrect(Correction):
+    """What an entry says from now on.
+
+    ``text`` is the whole text and not a part of it. With nothing in it but
+    spaces and line breaks it empties the entry.
+    """
+
+    text: str
+
+
 class SessionToStart(RequestBody):
     """A start of the session that follows another. The server decides which session it means."""
 
@@ -541,6 +552,15 @@ class RefusedEntityFields(BaseModel):
     list_id: UUID = Field(default=UUID(int=0), json_schema_extra=_without_default)
 
 
+class RefusedEntryFields(BaseModel):
+    """The text of an entry that a correction was refused for, as it is now.
+
+    It is empty when the entry was emptied.
+    """
+
+    text: str
+
+
 class ChangedSince[Fields](Problem):
     """A correction of a field that someone changed after the user read it.
 
@@ -554,6 +574,17 @@ class ChangedSince[Fields](Problem):
     ]
     position: str
     data: Fields
+
+
+class SavedAndRemoved(Problem):
+    """An addition of text that was saved before, to an entry that someone emptied since.
+
+    The text did arrive, so there is nothing to send again.
+    """
+
+    type: Literal[
+        "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#saved-and-removed"
+    ]
 
 
 class SessionMovedOn(Problem):

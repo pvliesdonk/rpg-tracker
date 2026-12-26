@@ -15,11 +15,17 @@ from starlette.status import (
     HTTP_201_CREATED,
     HTTP_404_NOT_FOUND,
     HTTP_409_CONFLICT,
+    HTTP_410_GONE,
     HTTP_503_SERVICE_UNAVAILABLE,
 )
 
 from whatshisname.api.campaigns import CampaignId, existing_campaign
-from whatshisname.api.problems import CHANGED_SINCE, REQUEST_ID_REUSED, ProblemError
+from whatshisname.api.problems import (
+    CHANGED_SINCE,
+    REQUEST_ID_REUSED,
+    SAVED_AND_REMOVED,
+    ProblemError,
+)
 from whatshisname.api.reads import DatabaseDep, answer, position_from_text, position_text
 from whatshisname.api.schemas import (
     Answer,
@@ -32,6 +38,7 @@ from whatshisname.api.schemas import (
     EntityWithJournal,
     RefusedEntityFields,
     RequestIdReused,
+    SavedAndRemoved,
     SessionMovedOn,
     TextForSession,
     TextToAdd,
@@ -62,6 +69,7 @@ from whatshisname.storage.sessions import SessionStart, find_sessions
 if TYPE_CHECKING:
     from collections.abc import Iterable, Iterator
 
+    from pydantic import BaseModel
     from sqlalchemy import Connection, RowMapping
 
     from whatshisname.storage.engines import Database
@@ -128,7 +136,7 @@ def read_entity(
     campaign_id: CampaignId, entity_id: EntityId, database: DatabaseDep
 ) -> Answer[EntityWithJournal]:
     """Give one entity of the campaign, with its journal in the order of the sessions."""
-    return _read_whole(database, campaign_id, entity_id)
+    return read_whole(database, campaign_id, entity_id)
 
 
 @entities_router.post(
@@ -231,8 +239,8 @@ def correct_entity(
     except NoSuchListError as error:
         raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_LIST) from error
     except ChangedSinceError as changed:
-        raise _refusal_to_overwrite(changed) from changed
-    return _read_whole(database, campaign_id, entity_id)
+        raise refusal_to_overwrite(changed, RefusedEntityFields) from changed
+    return read_whole(database, campaign_id, entity_id)
 
 
 @entities_router.post(
@@ -247,6 +255,10 @@ def correct_entity(
             "description": "There is no such campaign, no such entity, or no such session"
         },
         HTTP_409_CONFLICT: _REFUSED_ADDITION,
+        HTTP_410_GONE: {
+            "model": SavedAndRemoved,
+            "description": "The same request added it before, and its entry was emptied since",
+        },
         HTTP_503_SERVICE_UNAVAILABLE: {"description": CANNOT_SAVE},
     },
 )
@@ -296,8 +308,9 @@ def _adding(database: Database, campaign_id: UUID, *, text_at: tuple[str, ...]) 
     Raises:
         HTTPException: The campaign lacks what the request names, or the
             database could not be written.
-        ProblemError: The ``request_id`` was used, or nobody can tell which
-            session a start means.
+        ProblemError: The ``request_id`` was used, nobody can tell which
+            session a start means, or the text was saved before and its entry
+            is gone.
         RequestValidationError: The text is blank.
     """
     try:
@@ -318,6 +331,14 @@ def _adding(database: Database, campaign_id: UUID, *, text_at: tuple[str, ...]) 
         ) from error
     except RequestIdReusedError as earlier:
         raise _refusal_of_another(database, earlier) from earlier
+    except entries.SavedAndRemovedError as error:
+        raise ProblemError(
+            SavedAndRemoved(
+                type=SAVED_AND_REMOVED,
+                title="The text was saved before, and its entry was emptied since",
+                status=HTTP_410_GONE,
+            )
+        ) from error
 
 
 def _session_for(campaign_id: UUID, text: TextForSession) -> UUID | SessionStart:
@@ -370,10 +391,20 @@ def with_latest_sessions(
     ]
 
 
-def _read_whole(
-    database: Database, campaign_id: UUID, entity_id: UUID
-) -> Answer[EntityWithJournal]:
-    """Answer with one entity as it is now, or with a 404."""
+def read_whole(database: Database, campaign_id: UUID, entity_id: UUID) -> Answer[EntityWithJournal]:
+    """Answer with one entity as it is now, with its journal.
+
+    Args:
+        database: The open database.
+        campaign_id: The campaign in the address.
+        entity_id: The entity.
+
+    Returns:
+        The entity, and up to which change that is true.
+
+    Raises:
+        HTTPException: There is no such campaign, or it has no such entity.
+    """
     with read_notebook(database) as reading:
         campaign = existing_campaign(reading.connection, campaign_id)
         entity = existing_entity(reading.connection, campaign_id, entity_id)
@@ -414,14 +445,22 @@ def _refusal_of_another(database: Database, earlier: RequestIdReusedError) -> Pr
         )
 
 
-def _refusal_to_overwrite(changed: ChangedSinceError) -> ProblemError:
-    """Refuse a correction, and show what it would have overwritten."""
+def refusal_to_overwrite(changed: ChangedSinceError, fields: type[BaseModel]) -> ProblemError:
+    """Refuse a correction, and show what it would have overwritten.
+
+    Args:
+        changed: The refusal, as storage gives it.
+        fields: What the refused fields are shown as.
+
+    Returns:
+        The problem to answer with.
+    """
     return ProblemError(
-        ChangedSince[RefusedEntityFields](
+        ChangedSince(
             type=CHANGED_SINCE,
             title="What the correction would overwrite was changed after based_on",
             status=HTTP_409_CONFLICT,
             position=position_text(changed.position),
-            data=RefusedEntityFields.model_validate(changed.present),
+            data=fields.model_validate(changed.present),
         )
     )

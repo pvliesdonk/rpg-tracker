@@ -246,6 +246,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/campaigns/{campaign_id}/entries/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Correct Entry
+         * @description Correct an entry of an entity's journal, for any session, and answer with that entity.
+         *
+         *     Blank text empties the entry, which the journal then no longer has; text
+         *     given to an emptied one brings it back. Nothing is saved when someone else
+         *     changed the text since the user read it.
+         */
+        patch: operations["correct_entry"];
+        trace?: never;
+    };
     "/api/campaigns/{campaign_id}/changes": {
         parameters: {
             query?: never;
@@ -533,6 +557,23 @@ export interface components {
             position: string;
             data: components["schemas"]["RefusedEntityFields"];
         };
+        /** ChangedSince[RefusedEntryFields] */
+        ChangedSince_RefusedEntryFields_: {
+            /**
+             * Type
+             * @constant
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#changed-since";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
+            /** Position */
+            position: string;
+            data: components["schemas"]["RefusedEntryFields"];
+        };
         /**
          * Entity
          * @description An entity of a campaign's.
@@ -676,6 +717,22 @@ export interface components {
             text: string;
             /** Written By */
             written_by: components["schemas"]["Writer"][];
+        };
+        /**
+         * EntryToCorrect
+         * @description What an entry says from now on.
+         *
+         *     ``text`` is the whole text and not a part of it. With nothing in it but
+         *     spaces and line breaks it empties the entry.
+         */
+        EntryToCorrect: {
+            /**
+             * Based On
+             * @description The position of the read the user started from, as it was given; a field that was changed after it is not overwritten
+             */
+            based_on: string;
+            /** Text */
+            text: string;
         };
         /**
          * EntryValue
@@ -834,6 +891,16 @@ export interface components {
              */
             list_id?: string;
         };
+        /**
+         * RefusedEntryFields
+         * @description The text of an entry that a correction was refused for, as it is now.
+         *
+         *     It is empty when the entry was emptied.
+         */
+        RefusedEntryFields: {
+            /** Text */
+            text: string;
+        };
         /** RequestIdReused[EntityWithJournal] */
         RequestIdReused_EntityWithJournal_: {
             /**
@@ -850,6 +917,25 @@ export interface components {
             /** Position */
             position: string;
             data: components["schemas"]["EntityWithJournal"];
+        };
+        /**
+         * SavedAndRemoved
+         * @description An addition of text that was saved before, to an entry that someone emptied since.
+         *
+         *     The text did arrive, so there is nothing to send again.
+         */
+        SavedAndRemoved: {
+            /**
+             * Type
+             * @constant
+             */
+            type: "https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#saved-and-removed";
+            /** Title */
+            title: string;
+            /** Status */
+            status: number;
+            /** Detail */
+            detail?: string;
         };
         /**
          * Session
@@ -2058,6 +2144,105 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["RequestIdReused_EntityWithJournal_"] | components["schemas"]["SessionMovedOn"];
+                };
+            };
+            /** @description The same request added it before, and its entry was emptied since */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["SavedAndRemoved"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InvalidRequest"];
+                };
+            };
+            /** @description The notebook cannot save this right now; send the same request again */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description Any other error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+        };
+    };
+    correct_entry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntryToCorrect"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer_EntityWithJournal_"];
+                };
+            };
+            /** @description Not logged in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["NotLoggedIn"];
+                };
+            };
+            /** @description Forged request, or no member */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ForgedRequest"] | components["schemas"]["NotAMember"];
+                };
+            };
+            /** @description There is no such campaign, or no such entry */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["PlainProblem"];
+                };
+            };
+            /** @description The text was changed after based_on; nothing is saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ChangedSince_RefusedEntryFields_"];
                 };
             };
             /** @description Invalid request */
