@@ -3,20 +3,27 @@
 """The entries of an entity's journal.
 
 What adding text does when others add too is in ``docs/design/storage.md``,
-Adding text to an entry; how a journal is read, in Reading a journal there, and
-which session each journal comes to, in The latest session of each entity.
+Adding text to an entry; when a correction is refused, and what becomes of an
+entry left without text, in Correcting an entry there; how a journal is read,
+in Reading a journal, and which session each journal comes to, in The latest
+session of each entity.
 """
 
 from collections import defaultdict
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 from uuid import UUID, uuid7
 
 from sqlalchemy import exists, select
 
-from whatshisname.domain.entries import with_text_added, writers
+from whatshisname.domain.entries import corrected_text, with_text_added, writers
 from whatshisname.storage.changes import RequestAlreadySavedError, record_change
-from whatshisname.storage.entities import NoSuchEntityError, add_entity_within, find_entity
+from whatshisname.storage.entities import (
+    NoSuchEntityError,
+    add_entity_within,
+    find_entity,
+    refuse_what_changed_since,
+)
 from whatshisname.storage.history import MEMBER_OF_ITS_USER
 from whatshisname.storage.sessions import SessionStart, start_session_within
 from whatshisname.storage.tables import (
@@ -38,10 +45,19 @@ if TYPE_CHECKING:
     from whatshisname.storage.changes import SentRequest, Write
     from whatshisname.storage.engines import Database
     from whatshisname.storage.entities import NewEntity
+    from whatshisname.storage.reading import Position
 
 
 class NoSuchSessionError(Exception):
     """The campaign has no session with this identifier."""
+
+
+class NoSuchEntryError(Exception):
+    """No journal of an entity of the campaign's has, or had, an entry with this identifier."""
+
+
+class SavedAndRemovedError(Exception):
+    """An earlier arrival of the request added its text, to an entry that was emptied since."""
 
 
 @dataclass(frozen=True)
@@ -74,6 +90,24 @@ class FirstEntry:
 
     session: UUID | SessionStart
     text: str
+
+
+@dataclass(frozen=True)
+class EntryCorrection:
+    """What a user makes of an entry.
+
+    Attributes:
+        campaign_id: The campaign it is in.
+        entry_id: The entry, which can have been emptied.
+        text: The whole text it gets, stored as it is; blank to empty it.
+        based_on: The position of what the user had read, as in
+            ``whatshisname.storage.entities.EntityCorrection``.
+    """
+
+    campaign_id: UUID
+    entry_id: UUID
+    text: str
+    based_on: Position | None
 
 
 @dataclass(frozen=True)
@@ -154,6 +188,8 @@ def add_text(
             identifier was saved;
             ``whatshisname.storage.entities.find_entity_written_by`` finds
             the entity it added or wrote about.
+        SavedAndRemovedError: An earlier arrival of the request added the
+            text, and its entry was emptied since and is still gone.
         sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
     """
     try:
@@ -162,7 +198,11 @@ def add_text(
         ) as write:
             add_text_within(write, addition)
     except RequestAlreadySavedError as earlier:
-        return _find_added_text(database, earlier.number, already_saved=True)
+        added = _find_added_text(database, earlier.number, already_saved=True)
+        if not _is_there(database, added.entry_id):
+            message = "the entry this text was added to was emptied since"
+            raise SavedAndRemovedError(message) from earlier
+        return added
     # Text always changes its entry, so there is a change.
     number = cast("int", write.number)
     return _find_added_text(database, number, already_saved=False)
@@ -179,7 +219,8 @@ def add_entity_with_first_entry(
     """Add an entity and what is written about it at once, however often the request arrives.
 
     The entity, its entry and the session that the entry may start are one
-    change: when any of them is refused, none is there.
+    change: when any of them is refused, none is there. A repeat is told the
+    same when the entry was emptied since, for the entity it added is there.
 
     Args:
         database: The open database.
@@ -224,7 +265,8 @@ def add_text_within(write: Write, addition: TextToAdd) -> None:
     """Add text as part of a change that does more, such as adding its entity.
 
     The entry it goes in, the journal's one for that session, is made when
-    there is none. A start of a session is part of the same change.
+    there is none, or continued when it was emptied. A start of a session is
+    part of the same change.
 
     What the entry holds is read in the write's database transaction, so no
     other addition comes between, and the entity and the session may be ones
@@ -256,7 +298,7 @@ def add_text_within(write: Write, addition: TextToAdd) -> None:
     write.add(
         ENTRY,
         {
-            "id": uuid7(),
+            "id": _find_emptied_entry(write.connection, addition.entity_id, session_id) or uuid7(),
             "campaign_id": addition.campaign_id,
             "entity_id": addition.entity_id,
             "session_id": session_id,
@@ -291,6 +333,96 @@ def _find_entry_for(connection: Connection, entity_id: UUID, session_id: UUID) -
     return connection.execute(entry).mappings().one_or_none()
 
 
+def _find_emptied_entry(connection: Connection, entity_id: UUID, session_id: UUID) -> UUID | None:
+    """Find which entry a journal without one for this session had before; None when it had none."""
+    emptied = (
+        select(ENTRY_VERSION.c.id)
+        .where(ENTRY_VERSION.c.entity_id == entity_id, ENTRY_VERSION.c.session_id == session_id)
+        .limit(1)
+    )
+    entry_id: UUID | None = connection.scalar(emptied)
+    return entry_id
+
+
+def correct_entry(database: Database, correction: EntryCorrection, *, user_id: UUID) -> UUID:
+    """Replace an entry's text, unless that was changed since the user read it.
+
+    Blank text empties the entry: it no longer exists, and its versions stay.
+    The text of an emptied entry counts as empty, so giving it one brings it
+    back. What is refused is decided in the database transaction of the
+    write, as by ``whatshisname.storage.entities.correct_entity``: when the
+    entry has the text given already, no change is recorded.
+
+    Args:
+        database: The open database.
+        correction: The entry, and its new text.
+        user_id: The user who corrects it. That they may is for the caller to know.
+
+    Returns:
+        The entity whose journal the entry is or was in.
+
+    Raises:
+        NoSuchEntryError: The campaign never had such an entry, or it is in
+            the campaign's own journal.
+        whatshisname.storage.entities.ChangedSinceError: The text would become
+            different and was changed since the user read it, or nobody can
+            tell. It has the ``text`` now, empty for an emptied entry.
+        sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
+    """
+    campaign_id, text = correction.campaign_id, corrected_text(correction.text)
+    with record_change(database, user_id=user_id, campaign_id=campaign_id) as write:
+        entry = _find_entry_or_emptied(write.connection, campaign_id, correction.entry_id)
+        if text != entry["text"]:
+            refuse_what_changed_since(
+                write.connection, ENTRY_VERSION, entry, ["text"], correction.based_on
+            )
+            _replace_text(write, entry, text)
+    entity_id: UUID = entry["entity_id"]
+    return entity_id
+
+
+def _find_entry_or_emptied(
+    connection: Connection, campaign_id: UUID, entry_id: UUID
+) -> Mapping[str, Any]:
+    """Find an entry of an entity's journal by its last version, with no text when it is emptied.
+
+    Raises:
+        NoSuchEntryError: There never was one.
+    """
+    last_version = (
+        select(ENTRY_VERSION)
+        .where(
+            ENTRY_VERSION.c.campaign_id == campaign_id,
+            ENTRY_VERSION.c.id == entry_id,
+            ENTRY_VERSION.c.entity_id.is_not(None),
+        )
+        .order_by(ENTRY_VERSION.c.change_number.desc())
+        .limit(1)
+    )
+    version = connection.execute(last_version).mappings().one_or_none()
+    if version is None:
+        message = "the campaign has no such entry"
+        raise NoSuchEntryError(message)
+    entry = {column.name: version[column.name] for column in ENTRY.c}
+    return {**entry, "text": ""} if version["removed"] else entry
+
+
+def _replace_text(write: Write, entry: Mapping[str, Any], text: str) -> None:
+    """Give an entry another text than it has, where either of the two can be empty."""
+    if not text:
+        write.remove(ENTRY, entry)
+    elif not entry["text"]:
+        write.add(ENTRY, {**entry, "text": text})
+    else:
+        write.change(ENTRY, {"id": entry["id"], "text": text})
+
+
+def _is_there(database: Database, entry_id: UUID) -> bool:
+    """Whether an entry exists now."""
+    with database.reader.connect() as connection:
+        return connection.scalar(select(ENTRY.c.id).where(ENTRY.c.id == entry_id)) is not None
+
+
 def _find_added_text(database: Database, change_number: int, *, already_saved: bool) -> AddedText:
     """Tell from its change what became of a text, so that a repeat is told the same."""
     with database.reader.connect() as connection:
@@ -314,14 +446,15 @@ def find_entry_written_by(connection: Connection, change_number: int) -> RowMapp
         change_number: The number of the change.
 
     Returns:
-        The entry as it is now, in whichever campaign that is.
+        The entry as that change left it, in whichever campaign that is; it
+        can have been emptied since.
 
     Raises:
         sqlalchemy.exc.NoResultFound: The change wrote no entry.
         sqlalchemy.exc.MultipleResultsFound: It wrote several.
     """
-    touched = select(ENTRY_VERSION.c.id).where(ENTRY_VERSION.c.change_number == change_number)
-    return connection.execute(select(ENTRY).where(ENTRY.c.id.in_(touched))).mappings().one()
+    written = select(ENTRY_VERSION).where(ENTRY_VERSION.c.change_number == change_number)
+    return connection.execute(written).mappings().one()
 
 
 def find_journal(

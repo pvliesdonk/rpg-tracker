@@ -1,9 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""Tests of adding text and first entries, of reading entries, and of what the database holds.
+"""Tests of adding and correcting text, of first entries, reading, and what the database holds.
 
 How the text grows, which text is blank, and who counts as a writer, is in
-``tests/domain/test_entries.py``; when a request is recognised, in ``test_changes.py``.
+``tests/domain/test_entries.py``; when a request is recognised, in ``test_changes.py``;
+what a correction shares with that of an entity, in ``test_entities.py``.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid7
 
 import pytest
+from sqlalchemy import event, select
 from sqlalchemy.exc import IntegrityError
 
 from tests.support.campaigns import (
@@ -33,6 +35,7 @@ from whatshisname.domain.sessions import SessionMovedOnError
 from whatshisname.storage.changes import RequestIdReusedError, SentRequest, record_change
 from whatshisname.storage.engines import open_database
 from whatshisname.storage.entities import (
+    ChangedSinceError,
     NewEntity,
     NoSuchEntityError,
     NoSuchListError,
@@ -41,17 +44,22 @@ from whatshisname.storage.entities import (
 )
 from whatshisname.storage.entries import (
     AddedText,
+    EntryCorrection,
     FirstEntry,
     JournalEntry,
+    NoSuchEntryError,
     NoSuchSessionError,
+    SavedAndRemovedError,
     TextToAdd,
     Writer,
     add_entity_with_first_entry,
     add_text,
+    correct_entry,
     find_journal,
     find_latest_sessions,
 )
 from whatshisname.storage.history import Stretch, read_changes
+from whatshisname.storage.reading import Position, read_notebook
 from whatshisname.storage.revisions import apply_revisions
 from whatshisname.storage.sessions import SessionStart, find_sessions
 from whatshisname.storage.tables import (
@@ -769,3 +777,277 @@ def test_the_latest_sessions_of_all_entities_take_one_query(
 
     assert found == dict.fromkeys(entities, tonight)
     assert len(sent) == 1
+
+
+def position(database: Database) -> Position:
+    """The position of the notebook as it is now."""
+    with read_notebook(database) as reading:
+        return reading.position
+
+
+@pytest.fixture
+def burning(database: Database, creaking: TextToAdd, anna: UUID) -> EntryCorrection:
+    """A correction of what is written about the mill, read as it is now; not saved yet."""
+    added = add_text(database, creaking, user_id=anna, request=a_request())
+    return EntryCorrection(
+        creaking.campaign_id, added.entry_id, " It burns. \n", position(database)
+    )
+
+
+def emptying(correction: EntryCorrection, database: Database) -> EntryCorrection:
+    """The same entry read as it is now, and left without text."""
+    return replace(correction, text=" \n", based_on=position(database))
+
+
+def test_a_correction_replaces_the_whole_text_in_a_change_of_the_users(
+    database: Database, creaking: TextToAdd, burning: EntryCorrection
+) -> None:
+    bram = find_or_add_user(database, issuer="https://login.example.org", subject="b")
+    [before] = rows(database, ENTRY)
+
+    entity_id = correct_entry(database, burning, user_id=bram)
+
+    assert entity_id == creaking.entity_id
+    [entry] = rows(database, ENTRY)
+    assert entry == {**before, "text": " It burns. \n"}
+    change = rows(database, CHANGE)[-1]
+    assert (change["campaign_id"], change["user_id"]) == (creaking.campaign_id, bram)
+    number = change["number"]
+    assert rows(database, ENTRY_VERSION)[-1] == {**entry, "change_number": number, "removed": 0}
+
+
+@pytest.mark.parametrize("text", [" It burns. \n", " "], ids=["another text", "emptying it"])
+def test_a_correction_that_arrives_twice_succeeds_and_changes_nothing(
+    database: Database, burning: EntryCorrection, anna: UUID, text: str
+) -> None:
+    correction = replace(burning, text=text)
+    first = correct_entry(database, correction, user_id=anna)
+    before = rows(database, CHANGE)
+
+    again = correct_entry(database, correction, user_id=anna)
+    # As after a restore: a text that is there already is no conflict, whatever was read.
+    unknown = correct_entry(database, replace(correction, based_on=None), user_id=anna)
+
+    assert first == again == unknown
+    assert rows(database, CHANGE) == before
+
+
+def test_a_correction_of_a_text_that_was_added_to_since_is_refused_with_all_of_it(
+    database: Database, creaking: TextToAdd, burning: EntryCorrection, anna: UUID
+) -> None:
+    more = replace(creaking, text="It rattles.")
+    add_text(database, more, user_id=anna, request=a_request())
+    before = rows(database, CHANGE)
+
+    with pytest.raises(ChangedSinceError) as refused:
+        correct_entry(database, burning, user_id=anna)
+
+    assert refused.value.present == {"text": " It creaks. \n\n\nIt rattles."}
+    assert refused.value.position == position(database)
+    assert rows(database, CHANGE) == before
+    # What the user then chooses is based on what the refusal showed.
+    correct_entry(database, replace(burning, based_on=refused.value.position), user_id=anna)
+    assert [each["text"] for each in rows(database, ENTRY)] == [burning.text]
+
+
+def test_emptying_a_text_that_was_changed_since_is_refused(
+    database: Database, burning: EntryCorrection, anna: UUID
+) -> None:
+    correct_entry(database, burning, user_id=anna)
+    empty = replace(burning, text="")
+
+    with pytest.raises(ChangedSinceError) as refused:
+        correct_entry(database, empty, user_id=anna)
+
+    assert refused.value.present == {"text": burning.text}
+    assert len(rows(database, ENTRY)) == 1
+
+
+def test_an_emptied_entry_is_gone_and_its_versions_stay(
+    database: Database, creaking: TextToAdd, burning: EntryCorrection, anna: UUID
+) -> None:
+    campaign_id, mill = creaking.campaign_id, creaking.entity_id
+    earlier = add_session(database, campaign_id, on=date(2026, 12, 16))
+    seen = replace(creaking, session=earlier)
+    add_text(database, seen, user_id=anna, request=a_request())
+    stranger = add_entity_in(database, campaign_id)
+    [entry] = [each for each in rows(database, ENTRY) if each["id"] == burning.entry_id]
+
+    correct_entry(database, emptying(burning, database), user_id=anna)
+
+    assert [each.session_id for each in journal(database, campaign_id, mill)] == [earlier]
+    assert latest_sessions(database, campaign_id) == {mill: earlier}
+    number = rows(database, CHANGE)[-1]["number"]
+    versions = [each for each in rows(database, ENTRY_VERSION) if each["id"] == entry["id"]]
+    assert [each["removed"] for each in versions] == [0, 1]
+    assert versions[-1] == {**entry, "change_number": number, "removed": 1}
+    # It is the last change of its entity, which so comes first.
+    with database.reader.connect() as connection:
+        order = [each["id"] for each in find_entities(connection, campaign_id)]
+        changes, _more = read_changes(connection, Stretch(campaign_id, entity_id=mill), at_most=1)
+    assert order == [mill, stranger]
+    assert [each.number for each in changes] == [number]
+
+
+def test_an_entity_whose_only_entry_is_emptied_has_no_journal_and_no_latest_session(
+    database: Database, creaking: TextToAdd, burning: EntryCorrection, anna: UUID
+) -> None:
+    correct_entry(database, emptying(burning, database), user_id=anna)
+
+    assert journal(database, creaking.campaign_id, creaking.entity_id) == []
+    assert latest_sessions(database, creaking.campaign_id) == {}
+
+
+def test_a_correction_of_an_entry_emptied_since_is_refused_and_can_then_bring_it_back(
+    database: Database, burning: EntryCorrection, anna: UUID
+) -> None:
+    [entry] = rows(database, ENTRY)
+    correct_entry(database, emptying(burning, database), user_id=anna)
+
+    # Also with the very text it had, which its last version still has.
+    for correction in (burning, replace(burning, text=entry["text"])):
+        with pytest.raises(ChangedSinceError) as refused:
+            correct_entry(database, correction, user_id=anna)
+        assert refused.value.present == {"text": ""}
+    assert rows(database, ENTRY) == []
+
+    correct_entry(database, replace(burning, based_on=refused.value.position), user_id=anna)
+    assert rows(database, ENTRY) == [{**entry, "text": burning.text}]
+
+
+def test_an_entry_emptied_and_written_again_with_the_same_words_counts_as_changed(
+    database: Database, creaking: TextToAdd, burning: EntryCorrection, anna: UUID
+) -> None:
+    correct_entry(database, emptying(burning, database), user_id=anna)
+    add_text(database, creaking, user_id=anna, request=a_request())
+
+    with pytest.raises(ChangedSinceError) as refused:
+        correct_entry(database, burning, user_id=anna)
+
+    assert refused.value.present == {"text": creaking.text}
+
+
+def test_an_entry_there_never_was_or_of_another_campaign_or_of_no_entity_is_not_corrected(
+    database: Database, creaking: TextToAdd, burning: EntryCorrection, anna: UUID
+) -> None:
+    [tonight] = rows(database, SESSION)
+    own = add_entry(
+        database,
+        creaking.campaign_id,
+        entity_id=None,
+        session_id=tonight["id"],
+        text="It rained.",
+    )
+    before = rows(database, CHANGE)
+
+    for wrong in (
+        replace(burning, entry_id=uuid7()),
+        replace(burning, campaign_id=add_another_campaign(database, 1)),
+        replace(burning, entry_id=own),
+    ):
+        with pytest.raises(NoSuchEntryError):
+            correct_entry(database, wrong, user_id=anna)
+
+    # Only the other campaign was added.
+    assert len(rows(database, CHANGE)) == len(before) + 1
+
+
+def test_of_two_corrections_at_once_the_second_is_refused_with_the_first(
+    database: Database, burning: EntryCorrection, anna: UUID
+) -> None:
+    together = Barrier(2)
+
+    def arrive(text: str) -> str | UUID | None:
+        """Give the entry this text, and say what it had instead when that is refused."""
+        correction = replace(burning, text=text)
+        together.wait(timeout=30)
+        try:
+            correct_entry(database, correction, user_id=anna)
+        except ChangedSinceError as refused:
+            return refused.present["text"]
+        return None
+
+    with ThreadPoolExecutor(2) as threads:
+        burned, emptied = threads.map(arrive, ("It burns.", ""))
+
+    now = "".join(each["text"] for each in rows(database, ENTRY))
+    assert (burned, emptied) == ((None, now) if now else ("", None))
+    assert len(rows(database, ENTRY_VERSION)) == 2
+
+
+def test_writing_again_after_an_entry_was_emptied_continues_it(
+    database: Database, creaking: TextToAdd, burning: EntryCorrection, anna: UUID
+) -> None:
+    bram = find_or_add_user(database, issuer="https://login.example.org", subject="b")
+    stranger = replace(creaking, entity_id=add_entity_in(database, creaking.campaign_id))
+    correct_entry(database, emptying(burning, database), user_id=bram)
+
+    again = add_text(
+        database, replace(creaking, text="It rattles."), user_id=anna, request=a_request()
+    )
+    another = add_text(database, stranger, user_id=anna, request=a_request())
+
+    assert again.entry_id == burning.entry_id
+    assert another.entry_id != burning.entry_id
+    [entry] = journal(database, creaking.campaign_id, creaking.entity_id)
+    # Nothing of the emptied text, though all of its writers.
+    assert entry.text == "It rattles."
+    assert [each.user_id for each in entry.written_by] == [anna, bram]
+
+
+def test_a_repeat_of_a_text_whose_entry_was_emptied_is_refused_until_that_is_written_again(
+    database: Database, creaking: TextToAdd, anna: UUID
+) -> None:
+    request = a_request()
+    first = add_text(database, creaking, user_id=anna, request=request)
+    correction = EntryCorrection(creaking.campaign_id, first.entry_id, "", position(database))
+    correct_entry(database, correction, user_id=anna)
+    before = rows(database, CHANGE)
+
+    with pytest.raises(SavedAndRemovedError):
+        add_text(database, creaking, user_id=anna, request=request)
+    assert rows(database, CHANGE) == before
+
+    add_text(database, replace(creaking, text="Again."), user_id=anna, request=a_request())
+    again = add_text(database, creaking, user_id=anna, request=request)
+    assert again == replace(first, already_saved=True)
+    assert [each["text"] for each in rows(database, ENTRY)] == ["Again."]
+
+
+def test_a_repeat_of_an_entity_whose_first_entry_was_emptied_gives_the_entity(
+    database: Database, stranger: NewEntity, anna: UUID
+) -> None:
+    start = SessionStart(stranger.campaign_id, None, TONIGHT)
+    asked, request = FirstEntry(start, "Asked."), a_request()
+    first = add_entity_with_first_entry(database, stranger, asked, user_id=anna, request=request)
+    correction = EntryCorrection(stranger.campaign_id, first.entry_id, "", position(database))
+    correct_entry(database, correction, user_id=anna)
+
+    again = add_entity_with_first_entry(database, stranger, asked, user_id=anna, request=request)
+
+    assert first.session_started
+    assert again == replace(first, already_saved=True)
+    assert rows(database, ENTRY) == []
+
+
+def test_a_first_arrival_is_answered_though_its_entry_is_emptied_before_the_answer_is_read(
+    database: Database, creaking: TextToAdd, anna: UUID
+) -> None:
+    def empty_it(_connection: object) -> None:
+        """Empty the entry as someone else does, once the text is saved."""
+        with record_change(database, user_id=None, campaign_id=creaking.campaign_id) as write:
+            write.remove(ENTRY, {"id": write.connection.scalar(select(ENTRY.c.id))})
+
+    # The write is done before the reader is first asked for a connection.
+    event.listen(database.reader, "engine_connect", empty_it, once=True)
+    added = add_text(database, creaking, user_id=anna, request=a_request())
+
+    first, emptied = rows(database, ENTRY_VERSION)
+    assert (first["removed"], emptied["removed"], rows(database, ENTRY)) == (0, 1, [])
+    assert added == AddedText(
+        creaking.entity_id,
+        first["id"],
+        first["session_id"],
+        session_started=False,
+        already_saved=False,
+    )
