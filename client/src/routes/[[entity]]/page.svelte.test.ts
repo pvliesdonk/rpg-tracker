@@ -5381,6 +5381,23 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 		expect(sent).toEqual([]);
 	});
 
+	/** The sheet with both versions, over the one with the field, once it is there. */
+	const entryVersions = (name: string = m.versions_entry_heading()) =>
+		screen.findByRole<HTMLDialogElement>('dialog', { name });
+	const noEntryVersions = () =>
+		vi.waitFor(() => {
+			expect(screen.queryByText(m.versions_now())).toBeNull();
+		});
+	const chooseText = async (button: string, name?: string) =>
+		fireEvent.click(within(await entryVersions(name)).getByRole('button', { name: button }));
+	/** The version the notebook has, and what is typed. */
+	const bothOf = (versions: HTMLElement) => [
+		within(versions).getByRole('group', { name: m.versions_now() }).querySelector('.words')
+			?.textContent,
+		within(versions).getByRole<HTMLTextAreaElement>('textbox', { name: m.both_yours() }).value
+	];
+	const notChosen = (said: string) => `${m.sheet_not_saved()} ${said} ${m.correct_choose()}`;
+
 	describe('whose text is emptied', () => {
 		const question = { name: m.remove_entry_question() };
 		const asked = () => screen.findByRole<HTMLDialogElement>('dialog', question);
@@ -5537,22 +5554,108 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 			expect(sent).toHaveLength(1);
 		});
 
-		it('is not removed when someone else changed it meanwhile, and shows their text', async () => {
-			const notebook = withJournal();
-			await emptyIt(notebook);
-			correctText(notebook, 'entry-2', 'Sold.');
+		describe('while someone else changed it', () => {
+			/** The page with a removal that met their text, and both versions. */
+			async function refuseRemoval(...[notebook, answers]: Parameters<typeof openJournal>) {
+				const page = await emptyIt(notebook, answers);
+				correctText(notebook, 'entry-2', 'Sold.');
+				await answer(m.remove_entry());
+				await entryVersions();
+				return page;
+			}
 
-			await answer(m.remove_entry());
+			it('is not removed, and is by the button that says so, which nothing asks after', async () => {
+				const notebook = withJournal();
+				await refuseRemoval(notebook);
+				const versions = await entryVersions();
+				expect(bothOf(versions)).toEqual(['Sold.', '']);
+				expect(within(versions).getByText(m.versions_entry_removing_about())).toBeTruthy();
+				expect(within(versions).queryByRole('button', { name: m.versions_save() })).toBeNull();
+				const remove = within(versions).getByRole('button', { name: m.versions_entry_remove() });
+				expect(remove).toHaveProperty('disabled', false);
+				expect(textOf(notebook)).toBe('Sold.');
 
-			expect(await refused()).toBe(`${m.sheet_not_saved()} ${m.correct_entry_changed()}`);
-			const theirs = screen.getByRole<HTMLTextAreaElement>('textbox', { name: m.versions_now() });
-			expect(theirs.value).toBe('Sold.');
-			await pressThere(m.correct_save());
-			await vi.waitFor(async () => {
-				expect(await refused()).toBe(`${m.sheet_not_saved()} ${m.correct_entry_changed()}`);
+				await chooseText(m.versions_entry_remove());
+
+				expect(notAsked()).toBeNull();
+				await noEntrySheet();
+				await noEntryVersions();
+				expect(notAsked()).toBeNull();
+				expect(textOf(notebook)).toBeUndefined();
+				expect(await said()).toBe(gone);
+				expect(document.activeElement).toBe(screen.getByRole('article'));
+				expect(localStorage).toHaveLength(0);
 			});
-			expect(textOf(notebook)).toBe('Sold.');
-			expect(await said()).toBe('');
+
+			it('stays as they made it when the user chooses that', async () => {
+				const notebook = withJournal();
+				const { sent } = await refuseRemoval(notebook);
+
+				await chooseText(m.versions_leave());
+
+				await noEntrySheet();
+				await showsText('Sold.');
+				expect(sent).toHaveLength(1);
+				expect(await said()).toBe('');
+				expect(localStorage).toHaveLength(0);
+			});
+
+			it('can have a text after all, which is then saved', async () => {
+				const notebook = withJournal();
+				await refuseRemoval(notebook);
+				const versions = await entryVersions();
+				const field = within(versions).getByRole('textbox', { name: m.both_yours() });
+
+				await fireEvent.input(field, { target: { value: 'Sold to Joost.' } });
+
+				expect(within(versions).getByText(m.versions_entry_about())).toBeTruthy();
+				await chooseText(m.versions_save());
+				await noEntrySheet();
+				expect(textOf(notebook)).toBe('Sold to Joost.');
+			});
+
+			it('has the choice again on Save in a page loaded afresh, and no question before it', async () => {
+				const notebook = withJournal();
+				await refuseRemoval(notebook);
+				loadAt();
+				(await entryVersions()).close();
+				await noEntryVersions();
+				expect(await refused()).toBe(notChosen(m.correct_entry_changed()));
+				// A removal based on what the user began from would go through again.
+				correctText(notebook, 'entry-2', 'Open again.');
+
+				await pressThere(m.correct_save());
+
+				await entryVersions();
+				expect(notAsked()).toBeNull();
+				await tick();
+				expect(textOf(notebook)).toBe('Open again.');
+				await chooseText(m.versions_entry_remove());
+				await vi.waitFor(async () => {
+					expect(bothOf(await entryVersions())).toEqual(['Open again.', '']);
+				});
+				expect(textOf(notebook)).toBe('Open again.');
+			});
+
+			it('asks nothing more after a chosen removal whose answer was lost, in a page loaded afresh', async () => {
+				const notebook = withJournal();
+				let isLost = false;
+				await refuseRemoval(notebook, ({ method }) =>
+					isLost && method === 'PATCH' ? losing() : undefined
+				);
+				loadAt();
+				await entryVersions();
+				isLost = true;
+				await chooseText(m.versions_entry_remove());
+				expect(await refused()).toBe(`${m.sheet_not_saved()} ${m.server_unreachable()}`);
+				isLost = false;
+
+				await pressThere(m.sheet_retry());
+
+				expect(notAsked()).toBeNull();
+				await noEntrySheet();
+				expect(textOf(notebook)).toBeUndefined();
+			});
 		});
 
 		it('is as removed when someone else did that already', async () => {
@@ -5687,7 +5790,10 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 			await chooseCorrect();
 			await pressThere(m.correct_save());
 
-			expect(await refused()).toBe(notSaved(m.correct_entry_changed()));
+			expect(bothOf(await entryVersions())).toEqual([
+				'Open again.\n\nThe beer is flat.',
+				'Dark by nine.'
+			]);
 			expect(textOf(notebook)).toBe('Open again.\n\nThe beer is flat.');
 			expect((await entryText()).value).toBe('Dark by nine.');
 		});
@@ -5768,54 +5874,272 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 	});
 
 	describe('that someone else came before', () => {
-		it("shows their text beside the user's own, and overwrites it by no Save", async () => {
-			const notebook = withJournal();
-			const { sent } = await typeDark(notebook);
+		/** The page with a text typed for an entry that they gave another meanwhile, saved and refused. */
+		async function refuseDark(...[notebook, answer]: Parameters<typeof openJournal>) {
+			const page = await typeDark(notebook, answer);
 			correctText(notebook, 'entry-2', 'Sold.\nTo Joost.');
-
 			await pressThere(m.correct_save());
+			await entryVersions();
+			return page;
+		}
 
-			expect(await refused()).toBe(notSaved(m.correct_entry_changed()));
-			const theirs = () =>
-				screen.getByRole<HTMLTextAreaElement>('textbox', { name: m.versions_now() });
-			expect(theirs().value).toBe('Sold.\nTo Joost.');
-			expect((await entryText()).value).toBe('Dark by nine.');
-			expect(screen.queryByText(m.versions_about())).toBeNull();
-			correctText(notebook, 'entry-2', 'Sold again.');
-			await pressThere(m.correct_save());
+		it('shows both versions, theirs in the panel too, and says so in the sheet once closed', async () => {
+			const notebook = withJournal();
+			await refuseDark(notebook);
+			const versions = await entryVersions();
+			expect(bothOf(versions)).toEqual(['Sold.\nTo Joost.', 'Dark by nine.']);
+			expect(document.activeElement).toBe(within(versions).getByText(m.versions_entry_about()));
+			expect(screen.queryByRole('alert')).toBeNull();
 			await vi.waitFor(() => {
-				expect(theirs().value).toBe('Sold again.');
+				expect(screen.getByRole('article').textContent).toContain('Sold.');
 			});
-			expect(sent.map((each) => each['based_on'])).toEqual(['position-9', 'position-9']);
-			expect(textOf(notebook)).toBe('Sold again.');
-			// The panel has what the notebook has.
-			await showsText('Sold again.');
+			expect(textOf(notebook)).toBe('Sold.\nTo Joost.');
+
+			versions.close();
+
+			expect(await refused()).toBe(notSaved(`${m.correct_entry_changed()} ${m.correct_choose()}`));
+			expect((await entryText()).value).toBe('Dark by nine.');
+			await pressThere(m.correct_save());
+			await entryVersions();
+			expect(textOf(notebook)).toBe('Sold.\nTo Joost.');
 		});
 
-		it('says that they removed the entry, and is still there to go on with once closed', async () => {
+		it("saves the user's own over it when they choose that, as they changed it there, and closes both sheets", async () => {
 			const notebook = withJournal();
-			await typeDark(notebook);
-			correctText(notebook, 'entry-2', '');
+			await refuseDark(notebook);
+			const yours = screen.getByRole('textbox', { name: m.both_yours() });
+			await fireEvent.input(yours, { target: { value: 'Sold to Joost, dark by nine.' } });
+
+			await chooseText(m.versions_save());
+
+			await noEntrySheet();
+			await noEntryVersions();
+			await showsText('Sold to Joost, dark by nine.');
+			expect(localStorage).toHaveLength(0);
+		});
+
+		it('leaves it as it is when they choose that, and sends nothing more', async () => {
+			const notebook = withJournal();
+			const { sent } = await refuseDark(notebook);
+
+			await chooseText(m.versions_leave());
+
+			await noEntrySheet();
+			await noEntryVersions();
+			expect(textOf(notebook)).toBe('Sold.\nTo Joost.');
+			expect(sent).toHaveLength(1);
+			expect(localStorage).toHaveLength(0);
+		});
+
+		it('shows the newer version when someone changed it once more before they chose, and overwrites nobody', async () => {
+			const notebook = withJournal();
+			await refuseDark(notebook);
+			correctText(notebook, 'entry-2', 'Sold again.');
+
+			await chooseText(m.versions_save());
+
+			await vi.waitFor(async () => {
+				expect(bothOf(await entryVersions())).toEqual(['Sold again.', 'Dark by nine.']);
+			});
+			expect(textOf(notebook)).toBe('Sold again.');
+			await chooseText(m.versions_save());
+			await noEntrySheet();
+			expect(textOf(notebook)).toBe('Dark by nine.');
+		});
+
+		it('is saved by a retry after a chosen save whose answer was lost, whether that arrived or not', async () => {
+			const notebook = withJournal();
+			let isLosing = false;
+			await refuseDark(notebook, ({ method }) => {
+				if (method !== 'PATCH' || !isLosing) return undefined;
+				isLosing = false;
+				correctText(notebook, 'entry-2', 'Dark by nine.');
+				return losing();
+			});
+			isLosing = true;
+			await chooseText(m.versions_save());
+			expect(await refused()).toBe(notSaved(m.server_unreachable()));
+			await noEntryVersions();
+			await typeEntry('Dark by eight.');
+
+			await pressThere(m.sheet_retry());
+
+			await noEntrySheet();
+			expect(textOf(notebook)).toBe('Dark by eight.');
+		});
+
+		it('opens on both in a page loaded afresh, over the sheet with what is typed', async () => {
+			const notebook = withJournal();
+			await refuseDark(notebook);
+
+			loadAt();
+
+			expect(bothOf(await entryVersions())).toEqual(['Sold.\nTo Joost.', 'Dark by nine.']);
+			expect((await entryText()).value).toBe('Dark by nine.');
+			await chooseText(m.versions_leave());
+			await noEntrySheet();
+			// The sheets opened by themselves, so nothing takes the focus back.
+			expect(document.activeElement).toBe(await screen.findByRole('article'));
+		});
+
+		it.each([
+			['what the notebook has', 'Sold.\nTo Joost.'],
+			['what the user began from', 'Open again.']
+		])('goes by itself once %s is typed in it, and Save leaves theirs', async (_, text) => {
+			const notebook = withJournal();
+			await refuseDark(notebook);
+			const yours = screen.getByRole('textbox', { name: m.both_yours() });
+
+			await fireEvent.input(yours, { target: { value: text } });
+
+			await noEntryVersions();
+			const field = await entryText();
+			await vi.waitFor(() => {
+				expect(document.activeElement).toBe(field);
+			});
+			expect(field.value).toBe(text);
+			await pressThere(m.correct_save());
+			await noEntrySheet();
+			expect(textOf(notebook)).toBe('Sold.\nTo Joost.');
+			expect(localStorage).toHaveLength(0);
+		});
+
+		it('leaves the screen with Back, after which it waits for Correct and Save', async () => {
+			const notebook = withJournal();
+			const page = await refuseDark(notebook);
+			leaveFor();
+			await page.rerender({ params: {} });
+			await noEntryVersions();
+			expect(screen.getByText(m.entry_correction_not_saved(named))).toBeTruthy();
+			leaveFor('inn');
+			await page.rerender({ params: { entity: 'inn' } });
+			await chooseCorrect();
+			expect(await refused()).toContain(m.correct_choose());
+			expect(screen.queryByText(m.versions_now())).toBeNull();
 
 			await pressThere(m.correct_save());
 
-			expect(await refused()).toBe(notSaved(m.correct_entry_removed()));
-			expect(screen.queryByRole('textbox', { name: m.versions_now() })).toBeNull();
+			await entryVersions();
+			expect(textOf(notebook)).toBe('Sold.\nTo Joost.');
+		});
+
+		it('takes the choice off the screen when another tab chose, with focus in the field', async () => {
+			await refuseDark(withJournal());
+			const key = localStorage.key(0) ?? '';
+			const { changed, ...kept } = JSON.parse(localStorage.getItem(key) ?? '') as Record<
+				string,
+				unknown
+			>;
+			expect(changed).toBeDefined();
+			const chosen = JSON.stringify(kept);
+			vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+			localStorage.setItem(key, chosen);
+
+			window.dispatchEvent(new StorageEvent('storage', { key, newValue: chosen }));
+
+			await noEntryVersions();
+			const field = await entryText();
 			await vi.waitFor(() => {
-				expect(screen.queryByRole('button', ofSecond)).toBeNull();
+				expect(document.activeElement).toBe(field);
 			});
-			(await entrySheet()).close();
-			await noEntrySheet();
-			expect(screen.getByText(m.entry_correction_waits({ number: 2 }))).toBeTruthy();
-			await fireEvent.click(screen.getByRole('button', goOnButton));
-			expect((await entryText()).value).toBe('Dark by nine.');
-			expect((await entrySheet()).textContent).not.toContain('Written by');
+		});
 
-			await pressThere(m.sheet_cancel());
+		it('takes the choice off the screen when another tab saved it', async () => {
+			await refuseDark(withJournal());
+			const key = localStorage.key(0) ?? '';
+			vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+			localStorage.removeItem(key);
 
-			await noEntrySheet();
-			expect(screen.queryByText(m.entry_correction_waits({ number: 2 }))).toBeNull();
+			window.dispatchEvent(new StorageEvent('storage', { key, newValue: null }));
+
+			await noEntryVersions();
 			expect(localStorage).toHaveLength(0);
+		});
+
+		it('leaves a text in the bar for the same entry where it is, whichever they choose', async () => {
+			const notebook = withJournal();
+			openJournal(notebook);
+			await screen.findByText('Open again.');
+			const bar = screen.getByRole<HTMLTextAreaElement>('textbox', { name: m.bar_label() });
+			await fireEvent.input(bar, { target: { value: 'The beer is flat.' } });
+			await chooseCorrect();
+			await typeEntry('Dark by nine.');
+			correctText(notebook, 'entry-2', 'Sold.');
+			await pressThere(m.correct_save());
+
+			await chooseText(m.versions_save());
+
+			await noEntrySheet();
+			expect(bar.value).toBe('The beer is flat.');
+			await fireEvent.click(screen.getByRole('button', { name: m.bar_send() }));
+			await showsText('The beer is flat.');
+			expect(textOf(notebook)).toBe('Dark by nine.\n\nThe beer is flat.');
+		});
+
+		describe('by removing it', () => {
+			const removedHeading = () => m.versions_entry_removed_heading();
+			/** The same with an entry that they removed. */
+			async function refuseRemoved(notebook: Notebook) {
+				const page = await typeDark(notebook);
+				correctText(notebook, 'entry-2', '');
+				await pressThere(m.correct_save());
+				await entryVersions(removedHeading());
+				return page;
+			}
+
+			it("says so, and has the entry back with the user's text when they choose that", async () => {
+				const notebook = withJournal();
+				await refuseRemoved(notebook);
+				const versions = await entryVersions(removedHeading());
+				expect(bothOf(versions)).toEqual([m.versions_entry_removed(), 'Dark by nine.']);
+				expect(within(versions).getByText(m.versions_entry_removed_about())).toBeTruthy();
+				await vi.waitFor(() => {
+					expect(screen.queryByText('Open again.')).toBeNull();
+				});
+
+				await chooseText(m.versions_save(), removedHeading());
+
+				await noEntrySheet();
+				await showsText('Dark by nine.');
+				expect(textOf(notebook)).toBe('Dark by nine.');
+			});
+
+			it('leaves it removed when they choose that', async () => {
+				const notebook = withJournal();
+				const { sent } = await refuseRemoved(notebook);
+
+				await chooseText(m.versions_leave(), removedHeading());
+
+				await noEntrySheet();
+				expect(textOf(notebook)).toBeUndefined();
+				expect(sent).toHaveLength(1);
+				expect(localStorage).toHaveLength(0);
+				expect(screen.queryByText(m.entry_correction_waits({ number: 2 }))).toBeNull();
+			});
+
+			it('is still there to go on with once both sheets are closed', async () => {
+				await refuseRemoved(withJournal());
+				(await entryVersions(removedHeading())).close();
+				await noEntryVersions();
+				expect(await refused()).toBe(
+					notSaved(`${m.correct_entry_removed()} ${m.correct_choose()}`)
+				);
+				await vi.waitFor(() => {
+					expect(screen.queryByRole('button', ofSecond)).toBeNull();
+				});
+				(await entrySheet()).close();
+				await noEntrySheet();
+				expect(screen.getByText(m.entry_correction_waits({ number: 2 }))).toBeTruthy();
+				await fireEvent.click(screen.getByRole('button', goOnButton));
+				expect((await entryText()).value).toBe('Dark by nine.');
+				expect((await entrySheet()).textContent).not.toContain('Written by');
+
+				await pressThere(m.sheet_cancel());
+
+				await noEntrySheet();
+				expect(screen.queryByText(m.entry_correction_waits({ number: 2 }))).toBeNull();
+				expect(localStorage).toHaveLength(0);
+			});
 		});
 	});
 

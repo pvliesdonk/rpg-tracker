@@ -37,6 +37,7 @@ SPDX-License-Identifier: MIT
 		notKnown,
 		typed,
 		text = $bindable(),
+		canBeEmpty = false,
 		isSame = false,
 		add,
 		leave = m.both_leave(),
@@ -58,6 +59,8 @@ SPDX-License-Identifier: MIT
 		typed?: Version | undefined;
 		/** The text that is typed, when it is only that. */
 		text?: string | undefined;
+		/** Whether a text without words can be saved, as one that removes an entry. */
+		canBeEmpty?: boolean;
 		/** Whether what is typed is in the saved version already, so that there is nothing to choose. */
 		isSame?: boolean;
 		/** The words of the choice to save what is typed. */
@@ -132,7 +135,7 @@ SPDX-License-Identifier: MIT
 			</Button>
 			<Button
 				variant="filled"
-				disabled={(text ?? typed?.title)?.trim() === ''}
+				disabled={!canBeEmpty && (text ?? typed?.title)?.trim() === ''}
 				onclick={() => {
 					choose(onadd);
 				}}

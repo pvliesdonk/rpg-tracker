@@ -14,8 +14,7 @@ SPDX-License-Identifier: MIT
 	 * The sheet that Correct at an entry opens, as the canvas draws "Correct an entry": who
 	 * wrote the entry, that saving replaces the whole text, a field with that text, Cancel and
 	 * Save. It opens with the field focused, and is otherwise as the sheet that corrects an
-	 * entity (EditEntitySheet.svelte). When someone else changed the entry meanwhile, it has
-	 * their text above the field, to read and to copy from.
+	 * entity (EditEntitySheet.svelte).
 	 *
 	 * Saving without text removes the entry, so Save then asks once, in the same sheet, as the
 	 * start of a session does (SessionSheet.svelte). When the removal fails the sheet is back
@@ -48,7 +47,6 @@ SPDX-License-Identifier: MIT
 	} = $props();
 
 	const aboutId = $props.id();
-	const theirsId = `${aboutId}-theirs`;
 	const names = $derived(new Intl.ListFormat(getLocale()).format(writtenBy));
 	/**
 	 * How far the user is with removing the entry. It starts over when there is text again, also
@@ -59,8 +57,6 @@ SPDX-License-Identifier: MIT
 	);
 	/** Whether the question shows: until it is answered, and then while the entry is being removed. */
 	const asks = $derived(removal === 'asked' || (removal === 'under-way' && unsaved.saving));
-	/** The text as someone else made it since the user began. */
-	const theirs = $derived(unsaved.changed?.now.text);
 
 	let sheet: { close: () => void } | undefined;
 
@@ -69,20 +65,35 @@ SPDX-License-Identifier: MIT
 		sheet?.close();
 	}
 
+	let start: HTMLElement | undefined = $state();
+
+	/** Gives the field focus, as when what lay over the sheet went by itself. */
+	export function takeFocus(): void {
+		start?.parentElement?.querySelector('textarea')?.focus();
+	}
+
+	/** Has a next try to remove the entry ask nothing, as the user said so where both versions were. */
+	export function confirmRemoval(): void {
+		if (removal) removal = 'confirmed';
+	}
+
 	let fields: { keepFieldInSight: () => void } | undefined = $state();
-	// What comes in above the field pushes it down under the hands of who types in it.
+	// That nothing is kept pushes the field down that someone types in.
 	$effect(() => {
-		if (unsaved.kept === false || theirs) fields?.keepFieldInSight();
+		if (unsaved.kept === false) fields?.keepFieldInSight();
 	});
 
-	/** Saves what is typed, once the user has said that an entry without text is to go. */
+	/**
+	 * Saves what is typed, once the user has said that an entry without text is to go. With
+	 * someone else's text to choose from, the choice asks that.
+	 */
 	function save(): void {
-		if (removal === 'not-asked') {
+		if (removal === 'not-asked' && !unsaved.choice) {
 			removal = 'asked';
 			return;
 		}
 		// After a try that failed, which the field and not the question then waits for.
-		if (removal) removal = 'confirmed';
+		if (removal === 'under-way') removal = 'confirmed';
 		onsave();
 	}
 
@@ -134,7 +145,7 @@ SPDX-License-Identifier: MIT
 			</Button>
 		</div>
 	{:else}
-		<p class="about type-body-medium" id={aboutId}>
+		<p class="about type-body-medium" id={aboutId} bind:this={start}>
 			{#if names}{m.correct_entry_by({ names })}{/if}
 			{m.correct_entry_whole()}
 		</p>
@@ -142,13 +153,6 @@ SPDX-License-Identifier: MIT
 		<div class="said type-body-medium" aria-live="polite">
 			{#if unsaved.kept === false && removal === undefined}<p>{m.text_not_kept()}</p>{/if}
 		</div>
-		{#if theirs}
-			<div class="theirs">
-				<label class="type-label-medium" for={theirsId}>{m.versions_now()}</label>
-				<!-- A field, which a keyboard can scroll and copy from. -->
-				<textarea id={theirsId} class="type-body-large" readonly rows="3">{theirs}</textarea>
-			</div>
-		{/if}
 		<!-- An entry stays in its session, so nothing is asked, nor answered. -->
 		<SheetEntry
 			bind:this={fields}
@@ -205,28 +209,5 @@ SPDX-License-Identifier: MIT
 
 	.said:not(:has(p)) {
 		margin-block-end: calc(-1rem + min(0.5rem, var(--sheet-tight)));
-	}
-
-	/* The version that is saved, outlined as the canvas draws it. */
-	.theirs {
-		padding: 0.75rem 1rem;
-		border: 1px solid var(--m3c-outline-variant);
-		border-radius: var(--m3-shape-medium);
-	}
-
-	.theirs label {
-		display: block;
-		color: var(--m3c-on-surface-variant);
-	}
-
-	.theirs textarea {
-		box-sizing: border-box;
-		display: block;
-		width: 100%;
-		padding: 0;
-		border: none;
-		resize: none;
-		background: none;
-		color: inherit;
 	}
 </style>

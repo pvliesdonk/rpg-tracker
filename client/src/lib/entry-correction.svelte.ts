@@ -9,6 +9,7 @@ import { correctEntry, type Api, type EntityWithJournal, type Read } from '#lib/
 import {
 	UnsavedFields,
 	type FieldsAsTyped,
+	type FieldsChoice,
 	type FieldsKeeper
 } from '#lib/unsaved-fields.svelte.ts';
 
@@ -19,6 +20,9 @@ type EntryField = (typeof ENTRY_FIELDS)[number];
 
 /** What the correction of an entry needs to go on after the page is gone. */
 export type EntryCorrectionAsTyped = FieldsAsTyped<EntryField>;
+
+/** Two versions of an entry's text, for the user to choose from; the one that is empty is a removed entry. */
+export type EntryCorrectionChoice = FieldsChoice<EntryField>;
 
 /**
  * What a user types to correct an entry, and what became of saving it. It is the whole text
@@ -50,6 +54,11 @@ export class UnsavedEntryCorrection extends UnsavedFields<EntryField, 'no-such-e
 		const isBlank = text.trim() === '';
 		this.#blank = isBlank ? text : '';
 		this.type('text', isBlank ? '' : text);
+	}
+
+	/** Whether saving it removes the entry. */
+	get removes(): boolean {
+		return this.words.text === '';
 	}
 
 	/** Whether it can be saved: any text can, and an empty one removes the entry. */

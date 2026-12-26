@@ -665,7 +665,7 @@ Correct, its sheet, and the notebook that opens on it. `entryView` drops an entr
 
 ### 31e. feat(client): remove an entry by clearing it
 
-Branch `feat/511-remove-entry`. Refs #511.
+Branch `feat/511-remove-entry`. Refs #511. Done: [#587](https://github.com/pvliesdonk/whatshisname/pull/587).
 
 - **Blank text empties the entry**, spaces and line breaks included, so "Remove this entry?" is asked for those too. The question is in `CorrectEntrySheet.svelte`, which alone knows how far the user is with it (`removal`).
 - **For section 31f:** a removal that meets someone else's text ends in `changed`, with the sheet back at the empty field, their text above it and the page not knowing that the user said "Remove". The choice then has an empty text as the user's own, which needs words of its own, and a button that says that it removes the entry. `choose('mine')` and a save then remove it without the sheet's question, so that button is the question.
@@ -675,7 +675,12 @@ Branch `feat/511-remove-entry`. Refs #511.
 
 Branch `feat/511-entry-versions`. Closes #511.
 
+The sheet with both versions, `BothTexts.svelte`, for an entry too. How it works: [The look](../../design/look.md), The panel, Correct replaces the text of an entry.
+
 - **The text of an emptied entry** comes as an empty one in `changed-since`: that version is a removed entry.
+- **The user's own is a field in the choice,** as on the canvas, and not only read as an entity's title and summary are.
+- **For sections 32 to 35:** both versions show an entry's text as it is stored, and so does the field, so a mention's syntax would show in three places: that field, "As it is now", and the sheet that corrects the entry. What `versionsOfEntry` gives as `saved` is where the text of the other's version can be made readable.
+- **For section 35:** the popup after an @ has two more fields to work in, "Entry" in `CorrectEntrySheet.svelte` (through `SheetEntry.svelte`) and "Yours, not saved" in `BothTexts.svelte`.
 
 ## Mentions (#516, #517)
 
