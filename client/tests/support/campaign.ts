@@ -33,7 +33,7 @@ export interface Notebook {
 	sessions: Schemas['Session'][];
 	members: Schemas['Member'][];
 	user: Schemas['User'];
-	/** Every correction so far, the oldest first: which entity and which of its fields, or which entry. */
+	/** Every correction so far, the oldest first: which entity and which of its fields, or which entry, a text added to it too. */
 	corrections: ({ entity: string; fields: Fields } | { entry: string })[];
 	/** By its id, each entry that was removed, with its entity's id. */
 	removed: Record<string, { entity: string; entry: Schemas['Entry'] }>;
@@ -275,9 +275,12 @@ async function append(id: string, request: Request, notebook: Notebook): Promise
 		latest_session_number: journal.at(-1)?.session_number ?? null
 	};
 	notebook.journals[id] = journal;
+	const written = journal.find(({ session_id }) => session_id === means.session.id);
+	// Text that is added to an entry changes it, as a correction does.
+	if (written) notebook.corrections.push({ entry: written.id });
 	notebook.entities = [changed, ...notebook.entities.filter((each) => each !== entity)];
 	const body: Schemas['AnswerWithSession'] = {
-		position: 'position-10',
+		position: afterCorrections('position-10', notebook),
 		data: { ...changed, journal },
 		session: means.session,
 		session_started: means.started
@@ -431,11 +434,12 @@ function partOf(part: string, query: URLSearchParams, notebook: Notebook): Respo
 }
 
 /** The answer to a read of one entity with its journal, or `undefined` for one the campaign does not have. */
-function entityOf(id: string, { entities, journals }: Notebook): Response | undefined {
+function entityOf(id: string, notebook: Notebook): Response | undefined {
+	const { entities, journals } = notebook;
 	const entity = entities.find((each) => each.id === id);
 	if (!entity) return undefined;
 	const body: Schemas['Answer_EntityWithJournal_'] = {
-		position: POSITIONS.entity,
+		position: afterCorrections(POSITIONS.entity, notebook),
 		data: { ...entity, journal: journals[id] ?? [] }
 	};
 	return Response.json(body);

@@ -9,6 +9,7 @@ import { entry } from '../tests/support/campaign.ts';
 import { NOT_LOGGED_IN } from '../tests/support/problems.ts';
 import {
 	answerCorrection,
+	answerEntryCorrection,
 	answerStart,
 	answerText,
 	giveEntities,
@@ -2078,6 +2079,173 @@ for (const { width, height } of WINDOWS)
 			await alert.scrollIntoViewIfNeeded();
 			await expect(alert).toBeInViewport();
 			expect(await tooWide()).toBe(0);
+		}
+	);
+
+/** Opens an entity with one entry, in the session the real server is in, and gives what a test does with that entry. */
+async function openWithEntry(page: Page, text: string) {
+	const { id: campaign } = await servedCampaign(page.request);
+	await haveSession(page.request, campaign);
+	const { id, title } = await haveEntity(page);
+	const sessions = (await (
+		await page.request.get(`/api/campaigns/${campaign}/sessions`)
+	).json()) as Schemas['Answer_list_Session__'];
+	const headers = { 'X-Requested-With': 'whatshisname' };
+	const read = async () =>
+		(await (
+			await page.request.get(`/api/campaigns/${campaign}/entities/${id}`)
+		).json()) as Schemas['Answer_EntityWithJournal_'];
+	const added = await page.request.post(
+		`/api/campaigns/${campaign}/entities/${id}/journal/append`,
+		{
+			headers,
+			data: { request_id: randomUUID(), session_id: sessions.data.at(-1)?.id, text }
+		}
+	);
+	expect(added.status()).toBe(201);
+	const [written] = (await read()).data.journal;
+	if (!written) throw new Error('the text is in no entry');
+	await page.goto(`/#/${id}`);
+	const panel = page.getByRole('article', { name: title });
+	const name = m.entry_correct_session({ number: written.session_number });
+	const sheet = page.getByRole('dialog', { name });
+	return {
+		panel,
+		sheet,
+		correct: panel.getByRole('button', { name }),
+		field: sheet.getByRole('textbox', { name: m.correct_entry_text() }),
+		save: sheet.getByRole('button', { name: m.correct_save() }),
+		/** Corrects it as another device does that has read it as it is now. */
+		correctElsewhere: async (now: string) => {
+			const corrected = await page.request.patch(
+				`/api/campaigns/${campaign}/entries/${written.id}`,
+				{ headers, data: { based_on: (await read()).position, text: now } }
+			);
+			expect(corrected.status()).toBe(200);
+		}
+	};
+}
+
+// On the real server. What each refusal says: src/routes/[[entity]]/page.svelte.test.ts.
+test(
+	'a corrected entry shows in the journal at once, beside a text in the bar for the same entry, with focus back on its Correct',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const { panel, sheet, correct, field, save } = await openWithEntry(page, 'Empty.');
+		const bar = panel.getByRole('textbox', { name: m.bar_label() });
+		await bar.fill('Nobody dares to go in.');
+		await correct.click();
+		await expect(field).toBeFocused();
+		await expect(field).toHaveValue('Empty.');
+		await field.fill('');
+		await expect(save).toBeDisabled();
+		await field.fill('Empty since the flood.');
+		// An entry has lines, unlike a summary.
+		await field.press('Enter');
+		await page.keyboard.type('So they say.');
+
+		await save.click();
+
+		await expect(sheet).toHaveCount(0);
+		await expect(panel.getByText(/Empty since the flood\.\s+So they say\./)).toBeVisible();
+		await expect(correct).toBeFocused();
+		await expect(bar).toHaveValue('Nobody dares to go in.');
+		await panel.getByRole('button', { name: m.bar_send() }).click();
+		await expect(panel.getByRole('status')).toHaveText(/^Added to Session \d+/);
+		await page.reload();
+		await expect(panel.getByText(/Empty since the flood\.\s+So they say\./)).toBeVisible();
+		await expect(panel.getByText('Nobody dares to go in.')).toBeVisible();
+	}
+);
+
+// On the real server, whose own rule it is what counts as changed since. What is kept, for
+// whom, and what is made of it: src/lib/kept-entry-corrections.test.ts.
+test(
+	"a corrected entry whose answer was lost goes on after a reload over the user's own words, and not over someone else's",
+	{ tag: '@large' },
+	async ({ page }) => {
+		const { panel, sheet, correct, field, save, correctElsewhere } = await openWithEntry(
+			page,
+			'Empty.'
+		);
+		// It arrives, and the connection is gone before the answer.
+		await answerEntryCorrection(page, async (route) => {
+			await route.fetch();
+			await route.abort('connectionreset');
+		});
+		await correct.click();
+		await field.fill('Burnt.');
+		await save.click();
+		await expect(sheet.getByRole('alert')).toContainText(m.text_kept());
+		await page.unrouteAll();
+
+		await page.goto('/');
+		await page.reload();
+		await expect(field).toHaveValue('Burnt.');
+		await field.fill('Burnt down.');
+		await sheet.getByRole('button', { name: m.sheet_retry() }).click();
+		await expect(sheet).toHaveCount(0);
+		await expect(panel.getByText('Burnt down.')).toBeVisible();
+
+		await correct.click();
+		await field.fill('Rebuilt.');
+		await correctElsewhere('Sold.');
+		await save.click();
+		const now = sheet.getByRole('textbox', { name: m.versions_now() });
+		await expect(now).toHaveValue('Sold.');
+		await expect(field).toHaveValue('Rebuilt.');
+		await sheet.getByRole('button', { name: m.correct_save() }).click();
+		await expect(sheet.getByRole('alert')).toBeVisible();
+		// Behind the sheet, the panel has what the notebook has.
+		await expect(page.locator('article').getByText('Sold.')).toBeVisible();
+	}
+);
+
+for (const { width, height } of WINDOWS)
+	test(
+		`the sheet that corrects an entry keeps the field someone types in and Save in sight, with a long text and once refused, at ${String(width)} × ${String(height)}`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize({ width, height });
+			const long = 'Kraghenvorsteldunnemarkerwaldenstein, whom nobody has seen since.\n\n';
+			await giveOldMill(page, [entry(3, long.repeat(20).trim(), ['Joost', 'Zoë'])]);
+			await answerEntryCorrection(page, (route) =>
+				refuseAsChanged(route, { text: `Old. ${long.repeat(20).trim()}` })
+			);
+			await page.goto('/#/old-mill');
+			const name = m.entry_correct_session({ number: 3 });
+			await page.getByRole('button', { name }).click();
+			const sheet = page.getByRole('dialog', { name });
+			const field = sheet.getByRole('textbox', { name: m.correct_entry_text() });
+			const save = sheet.getByRole('button', { name: m.correct_save() });
+			/** Whether the last line of the field is on screen, above Save. */
+			const inSight = async () => {
+				const [box, foot] = [await field.boundingBox(), await save.boundingBox()];
+				if (!box || !foot) throw new Error('the field or Save has no box');
+				const end = box.y + box.height;
+				return (await isClear(save, height)) && end > 24 && end <= foot.y;
+			};
+			const tooWide = () => sheet.evaluate((each) => each.scrollWidth - each.clientWidth);
+			await expect(field).toBeFocused();
+			await page.keyboard.press('ControlOrMeta+End');
+			await page.keyboard.type(' So they say.');
+			await expect.poll(inSight).toBe(true);
+			expect(await tooWide()).toBe(0);
+
+			await save.click();
+
+			const alert = sheet.getByRole('alert');
+			await expect(alert).toBeVisible();
+			await expect.poll(() => isClear(save, height)).toBe(true);
+			for (const part of [alert, sheet.getByRole('textbox', { name: m.versions_now() })]) {
+				await part.scrollIntoViewIfNeeded();
+				await expect(part).toBeInViewport();
+			}
+			expect(await tooWide()).toBe(0);
+			await field.focus();
+			await page.keyboard.press('ControlOrMeta+End');
+			await page.keyboard.type(' Or not.');
+			await expect.poll(inSight).toBe(true);
 		}
 	);
 

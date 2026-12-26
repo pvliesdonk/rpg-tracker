@@ -642,7 +642,7 @@ What `UnsavedCorrection` does about a lost answer, a refusal and another tab, ap
 
 ### 31c. feat(client): keep a correction of an entry
 
-Branch `feat/511-keep-entry-correction`. Refs #511.
+Branch `feat/511-keep-entry-correction`. Refs #511. Done: [#582](https://github.com/pvliesdonk/whatshisname/pull/582).
 
 `correctEntry` in the API client, and a correction of an entry that is kept until the server has it. No screen uses it before section 31d.
 
@@ -658,6 +658,10 @@ Branch `feat/511-keep-entry-correction`. Refs #511.
 Branch `feat/511-correct-entry`. Refs #511.
 
 Correct, its sheet, and the notebook that opens on it. `entryView` drops an entry's `id` and the position of the read, and a correction needs both: the journal's reader holds its entries and their position together. Until section 31e Save waits while the text is blank, and the sheet says why.
+
+- **For section 31e:** `CorrectEntrySheet.svelte` holds Save back while the text is blank (`isEmpty`, `correct_entry_empty`), and `docs/design/look.md` says so under "Correct replaces the text of an entry". Once an entry is removed its Correct is gone, so focus after the sheet closes goes to the panel, as it does after Go on.
+- **For section 31f:** the page's `ofEntity` keeps the sheet with both versions closed for an entry. `changed` of an entry then goes from the sheet (`theirs`, `versions_now`) to that choice, and `correct_entry_changed` needs other words. The sheet needs a `takeFocus` as `EditEntitySheet.svelte` has, for when that choice goes by itself.
+- **For sections 32 to 37:** a correction is of the whole text as the server has it (`entry.text`), not of what the panel shows, so a mention's syntax will show in the field unless that is changed.
 
 ### 31e. feat(client): remove an entry by clearing it
 

@@ -231,7 +231,7 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 			onback: vi.fn(),
 			onedit: () => chosen.push('edit'),
 			onmove: () => chosen.push('move'),
-			oncorrect: () => chosen.push('correct')
+			oncorrect: (session) => chosen.push(`correct ${String(session)}`)
 		});
 
 		for (const name of [m.panel_edit(), m.move_heading(), m.entry_correct_session({ number: 2 })]) {
@@ -239,7 +239,7 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 			await fireEvent.click(screen.getByRole('button', { name, hidden: true }));
 		}
 
-		expect(chosen).toEqual(['edit', 'move', 'correct']);
+		expect(chosen).toEqual(['edit', 'move', 'correct 2']);
 	});
 
 	it('says what became of a move where More is, politely, and beside the list also without a control', async () => {

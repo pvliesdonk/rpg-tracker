@@ -1,0 +1,157 @@
+<!--
+SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+SPDX-License-Identifier: MIT
+-->
+<script lang="ts">
+	import type { UnsavedEntryCorrection } from '#lib/entry-correction.svelte.ts';
+	import { m } from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
+	import Sheet from './Sheet.svelte';
+	import SheetEntry from './SheetEntry.svelte';
+
+	/**
+	 * The sheet that Correct at an entry opens, as the canvas draws "Correct an entry": who
+	 * wrote the entry, that saving replaces the whole text, a field with that text, Cancel and
+	 * Save. It opens with the field focused, and is otherwise as the sheet that corrects an
+	 * entity (EditEntitySheet.svelte). Save waits while there is no text, and the sheet says
+	 * so. When someone else changed the entry meanwhile, it has their text above the field,
+	 * to read and to copy from.
+	 */
+	let {
+		unsaved,
+		session,
+		writtenBy,
+		notSaved,
+		onsave,
+		oncancel,
+		onclose
+	}: {
+		/** What is typed, which the caller keeps when the sheet closes. */
+		unsaved: UnsavedEntryCorrection;
+		/** The number of the entry's session. */
+		session: number;
+		/** The names of those who wrote the entry; none while they are not known. */
+		writtenBy: readonly string[];
+		/** Why the last save failed, in the user's words, if it did. */
+		notSaved?: string | undefined;
+		/** Called to save what is typed, after which the caller closes the sheet. */
+		onsave: () => void;
+		/** Called when Cancel is chosen, before the sheet closes: what is typed is to be thrown away. */
+		oncancel: () => void;
+		/** Called once the sheet has closed, whichever way. */
+		onclose: () => void;
+	} = $props();
+
+	const aboutId = $props.id();
+	const theirsId = `${aboutId}-theirs`;
+	const names = $derived(new Intl.ListFormat(getLocale()).format(writtenBy));
+	const isEmpty = $derived(unsaved.text.trim() === '');
+	/** The text as someone else made it since the user began. */
+	const theirs = $derived(unsaved.changed?.now.text);
+
+	let sheet: { close: () => void } | undefined;
+
+	/** Closes the sheet, as once what is typed is saved. */
+	export function close(): void {
+		sheet?.close();
+	}
+
+	let fields: { keepFieldInSight: () => void } | undefined = $state();
+	// What comes in above the field pushes it down under the hands of who types in it.
+	$effect(() => {
+		if (unsaved.kept === false || isEmpty || theirs) fields?.keepFieldInSight();
+	});
+
+	function cancel(): void {
+		oncancel();
+		close();
+	}
+</script>
+
+<Sheet
+	bind:this={sheet}
+	heading={m.entry_correct_session({ number: session })}
+	held={unsaved.saving}
+	{onclose}
+>
+	<p class="about type-body-medium" id={aboutId}>
+		{#if names}{m.correct_entry_by({ names })}{/if}
+		{m.correct_entry_whole()}
+	</p>
+	<!-- Kept while it is empty, so that what it says is announced, once and not at each letter. -->
+	<div class="said type-body-medium" aria-live="polite">
+		{#if unsaved.kept === false}<p>{m.text_not_kept()}</p>{/if}
+		{#if isEmpty}<p>{m.correct_entry_empty()}</p>{/if}
+	</div>
+	{#if theirs}
+		<div class="theirs">
+			<label class="type-label-medium" for={theirsId}>{m.versions_now()}</label>
+			<!-- A field, which a keyboard can scroll and copy from. -->
+			<textarea id={theirsId} class="type-body-large" readonly rows="3">{theirs}</textarea>
+		</div>
+	{/if}
+	<!-- An entry stays in its session, so nothing is asked, nor answered. -->
+	<SheetEntry
+		bind:this={fields}
+		label={m.correct_entry_text()}
+		bind:text={unsaved.text}
+		field={{ autofocus: true, 'aria-describedby': aboutId }}
+		saving={unsaved.saving}
+		{notSaved}
+		session={undefined}
+		asks={undefined}
+		onanswer={() => undefined}
+		action={unsaved.retries ? m.sheet_retry() : m.correct_save()}
+		ready={!isEmpty}
+		oncancel={cancel}
+		{onsave}
+	/>
+</Sheet>
+
+<style>
+	.about {
+		margin: 0;
+		color: var(--m3c-on-surface-variant);
+	}
+
+	/* As in the sheet that adds an entity. */
+	.said {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+	}
+
+	.said p {
+		margin: 0;
+		padding: 0.75rem 1rem;
+		border-radius: var(--m3-shape-medium);
+		background-color: var(--m3c-surface-container-highest);
+	}
+
+	.said:not(:has(p)) {
+		margin-block-end: calc(-1rem + min(0.5rem, var(--sheet-tight)));
+	}
+
+	/* The version that is saved, outlined as the canvas draws it. */
+	.theirs {
+		padding: 0.75rem 1rem;
+		border: 1px solid var(--m3c-outline-variant);
+		border-radius: var(--m3-shape-medium);
+	}
+
+	.theirs label {
+		display: block;
+		color: var(--m3c-on-surface-variant);
+	}
+
+	.theirs textarea {
+		box-sizing: border-box;
+		display: block;
+		width: 100%;
+		padding: 0;
+		border: none;
+		resize: none;
+		background: none;
+		color: inherit;
+	}
+</style>

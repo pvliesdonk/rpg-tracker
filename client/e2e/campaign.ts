@@ -149,10 +149,18 @@ export async function answerCorrection(
 	);
 }
 
+/** Has `answer` decide what becomes of this page's corrections of an entry, so that none reaches the server. */
+export async function answerEntryCorrection(
+	page: Page,
+	answer: (route: Route) => unknown
+): Promise<void> {
+	await page.route('**/api/campaigns/*/entries/*', answer);
+}
+
 /** Refuses a correction as one of fields that someone else changed meanwhile, each as it is now. */
 export async function refuseAsChanged(
 	route: Route,
-	now: Schemas['RefusedEntityFields']
+	now: Schemas['RefusedEntityFields'] | Schemas['RefusedEntryFields']
 ): Promise<void> {
 	const refusal = changedSince('another-position', now);
 	await route.fulfill({
