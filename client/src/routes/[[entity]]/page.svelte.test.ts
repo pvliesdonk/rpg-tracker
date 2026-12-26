@@ -4028,10 +4028,10 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 		});
 	const edit = async () =>
 		fireEvent.click(await screen.findByRole('button', { name: m.panel_edit() }));
-	const field = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
-	const words = () => [field(m.correct_title()).value, field(m.correct_summary()).value];
-	const type = (name: string, text: string) =>
-		fireEvent.input(field(name), { target: { value: text } });
+	const fieldNamed = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
+	const words = () => [fieldNamed(m.correct_title()).value, fieldNamed(m.correct_summary()).value];
+	const typeInto = (name: string, text: string) =>
+		fireEvent.input(fieldNamed(name), { target: { value: text } });
 	const press = async (name: string) =>
 		fireEvent.click(within(await sheet()).getByRole('button', { name }));
 	const alert = async () =>
@@ -4058,7 +4058,7 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 	async function typeMug(...[notebook, answer]: Parameters<typeof open>) {
 		const page = open(notebook, answer);
 		await edit();
-		await type(m.correct_title(), mug.title);
+		await typeInto(m.correct_title(), mug.title);
 		return page;
 	}
 	const corrections = (answer: () => Response | Promise<never>) => (request: Request) =>
@@ -4074,8 +4074,8 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 		});
 		await edit();
 		expect(words()).toEqual([cup.title, 'The only inn.']);
-		await type(m.correct_title(), mug.title);
-		await type(m.correct_summary(), 'Burned down.');
+		await typeInto(m.correct_title(), mug.title);
+		await typeInto(m.correct_summary(), 'Burned down.');
 
 		await press(m.correct_save());
 
@@ -4088,7 +4088,7 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 		expect(localStorage).toHaveLength(0);
 		// A next one starts from the answer, and not from the read before it.
 		await edit();
-		await type(m.correct_title(), 'The Bitter Jug');
+		await typeInto(m.correct_title(), 'The Bitter Jug');
 		await press(m.correct_save());
 		await panel('The Bitter Jug');
 		expect(sent[1]).toMatchObject({ based_on: 'position-11-after-1' });
@@ -4108,7 +4108,7 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 		open(withJournal());
 		await edit();
 
-		await type(m.correct_title(), ' ');
+		await typeInto(m.correct_title(), ' ');
 
 		expect(screen.getByRole('button', { name: m.correct_save() })).toHaveProperty('disabled', true);
 	});
@@ -4129,7 +4129,7 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 		await screen.findByText(m.sheet_text_not_saved(cup));
 
 		await edit();
-		await type(m.correct_title(), mug.title);
+		await typeInto(m.correct_title(), mug.title);
 		await press(m.correct_save());
 
 		await screen.findByText(m.sheet_text_not_saved(mug));
@@ -4174,8 +4174,8 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 				const notebook = withJournal();
 				open(notebook);
 				await edit();
-				await type(m.correct_title(), title);
-				await type(m.correct_summary(), summary);
+				await typeInto(m.correct_title(), title);
+				await typeInto(m.correct_summary(), summary);
 				correct(notebook, 'inn', theirs);
 
 				await press(m.correct_save());
@@ -4198,7 +4198,7 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 			open(notebook);
 
 			expect(await alert()).toBe(notSaved(m.correct_title_changed({ title: 'The Better Cup' })));
-			expect(field(m.correct_title()).value).toBe(mug.title);
+			expect(fieldNamed(m.correct_title()).value).toBe(mug.title);
 			expect(screen.getByRole('button', { name: m.correct_save() })).toBeTruthy();
 		});
 	});
@@ -4218,7 +4218,7 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 		await press(m.correct_save());
 
 		expect(await alert()).toBe(notSaved(why()));
-		expect(field(m.correct_title()).value).toBe(mug.title);
+		expect(fieldNamed(m.correct_title()).value).toBe(mug.title);
 	});
 
 	it('stays open with what is typed when a read finds the entity gone, which the lists then show', async () => {
@@ -4230,7 +4230,7 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 		await vi.waitFor(() => {
 			expect(screen.queryByRole('article')).toBeNull();
 		});
-		expect(field(m.correct_title()).value).toBe(mug.title);
+		expect(fieldNamed(m.correct_title()).value).toBe(mug.title);
 		await press(m.correct_save());
 		expect(await alert()).toBe(notSaved(m.not_saved_no_entity()));
 		(await sheet()).close();
@@ -4266,7 +4266,7 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 
 		expect(await screen.findByText(kept)).toBeTruthy();
 		await edit();
-		expect(field(m.correct_title()).value).toBe(mug.title);
+		expect(fieldNamed(m.correct_title()).value).toBe(mug.title);
 		expect(screen.queryByText(kept)).toBeNull();
 	});
 
@@ -4411,7 +4411,7 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 		returnToThePage();
 		flushSync();
 
-		expect(field(m.correct_title()).value).toBe('The Bitter Jug');
+		expect(fieldNamed(m.correct_title()).value).toBe('The Bitter Jug');
 	});
 
 	it('is said not to be kept in a browser that refuses, and is saved all the same', async () => {
@@ -4430,7 +4430,7 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 		const answer = Promise.withResolvers<Response>();
 		open(notebook, ({ method }) => (method === 'POST' ? answer.promise : undefined));
 		await screen.findByText('Open again.');
-		await type(m.bar_label(), 'Dark by nine.');
+		await typeInto(m.bar_label(), 'Dark by nine.');
 		await fireEvent.click(screen.getByRole('button', { name: m.bar_send() }));
 		await edit();
 
