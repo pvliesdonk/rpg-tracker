@@ -8,11 +8,11 @@
 // can read it: docs/design/threat-model.md, Assets, On the phone.
 
 import { SvelteMap } from 'svelte/reactivity';
-import type { EntityFields, EntityToAdd, TextToAdd } from '#lib/api/client.ts';
+import type { EntityToAdd, TextToAdd } from '#lib/api/client.ts';
 import {
+	ENTITY_FIELDS,
 	UnsavedCorrection,
-	type CorrectionAsTyped,
-	type CorrectionStart
+	type CorrectionAsTyped
 } from '#lib/correction.svelte.ts';
 import { UnsavedText, type TextAsTyped } from '#lib/journal.svelte.ts';
 import {
@@ -21,6 +21,7 @@ import {
 	type EntityContent,
 	type EntityKeeper
 } from '#lib/new-entity.svelte.ts';
+import type { FieldsAsTyped } from '#lib/unsaved-fields.svelte.ts';
 
 /** What is kept under one key, so that no crash can part it, by a title to name it by. */
 type Kept<Typed> = Typed & { readonly title: string };
@@ -462,25 +463,50 @@ function isKeptSheet(value: unknown): value is EntityAsTyped {
 	);
 }
 
+/** Which fields a correction has, and what is right for each. */
+interface FieldRules<Name extends string> {
+	readonly names: readonly Name[];
+	readonly isField: (value: unknown, name: Name) => boolean;
+}
+
+/** Those that the server takes for an entity: a summary is one line. */
+const ENTITY_RULES: FieldRules<(typeof ENTITY_FIELDS)[number]> = {
+	names: ENTITY_FIELDS,
+	isField: (value, name) => isText(value) && (name !== 'summary' || !/[\r\n]/.test(value))
+};
+
 function isKeptCorrection(value: unknown): value is Kept<CorrectionAsTyped> {
+	return areKeptFields(value, ENTITY_RULES);
+}
+
+/** Whether a value is a correction of these fields, by a title to name it by. */
+function areKeptFields<Name extends string>(
+	value: unknown,
+	rules: FieldRules<Name>
+): value is Kept<FieldsAsTyped<Name>> {
 	if (!isRecord(value) || !isText(value['title']) || !Number.isSafeInteger(value['typedAt']))
 		return false;
 	const { words, start, sent } = value;
 	return (
-		isEntityWords(words) &&
-		isCorrectionStart(start) &&
-		areItsTries(value) &&
+		areWords(words, rules) &&
+		areWords(start, rules) &&
+		isPosition(start) &&
+		areItsTries(value, rules) &&
 		// Of anything else there is nothing to go on with.
-		(sent !== undefined || words.title !== start.title || words.summary !== start.summary)
+		(sent !== undefined || rules.names.some((name) => words[name] !== start[name]))
 	);
 }
 
 /** Whether what a value has of earlier tries to save a correction is of the right kind. */
-function areItsTries({ sent, tried, changed }: Record<string, unknown>): boolean {
+function areItsTries<Name extends string>(
+	{ sent, tried, changed }: Record<string, unknown>,
+	rules: FieldRules<Name>
+): boolean {
+	const areThese = (value: unknown) => areFields(value, rules);
 	return (
-		isAbsentOr(sent, (all) => Array.isArray(all) && all.every(isEntityFields)) &&
+		isAbsentOr(sent, (all) => Array.isArray(all) && all.every(areThese)) &&
 		isAbsentOr(tried, isFlag) &&
-		isAbsentOr(changed, (now) => isRecord(now) && isPosition(now) && isEntityFields(now['now']))
+		isAbsentOr(changed, (now) => isRecord(now) && isPosition(now) && areThese(now['now']))
 	);
 }
 
@@ -488,22 +514,23 @@ function isPosition({ position }: Record<string, unknown>): boolean {
 	return isText(position) && POSITION.test(position);
 }
 
-function isCorrectionStart(value: unknown): value is CorrectionStart {
-	return isEntityWords(value) && isPosition({ ...value });
+/** Whether a value has every field. */
+function areWords<Name extends string>(
+	value: unknown,
+	{ names, isField }: FieldRules<Name>
+): value is Record<string, unknown> {
+	return isRecord(value) && names.every((name) => isField(value[name], name));
 }
 
-function isEntityWords(value: unknown): value is CorrectionAsTyped['words'] {
-	return isEntityFields(value) && 'title' in value && 'summary' in value;
-}
-
-/** Whether a value has a title or a summary, or both, that the server takes: a summary is one line. */
-function isEntityFields(value: unknown): value is EntityFields {
-	if (!isRecord(value)) return false;
-	const { title, summary } = value;
+/** Whether a value has one of the fields or more. */
+function areFields<Name extends string>(
+	value: unknown,
+	{ names, isField }: FieldRules<Name>
+): boolean {
 	return (
-		(title !== undefined || summary !== undefined) &&
-		isAbsentOr(title, isText) &&
-		isAbsentOr(summary, (line) => isText(line) && !/[\r\n]/.test(line))
+		isRecord(value) &&
+		names.some((name) => value[name] !== undefined) &&
+		names.every((name) => isAbsentOr(value[name], (field) => isField(field, name)))
 	);
 }
 

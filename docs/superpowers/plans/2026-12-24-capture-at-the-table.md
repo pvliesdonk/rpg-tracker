@@ -620,7 +620,7 @@ Section 31 came to about ten source files and more than a thousand lines, so it 
 
 ### 31a. fix(client): say that a saved text was taken out since
 
-Branch `fix/511-saved-and-removed`. Refs #511.
+Branch `fix/511-saved-and-removed`. Refs #511. Done: [#577](https://github.com/pvliesdonk/whatshisname/pull/577).
 
 What the client says once an entry that it added was removed: a text whose answer was lost, in the bar and in the sheet that writes on a match, and the first entry of an entity. How it works: [The look](../../design/look.md), The panel, When the entry of an earlier try was removed. Also: the campaign is read again as the sheet of a move or of Edit goes after a try that failed, by Back too.
 
@@ -633,7 +633,12 @@ What the client says once an entry that it added was removed: a text whose answe
 
 Branch `refactor/511-shared-correction`. Refs #511.
 
-What `UnsavedCorrection` does about a lost answer, a refusal and another tab, apart from the title and the summary. No behaviour and no test changes.
+What `UnsavedCorrection` does about a lost answer, a refusal and another tab, apart from the title and the summary. No behaviour and no test changes. It is `UnsavedFields` in `client/src/lib/unsaved-fields.svelte.ts`, over the names of the fields.
+
+- **For section 31c:** the correction of an entry is an `UnsavedFields` with one field, `text`. It gives `isComplete`, the request, and the text as an answer has it: an entry that is not in the journal there is a removed one. With one field, "only what was changed" is always the text.
+- **For section 31c:** a refusal for an entry that does not exist is not among the failures of `UnsavedFields` yet, nor in its `SAVED_NOTHING`.
+- **For section 31c:** `areKeptFields` in `kept-texts.svelte.ts` checks what was kept of a correction, given its fields and what is right for each. `KeptByPlace` knows keys of a user and an entity only, and removes any other under its prefix, so a key with the entry's id needs a place that has it.
+- **For section 31e:** a text of only spaces and line breaks is stored as an empty one. After a lost answer the refusal has the empty text, which is not the same as the one sent: to know it for the user's own, send it empty.
 
 ### 31c. feat(client): keep a correction of an entry
 
