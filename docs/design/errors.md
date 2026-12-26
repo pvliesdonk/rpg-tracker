@@ -28,7 +28,7 @@ They have `about:blank`:
 
 | Status | When |
 |---|---|
-| 404 | No such address under `/api`, whoever asks: a browser opening it gets the 404 too, never the client's page. Or no such campaign, with the `detail` "There is no such campaign", on every route in one ([API](api.md), Resources), or no such entity in the campaign, to read, to correct or to add text to, with the `detail` "There is no such entity in this campaign", or no such list there to add one to, with "There is no such list in this campaign", or no such session there to add text for, with "There is no such session in this campaign". Also logging out under a login that has no logout, with the `detail` "This login has no logout" ([Login](login.md), Logging out) |
+| 404 | No such address under `/api`, whoever asks: a browser opening it gets the 404 too, never the client's page. Or no such campaign, with the `detail` "There is no such campaign", on every route in one ([API](api.md), Resources), or no such entity in the campaign, to read, to correct or to add text to, with the `detail` "There is no such entity in this campaign", or no such list there to add one to or to move one to, with "There is no such list in this campaign", or no such session there to add text for, with "There is no such session in this campaign". Also logging out under a login that has no logout, with the `detail` "This login has no logout" ([Login](login.md), Logging out) |
 | 405 | The address does not take this method; `Allow` names one it does |
 | 500 | The server failed. A login session that cannot be looked up, since the database cannot be read, is one: nobody knows then whether the login has ended |
 | 503 | The notebook cannot save right now, mostly because another write holds the database for longer than ten seconds, or its disk is full: nothing was wrong with the request, and the same one can be sent again. For a write in a campaign the `detail` is "The notebook cannot save this right now; send the same request again" ([API](api.md), A route that writes). When logging out failed, the user is still logged in, and the `detail` says so ([Login](login.md), Logging out) |
@@ -80,7 +80,7 @@ The client can offer the edited text as a correction of what is there, or as a n
 
 `https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#changed-since`, status 409. The request corrects something, and a field it would make different was changed after its `based_on`, or its `based_on` is an unknown position and nobody can tell ([API](api.md), Changing: `based_on`). Nothing of the request is saved, also not a field that nobody else changed.
 
-Two more members show what is there: `data` has each refused field with its value now, and no other field, and `position` says up to which change that is true.
+Two more members show what is there: `data` has each refused field with its value now, and no other field, an entity's list by its `id` as `list_id`, and `position` says up to which change that is true.
 
 ```json
 {

@@ -1,6 +1,6 @@
 # API
 
-What the routes under `/api` share, and the resources they serve. It is the built part of the [API design](../superpowers/specs/2026-12-23-api-design.md) (decisions [0015](../decisions/0015-api-resources.md), [0016](../decisions/0016-writes-that-meet-and-repeat.md) and [0018](../decisions/0018-shape-of-a-change.md)): reading, the history too, adding an entity, with a first entry or without one, and correcting one, adding text to its journal, and starting a session, by itself or with a text. What fails is in [Errors](errors.md), who may ask in [Login](login.md). The shapes themselves are in the API's description (`/api/openapi.json`, or `/api/docs` for a person), which the client's types are made from ([Architecture](architecture.md), Contract between server and client).
+What the routes under `/api` share, and the resources they serve. It is the built part of the [API design](../superpowers/specs/2026-12-23-api-design.md) (decisions [0015](../decisions/0015-api-resources.md), [0016](../decisions/0016-writes-that-meet-and-repeat.md) and [0018](../decisions/0018-shape-of-a-change.md)): reading, the history too, adding an entity, with a first entry or without one, and correcting one, its list included, adding text to its journal, and starting a session, by itself or with a text. What fails is in [Errors](errors.md), who may ask in [Login](login.md). The shapes themselves are in the API's description (`/api/openapi.json`, or `/api/docs` for a person), which the client's types are made from ([Architecture](architecture.md), Contract between server and client).
 
 ## Resources
 
@@ -25,7 +25,7 @@ What the routes under `/api` share, and the resources they serve. It is the buil
 
 | `PATCH` | Does |
 |---|---|
-| `/api/campaigns/{campaign_id}/entities/{entity_id}` | Corrects an entity's `title`, its `summary` or both: `based_on` and the fields it changes |
+| `/api/campaigns/{campaign_id}/entities/{entity_id}` | Corrects an entity's `title` or its `summary`, or moves it to another list, `list_id`: `based_on` and the fields it changes, one or more (Changing: `based_on`, below) |
 
 The client reads the campaigns, the lists, the entities, the members and the sessions ([The look](look.md), Main screen and The session sheet), and one entity for its journal ([The look](look.md), The panel), adds entities, adds text to an entity's journal, also with the start of a session ([The look](look.md), The panel and The sheet), starts sessions, asks for the titles that match while one is typed ([The look](look.md), The sheet), and corrects an entity's title and summary ([The look](look.md), The panel). It uses none of the others yet.
 
@@ -33,7 +33,7 @@ The client reads the campaigns, the lists, the entities, the members and the ses
 - **An identifier is a UUID as text.** A client reads nothing from it.
 - **Names** are the ontology's words in `snake_case`: collections in the plural, fields as storage names them.
 - **A collection comes whole**, except the history and the titles that match. Two lists with the same `place` come in the order of their `id`.
-- **Entities come most recently changed first**, across the lists, so a client that shows one list only has to leave out the others. It is the one order every list has ([capture flow](../superpowers/specs/2026-12-20-capture-flow.md), section 2), until [Finding it again](https://github.com/pvliesdonk/whatshisname/milestone/6) decides the order of each. Adding an entity or correcting it changes it, and so does a change to an entry in its journal, also one that empties the entry; a correction that leaves everything as it was does not, and neither does an entry in the campaign's own journal. What was changed later is told by the order of the history, not by the clock. Of entities that one change touched last, the one added last comes first. The rule is `most_recently_changed_first` in `whatshisname.domain.order`; what counts as a change of an entity is the same here as in its own history ([Storage](storage.md), The changes of an entity).
+- **Entities come most recently changed first**, across the lists, so a client that shows one list only has to leave out the others. It is the one order every list has ([capture flow](../superpowers/specs/2026-12-20-capture-flow.md), section 2), until [Finding it again](https://github.com/pvliesdonk/whatshisname/milestone/6) decides the order of each. Adding an entity or correcting it changes it, a move to another list included, so an entity that is moved comes to the top of its new list. So does a change to an entry in its journal, also one that empties the entry; a correction that leaves everything as it was does not, and neither does an entry in the campaign's own journal. What was changed later is told by the order of the history, not by the clock. Of entities that one change touched last, the one added last comes first. The rule is `most_recently_changed_first` in `whatshisname.domain.order`; what counts as a change of an entity is the same here as in its own history ([Storage](storage.md), The changes of an entity).
 - **Sessions come in the campaign's order of them** ([ontology](ontology.md), Session), so the latest is the last one. A campaign that has none gives an empty array.
 - **A session's `number` is worked out** as it is read, from its place in that order and the campaign's `first_session_number`. Its `title` is null when it has none.
 - **A campaign's `next_session_number` is the number a session started now gets**: the one after the latest session's, or `first_session_number` when there is none. It is worked out too, so that a client can offer to start a session by its number and adds nothing up itself. Like everything read, it is true up to the `position`: once someone has started that session, the next read gives the number after it.
@@ -206,7 +206,7 @@ def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...)
 - **Another request is one that says something else**: `sent_request` hashes the method, the address and the checked body, in one written form. Spaces between the fields, their order and the way an identifier is written make no difference; any change to a text does, a space at its end included. A field the client left out is left out of the hash too, so an optional field that is added to the API later changes no request that is still being repeated.
 - **Only what was saved is remembered**, for good ([Storage](storage.md), A request that arrives twice). After a refusal or a 503 the same `request_id` is still free.
 - **The error `saved-and-removed` of the API design is not built**: it is for a repeat whose resource has been removed since, and nothing removes an entity or an entry.
-- **An archived list takes a new entity.** Nothing can archive a list yet; whether one still takes entities is for [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9).
+- **An archived list takes a new entity**, and one that is moved to it. Nothing can archive a list yet; whether one still takes entities is for [Campaigns and their setup](https://github.com/pvliesdonk/whatshisname/milestone/9).
 
 ### An entity with its first entry
 
@@ -236,11 +236,12 @@ def add_entity(campaign_id: CampaignId, new: EntityToAdd, request: Request, ...)
 ### Changing: `based_on`
 
 - **It is the `position` of the read the user started from**, or of the answer to their last save. Without it the request is refused.
-- **Only the fields to change are sent.** One that is left out stays as it is. Neither field of an entity can be emptied with null: a title is never empty, and a summary is emptied with an empty text. A correction that names no field asks for nothing, and gets 200 like any other that leaves nothing to change.
-- **It is refused per field**, as [`changed-since`](errors.md#changed-since), when a field it would make different was changed after `based_on`, one that was changed and changed back included. Two people who correct the title and the summary of one entity do not meet. Nothing of a refused correction is saved. What counts, and in what order, is in [Storage](storage.md), A correction that meets another.
+- **Only the fields to change are sent.** One that is left out stays as it is. No field of an entity can be emptied with null: a title is never empty, a summary is emptied with an empty text, and every entity is in a list. A correction that names no field asks for nothing, and gets 200 like any other that leaves nothing to change.
+- **It is refused per field**, as [`changed-since`](errors.md#changed-since), when a field it would make different was changed after `based_on`, one that was changed and changed back included. Two people who correct the title and the summary of one entity do not meet, nor do two of whom one moves it. Nothing of a refused correction is saved. What counts, and in what order, is in [Storage](storage.md), A correction that meets another.
 - **A field that already has the value sent is no conflict** and changes nothing. So a correction whose answer was lost can be sent again: it gets 200 with the entity as it now is, and no second change is recorded.
 - **With an unknown position every field that differs is refused**, with a 409 like any other: the server cannot tell what the user had seen.
-- **An entity's list, its parent, done and deleting are not corrected here yet**; a request that names one is a 422.
+- **`list_id` moves an entity to another list of its campaign.** It is a field like the others: a move that meets another is refused with the list the entity is in now, and with a title in the same request both are saved or neither. A list the campaign does not have is a 404 with the `detail` "There is no such list in this campaign", as when an entity is added, also when a field of the request would be refused as well. The entity keeps its `id`, its journal and its latest session, and in the history the move is a change of `list_id`.
+- **An entity's parent, done and deleting are not corrected here yet**; a request that names one is a 422.
 
 ### Starting a session: `follows`
 

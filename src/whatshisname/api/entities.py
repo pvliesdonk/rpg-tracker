@@ -192,7 +192,9 @@ def add_entity(
 @entities_router.patch(
     "/{entity_id}",
     responses={
-        HTTP_404_NOT_FOUND: {"description": "There is no such campaign, or no such entity"},
+        HTTP_404_NOT_FOUND: {
+            "description": "There is no such campaign, no such entity, or no such list"
+        },
         HTTP_409_CONFLICT: {
             "model": ChangedSince[RefusedEntityFields],
             "description": "A field to correct was changed after based_on; nothing is saved",
@@ -207,8 +209,11 @@ def correct_entity(
     request: Request,
     database: DatabaseDep,
 ) -> Answer[EntityWithJournal]:
-    """Correct an entity's title or summary, unless someone else did since the user read it."""
-    fields: dict[Correctable, str] = {
+    """Correct an entity's title or summary, or move it to another list of the campaign.
+
+    Nothing is saved when someone else changed one of the fields since the user read it.
+    """
+    fields: dict[Correctable, str | UUID] = {
         name: getattr(correction, name)
         for name in CORRECTABLE
         if name in correction.model_fields_set
@@ -223,6 +228,8 @@ def correct_entity(
             )
     except NoSuchEntityError as error:
         raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_ENTITY) from error
+    except NoSuchListError as error:
+        raise HTTPException(HTTP_404_NOT_FOUND, NO_SUCH_LIST) from error
     except ChangedSinceError as changed:
         raise _refusal_to_overwrite(changed) from changed
     return _read_whole(database, campaign_id, entity_id)

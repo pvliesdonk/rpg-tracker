@@ -532,7 +532,7 @@ Edit in the panel opens a sheet with the title and the summary, and Save correct
 
 ### 27. feat(client): show both versions when a correction meets another
 
-Branch `feat/509-two-versions`. Closes #509.
+Branch `feat/509-two-versions`. Closes #509. Done: [#571](https://github.com/pvliesdonk/whatshisname/pull/571).
 
 Both versions show in `BothTexts.svelte`, over the sheet that corrects, and one choice serves all refused fields. How it works: [The look](../../design/look.md), The panel, When a correction meets another.
 
@@ -546,6 +546,13 @@ Both versions show in `BothTexts.svelte`, over the sheet that corrects, and one 
 ### 28. feat(api): move an entity to another list
 
 Branch `feat/512-move-entity`. Closes #512.
+
+`list_id` is one more field of the correction of an entity, with the same `based_on` and the same refusals. How it answers: [API](../../design/api.md), Changing: `based_on`; in what order it is refused: [Storage](../../design/storage.md), A correction that meets another.
+
+- **For section 29:** `correctEntity` takes `list_id` and gives the entity in its new list; a `changed-since` can name `list_id`, the list the entity is in now. `refusalToCorrect` does not know the 404 "There is no such list in this campaign" yet, which now comes back as a plain status. The entity comes first of its campaign, so at the top of its new list, after the next read; `withCorrected` leaves it in its old place among the entities until then.
+- **For tests in section 29:** `serving()` moves an entity that is sent a `list_id`, but does not name the list when it refuses, and refuses no unknown list.
+- **`EntityWords`** in `client/src/lib/correction.svelte.ts` is the title and the summary only, now that `EntityFields` has the list too.
+- **Parents:** a move takes the entity alone, and does not clear a parent. Nothing sets one. What builds parents has to do both, also as a field that the move changes without naming it ([API design](../specs/2026-12-23-api-design.md), section 4).
 
 ### 29. feat(client): move an entity to another list
 

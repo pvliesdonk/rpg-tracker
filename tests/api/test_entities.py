@@ -497,6 +497,52 @@ async def test_an_entity_there_is_not_cannot_be_corrected(
     assert (response.status_code, response.json()["detail"]) == (404, NO_SUCH_ENTITY)
 
 
+async def test_a_move_is_answered_with_the_entity_in_its_new_list_and_is_in_its_history(
+    notebook: Database, writer: httpx2.AsyncClient, campaign_id: UUID, added: dict[str, Any]
+) -> None:
+    tonight = add_session(notebook, campaign_id, on=date(2026, 12, 23))
+    entity_id = UUID(added["data"]["id"])
+    add_entry(notebook, campaign_id, entity_id=entity_id, session_id=tonight, text="Asked.")
+    before = (await writer.get(added["address"])).json()["data"]
+    places = str(rows(notebook, LIST)[1]["id"])
+
+    moved = await writer.patch(
+        added["address"], json={"based_on": added["position"], "list_id": places}
+    )
+
+    assert moved.status_code == 200
+    # Its journal and its latest session go along unchanged.
+    assert moved.json()["data"] == {**before, "list_id": places}
+    history = (await writer.get(f"{added['address']}/changes")).json()["data"]
+    [thing] = history[0]["things"]
+    assert (thing["changed"], thing["value"]["list_id"]) == (["list_id"], places)
+
+
+async def test_a_move_that_meets_another_is_refused_with_the_list_it_is_in_now(
+    notebook: Database, writer: httpx2.AsyncClient, added: dict[str, Any]
+) -> None:
+    second, third = (str(each["id"]) for each in rows(notebook, LIST)[1:3])
+    said = {"based_on": added["position"], "list_id": second}
+    now = (await writer.patch(added["address"], json=said)).json()
+
+    refused = await writer.patch(
+        added["address"], json={**said, "list_id": third, "title": "Aldric"}
+    )
+
+    assert (refused.status_code, refused.json()["type"]) == (409, CHANGED_SINCE)
+    assert refused.json()["data"] == {"list_id": second}
+    assert (await writer.get(added["address"])).json() == now
+
+
+async def test_an_entity_is_not_moved_to_a_list_the_campaign_does_not_have(
+    writer: httpx2.AsyncClient, added: dict[str, Any]
+) -> None:
+    response = await writer.patch(
+        added["address"], json={"based_on": added["position"], "list_id": str(uuid7())}
+    )
+    assert (response.status_code, response.json()["detail"]) == (404, NO_SUCH_LIST)
+
+
 @pytest.mark.parametrize(
     ("said", "place"),
     [
@@ -506,7 +552,9 @@ async def test_an_entity_there_is_not_cannot_be_corrected(
         ({"summary": "Two\nlines"}, "summary"),
         ({"based_on": "no position"}, "based_on"),
         ({"based_on": "A" * 101}, "based_on"),
-        ({"list_id": str(uuid7())}, "list_id"),
+        ({"list_id": None}, "list_id"),
+        ({"list_id": "Places"}, "list_id"),
+        ({"parent_id": str(uuid7())}, "parent_id"),
     ],
     ids=[
         "no title",
@@ -515,7 +563,9 @@ async def test_an_entity_there_is_not_cannot_be_corrected(
         "two lines",
         "a position with a space",
         "a position that is too long",
-        "another list",
+        "a list that is null",
+        "a list by its name",
+        "a parent",
     ],
 )
 async def test_a_correction_that_does_not_fit_is_refused(

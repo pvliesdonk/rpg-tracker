@@ -19,7 +19,7 @@ import type { CampaignContent } from '#lib/campaign.svelte.ts';
 import { notTheirs } from '#lib/journal.svelte.ts';
 
 /** The title and the summary of an entity, as they are or as someone types them. */
-export type EntityWords = Required<EntityFields>;
+export type EntityWords = Required<Pick<EntityFields, 'title' | 'summary'>>;
 
 /**
  * What a user corrects: an entity's title and summary as they last read each, and the

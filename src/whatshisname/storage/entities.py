@@ -8,7 +8,7 @@ correction that meets another.
 """
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Final, Literal
+from typing import TYPE_CHECKING, Any, Final, Literal
 from uuid import UUID, uuid7
 
 from sqlalchemy import func, select, union
@@ -28,10 +28,10 @@ if TYPE_CHECKING:
     from whatshisname.storage.engines import Database
     from whatshisname.storage.reading import Position
 
-type Correctable = Literal["title", "summary"]
+type Correctable = Literal["title", "summary", "list_id"]
 """The name of a field of an entity that a correction may change."""
 
-CORRECTABLE: Final[tuple[Correctable, ...]] = ("title", "summary")
+CORRECTABLE: Final[tuple[Correctable, ...]] = ("title", "summary", "list_id")
 """Each of those fields."""
 
 
@@ -47,7 +47,7 @@ class ChangedSinceError(Exception):
         position: Up to which change those values are true.
     """
 
-    def __init__(self, present: Mapping[str, str], position: Position) -> None:
+    def __init__(self, present: Mapping[str, str | UUID], position: Position) -> None:
         """Keep what the user has not seen.
 
         Args:
@@ -102,7 +102,8 @@ class EntityCorrection:
     Attributes:
         campaign_id: The campaign it is in.
         entity_id: The entity.
-        fields: The new value of each field to correct, stored as it is.
+        fields: The new value of each field to correct, stored as it is; of
+            ``list_id``, the identifier of the list the entity moves to.
         based_on: The position of what the user had read; None when what they
             gave is no position this server can read. When it is unknown,
             nobody can tell what they had seen, and every field that differs
@@ -111,7 +112,7 @@ class EntityCorrection:
 
     campaign_id: UUID
     entity_id: UUID
-    fields: Mapping[Correctable, str]
+    fields: Mapping[Correctable, str | UUID]
     based_on: Position | None
 
 
@@ -162,7 +163,7 @@ def add_entity_within(write: Write, new: NewEntity) -> UUID:
         NoSuchListError: The campaign has no such list.
         sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
     """
-    _check_list(write.connection, new)
+    _check_list(write.connection, new.campaign_id, new.list_id)
     entity_id = uuid7()
     write.add(
         ENTITY,
@@ -179,13 +180,13 @@ def add_entity_within(write: Write, new: NewEntity) -> UUID:
     return entity_id
 
 
-def _check_list(connection: Connection, new: NewEntity) -> None:
+def _check_list(connection: Connection, campaign_id: UUID, list_id: UUID) -> None:
     """Raise when the list is not one of the campaign's.
 
     The table refuses it too, without saying which of its keys was broken.
     """
     found = connection.scalar(
-        select(LIST.c.id).where(LIST.c.campaign_id == new.campaign_id, LIST.c.id == new.list_id)
+        select(LIST.c.id).where(LIST.c.campaign_id == campaign_id, LIST.c.id == list_id)
     )
     if found is None:
         message = "the campaign has no such list"
@@ -193,7 +194,7 @@ def _check_list(connection: Connection, new: NewEntity) -> None:
 
 
 def correct_entity(database: Database, correction: EntityCorrection, *, user_id: UUID) -> None:
-    """Correct an entity's title or summary, or neither when either was changed since.
+    """Correct an entity's title, summary or list, or none when any of them was changed since.
 
     What is refused is decided in the database transaction of the write, so
     no other change comes between. A field that already has the value given is
@@ -206,6 +207,7 @@ def correct_entity(database: Database, correction: EntityCorrection, *, user_id:
 
     Raises:
         NoSuchEntityError: The campaign has no such entity.
+        NoSuchListError: The campaign has no such list to move it to.
         ChangedSinceError: A field that would become different was changed
             since the user read it, or nobody can tell. Nothing is written, of
             the other fields either.
@@ -218,11 +220,13 @@ def correct_entity(database: Database, correction: EntityCorrection, *, user_id:
         if present is None:
             message = "the campaign has no such entity"
             raise NoSuchEntityError(message)
-        differing: dict[str, str] = {
+        differing: dict[str, Any] = {
             name: value for name, value in correction.fields.items() if value != present[name]
         }
         if not differing:
             return
+        if "list_id" in differing:
+            _check_list(write.connection, campaign_id, differing["list_id"])
         now = read_position(write.connection)
         unseen = (
             fields_changed_since(write.connection, ENTITY_VERSION, entity_id, based_on.number)
