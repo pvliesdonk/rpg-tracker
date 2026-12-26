@@ -191,6 +191,12 @@ frontmatter of every page and of this bundle.
   `navigator.clipboard.writeText` is there and how it refuses, what headless
   Chromium and WebKit allow a test, and selecting a whole text with one tap.
   Read it before changing a button that copies.
+- [How a browser keeps text that is not saved](kept-text.md): which storage
+  outlives a reload, a closed tab, a login on another site and the end of
+  the browser; when a write is on the disk; the last events of a page on a
+  phone; what deletes the text, how a refusal shows, and who else can read
+  it. Read it before keeping anything in `localStorage`, `sessionStorage`
+  or IndexedDB.
 - [Refusing colours and typefaces in Svelte components](stylelint-separation.md):
   stylelint 18's colour and property rules, postcss-html on `.svelte` files
   (style blocks and attributes, not directives; a scss block read only when

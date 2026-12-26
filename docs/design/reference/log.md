@@ -2,6 +2,7 @@
 
 ## 2026-12-25
 
+- For #508: added [how a browser keeps text that is not saved](kept-text.md), from the HTML, Storage and IndexedDB standards, the source of Chromium, WebKit and SvelteKit 3.7.0, WebKit's and Chrome's documentation and MDN's compatibility data, and runs in Chromium 161 and 153 and WebKit 27.2. WebKit's documentation says that Safari deletes such data after 7 days of use without a visit; its source has 30 since Safari 18. What a real phone does stays unverified.
 - For #507: [moving between a screen and an entity's panel](sveltekit-hash-navigation.md) names the test that now holds that `onNavigate` runs for a link to the present address: a row of the list, since a match in the sheet is no link any more. Observed again in Chromium and WebKit. Its other claims were not re-read, so its `verified` date stays.
 - For #507: [checking the quality floor in a browser](quality-floor-checks.md) says that axe also leaves text undecided that is scrolled out of the box it is in, observed in Chromium 161 and WebKit 27.2, and that the check measures it. Its other claims were not looked at again, so its `verified` date stays.
 - For #507: [the on-screen keyboard](on-screen-keyboard.md) says that on the owner's Android phone the strip of page below the sheet (#548) is gone with `interactive-widget=resizes-content`, seen on that phone. Which bar of Chrome's made it stays unverified. Its other claims were not re-read, so its `verified` date stays.
