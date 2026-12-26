@@ -334,7 +334,11 @@ def _find_entry_for(connection: Connection, entity_id: UUID, session_id: UUID) -
 
 
 def _find_emptied_entry(connection: Connection, entity_id: UUID, session_id: UUID) -> UUID | None:
-    """Find which entry a journal without one for this session had before; None when it had none."""
+    """Find which entry a journal without one for this session had before; None when it had none.
+
+    Any of its versions will do: only ``add_text_within`` makes entries, and it
+    gives an entity and a session the same one each time.
+    """
     emptied = (
         select(ENTRY_VERSION.c.id)
         .where(ENTRY_VERSION.c.entity_id == entity_id, ENTRY_VERSION.c.session_id == session_id)
