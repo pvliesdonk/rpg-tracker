@@ -364,6 +364,25 @@ export class KeptSheets extends KeptByPlace<EntityAsTyped, UnsavedEntity> {
 	}
 }
 
+/** Where a user typed something that is not saved: in the panel of an entity, or in the sheet. */
+export type TypedIn = { readonly entity: string } | { readonly sheet: UnsavedEntity };
+
+/**
+ * Where a user typed last, of all that is not saved, as far as this page knows; `undefined`
+ * with nothing to go on with. A sheet turned to an entity without a text for it is nothing.
+ */
+export function lastTyped(user: string, texts: KeptTexts, sheets: KeptSheets): TypedIn | undefined {
+	const inPanels = texts.waitingOf(user).map(({ entity, text: { typedAt } }) => {
+		return { typedAt, where: { entity } };
+	});
+	const sheet = sheets.waitingFor(user);
+	const inSheet =
+		sheet && (sheet.hasText || !sheet.writingOn)
+			? [{ typedAt: sheet.typedAt, where: { sheet } }]
+			: [];
+	return [...inPanels, ...inSheet].toSorted((a, b) => b.typedAt - a.typedAt)[0]?.where;
+}
+
 const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -393,13 +412,14 @@ function isTextAsTyped(value: unknown): value is TextAsTyped {
 
 function isKeptSheet(value: unknown): value is EntityAsTyped {
 	if (!isRecord(value) || !isRequested(value)) return false;
-	const { title, list, entry, requestId, sent, tried, arrived, writingOn } = value;
+	const { title, list, entry, requestId, sent, tried, arrived, beside, writingOn } = value;
 	return (
 		[title, list, entry].every(isText) &&
 		([title, entry].some(isFilled) || writingOn !== undefined) &&
 		isAbsentOr(sent, (request) => isSentEntity(request, requestId)) &&
 		isAbsentOr(tried, (was) => typeof was === 'boolean') &&
 		isAbsentOr(arrived, isText) &&
+		isAbsentOr(beside, isText) &&
 		isAbsentOr(writingOn, isWritingOn)
 	);
 }

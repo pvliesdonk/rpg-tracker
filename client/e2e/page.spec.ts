@@ -601,6 +601,7 @@ test(
 
 		await page.reload();
 		await expect(field).toHaveValue('Empty.');
+		await expect(field).toBeFocused();
 		await panel.getByRole('button', { name: m.sheet_retry() }).click();
 
 		await expect(panel.getByRole('status')).toHaveText(/^Added to Session \d+/);
@@ -625,6 +626,142 @@ test(
 		await next.goto('/#/old-mill');
 
 		await expect(barField(next)).toHaveValue('Empty.');
+	}
+);
+
+/** Has the page note, from its load on, whether a row of the lists was ever in sight, however briefly. */
+async function watchForRows(page: Page): Promise<() => Promise<boolean>> {
+	await page.addInitScript(() => {
+		new MutationObserver(() => {
+			const row = document.querySelector('main a[href^="#/"]');
+			// An open panel covers them on a phone, and hides them.
+			if (row && getComputedStyle(row).visibility === 'visible')
+				document.documentElement.dataset['rowsSeen'] = '';
+		}).observe(document, { childList: true, subtree: true });
+	});
+	return () => page.evaluate(() => 'rowsSeen' in document.documentElement.dataset);
+}
+
+// Where it opens in each case, and where not: src/routes/[[entity]]/page.svelte.test.ts.
+test(
+	'the notebook opens on the text typed last, never on the lists first, and Back leads to them',
+	{ tag: '@large' },
+	async ({ page, context }) => {
+		await giveOldMill(page);
+		await page.goto('/#/old-mill');
+		const text = Array.from({ length: 12 }, (_, line) => `Line ${String(line)}`).join('\n');
+		await barField(page).fill(text);
+		await page.close();
+
+		const next = await context.newPage();
+		await giveOldMill(next);
+		const rowsSeen = await watchForRows(next);
+		await next.goto('/');
+
+		const field = barField(next);
+		await expect(field).toBeFocused();
+		await expect(field).toHaveValue(text);
+		expect(new URL(next.url()).hash).toBe('#/old-mill');
+		await expect(mill(next)).toBeInViewport();
+		// The end of the text is in sight, where typing goes on.
+		expect(
+			await field.evaluate(
+				(element: HTMLTextAreaElement) =>
+					element.scrollHeight - element.clientHeight - element.scrollTop
+			)
+		).toBeLessThanOrEqual(1);
+		await next.keyboard.type(' too');
+		await expect(field).toHaveValue(`${text} too`);
+		expect(await rowsSeen()).toBe(false);
+
+		await next.goBack();
+
+		await expect(mill(next)).toHaveCount(0);
+		await expect(next.getByText(m.text_not_saved({ title: 'The Old Mill' }))).toBeVisible();
+	}
+);
+
+test(
+	'logging in again leads back to the panel it was on, and from the lists to the text typed last',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const list = await giveOldMill(page);
+		const ferry = {
+			id: 'ferry',
+			list_id: list.id,
+			title: 'The Ferry',
+			summary: '',
+			latest_session_number: null
+		};
+		await giveEntities(page, [{ ...ferry, id: 'old-mill', title: 'The Old Mill' }, ferry]);
+		await giveJournal(page, ferry, []);
+		await page.goto('/#/old-mill');
+		await barField(page).fill('Empty.');
+		await mill(page)
+			.getByRole('button', { name: m.panel_back({ list: list.name }) })
+			.click();
+		await page.getByRole('link', { name: 'The Ferry' }).click();
+		const panel = page.getByRole('article', { name: 'The Ferry' });
+		await expect(panel).toBeVisible();
+		const again = page.getByRole('link', { name: m.login_again() });
+		const logInAgain = async () => {
+			await page.route('**/api/me', (route) => route.fulfill(NOT_LOGGED_IN));
+			await returnToPage(page);
+			await expect(again).toBeVisible();
+			await page.unroute('**/api/me');
+			await again.click();
+			await expect(again).toHaveCount(0);
+		};
+
+		await logInAgain();
+
+		await expect(panel).toBeFocused();
+		expect(new URL(page.url()).hash).toBe('#/ferry');
+
+		await panel.getByRole('button', { name: m.panel_back({ list: list.name }) }).click();
+		await expect(page.getByText(m.text_not_saved({ title: 'The Old Mill' }))).toBeVisible();
+		await logInAgain();
+
+		await expect(barField(page)).toBeFocused();
+		await expect(barField(page)).toHaveValue('Empty.');
+		// Its Back leads to the lists too, and leaves the notebook open.
+		await mill(page)
+			.getByRole('button', { name: m.panel_back({ list: list.name }) })
+			.click();
+		await expect(mill(page)).toHaveCount(0);
+		await expect(page.getByRole('link', { name: /^The Old Mill/ })).toBeFocused();
+	}
+);
+
+test(
+	'a new tab opens the sheet over the panel it was opened beside, which has the focus once it closes, and Back leads to the lists',
+	{ tag: '@large' },
+	async ({ page, context }) => {
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await giveOldMill(page);
+		await page.goto('/#/old-mill');
+		const sheet = (of: Page) => of.getByRole('dialog', { name: m.sheet_heading() });
+		const title = (of: Page) => sheet(of).getByRole('textbox', { name: m.sheet_title() });
+		await page.getByRole('button', { name: m.add_entity() }).click();
+		await title(page).fill('The Ferry');
+		await page.close();
+
+		const next = await context.newPage();
+		await next.setViewportSize({ width: 1280, height: 800 });
+		await giveOldMill(next);
+		await next.goto('/');
+
+		await expect(title(next)).toHaveValue('The Ferry');
+		await expect(title(next)).toBeFocused();
+		await expect(mill(next)).toBeVisible();
+		await next.keyboard.press('Escape');
+		await expect(sheet(next)).toHaveCount(0);
+		await expect(mill(next)).toBeFocused();
+
+		await next.goBack();
+
+		await expect(mill(next)).toHaveCount(0);
+		await expect(next.getByText(m.entity_not_saved({ title: 'The Ferry' }))).toBeVisible();
 	}
 );
 
@@ -940,7 +1077,7 @@ test(
 // text written in a panel). What is kept, for whom, and what is made of it:
 // src/lib/kept-sheets.test.ts.
 test(
-	'an entity whose answer was lost is still in the sheet after a reload, and saving it again adds it once',
+	'an entity whose answer was lost is in the sheet that a reload opens, and saving it again adds it once',
 	{ tag: '@large' },
 	async ({ page }) => {
 		const { id, lists } = await servedCampaign(page.request);
@@ -961,8 +1098,6 @@ test(
 		await page.unrouteAll();
 
 		await page.reload();
-		await expect(page.getByText(m.entity_not_saved({ title }))).toBeVisible();
-		await page.getByRole('button', { name: m.add_entity() }).click();
 		await expect(sheet.getByRole('textbox', { name: m.sheet_title() })).toHaveValue(title);
 		await expect(field).toHaveValue('Empty.');
 		await sheet.getByRole('button', { name: m.sheet_retry() }).click();

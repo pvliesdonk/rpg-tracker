@@ -14,7 +14,7 @@ import {
 } from '../../tests/support/problems.ts';
 import { FakeWindow, full, refused } from '../../tests/support/storage.ts';
 import { createApi } from './api/client.ts';
-import { KeptSheets } from './kept-texts.svelte.ts';
+import { KeptSheets, KeptTexts, lastTyped } from './kept-texts.svelte.ts';
 import type { UnsavedEntity } from './new-entity.svelte.ts';
 
 const NOW = new Date('2026-12-25T20:00:00Z');
@@ -129,6 +129,16 @@ describe('KeptSheets', { tags: ['small'] }, () => {
 			'places',
 			'Dark.'
 		]);
+	});
+
+	it('remembers which panel it was opened beside, from the next input on', () => {
+		const sheet = typeMill(loaded());
+		expect(sheetOf(loaded()).beside).toBeUndefined();
+
+		sheet.beside = 'inn';
+		sheet.entry = 'Empty now.';
+
+		expect(sheetOf(loaded()).beside).toBe('inn');
 	});
 
 	it('turns to an entity and back in one write each, so that no crash can part the text from where it goes', () => {
@@ -634,6 +644,47 @@ describe('KeptSheets', { tags: ['small'] }, () => {
 			expect(sessionStorage).toHaveLength(0);
 		});
 
+		it('says nothing of a try that never left the page once the text was emptied there', async () => {
+			const { there, sheet, hear } = tabs();
+			writeOnInn(there);
+			hear();
+			await save(sheet, {
+				api: createApi({ baseUrl: 'http://api.test', fetch: lost }),
+				sent: []
+			});
+			const other = sheetOf(there).writingOn;
+			there.showAgain('user-zoe');
+			if (other) other.text.text = '';
+
+			hear();
+
+			const text = sheet.writingOn?.text;
+			expect([text?.text, text?.tried, text?.problem]).toEqual(['', false, undefined]);
+			// Nor of what is typed there next.
+			if (other) other.text.text = 'Dark.';
+			hear();
+			expect([text?.text, text?.tried]).toEqual(['Dark.', false]);
+		});
+
+		it('still knows of a try that may have arrived once the text was emptied there, where that was not heard yet', async () => {
+			const { there, sheet, hear } = tabs();
+			writeOnInn(there);
+			hear();
+			const { api, sent } = server('user-zoe', lost, answered);
+			const other = sheetOf(there).writingOn;
+			await save(sheet, { api, sent });
+			if (other) other.text.text = '';
+
+			hear();
+
+			const text = sheet.writingOn?.text;
+			expect([text?.text, text?.mayHaveArrived]).toEqual(['', true]);
+			if (other) other.text.text = 'Empty.';
+			hear();
+			await save(sheet, { api, sent });
+			expect(sent[1]).toEqual(sent[0]);
+		});
+
 		it('leaves alone, and says nothing of, what was begun there while the same was saved here', async () => {
 			const { here, there } = tabs();
 			const sheet = typeMill(here);
@@ -709,6 +760,7 @@ describe('KeptSheets', { tags: ['small'] }, () => {
 				'a first entry without a session',
 				{ ...good, sent: { ...good.sent, first_entry: { text: 'x' } } }
 			],
+			['a place beside no entity', { ...good, beside: 7 }],
 			['an earlier try that is none', { ...good, arrived: true }],
 			['a try that is none', { ...good, tried: 'The Old Mill' }],
 			['no entity to write on', { ...good, writingOn: { text } }],
@@ -723,5 +775,68 @@ describe('KeptSheets', { tags: ['small'] }, () => {
 			expect(page.waitingFor('user-zoe')).toBeUndefined();
 			expect(sessionStorage).toHaveLength(0);
 		});
+	});
+});
+
+describe('lastTyped', { tags: ['small'] }, () => {
+	beforeEach(() => {
+		vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+		sessionStorage.clear();
+	});
+	afterEach(() => {
+		vi.useRealTimers();
+		sessionStorage.clear();
+	});
+
+	const later = () => vi.advanceTimersByTime(1000);
+	const typeAbout = (entity: string, user = 'user-zoe') => {
+		later();
+		new KeptTexts(() => sessionStorage).of({ user, entity, title: entity }).text = 'Dark.';
+	};
+	/** Where Zoë typed last, as a page loaded now finds it. */
+	function found() {
+		const [texts, sheets] = [new KeptTexts(() => sessionStorage), loaded()];
+		texts.refresh('user-zoe');
+		sheets.refresh('user-zoe');
+		const last = lastTyped('user-zoe', texts, sheets);
+		return last && ('sheet' in last ? 'the sheet' : last.entity);
+	}
+
+	it('is nowhere with nothing typed, also when another user did', () => {
+		expect(found()).toBeUndefined();
+
+		typeAbout('inn', 'user-joost');
+
+		expect(found()).toBeUndefined();
+	});
+
+	it('is the panel or the sheet with the last input, whichever was begun first', () => {
+		typeAbout('mill');
+		typeAbout('inn');
+		expect(found()).toBe('inn');
+		typeAbout('mill');
+		expect(found()).toBe('mill');
+
+		later();
+		typeMill(loaded());
+		expect(found()).toBe('the sheet');
+
+		typeAbout('inn');
+		expect(found()).toBe('inn');
+	});
+
+	it('is the sheet for a text that was typed in it for another entity, and not once that is emptied', () => {
+		typeAbout('mill');
+		later();
+		const { writingOn } = writeOnInn(loaded());
+		typeAbout('ferry');
+		later();
+		if (writingOn) writingOn.text.text = 'Dark.';
+		expect(found()).toBe('the sheet');
+
+		later();
+		if (writingOn) writingOn.text.text = '';
+
+		expect(found()).toBe('ferry');
 	});
 });

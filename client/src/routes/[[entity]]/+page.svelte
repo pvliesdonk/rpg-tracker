@@ -5,7 +5,7 @@ SPDX-License-Identifier: MIT
 <script lang="ts">
 	import { Button } from 'm3-svelte';
 	import { onMount, tick, untrack } from 'svelte';
-	import { onNavigate } from '$app/navigation';
+	import { goto, onNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import EntityPanel from '#lib/view/EntityPanel.svelte';
 	import MainAndPanel from '#lib/view/MainAndPanel.svelte';
@@ -27,7 +27,7 @@ SPDX-License-Identifier: MIT
 		type SessionOfText,
 		type StartSessionFailure
 	} from '#lib/api/client.ts';
-	import { CampaignReader } from '#lib/campaign.svelte.ts';
+	import { CampaignReader, type CampaignContent } from '#lib/campaign.svelte.ts';
 	import { apiBaseUrl } from '#lib/config.ts';
 	import { endLogin, endLoginByLoggingOut, login, onShownAgain } from '#lib/login.svelte.ts';
 	import {
@@ -36,7 +36,13 @@ SPDX-License-Identifier: MIT
 		type SavedEntity
 	} from '#lib/new-entity.svelte.ts';
 	import { JournalReader, type TextProblem, type UnsavedText } from '#lib/journal.svelte.ts';
-	import { KeptSheets, KeptTexts, type WaitingText } from '#lib/kept-texts.svelte.ts';
+	import {
+		KeptSheets,
+		KeptTexts,
+		lastTyped,
+		type TypedIn,
+		type WaitingText
+	} from '#lib/kept-texts.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { SessionChoice } from '#lib/session-choice.svelte.ts';
 	import { SessionStart, sessionsNow, type LatestFromStart } from '#lib/session-start.svelte.ts';
@@ -51,6 +57,10 @@ SPDX-License-Identifier: MIT
 	// while it goes on showing what it has.
 	const api = createApi({ baseUrl: apiBaseUrl(), onLoginEnded: endLogin });
 	const reader = new CampaignReader(api);
+	/** Whether the page is where it opens, which it knows once it has read the campaign. */
+	let hasOpened = $state(false);
+	/** Whether it has begun to go there, which it does once. */
+	let opens = false;
 
 	/**
 	 * The moment what the page says of the latest session is true at: at most a
@@ -91,6 +101,8 @@ SPDX-License-Identifier: MIT
 	// entity it does not have may still come.
 	onNavigate(({ to }) => {
 		if (to?.params?.entity === undefined) return undefined;
+		// This page went there itself, on what it has just read.
+		if (reader.content && !hasOpened) return undefined;
 		stopSaying();
 		// With the sheet open, only the browser's own Back and Forward lead there. What
 		// is typed stays, for ＋.
@@ -104,7 +116,9 @@ SPDX-License-Identifier: MIT
 
 	// Someone who logs out leaves nothing of the campaign on the screen. A login
 	// that ends on its own does: what was being read stays, under the layout's notice.
-	const content = $derived(login.loggedOut ? undefined : reader.content);
+	// Nor does any of it show before the page is where the user goes on, so that the
+	// lists do not flash past.
+	const content = $derived(login.loggedOut || !hasOpened ? undefined : reader.content);
 
 	const campaignId = $derived(content?.campaign.id);
 	/** The entity the address names, once the campaign as it was read has it. */
@@ -160,14 +174,55 @@ SPDX-License-Identifier: MIT
 	// Only when the campaign was read, not as the clock goes on: by what an old read
 	// says, an answer that another user gave since, in another tab, would be removed.
 	$effect(() => {
-		const user = reader.content?.user.id;
-		if (reader.content && user !== undefined)
+		if (content)
 			untrack(() => {
 				sessionChoice.refresh();
-				keptTexts.refresh(user);
-				keptSheets.refresh(user);
 			});
 	});
+	$effect(() => {
+		const read = reader.content;
+		if (read)
+			untrack(() => {
+				keptTexts.refresh(read.user.id);
+				keptSheets.refresh(read.user.id);
+				if (!opens) void goOn(read);
+			});
+	});
+
+	/** The entity whose panel shows with what was typed: its own, or the one the sheet was opened beside. */
+	const panelOf = (typed: TypedIn) => ('sheet' in typed ? typed.sheet.beside : typed.entity);
+
+	/**
+	 * Where the user goes on as the page opens: where they typed last, if that can be shown.
+	 * An address that names an entity stays, so that a link leads where it says; what was
+	 * typed elsewhere then waits there. So does a text whose entity is gone: the lists show it.
+	 */
+	function whereToGoOn(read: CampaignContent): TypedIn | undefined {
+		const last = login.loggedOut ? undefined : lastTyped(read.user.id, keptTexts, keptSheets);
+		if (!last) return undefined;
+		if (params.entity !== undefined && params.entity !== panelOf(last)) return undefined;
+		return 'sheet' in last || hasPanel(last.entity, read) ? last : undefined;
+	}
+
+	/** Opens the page where the user goes on, with the text in its field, once it has read the campaign first. */
+	async function goOn(read: CampaignContent): Promise<void> {
+		opens = true;
+		const typed = whereToGoOn(read);
+		const entity = typed && panelOf(typed);
+		// In the history after the lists, so that Back leads to them. If it fails, the
+		// lists show, which name the text, or have the sheet over them.
+		if (entity !== undefined && params.entity === undefined && hasPanel(entity, read))
+			await goto(resolve('/[[entity]]', { entity })).catch(() => undefined);
+		// Asked again, since the browser's Back or Forward may have led elsewhere meanwhile.
+		const last = whereToGoOn(read);
+		hasOpened = true;
+		if (!last) return;
+		if ('sheet' in last) openSheet(last.sheet.list);
+		else {
+			await tick();
+			if (params.entity === last.entity) openPanel?.focusField();
+		}
+	}
 
 	/** Keeps the answer to the question, for whatever is written next. */
 	function answerSession(number: number): void {
@@ -238,9 +293,9 @@ SPDX-License-Identifier: MIT
 	}
 
 	/** Whether an entity has a panel: it is there, in a list that is shown. */
-	function hasPanel(entity: string): boolean {
-		const found = content?.entities.data.find(({ id }) => id === entity);
-		return content?.lists.data.some(({ id }) => id === found?.list_id) ?? false;
+	function hasPanel(entity: string, from = content): boolean {
+		const found = from?.entities.data.find(({ id }) => id === entity);
+		return from?.lists.data.some(({ id }) => id === found?.list_id) ?? false;
 	}
 	/** This user's texts that are not saved nor on their way, apart from the one in the open panel. */
 	const waiting = $derived(
@@ -426,15 +481,22 @@ SPDX-License-Identifier: MIT
 	/** The main screen, for giving a row focus again. */
 	let mainScreen: { focusRow: (entity: string) => void } | undefined = $state();
 	/** The open panel, if any, for giving it focus again and scrolling it. */
-	let openPanel: { takeFocus: () => void; showEnd: () => void } | undefined = $state();
+	let openPanel:
+		{ takeFocus: () => void; focusField: () => void; showEnd: () => void } | undefined = $state();
 
 	// New content can take away what has keyboard focus (a row, the panel, Try
 	// again), or move it, which loses its focus too. So can a journal, and a
 	// failure of the campaign's read, which takes the journal's Try again away,
 	// and ＋ from a user without a member once nothing waits for it.
-	const shownNow = $derived({ content, entries, behind: reader.failed, canAdd });
+	const shownNow = $derived({
+		content,
+		entries,
+		behind: reader.failed,
+		canAdd,
+		read: reader.content
+	});
 	$effect.pre(() => {
-		if (!shownNow.content) return;
+		if (!shownNow.read || login.loggedOut) return;
 		const focused = document.activeElement;
 		if (!focused || focused === document.body) return;
 		void tick().then(() => {
@@ -446,7 +508,11 @@ SPDX-License-Identifier: MIT
 	function giveFocusBack(focused: Element): void {
 		if (focused instanceof HTMLElement && focused.isConnected && !focused.closest('[inert]'))
 			focused.focus({ preventScroll: true });
-		else if (openPanel) openPanel.takeFocus();
+		else focusWhatShows();
+	}
+
+	function focusWhatShows(): void {
+		if (openPanel) openPanel.takeFocus();
 		else mainElement?.focus({ preventScroll: true });
 	}
 
@@ -495,7 +561,15 @@ SPDX-License-Identifier: MIT
 		if (user === undefined) return;
 		const typed = keptSheets.ofUser(user);
 		if (typed.isBlank && !typed.saving && !typed.mayHaveArrived) typed.list = list;
+		typed.beside = params.entity;
 		opened = { user, typed };
+	}
+
+	/** Gives focus to what shows after a sheet that opened by itself: ＋ takes it back otherwise. */
+	async function leaveSheet(): Promise<void> {
+		opened = undefined;
+		await tick();
+		if (document.activeElement === document.body) focusWhatShows();
 	}
 
 	/**
@@ -910,9 +984,7 @@ SPDX-License-Identifier: MIT
 		oncancel={() => {
 			discard(entity, by);
 		}}
-		onclose={() => {
-			opened = undefined;
-		}}
+		onclose={() => void leaveSheet()}
 	/>
 {/if}
 

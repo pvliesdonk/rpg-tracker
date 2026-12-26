@@ -13,6 +13,14 @@ verified:
     at: 2026-12-21T11:12:00+00:00
 status: stable
 sources:
+  - id: chromium-intervention
+    title: "Chromium, docs/history_manipulation_intervention.md, on main"
+    resource: https://chromium.googlesource.com/chromium/src/+/main/docs/history_manipulation_intervention.md
+    accessed: 2026-12-25
+  - id: webkit-list
+    title: "WebKit, Source/WebKit/UIProcess/WebBackForwardList.cpp, at d8e21fca1191"
+    resource: https://github.com/WebKit/WebKit/blob/d8e21fca1191/Source/WebKit/UIProcess/WebBackForwardList.cpp
+    accessed: 2026-12-25
   - id: kit-advanced-routing
     title: "SvelteKit docs, Advanced routing: Optional parameters"
     resource: https://svelte.dev/docs/kit/advanced-routing#Optional-parameters
@@ -58,6 +66,12 @@ The main screen and an entity's panel are one page at two addresses: `#/` and `#
 
 - `goto`'s `replace: true` replaces the current history entry instead of adding one; `replaceState` is its deprecated name. Its `reset`, true by default except for a shallow navigation, puts the scroll position back to the top and focus on `<body>` once the navigation completes. [source: kit-types] (`GotoOptions`)
 - Back on a panel opened at its own address left `history.length` as it was and showed `#/sample`. [observed: `client/e2e/sample.spec.ts`] Held by `client/e2e/sample.spec.ts`, "Back on a panel opened at its address shows the main screen, in the panel's place in the history".
+
+### An entry added without a tap
+
+- Chromium's Back button skips the entries of a document that added one to the history while the user had not touched the page. Any tap or key on the page ends that for all of the document's entries. `history.back()` skips nothing. [source: chromium-intervention] So Back leaves the notebook when it opened by itself on a panel, at an entry of its own after the lists, and nobody touched the page yet; after a tap it leads to the lists.
+- WebKit's Back button, on an entry that a script added without the user interacting, goes past the entry the script started from too, unless that is the first one in the tab. [source: webkit-list] (`itemStartingAtIndexSkippingItemsAddedByJSWithoutUserGesture`, `wasCreatedByJSWithoutUserInteraction`) So it too can leave the notebook in place of leading to the lists. Whether a later tap ends that was not read. [unverified]
+- Playwright's `goBack` led from such a panel to the lists, without a tap, in Chromium and WebKit. [observed: 2026-12-25] Held by `client/e2e/page.spec.ts`, "the notebook opens on the text typed last, never on the lists first, and Back leads to them". So a test does not show the skipping.
 
 ### Focus after a navigation
 

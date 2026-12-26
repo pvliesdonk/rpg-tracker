@@ -89,6 +89,15 @@ SPDX-License-Identifier: MIT
 	}
 	onMount(takeFocus);
 
+	/** Gives keyboard focus to the field of the bar, to go on at the end of the text, where a browser has the caret. */
+	export function focusField(): void {
+		const field = panel?.querySelector('textarea');
+		if (!field) return;
+		field.focus();
+		// WebKit leaves the end of a long text out of sight.
+		field.scrollTop = field.scrollHeight;
+	}
+
 	/** Scrolls to the end of the journal, where the latest session's entry is, as once text was added to it. */
 	export function showEnd(): void {
 		panel?.scrollTo({ top: panel.scrollHeight });

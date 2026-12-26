@@ -236,8 +236,8 @@ frontmatter of every page and of this bundle.
   router](sveltekit-hash-navigation.md): one page at two addresses through
   an optional parameter, what stays mounted across a link and the back
   button, `goto`'s `replace`, what `afterNavigate` reports on the first
-  load, shallow routing weighed, and the reload an address changed from
-  script causes. Read it before changing how the panel opens or closes.
+  load, which entries the browser's Back skips, shallow routing weighed, and
+  the reload an address changed from script causes. Read it before changing how the panel opens or closes.
 - [Rules between and inside tables in SQLite: foreign keys, UNIQUE, CHECK, triggers](sqlite-constraints.md):
   turning foreign keys on (and how Python's `autocommit=False` leaves them
   off), composite keys carrying a campaign id, actions and deferral, UNIQUE

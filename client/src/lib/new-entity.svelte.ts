@@ -60,6 +60,8 @@ export interface EntityAsTyped {
 	readonly arrived?: string | undefined;
 	/** The moment of the last input, in the text for another entity too, in milliseconds since 1970. */
 	readonly typedAt: number;
+	/** The id in the page's address as the sheet was opened, of the entity whose panel stood beside it; none on the lists alone. */
+	readonly beside?: string | undefined;
 	/** The entity to write on in place of adding this one, and the text for it. */
 	readonly writingOn?: { readonly entity: Match; readonly text: TextAsTyped } | undefined;
 }
@@ -93,6 +95,14 @@ const ANOTHER_REQUEST: ReadonlySet<EntityProblem['reason']> = new Set<EntityProb
 	'another-user'
 ]);
 
+/** A text as another tab kept it, with what that may not have heard yet of the tries of this one. */
+function withTriesOf(typed: TextAsTyped, own: TextAsTyped | undefined): TextAsTyped {
+	const sent = typed.sent ?? own?.sent;
+	// As for a text by itself: once it is emptied and none of it was sent, no try of it counts.
+	if (typed.text.trim() === '' && !sent && !typed.arrived) return { ...typed, tried: undefined };
+	return { ...typed, sent, tried: typed.tried ?? typed.sent?.text ?? own?.tried };
+}
+
 /** What is typed of an entity to add, and what became of saving it. */
 export class UnsavedEntity {
 	/** Whether a save is under way. */
@@ -101,6 +111,8 @@ export class UnsavedEntity {
 	problem: EntityProblem | undefined = $state.raw();
 	/** Whether the browser keeps all of it as it is now, or refused to; `undefined` with nothing typed or without a keeper. */
 	kept: boolean | undefined = $state();
+	/** Where the sheet was opened (`EntityAsTyped`), kept with the next input. */
+	beside: string | undefined;
 
 	#title = $state('');
 	#list: string;
@@ -166,6 +178,11 @@ export class UnsavedEntity {
 		this.#keepInput();
 	}
 
+	/** The moment of the last input, in the text for another entity too, in milliseconds since 1970. */
+	get typedAt(): number {
+		return this.#typedAt;
+	}
+
 	/** The entity to write on in place of adding this one, once the user chose one that matches. */
 	get writingOn(): WritingOn | undefined {
 		return this.#writingOn;
@@ -211,6 +228,7 @@ export class UnsavedEntity {
 		this.#list = typed.list;
 		this.#takeTries(typed, isSame);
 		this.#typedAt = typed.typedAt;
+		this.beside = typed.beside;
 		this.kept = true;
 		if (isSame && (this.saving || this.#writing) && this.toSave.mayHaveArrived)
 			this.#takeOnItsWay(typed);
@@ -267,6 +285,7 @@ export class UnsavedEntity {
 			tried: this.#tried || undefined,
 			arrived: this.#arrived,
 			typedAt: this.#typedAt,
+			beside: this.beside,
 			writingOn: this.#writingOn &&
 				this.#text && { entity: matchOf(this.#writingOn.entity), text: this.#text }
 		});
@@ -300,11 +319,7 @@ export class UnsavedEntity {
 	/** Has the text for the entity that is written on go on from what was kept of it. */
 	#takeText(typed: TextAsTyped): void {
 		const own = typed.requestId === this.#text?.requestId ? this.#text : undefined;
-		this.#text = {
-			...typed,
-			sent: typed.sent ?? own?.sent,
-			tried: typed.tried ?? typed.sent?.text ?? own?.tried
-		};
+		this.#text = withTriesOf(typed, own);
 		this.#writingOn?.text.take(this.#text);
 	}
 
