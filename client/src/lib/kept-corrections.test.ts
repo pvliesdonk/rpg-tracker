@@ -206,6 +206,48 @@ describe('KeptCorrections', { tags: ['small'] }, () => {
 			expect(here.title).toBe('The Bitter Jug');
 		});
 
+		it.each([
+			['before this one hears of it', () => undefined],
+			['and this one hears of it', (hear: () => void) => hear]
+		])(
+			'counts what is typed there as never tried while this one asked who is logged in, %s',
+			async (_, listen) => {
+				const { here, there, hear } = tabs();
+				here.title = 'The Bitter Mug';
+				const { sent, save } = server(saltRoad());
+
+				const saving = save(here);
+				there.title = 'The Bitter Jug';
+				listen(hear)?.();
+
+				expect(await saving).toBeUndefined();
+				expect(sent).toEqual([]);
+				expect(here.title).toBe('The Bitter Jug');
+				expect([here.tried, here.retries]).toEqual([false, false]);
+			}
+		);
+
+		it('still counts it as tried when that tab says so, or an earlier try may have arrived', async () => {
+			const notebook = saltRoad();
+			const { here, there } = tabs();
+			here.title = 'The Bitter Mug';
+			const { save } = server(notebook);
+
+			const saving = save(here);
+			// Loaded meanwhile, so it knows of the try.
+			loaded().of(place).title = 'The Bitter Jug';
+			await saving;
+			expect(here.tried).toBe(true);
+
+			here.discard();
+			here.title = 'The Bitter Mug';
+			await server(notebook, lost).save(here);
+			const again = save(here);
+			there.title = 'The Bitter Bowl';
+			await again;
+			expect([here.title, here.tried]).toEqual(['The Bitter Bowl', true]);
+		});
+
 		it('sends nothing that was thrown away there while this one asked who is logged in', async () => {
 			const { here, there, hear } = tabs();
 			here.title = 'The Bitter Mug';

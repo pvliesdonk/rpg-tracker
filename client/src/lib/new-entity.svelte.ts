@@ -350,7 +350,10 @@ export class UnsavedEntity {
 		}
 	}
 
-	/** Takes what became of earlier tries. Of the same entity, the other tab may not have heard yet that this one tried. */
+	/**
+	 * Takes what became of earlier tries. Of the same entity, the other tab may not have heard
+	 * yet that this one tried. Before anything was sent, what is typed there was never tried.
+	 */
 	#takeTries(typed: EntityAsTyped, isSame: boolean): void {
 		const { requestId, sent, tried } = typed;
 		const before = isSame ? this.#sentContents : [];
@@ -360,7 +363,8 @@ export class UnsavedEntity {
 		);
 		this.#requestId = requestId;
 		this.#sent = sent ?? (isSame ? this.#sent : undefined);
-		this.#tried = (tried ?? sent !== undefined) || (isSame && this.#tried);
+		const isTriedHere = isSame && this.#tried && this.#sent !== undefined;
+		this.#tried = (tried ?? sent !== undefined) || isTriedHere;
 		this.#takeArrived(typed);
 	}
 

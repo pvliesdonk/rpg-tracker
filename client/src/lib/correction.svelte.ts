@@ -208,14 +208,15 @@ export class UnsavedCorrection {
 
 	/** Go on from what was kept, by an earlier page or another tab. */
 	take({ words, start, sent = [], tried, changed, typedAt }: CorrectionAsTyped): void {
-		// Of the same correction the other tab may not have heard yet what this one sent.
+		// Of the same correction the other tab may not have heard yet what this one sent. Before
+		// anything was, what is typed there was never tried, whatever was tried here.
 		const goesOn = start.position === this.#start.position;
 		if (!goesOn) this.problem = undefined;
 		this.#title = words.title;
 		this.#summary = words.summary;
 		this.#start = start;
 		this.#sent = goesOn ? withFields(this.#sent, sent) : sent;
-		this.#tried = tried ?? (goesOn && this.#tried);
+		this.#tried = tried ?? (goesOn && this.#tried && this.mayHaveArrived);
 		this.#changed = changed;
 		this.#typedAt = typedAt;
 		this.kept = true;
@@ -286,7 +287,7 @@ export class UnsavedCorrection {
 		this.#tried = true;
 		this.#keep();
 		const [{ position }, words] = [this.#start, this.#words];
-		const answer = await this.#send(api, campaign, entity);
+		const answer = await this.#send(api, campaign, entity, words);
 		this.#catchUp();
 		this.saving = false;
 		// Unless another tab has saved this one and begun another.
@@ -303,14 +304,15 @@ export class UnsavedCorrection {
 	async #send(
 		api: Api,
 		campaign: string,
-		entity: string
+		entity: string,
+		words: EntityWords
 	): Promise<
 		Answer<Read<EntityWithJournal>, CorrectEntityFailure | CorrectionProblem> | undefined
 	> {
 		const refused = this.#keeper && (await notTheirs(api, this.#keeper.user));
 		// Nothing went, so nothing counts as sent.
 		if (refused) return refused;
-		if (!this.#canGo()) return undefined;
+		if (!this.#canGo() || !isSame(words, this.#words)) return undefined;
 		const [fields, before] = [this.#fields, this.#sent];
 		// Kept before it goes, so that a page loaded before the answer knows it for the user's own.
 		this.#sent = withFields(before, [fields]);

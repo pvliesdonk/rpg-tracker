@@ -660,6 +660,27 @@ describe('KeptSheets', { tags: ['small'] }, () => {
 			);
 		});
 
+		it('counts an entity as never tried that was turned there as the server was asked who is logged in', async () => {
+			const { here, there, sheet } = tabs();
+			const other = typeMill(there);
+			here.refresh('user-zoe');
+			const sent: string[] = [];
+			const api = createApi({
+				baseUrl: 'http://api.test',
+				fetch: ({ url }) => {
+					sent.push(new URL(url).pathname);
+					other.writeOn(ferry);
+					return Promise.resolve(
+						Response.json({ id: 'user-zoe', name: 'Zoë', subject: 'subject' })
+					);
+				}
+			});
+
+			expect(await save(sheet, { api, sent: [] })).toBeUndefined();
+			sheet.addInstead();
+			expect([sent, sheet.tried, sheet.retries]).toEqual([['/api/me'], false, false]);
+		});
+
 		it.each([
 			['an entity', typeMill],
 			['a text for another entity', writeOnInn]
