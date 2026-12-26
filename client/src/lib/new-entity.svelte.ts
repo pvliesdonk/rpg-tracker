@@ -14,10 +14,17 @@ import {
 	type Api,
 	type Entity,
 	type EntityToAdd,
+	type EntityWithJournal,
 	type Session,
 	type SessionOfText
 } from '#lib/api/client.ts';
-import { notTheirs, UnsavedText, type TextAsTyped } from '#lib/journal.svelte.ts';
+import {
+	arrivedAmong,
+	isSameText,
+	notTheirs,
+	UnsavedText,
+	type TextAsTyped
+} from '#lib/journal.svelte.ts';
 
 /**
  * Why an entity is not saved: its save failed, the user has yet to say which session
@@ -44,6 +51,24 @@ export interface WritingOn {
 	readonly text: UnsavedText;
 }
 
+/** What one try sent of an entity, in the user's words; the entry is empty for none. */
+export interface EntityContent {
+	readonly title: string;
+	/** The id of the list. */
+	readonly list: string;
+	readonly entry: string;
+}
+
+/** What someone has to choose about once an earlier try did add an entity: to add what is typed as another one, or to leave it. */
+export interface EntityChoice {
+	/** The title of what that try added. */
+	readonly title: string;
+	/** All that it added; `undefined` when that is not known. */
+	readonly saved: EntityContent | undefined;
+	/** Whether just that is typed, so that there is nothing left to add. */
+	readonly isSame: boolean;
+}
+
 /** What the sheet needs to go on after the page is gone, without anything being saved twice. */
 export interface EntityAsTyped {
 	readonly title: string;
@@ -58,6 +83,12 @@ export interface EntityAsTyped {
 	readonly tried?: boolean | undefined;
 	/** The title of the entity that an earlier try did add, with other content, if one did. */
 	readonly arrived?: string | undefined;
+	/** All that was sent with this `requestId`: any one of these may have arrived. A value kept before this was has only `sent`. */
+	readonly sentContents?: readonly EntityContent[] | undefined;
+	/** What that earlier try did add, where that is known. */
+	readonly arrivedContent?: EntityContent | undefined;
+	/** Whether the user chose to add this as another entity, after that try. */
+	readonly chosen?: boolean | undefined;
 	/** The moment of the last input, in the text for another entity too, in milliseconds since 1970. */
 	readonly typedAt: number;
 	/** The id in the page's address as the sheet was opened, of the entity whose panel stood beside it; none on the lists alone. */
@@ -103,6 +134,49 @@ function withTriesOf(typed: TextAsTyped, own: TextAsTyped | undefined): TextAsTy
 	return { ...typed, sent, tried: typed.tried ?? typed.sent?.text ?? own?.tried };
 }
 
+/** What a request to add an entity says, in the user's words. */
+function contentOf({ title, list_id, first_entry }: EntityToAdd): EntityContent {
+	return { title, list: list_id, entry: first_entry?.text ?? '' };
+}
+
+function isSameContent(one: EntityContent, other: EntityContent | undefined): boolean {
+	return (
+		one.list === other?.list &&
+		isSameText(one.title, other.title) &&
+		isSameText(one.entry, other.entry)
+	);
+}
+
+/** Every content once, in the order they came in. */
+function withContents(
+	contents: readonly EntityContent[],
+	more: readonly EntityContent[]
+): readonly EntityContent[] {
+	return more.reduce<readonly EntityContent[]>(
+		(all, content) =>
+			all.some((each) => JSON.stringify(each) === JSON.stringify(content))
+				? all
+				: [...all, content],
+		contents
+	);
+}
+
+/** Which of the contents sent with one `request_id` the server added, as for a text: it does not say. */
+function contentAmong(
+	contents: readonly EntityContent[],
+	saved: EntityWithJournal
+): EntityContent | undefined {
+	const alike = contents.filter(
+		({ title, list }) => title === saved.title && list === saved.list_id
+	);
+	const entry = arrivedAmong(
+		alike.map((each) => each.entry).filter((text) => text !== ''),
+		saved.journal
+	);
+	// Without an entry of it in the journal, it can only be one that was sent without.
+	return alike.find((each) => each.entry === (entry ?? ''));
+}
+
 /** What is typed of an entity to add, and what became of saving it. */
 export class UnsavedEntity {
 	/** Whether a save is under way. */
@@ -135,6 +209,12 @@ export class UnsavedEntity {
 	#tried = $state(false);
 	/** The title of what an earlier try did add, with other content: that entity is in the notebook, whatever becomes of a next try. */
 	#arrived: string | undefined = $state();
+	/** All that it added, where that is known. */
+	#arrivedContent: EntityContent | undefined = $state.raw();
+	/** Whether the user chose to add this as another entity, after that try. */
+	#chosen = $state(false);
+	/** All that was sent with this `request_id`, any one of which may have arrived. */
+	#sentContents: readonly EntityContent[] = [];
 	readonly #keeper: EntityKeeper | undefined;
 
 	/**
@@ -204,6 +284,43 @@ export class UnsavedEntity {
 	}
 
 	/**
+	 * What the user has to choose about, before this is saved: an earlier try did add an
+	 * entity, with other content. None once they chose, nor while a save is under way.
+	 */
+	get choice(): EntityChoice | undefined {
+		const title = this.#arrived;
+		if (title === undefined || this.#chosen || this.saving) return undefined;
+		const saved = this.#arrivedContent;
+		const typed = { title: this.#title, list: this.#list, entry: this.#entry };
+		return { title, saved, isSame: isSameContent(typed, saved) };
+	}
+
+	/**
+	 * Choose to add what is typed as another entity, which a save then does.
+	 *
+	 * @returns Whether that holds: not when another tab has made something else of it, which then shows here.
+	 */
+	addToo(): boolean {
+		if (this.#catchUp()) return false;
+		this.#chosen = true;
+		this.problem = undefined;
+		this.#keep();
+		return true;
+	}
+
+	/**
+	 * Choose to leave it at what arrived, here or in the journal of the entity that is
+	 * written on: all that is typed in the sheet is thrown away.
+	 *
+	 * @returns As for `addToo`.
+	 */
+	leave(): boolean {
+		if (this.#catchUp()) return false;
+		this.discard();
+		return true;
+	}
+
+	/**
 	 * Whether a save was tried and no answer said that it was done, also in an earlier
 	 * page: it failed, or the page went before the answer came.
 	 */
@@ -216,7 +333,7 @@ export class UnsavedEntity {
 		if (this.saving) return false;
 		if (this.problem) return !ANOTHER_REQUEST.has(this.problem.reason);
 		// Without a reason, as in a page loaded since, by what was tried.
-		return this.#tried && this.#arrived === undefined;
+		return this.#tried && !this.choice;
 	}
 
 	/** Go on from what was kept, by an earlier page or another tab. */
@@ -239,24 +356,45 @@ export class UnsavedEntity {
 	}
 
 	/** Takes what became of earlier tries. Of the same entity, the other tab may not have heard yet that this one tried. */
-	#takeTries({ requestId, sent, tried, arrived }: EntityAsTyped, isSame: boolean): void {
+	#takeTries(typed: EntityAsTyped, isSame: boolean): void {
+		const { requestId, sent, tried } = typed;
+		const before = isSame ? this.#sentContents : [];
+		this.#sentContents = withContents(
+			before,
+			typed.sentContents ?? (sent ? [contentOf(sent)] : [])
+		);
 		this.#requestId = requestId;
 		this.#sent = sent ?? (isSame ? this.#sent : undefined);
 		this.#tried = (tried ?? sent !== undefined) || (isSame && this.#tried);
+		this.#takeArrived(typed);
+	}
+
+	#takeArrived({ sent, arrived, arrivedContent, chosen }: EntityAsTyped): void {
 		this.#arrived = arrived;
+		this.#arrivedContent = arrivedContent;
+		// Whoever sent something after that try chose to, also before there was a choice.
+		this.#chosen = chosen ?? (arrived !== undefined && sent !== undefined);
 	}
 
 	/** Start afresh, as when another tab saved it or threw it away. The list stays. */
 	drop(): void {
 		this.#title = '';
 		this.#entry = '';
-		this.#requestId = crypto.randomUUID();
-		this.#sent = undefined;
+		this.#startRequest();
 		this.#tried = false;
-		this.#arrived = undefined;
 		this.#turnTo(undefined);
 		this.kept = undefined;
 		this.problem = undefined;
+	}
+
+	/** Has the next save be another request, with nothing known of earlier tries. */
+	#startRequest(): void {
+		this.#requestId = crypto.randomUUID();
+		this.#sent = undefined;
+		this.#sentContents = [];
+		this.#arrived = undefined;
+		this.#arrivedContent = undefined;
+		this.#chosen = false;
 	}
 
 	/** Keep nothing of it any more, as when the user throws it away. */
@@ -284,6 +422,9 @@ export class UnsavedEntity {
 			sent: this.#sent,
 			tried: this.#tried || undefined,
 			arrived: this.#arrived,
+			sentContents: this.#sentContents.length > 0 ? this.#sentContents : undefined,
+			arrivedContent: this.#arrivedContent,
+			chosen: this.#chosen || undefined,
 			typedAt: this.#typedAt,
 			beside: this.beside,
 			writingOn: this.#writingOn &&
@@ -343,7 +484,9 @@ export class UnsavedEntity {
 		if (this.#writingOn?.text !== text) return this.kept;
 		// Nothing of it is in the journal of an entity that is gone, so it can go elsewhere.
 		const isGone = text.problem?.reason === 'no-such-entity';
-		this.#text = isGone ? { ...typed, sent: undefined, arrived: false } : typed;
+		this.#text = isGone
+			? { ...typed, sent: undefined, sentTexts: undefined, arrived: false, chosen: undefined }
+			: typed;
 		this.#typedAt = typed.typedAt;
 		this.#keep();
 		return this.kept;
@@ -536,6 +679,7 @@ export class UnsavedEntity {
 		if (!this.#stillAdds(request.request_id)) return undefined;
 		// Kept before it goes, so that a page loaded before the answer sends the same again.
 		this.#sent = request;
+		this.#sentContents = withContents(this.#sentContents, [contentOf(request)]);
 		this.#keep();
 		return addEntity(api, campaign, request);
 	}
@@ -564,8 +708,10 @@ export class UnsavedEntity {
 		// The value belongs to what was saved then. The user is told so, and a
 		// save they still ask for is of another entity.
 		if (problem.reason === 'saved-before') {
-			this.#requestId = crypto.randomUUID();
+			const content = contentAmong(this.#sentContents, problem.saved);
+			this.#startRequest();
 			this.#arrived = problem.saved.title;
+			this.#arrivedContent = content;
 			this.#tried = false;
 		}
 		if (NOT_AGAIN.has(problem.reason)) this.#sent = undefined;

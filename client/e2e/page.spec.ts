@@ -18,6 +18,7 @@ import {
 	giveSessions,
 	haveSession,
 	latestSession,
+	loseFirstAnswer,
 	refuseToKeep,
 	returnToPage,
 	servedCampaign,
@@ -1628,6 +1629,91 @@ test(
 		await expect(row).toBeInViewport();
 		await expect(page.getByRole('button', { name: m.add_entity() })).toBeFocused();
 		await expect.poll(() => drawn(row)).toEqual(plain);
+	}
+);
+
+// Whether both fit, and where a browser puts focus as one dialog closes over what is behind it.
+for (const [width, height] of [
+	[360, 640],
+	[411, 334]
+] as const)
+	test(
+		`both texts and the choice stand in a window of ${String(width)} by ${String(height)}, and focus goes back to the field`,
+		{ tag: '@large' },
+		async ({ page }) => {
+			await page.setViewportSize({ width, height });
+			const list = await giveOldMill(page);
+			await giveSessions(page, [latestSession(3)]);
+			await answerText(page, loseFirstAnswer({ id: 'old-mill', list_id: list.id }));
+			const long = 'Nobody has ground anything here since the flood. '.repeat(12);
+			await page.goto('/#/old-mill');
+			const field = page.getByRole('textbox', { name: m.bar_label() });
+			await field.fill(long);
+			await page.getByRole('button', { name: m.bar_send() }).click();
+			await expect(page.getByRole('article').getByRole('alert')).toBeVisible();
+			await field.fill(`${long}So they say.`);
+			await page.getByRole('button', { name: m.bar_send() }).click();
+
+			const sheet = page.getByRole('dialog', { name: m.both_heading() });
+			await expect(sheet.getByText(m.both_about_text({ title: 'The Old Mill' }))).toBeFocused();
+			// Neither choice is out of sight, whatever scrolls above them.
+			const [add, leave] = [m.both_add_text(), m.both_leave()].map((name) =>
+				sheet.getByRole('button', { name })
+			);
+			if (!add || !leave) throw new Error('there are two choices');
+			await expect(add).toBeInViewport({ ratio: 1 });
+			await expect(leave).toBeInViewport({ ratio: 1 });
+			expect(await sheet.evaluate((each) => each.scrollWidth <= each.clientWidth)).toBe(true);
+			const saved = sheet.getByRole('group', { name: m.both_in_journal() });
+			await saved.scrollIntoViewIfNeeded();
+			await expect(saved).toBeInViewport({ ratio: 0.9 });
+			const yours = sheet.getByRole('textbox', { name: m.both_yours() });
+			await yours.fill('So they say.');
+			await expect(yours).toBeInViewport({ ratio: 0.9 });
+
+			await page.keyboard.press('Escape');
+			await expect(sheet).toHaveCount(0);
+			await expect(field).toBeFocused();
+			await expect(field).toHaveValue('So they say.');
+
+			await page.getByRole('button', { name: m.bar_send() }).click();
+			await leave.click();
+			await expect(sheet).toHaveCount(0);
+			await expect(field).toBeFocused();
+			await expect(field).toHaveValue('');
+		}
+	);
+
+test(
+	'the choice about an entity lies over its sheet, which Esc goes back to and a choice closes',
+	{ tag: '@large' },
+	async ({ page }) => {
+		await page.setViewportSize({ width: 411, height: 334 });
+		const list = await giveOldMill(page);
+		const answer = loseFirstAnswer({ id: 'ferry', list_id: list.id });
+		await page.route('**/api/campaigns/*/entities', (route) =>
+			route.request().method() === 'POST' ? answer(route) : route.fallback()
+		);
+		const sheet = await typeEntity(page, 'The Ferry');
+		await sheet.getByRole('button', { name: m.sheet_add() }).click();
+		await sheet.getByRole('textbox', { name: m.sheet_title() }).fill('The Old Ferry');
+		await sheet.getByRole('button', { name: m.sheet_retry() }).click();
+		const choice = page.getByRole('dialog', { name: m.both_heading() });
+		await expect(choice.getByRole('button', { name: m.both_add_entity() })).toBeInViewport();
+		// In a window this low, both versions are in sight without scrolling.
+		for (const name of [m.both_in_notebook(), m.both_yours()])
+			await expect(choice.getByRole('group', { name })).toBeInViewport({ ratio: 0.9 });
+
+		await page.keyboard.press('Escape');
+
+		await expect(choice).toHaveCount(0);
+		await expect(sheet.getByRole('textbox', { name: m.sheet_title() })).toHaveValue(
+			'The Old Ferry'
+		);
+		await sheet.getByRole('button', { name: m.sheet_add() }).click();
+		await choice.getByRole('button', { name: m.both_leave() }).click();
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await expect(page.getByRole('button', { name: m.add_entity() })).toBeFocused();
 	}
 );
 

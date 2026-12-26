@@ -214,6 +214,64 @@ describe('KeptTexts', { tags: ['small'] }, () => {
 			expect(text.arrivedBefore).toBe(false);
 		});
 
+		it('knows after a reload between the tries which words arrived, and still after a next one', async () => {
+			const page = loaded();
+			page.of(inn).text = 'Closed.';
+			await save(page, server('user-zoe', lost));
+			const second = loaded();
+			second.of(inn).text = 'Closed for good.';
+			await save(second, server('user-zoe', lost));
+			const third = loaded();
+			third.of(inn).text = 'Closed for now.';
+			const { data } = (await answered().json()) as AddedText;
+
+			await save(
+				third,
+				server('user-zoe', () => savedBefore(data))
+			);
+
+			expect(loaded().of(inn).choice).toEqual({ saved: 'Closed.', isSame: false });
+		});
+
+		it('asks nothing after a reload of a text that the user chose to add too', async () => {
+			const page = loaded();
+			page.of(inn).text = 'Closed for good.';
+			const { data } = (await answered().json()) as AddedText;
+			await save(
+				page,
+				server('user-zoe', () => savedBefore(data))
+			);
+
+			page.of(inn).addToo();
+
+			const later = loaded().of(inn);
+			expect([later.text, later.choice, later.arrivedBefore]).toEqual([
+				'Closed for good.',
+				undefined,
+				true
+			]);
+		});
+
+		it.each(['addToo', 'leave'] as const)(
+			'does not %s what another tab made of the text while this one was frozen, and shows that',
+			async (choice) => {
+				const page = loaded();
+				page.of(inn).text = 'Closed for good.';
+				const { data } = (await answered().json()) as AddedText;
+				await save(
+					page,
+					server('user-zoe', () => savedBefore(data))
+				);
+				loaded().of(inn).text = 'Closed until spring.';
+
+				expect(page.of(inn)[choice]()).toBe(false);
+
+				expect(page.of(inn).text).toBe('Closed until spring.');
+				expect(page.of(inn).choice).toBeDefined();
+				expect(keptOfInn()).toMatchObject({ text: 'Closed until spring.' });
+			}
+		);
+
 		it('leaves nothing once the text is saved', async () => {
 			const page = loaded();
 			page.of(inn).text = 'Closed.';
@@ -735,6 +793,20 @@ describe('KeptTexts', { tags: ['small'] }, () => {
 			expect([loaded().of(inn).text, loaded().of(inn).tried]).toEqual(['Closed.', false]);
 		});
 
+		it('lets the user choose about one kept before the words were, without claiming them', () => {
+			sessionStorage.setItem(KEY, JSON.stringify({ ...good, sent: undefined, arrived: true }));
+
+			expect(loaded().of(inn).text).toBe('Closed.');
+			expect(loaded().of(inn).choice).toEqual({ saved: undefined, isSame: false });
+		});
+
+		it('asks nothing about one that was sent again before there was a choice', () => {
+			sessionStorage.setItem(KEY, JSON.stringify({ ...good, arrived: true }));
+
+			expect(loaded().of(inn).choice).toBeUndefined();
+			expect(loaded().of(inn).repeats).toBe(true);
+		});
+
 		it.each(['.more', '.'])('takes and leaves nothing under a key that ends in %s', (more) => {
 			const page = loaded();
 			page.of(inn).text = 'Closed.';
@@ -758,6 +830,9 @@ describe('KeptTexts', { tags: ['small'] }, () => {
 			['no word on an earlier try', { ...good, arrived: undefined }],
 			['a request that is none', { ...good, sent: 'Closed.' }],
 			['a try that is none', { ...good, tried: true }],
+			['words sent that are none', { ...good, sentTexts: ['Closed.', 7] }],
+			['words that arrived and are none', { ...good, arrived: true, arrivedText: 7 }],
+			['a choice that is none', { ...good, arrived: true, chosen: 'yes' }],
 			['another request', { ...good, sent: { ...good.sent, request_id: 'x' } }],
 			['a request without a session', { ...good, sent: { request_id: ID, text: 'Closed.' } }],
 			['a start that is none', { ...good, sent: { ...good.sent, start: { follows: 1 } } }]

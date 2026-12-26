@@ -19,6 +19,7 @@ import {
 	giveMembers,
 	giveSessions,
 	latestSession,
+	loseFirstAnswer,
 	refuseToKeep,
 	returnToPage,
 	servedCampaign
@@ -491,6 +492,49 @@ const FIRST_ENTRIES: State[] = [
 	}
 ];
 
+/** Long enough to scroll beside another one like it, on every size of screen. */
+const LONG_TEXT = Array.from({ length: 12 }, () => 'He pays in old coins that nobody knows.').join(
+	'\n'
+);
+
+/** What someone sees who changed what they typed after a save that had arrived, on a phone and on a tablet. */
+const CHOICES: State[] = [
+	{
+		name: 'both texts to choose from, once an earlier try turns out to have arrived',
+		reach: async (page) => {
+			const [list] = (await servedCampaign(page.request)).lists;
+			await openEntity(page);
+			await answerText(page, loseFirstAnswer({ ...TWO_ENTITIES[0], list_id: list.id }));
+			const field = page.getByRole('textbox', { name: m.bar_label() });
+			await field.fill(LONG_TEXT);
+			await page.getByRole('button', { name: m.bar_send() }).click();
+			await expect(page.getByRole('article').getByRole('alert')).toBeVisible();
+			await field.fill(`${LONG_TEXT}\nOr so they say.`);
+			await page.getByRole('button', { name: m.bar_send() }).click();
+			await expect(page.getByRole('dialog', { name: m.both_heading() })).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'both entities to choose from, once an earlier try turns out to have added one',
+		reach: async (page) => {
+			const [list] = (await servedCampaign(page.request)).lists;
+			await addEntity(
+				page,
+				loseFirstAnswer({ id: 'ferry', list_id: list.id }),
+				openCampaign,
+				LONG_TEXT
+			);
+			await page
+				.getByRole('textbox', { name: m.sheet_title() })
+				.fill('The Ferry at the Bend of the River');
+			await page.getByRole('button', { name: m.sheet_retry() }).click();
+			await expect(page.getByRole('dialog', { name: m.both_heading() })).toBeVisible();
+			await atRest(page);
+		}
+	}
+];
+
 /** What writing on an entity that matches shows. */
 const WRITINGS_ON_MATCH: State[] = [
 	{
@@ -560,6 +604,7 @@ const STATES: State[] = [
 	{ name: "the panel of one of the campaign's entities", reach: (page) => openEntity(page) },
 	...JOURNALS,
 	...WRITINGS,
+	...CHOICES,
 	{
 		name: 'the main screen saying that a text is not saved',
 		reach: async (page) => {
@@ -892,7 +937,7 @@ const TABLET_STATES: State[] = [
 		name: "a tablet with one of the campaign's entities chosen",
 		reach: (page) => openEntity(page)
 	},
-	...[...FIRST_ENTRIES, ...JOURNALS, ...WRITINGS].map(({ name, reach }) => ({
+	...[...FIRST_ENTRIES, ...JOURNALS, ...WRITINGS, ...CHOICES].map(({ name, reach }) => ({
 		name: `a tablet with ${name}`,
 		reach
 	})),

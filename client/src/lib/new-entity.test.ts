@@ -101,6 +101,53 @@ describe('an entity that is not saved yet', { tags: ['small'] }, () => {
 		expect(another?.request_id).not.toBe(first?.request_id);
 	});
 
+	describe('once an earlier try did add it', () => {
+		const journal = [
+			{ id: 'e', session_id: 's', session_number: 13, text: 'Empty.', written_by: [] }
+		];
+
+		/** The Old Mill sent without a first entry and then with one, both answers lost; a third, changed again, is refused. */
+		async function thirdRefused(arrived: { title?: string; journal: typeof journal }) {
+			const { api } = answeringInTurn(lost, lost, () => savedBefore({ ...mill, ...arrived }));
+			const entity = oldMill();
+			await entity.save(api, 'salt-road', inSession13);
+			entity.entry = 'Empty.';
+			await entity.save(api, 'salt-road', inSession13);
+			entity.title = 'The Older Mill';
+			await entity.save(api, 'salt-road', inSession13);
+			return entity;
+		}
+
+		it.each([
+			['the one without a first entry', [], ''],
+			['the one with it', journal, 'Empty.']
+		])('tells that it was %s', async (_, written, entry) => {
+			const { choice } = await thirdRefused({ journal: written });
+
+			expect(choice).toEqual({
+				title: 'The Old Mill',
+				saved: { title: 'The Old Mill', list: 'places', entry },
+				isSame: false
+			});
+		});
+
+		it('claims no more than its title once that is not one that was sent', async () => {
+			const { choice } = await thirdRefused({ title: 'The Mill', journal });
+
+			expect(choice).toEqual({ title: 'The Mill', saved: undefined, isSame: false });
+		});
+
+		it('has nothing to choose once all of it is typed again, and does have in another list', async () => {
+			const entity = await thirdRefused({ journal });
+
+			entity.title = 'The Old Mill ';
+			expect(entity.choice?.isSame).toBe(true);
+			entity.list = 'quests';
+
+			expect(entity.choice?.isSame).toBe(false);
+		});
+	});
+
 	it('is saved once when it is asked twice at a time', async () => {
 		const answer = Promise.withResolvers<Response>();
 		const { api, sent } = answeringInTurn(() => answer.promise);

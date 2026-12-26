@@ -322,6 +322,41 @@ describe('KeptSheets', { tags: ['small'] }, () => {
 			expect(sheet.toSave.arrivedBefore).toBeTruthy();
 			expect(sheet.toSave.retries).toBe(false);
 			expect([sheet.canWriteOn, sheet.canAddInstead]).toEqual([false, false]);
+
+			// Nor once the user chose to add it too, which is not to put it in two places.
+			sheet.toSave.addToo();
+			const later = sheetOf(loaded());
+			expect(later.toSave.choice).toBeUndefined();
+			expect([later.canWriteOn, later.canAddInstead]).toEqual([false, false]);
+		});
+
+		it('leaves nothing after a reload once the user threw theirs away', async () => {
+			await save(
+				type(loaded()),
+				server('user-zoe', () => savedBefore({ ...inn, journal: [] }))
+			);
+			const sheet = sheetOf(loaded());
+			expect(sheet.toSave.choice).toBeDefined();
+
+			expect(sheet.leave()).toBe(true);
+
+			expect(sessionStorage).toHaveLength(0);
+		});
+
+		it('throws nothing away that another tab typed since', async () => {
+			const here = loaded();
+			await save(
+				type(here),
+				server('user-zoe', () => savedBefore({ ...inn, journal: [] }))
+			);
+			const { toSave } = sheetOf(loaded());
+			if ('title' in toSave) toSave.title = 'The Oldest Mill';
+			else toSave.text = 'Dark by dawn.';
+
+			expect(sheetOf(here).leave()).toBe(false);
+
+			expect(sheetOf(here).toSave.choice).toBeDefined();
+			expect(sessionStorage).toHaveLength(1);
 		});
 
 		it('saves nothing when another tab made something else of it, and shows that', async () => {
@@ -748,6 +783,16 @@ describe('KeptSheets', { tags: ['small'] }, () => {
 			expect([sheet.title, sheet.toSave.tried]).toEqual(['The Old Mill', true]);
 		});
 
+		it('lets the user choose about one kept before what arrived was, and claims only its title', () => {
+			sessionStorage.setItem(KEY, JSON.stringify({ ...good, sent: undefined }));
+
+			expect(sheetOf(loaded()).choice).toEqual({
+				title: 'The Mill',
+				saved: undefined,
+				isSame: false
+			});
+		});
+
 		it.each<[string, unknown]>([
 			['no object', 'typed'],
 			['no title', { ...good, title: undefined }],
@@ -763,6 +808,9 @@ describe('KeptSheets', { tags: ['small'] }, () => {
 			['a place beside no entity', { ...good, beside: 7 }],
 			['an earlier try that is none', { ...good, arrived: true }],
 			['a try that is none', { ...good, tried: 'The Old Mill' }],
+			['something sent that is none', { ...good, sentContents: [{ title: 'The Mill' }] }],
+			['something that arrived and is none', { ...good, arrivedContent: 'The Mill' }],
+			['a choice that is none', { ...good, chosen: 1 }],
 			['no entity to write on', { ...good, writingOn: { text } }],
 			['an entity without an id', { ...good, writingOn: { entity: { ...inn, id: 7 }, text } }],
 			['an entity whose text is none', { ...good, writingOn: { entity: inn, text: 'Dark.' } }]

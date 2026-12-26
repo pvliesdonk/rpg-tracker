@@ -8,6 +8,8 @@
 
 import type { APIRequestContext, Page, Route } from '@playwright/test';
 import type { components } from '#lib/api/generated/schema.ts';
+import { entry } from '../tests/support/campaign.ts';
+import { savedBefore } from '../tests/support/problems.ts';
 
 /** The developer's fixed name the tests' servers run with, a member by scripts/developer_roster.toml. */
 export const TESTS_USER = 'dev';
@@ -125,6 +127,33 @@ export async function answerStart(page: Page, answer: (route: Route) => unknown)
 /** Has `answer` decide what becomes of the texts this page adds to a journal, so that none reaches the server. */
 export async function answerText(page: Page, answer: (route: Route) => unknown): Promise<void> {
 	await page.route('**/api/campaigns/*/entities/*/journal/append', answer);
+}
+
+/**
+ * Answers to writes of which the first arrives though its answer is lost, so that the next
+ * one with other words is refused with what the first one wrote, in session 3.
+ *
+ * @param about - The entity written about, or its id and its list to be of one that is added.
+ */
+export function loseFirstAnswer(
+	about: Partial<Schemas['Entity']> & Pick<Schemas['Entity'], 'id' | 'list_id'>
+): (route: Route) => Promise<void> {
+	const sent: Partial<Schemas['EntityToAdd'] & Schemas['TextToAdd']>[] = [];
+	return async (route) => {
+		const request = route.request().postDataJSON() as (typeof sent)[number];
+		sent.push(request);
+		const [first] = sent;
+		if (!first || first === request) return route.abort('connectionreset');
+		const text = first.text ?? first.first_entry?.text;
+		const saved = savedBefore({
+			title: first.title ?? '',
+			summary: '',
+			latest_session_number: 3,
+			...about,
+			journal: text === undefined ? [] : [entry(3, text)]
+		});
+		return route.fulfill({ status: saved.status, json: (await saved.json()) as unknown });
+	};
 }
 
 /** A latest session on 5 December 2026, which new entries go into for as long as these tests last. */

@@ -117,6 +117,43 @@ function tearDown(): void {
 /** What an alert says of a text that is not saved, and that the browser keeps. */
 const notSaved = (why: string) => `${m.sheet_not_saved()} ${why} ${m.text_kept()}`;
 
+/**
+ * A server that holds `notebook` and has the first save, though its answer is lost, so that
+ * another one with that `request_id` is refused with what the first one wrote.
+ */
+function losingFirstAnswer(notebook: Notebook): (request: Request) => Promise<Response> {
+	const server = serving(notebook);
+	let first: string | undefined;
+	return async (request) => {
+		if (request.method !== 'POST') return server(request);
+		const { request_id: id } = (await request.clone().json()) as { request_id: string };
+		if (id !== first && first !== undefined) return server(request);
+		if (first === undefined) {
+			first = id;
+			await server(request);
+			throw new TypeError('connection lost');
+		}
+		const [written] = notebook.entities;
+		if (!written) throw new Error('the first save wrote nothing');
+		return savedBefore({ ...written, journal: notebook.journals[written.id] ?? [] });
+	};
+}
+
+/** The sheet with both versions, once it is there to choose in. */
+const bothTexts = async () => within(await screen.findByRole('dialog', { name: m.both_heading() }));
+const noChoice = () => screen.queryByRole('dialog', { name: m.both_heading() });
+/** The version that is saved, as the sheet shows it. */
+const savedVersion = async (label: string) =>
+	(await bothTexts()).getByRole('group', { name: label }).textContent;
+/** What Esc, or a tap beside that sheet, comes down to. */
+const closeChoice = async () => {
+	await bothTexts();
+	screen.getByRole<HTMLDialogElement>('dialog', { name: m.both_heading() }).close();
+	await vi.waitFor(() => {
+		expect(noChoice()).toBeNull();
+	});
+};
+
 describe('the page', { tags: ['medium'] }, () => {
 	beforeEach(() => {
 		setUp();
@@ -1328,13 +1365,16 @@ describe('starting a session on the page', { tags: ['medium'] }, () => {
 });
 
 describe("adding to an entity's journal on the page", { tags: ['medium'] }, () => {
+	let takeAway: () => void;
 	beforeEach(() => {
 		setUp();
+		takeAway = standInForDialogs();
 		vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
 		duringSession2();
 	});
 	afterEach(() => {
 		cleanup();
+		takeAway();
 		vi.useRealTimers();
 		tearDown();
 	});
@@ -1669,21 +1709,186 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 		expect(sent[1]).toMatchObject({ session_id: 'started-3', request_id: sent[0]?.['request_id'] });
 	});
 
-	it('shows in the journal what an earlier try had saved, and keeps what is typed now', async () => {
-		const notebook = withJournal();
-		const inn = notebook.entities[0];
-		if (!inn) throw new Error('the campaign has no inn');
-		const written = [entry(2, 'Dark by nine.')];
-		open(notebook, () => {
-			notebook.journals['inn'] = written;
-			return savedBefore({ ...inn, journal: written });
+	describe('once an earlier try turns out to have arrived', () => {
+		/**
+		 * The inn's panel after a save of `first` whose answer was lost though the server had it,
+		 * and one of `changed`; gives what the server is sent, and what it holds.
+		 */
+		async function changeAfterLoss(first = 'Dark by nine.', changed = 'Dark by ten.') {
+			const notebook = withJournal();
+			const page = open(notebook, undefined, losingFirstAnswer(notebook));
+			await write(first);
+			await vi.waitFor(() => {
+				expect(alert()).toBe(notSaved(m.server_unreachable()));
+			});
+			await write(changed);
+			return { ...page, notebook };
+		}
+		const yours = async () =>
+			(await bothTexts()).getByRole<HTMLTextAreaElement>('textbox', { name: m.both_yours() });
+		const inJournal = (notebook: Notebook) => notebook.journals['inn']?.at(-1)?.text;
+
+		it('shows both texts by itself, says so once, and has thrown nothing away', async () => {
+			await changeAfterLoss();
+
+			expect(await savedVersion(m.both_in_journal())).toContain('Dark by nine.');
+			expect((await yours()).value).toBe('Dark by ten.');
+			const said = (await bothTexts()).getByText(m.both_about_text({ title: 'The Bitter Cup' }));
+			expect(document.activeElement).toBe(said);
+			expect(journal().getByText('Dark by nine.')).toBeTruthy();
+			expect(within(screen.getByRole('article')).queryByRole('alert')).toBeNull();
+			expect((await field()).value).toBe('Dark by ten.');
 		});
 
-		await write('Dark by ten.');
+		it('adds what is typed too when the user chooses that, as they changed it there', async () => {
+			const { notebook, sent } = await changeAfterLoss();
+			await fireEvent.input(await yours(), { target: { value: 'By ten, rather.' } });
 
-		expect(await journal().findByText('Dark by nine.')).toBeTruthy();
-		expect(alert()).toBe(notSaved(m.not_saved_text_before()));
-		expect((await field()).value).toBe('Dark by ten.');
+			await press(m.both_add_text());
+
+			await vi.waitFor(() => {
+				expect(state()).toBe(m.bar_added({ number: 2 }));
+			});
+			expect(noChoice()).toBeNull();
+			expect(inJournal(notebook)).toMatch(/Dark by nine\.\n\nBy ten, rather\.$/);
+			expect(sent).toHaveLength(3);
+			expect((await field()).value).toBe('');
+		});
+
+		it('throws what is typed away when the user chooses that, and sends nothing', async () => {
+			const { sent } = await changeAfterLoss();
+			await bothTexts();
+
+			await press(m.both_leave());
+
+			await vi.waitFor(async () => {
+				expect((await field()).value).toBe('');
+			});
+			expect(noChoice()).toBeNull();
+			expect(sent).toHaveLength(2);
+			expect(within(screen.getByRole('article')).queryByRole('alert')).toBeNull();
+			expect(Object.keys(localStorage)).toEqual([]);
+			expect(document.activeElement).toBe(await field());
+		});
+
+		it('keeps the text when the sheet is only closed, and sends nothing before the user chose', async () => {
+			const { sent } = await changeAfterLoss();
+
+			await closeChoice();
+
+			expect(alert()).toBe(notSaved(m.not_saved_text_before()));
+			expect((await field()).value).toBe('Dark by ten.');
+			await press(m.bar_send());
+			expect(await savedVersion(m.both_in_journal())).toContain('Dark by nine.');
+			expect(sent).toHaveLength(2);
+		});
+
+		it('has nothing to choose once the text is changed back, and is done with it', async () => {
+			const { sent } = await changeAfterLoss();
+
+			await fireEvent.input(await yours(), { target: { value: 'Dark by nine. ' } });
+
+			expect((await bothTexts()).getByText(m.both_same())).toBeTruthy();
+			expect(screen.queryByRole('button', { name: m.both_add_text() })).toBeNull();
+			await press(m.both_done());
+			await vi.waitFor(async () => {
+				expect((await field()).value).toBe('');
+			});
+			expect(sent).toHaveLength(2);
+		});
+
+		it('is there again by itself in a page loaded afresh, and a save goes on from it', async () => {
+			const { notebook } = await changeAfterLoss();
+			await bothTexts();
+			cleanup();
+			const { sent } = open(notebook);
+
+			expect(await savedVersion(m.both_in_journal())).toContain('Dark by nine.');
+			await press(m.both_add_text());
+
+			await vi.waitFor(() => {
+				expect(state()).toBe(m.bar_added({ number: 2 }));
+			});
+			expect(sent).toMatchObject([{ text: 'Dark by ten.' }]);
+		});
+
+		it('does not claim words that a build before this one did not keep', async () => {
+			const typed = {
+				title: 'The Bitter Cup',
+				text: 'Dark by ten.',
+				requestId: crypto.randomUUID(),
+				arrived: true,
+				typedAt: 1
+			};
+			const notebook = withJournal();
+			localStorage.setItem(`whatshisname.text.${notebook.user.id}.inn`, JSON.stringify(typed));
+			open(notebook);
+
+			expect(await savedVersion(m.both_in_journal())).toContain(m.both_text_not_known());
+			expect((await yours()).value).toBe('Dark by ten.');
+		});
+
+		it('opens by itself again when what was added there turns out to meet an earlier try too', async () => {
+			const notebook = withJournal();
+			const inn = notebook.entities[0];
+			if (!inn) throw new Error('the campaign has no inn');
+			open(notebook, () => savedBefore({ ...inn, journal: [entry(2, 'Dark by nine.')] }));
+			await write('Dark by ten.');
+			await bothTexts();
+
+			await press(m.both_add_text());
+
+			expect(await bothTexts()).toBeTruthy();
+			expect(within(screen.getByRole('article')).queryByRole('alert')).toBeNull();
+		});
+
+		it('goes from the screen when another tab chose, and does not come back by itself', async () => {
+			await changeAfterLoss();
+			await bothTexts();
+			const [key = ''] = Object.keys(localStorage);
+			vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+
+			localStorage.removeItem(key);
+			window.dispatchEvent(new StorageEvent('storage', { key, newValue: null }));
+
+			await vi.waitFor(() => {
+				expect(noChoice()).toBeNull();
+			});
+			expect((await field()).value).toBe('');
+			expect(within(screen.getByRole('article')).queryByRole('alert')).toBeNull();
+		});
+
+		it('shows to nobody once the user has logged out', async () => {
+			await changeAfterLoss();
+			await bothTexts();
+
+			login.ended = true;
+			login.loggedOut = true;
+			flushSync();
+
+			expect(noChoice()).toBeNull();
+		});
+
+		it('does not open over the panel of another entity, and waits in its own', async () => {
+			const held = Promise.withResolvers<Response>();
+			const notebook = withJournal();
+			const inn = notebook.entities[0];
+			if (!inn) throw new Error('the campaign has no inn');
+			const { rerender } = open(notebook, () => held.promise);
+			await write('Dark by ten.');
+			leaveFor('ferryman');
+			await rerender({ params: { entity: 'ferryman' } });
+
+			held.resolve(savedBefore({ ...inn, journal: [entry(2, 'Dark.')] }));
+
+			await screen.findByText(m.text_not_saved({ title: 'The Bitter Cup' }));
+			expect(noChoice()).toBeNull();
+			leaveFor('inn');
+			await rerender({ params: { entity: 'inn' } });
+			await field();
+			expect(alert()).toBe(notSaved(m.not_saved_text_before()));
+			expect(noChoice()).toBeNull();
+		});
 	});
 
 	it('keeps the text in sight of a user who turns out to have no member', async () => {
@@ -1954,20 +2159,6 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			expect((await field()).value).toBe('Dark by nine.');
 			expect(within(screen.getByRole('article')).queryByRole('alert')).toBeNull();
 			expect(screen.getByRole('button', { name: m.bar_send() })).toBeTruthy();
-		});
-
-		it('says after that too that an earlier try did arrive', async () => {
-			const notebook = withJournal();
-			const inn = notebook.entities[0];
-			if (!inn) throw new Error('the campaign has no inn');
-			open(notebook, () => savedBefore({ ...inn, journal: [entry(2, 'Dark.')] }));
-			await write('Dark by ten.');
-			await screen.findByRole('alert');
-
-			loadAgain();
-
-			await field();
-			expect(alert()).toBe(notSaved(m.not_saved_text_before()));
 		});
 
 		it('waits in its own field, also when it was never sent, and the lists say so', async () => {
@@ -2743,6 +2934,7 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 
 			await pressIn(m.sheet_add());
 
+			await closeChoice();
 			expect(await alert()).toBe(notSaved(m.not_saved_match_before({ title: 'The Bitter Cup' })));
 			expect(sheetField().value).toBe('Dark by nine.');
 			// As a first entry it could be in the notebook twice.
@@ -2750,6 +2942,31 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 				'disabled',
 				true
 			);
+		});
+
+		it.each([
+			['adds the text there too', m.both_add_text(), 2],
+			['adds nothing more', m.both_leave(), 1]
+		])('lets the user choose then, and %s', async (_, choice, saves) => {
+			const notebook = withJournal();
+			const inn = notebook.entities.find(({ id }) => id === 'inn');
+			if (!inn) throw new Error('there is no inn');
+			const sent = await write(
+				notebook,
+				onlyFirst(() => savedBefore({ ...inn, journal: [entry(2, 'Dark.')] }))
+			);
+			await pressIn(m.sheet_add());
+			expect((await bothTexts()).getByText(m.both_about_text({ title: inn.title }))).toBeTruthy();
+
+			await press(choice);
+
+			await vi.waitFor(() => {
+				expect(screen.queryByRole('dialog')).toBeNull();
+			});
+			expect(sent).toHaveLength(saves);
+			expect(sent.every(({ to }) => to === 'entities/inn/journal/append')).toBe(true);
+			expect(Object.keys(localStorage)).toEqual([]);
+			expect(screen.queryByText(leftInSheet)).toBeNull();
 		});
 
 		it('names the session it goes into now when the campaign has moved on, and adds it there', async () => {
@@ -3053,6 +3270,10 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 
 			await press(m.sheet_add());
 
+			// What an earlier try saved is first shown beside what is typed.
+			if (words === m.not_saved_before({ title: 'The Mill' })) {
+				await closeChoice();
+			}
 			const alert = await screen.findByRole('alert');
 			expect(alert.textContent.trim()).toBe(notSaved(words));
 			expect(screen.getByRole('button', { name: action })).toBeTruthy();
@@ -3411,23 +3632,80 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			}
 		);
 
-		it('says after a reload too that an earlier try did arrive', async () => {
-			const mill = {
-				id: 'mill',
-				list_id: 'quests',
-				title: 'The Mill',
-				summary: '',
-				latest_session_number: null,
-				journal: []
-			};
-			ask(afterTwoSessions(), ({ method }) => (method === 'POST' ? savedBefore(mill) : undefined));
-			await typeAll();
-			await press(m.sheet_add());
-			await screen.findByRole('alert');
+		describe('once an earlier try turns out to have added an entity', () => {
+			/** The Old Mill, added by a try whose answer was lost, and changed since to the Older Mill; gives what is sent. */
+			async function changeAfterLoss(notebook = afterTwoSessions()) {
+				const server = losingFirstAnswer(notebook);
+				const sent = ask(notebook, (request) =>
+					request.method === 'POST' ? server(request) : undefined
+				);
+				await typeAll();
+				await press(m.sheet_add());
+				await alert();
+				await fireEvent.input(title(), { target: { value: 'The Older Mill' } });
+				// Its name says that it is the same request, though what it holds was changed.
+				await press(m.sheet_retry());
+				await bothTexts();
+				return sent;
+			}
+			const typedVersion = async () =>
+				(await bothTexts()).getByRole('group', { name: m.both_yours() }).textContent;
 
-			await loadAgain();
+			it('shows both with their list and first entry, also in a page loaded afresh', async () => {
+				const notebook = afterTwoSessions();
+				await changeAfterLoss(notebook);
+				const check = async () => {
+					const saved = await savedVersion(m.both_in_notebook());
+					for (const part of ['The Old Mill', 'Places', 'Empty.']) expect(saved).toContain(part);
+					expect(await typedVersion()).toContain('The Older Mill');
+				};
+				await check();
 
-			expect(await alert()).toBe(notSaved(m.not_saved_before({ title: 'The Mill' })));
+				cleanup();
+				ask(notebook);
+				renderWith(answered);
+
+				await check();
+			});
+
+			it('adds another entity when the user chooses that', async () => {
+				const sent = await changeAfterLoss();
+
+				await press(m.both_add_entity());
+
+				await vi.waitFor(() => {
+					expect(screen.queryByRole('dialog')).toBeNull();
+				});
+				expect(sent[2]).toMatchObject({ title: 'The Older Mill', first_entry: { text: 'Empty.' } });
+				expect(sent[2]?.['request_id']).not.toBe(sent[0]?.['request_id']);
+				expect(Object.keys(localStorage)).toEqual([]);
+			});
+
+			it('adds nothing more and starts afresh when the user throws theirs away', async () => {
+				const sent = await changeAfterLoss();
+
+				await press(m.both_leave());
+
+				await vi.waitFor(() => {
+					expect(screen.queryByRole('dialog')).toBeNull();
+				});
+				expect(sent).toHaveLength(2);
+				expect(Object.keys(localStorage)).toEqual([]);
+				await tapPlus();
+				expect(title()).toHaveProperty('value', '');
+			});
+
+			it('goes back to the sheet on Esc, where everything can still be changed', async () => {
+				await changeAfterLoss();
+
+				await closeChoice();
+
+				expect(await alert()).toBe(notSaved(m.not_saved_before({ title: 'The Old Mill' })));
+				await fireEvent.input(title(), { target: { value: 'The Old Mill' } });
+				await press(m.sheet_add());
+				expect((await bothTexts()).getByText(m.both_same())).toBeTruthy();
+				expect(screen.queryByRole('button', { name: m.both_add_entity() })).toBeNull();
+			});
 		});
 
 		it('is thrown away for good on Cancel', async () => {

@@ -409,7 +409,6 @@ The sheet on the front page takes a first entry, saves it with the entity in one
 - **The sheet scrolls** the field that has focus back into sight when matches, the question or a failure come in. Whatever a later section adds to it above the field has to do the same (`NewEntitySheet.svelte`), and `client/e2e/page.spec.ts` checks it on four sizes of screen.
 - **For section 23b:** the title, the list, the first entry, the `request_id` and what was sent with it belong together. The sheet's words for an ended login, to copy the text first, are true of the first entry too until then.
 - **For section 24:** `ANOTHER_REQUEST` in `NewEntitySheet.svelte` lists after which failures the button stays Add.
-- **For section 25b:** after an earlier try that arrived, the sheet still only says so, and Add saves what is typed as another entity, first entry included. The refusal has the entity with its journal (`saved`), so both texts can be shown.
 - **For section 33:** a first entry goes to the server through `UnsavedEntity.save`, not `addText`, so what a text's mentions create has to go through both.
 
 ### 21b. feat(client): write on an entity that matches, from the sheet
@@ -423,7 +422,7 @@ A tap on a match turns the sheet into writing on that entity, as the owner decid
 - **`SheetEntry.svelte`** is the foot of both sheets: the field, the session or the question, the failure, Cancel and the button that saves. What a later section changes about a text in the sheet goes there. The sheet's texts are not in the page's `keptTexts`, which has those of the panels.
 - **For section 23b:** a turned sheet has more to keep: the entity it writes on, its text, and that text's `request_id` and what was sent, beside the title and the list to go back to. An entity can have two texts at once, one in its panel and one in the sheet.
 - **For section 24:** the page says a failed text of the sheet in a line of its own, which sends the user to ＋, and one of a panel in another, which sends them to the panel.
-- **For section 25b:** an earlier try that arrived is said in the sheet in words only, as in the panel; the refusal has the journal (`saved`), so both texts can be shown. ＋ brings a turned sheet back turned.
+- **A turned sheet stays turned:** ＋ brings it back as it was.
 - **For section 33:** a text written on a match goes through `addText`, as the panel's does.
 - **For section 35:** `@` in the sheet has to work in both fields of `SheetEntry`: the first entry and the text for a match.
 
@@ -487,7 +486,7 @@ The sheet that adds an entity says "Not saved" and why, and retries, since secti
 
 ### 25. feat(client): go on where the user typed last
 
-Branch `feat/508-go-on`. Refs #508.
+Branch `feat/508-go-on`. Refs #508. Done: [#567](https://github.com/pvliesdonk/whatshisname/pull/567).
 
 After a reload, in a new tab or on logging in again the notebook opens on the text the user typed last, in its field. The cases, and what is open to the owner: [The look](../../design/look.md), The panel, Text that is not saved, "The notebook opens where the user typed last".
 
@@ -502,12 +501,16 @@ After a reload, in a new tab or on logging in again the notebook opens on the te
 
 Branch `feat/508-both-texts`. Closes #508.
 
-The text was changed after "Not saved" and the first attempt had arrived. The notebook then says so, shows both, and the user chooses. Until then the panel says that an earlier try is in the journal, and sending again adds the changed text to it; the sheet says what was saved, and Add saves what is typed as another entity (section 8a).
+The text was changed after "Not saved" and the first attempt had arrived. The notebook then says so, shows both, and the user chooses, in the panel, in the sheet that adds an entity, and in that sheet writing on an entity. How it works: [The look](../../design/look.md), The panel, When an earlier try did arrive.
 
-- **What the server gives:** the refusal `saved-before` has what was saved, `saved`, with the entity and its journal (`client/src/lib/api/client.ts`). An entry is all that was written in a session, so `saved` does not say which words of it that try added.
-- **What is kept:** of a text only that an earlier try arrived (`arrived`), and of the sheet the title of what it added. The words that arrived are in `sent` until the refusal takes them away (`NOT_AGAIN`). To show both after a reload they have to be kept with it, which changes the shape of what is kept, its checks (`isTextAsTyped`, `isKeptSheet`) and the threat model's rows.
-- **Where it is said now:** `notSaved` and `whyNotInSheet` in `+page.svelte`, from `arrivedBefore`. Going on where the user typed last opens the text there, so the choice shows by itself.
-- **What each choice does is not settled.** Nothing corrects an entry or an entity before sections 26 to 31, so the choice is between adding the changed text too and leaving it; for the owner.
+- **`choice`** of `UnsavedText` and `UnsavedEntity` says that there is something to choose, and `addToo` and `leave` do what was chosen. `choosing` in `+page.svelte` says for which of the two the sheet is open.
+- **What is kept:** every text that was sent with one `request_id` (`sentTexts`, `sentContents`), since the refusal says that one arrived and not which. This page said before that the arrived words were still in `sent` at the refusal. They were not: the changed request takes its place before it goes. A value kept by an earlier build is still read, and its words then count as not known.
+- **To confirm by the owner:** that the choice is between adding the changed text too and throwing it away; that for an entity, adding makes another one; that a text can be changed in the choice; the words.
+- **`BothTexts.svelte`** shows two versions and knows nothing of requests. Its caller gives the heading, what happened, both versions and the words of the choice to add.
+- **For section 27 and 31:** it can show a correction that met another too: the canvas has the same sheet for both. It needs its words as parameters then: "Yours, not saved", "Throw mine away" and what is said when both are the same are in it now. The choices mean something else there: a correction takes the place of what is there. `choice` and `sentTexts` are of additions and no use for a correction, which has `based_on` and no `request_id`.
+- **For sections 26, 28 and 30:** what arrived is found by its own words in the journal, and for an entity by its title and list. Once these can be corrected or moved, someone can have done so between the try and the refusal. The words then count as not known, and nothing is claimed.
+- **For section 30:** `saved-and-removed` is another refusal for the same moment: what arrived was taken out since. There is no saved version to show then.
+- **For section 33:** a text goes to the server from the choice through the same saves as from the bar and the sheet (`saveText`, `saveSheet`).
 
 ## Correcting and moving (#509 to #513)
 
