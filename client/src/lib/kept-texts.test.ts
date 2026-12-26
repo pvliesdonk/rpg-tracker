@@ -3,7 +3,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { entry } from '../../tests/support/campaign.ts';
-import { notLoggedIn, savedBefore } from '../../tests/support/problems.ts';
+import { noSuchSession, notLoggedIn, savedBefore } from '../../tests/support/problems.ts';
 import { FakeWindow, full, refused } from '../../tests/support/storage.ts';
 import { createApi, type AddedText, type TextToAdd } from './api/client.ts';
 import { KeptTexts } from './kept-texts.svelte.ts';
@@ -238,6 +238,71 @@ describe('KeptTexts', { tags: ['small'] }, () => {
 			const later = loaded();
 			expect([later.of(inn).text, later.of(inn).repeats]).toEqual(['And dark.', false]);
 			expect(keptOfInn()?.['requestId']).not.toBe(first.sent[0]?.request_id);
+		});
+
+		const silent = () => new Promise<Response>(() => undefined);
+		const asZoe = () => Response.json({ id: 'user-zoe', name: 'Zoë', subject: 's' });
+		it.each<[string, () => Response | Promise<Response>, () => Response | Promise<Response>]>([
+			['had no answer', asZoe, lost],
+			['was refused for its session', asZoe, noSuchSession],
+			['was under way as the page closed', asZoe, silent],
+			['found the login ended', notLoggedIn, lost],
+			['was still asking who is logged in as the page closed', silent, lost]
+		])('remembers after a reload that a save was tried that %s', async (_, me, answer) => {
+			const page = loaded();
+			page.of(inn).text = 'Closed.';
+			let asked = 0;
+			const api = createApi({
+				baseUrl: 'http://api.test',
+				fetch: ({ url }) => {
+					asked += 1;
+					return Promise.resolve(url.endsWith('/api/me') ? me() : answer());
+				}
+			});
+			const text = page.of(inn);
+			void text.save(api, 'salt-road', 'inn', intoThird);
+			await vi.waitFor(() => {
+				expect(asked).toBe(me === asZoe ? 2 : 1);
+				expect(text.saving).toBe(answer === silent || me === silent);
+			});
+
+			const later = loaded().of(inn);
+
+			expect([later.tried, later.retries]).toEqual([true, true]);
+			// Another text is another try.
+			later.text = 'Closed for good.';
+			expect([later.tried, later.retries]).toEqual([true, false]);
+			await later.save(server('user-zoe', answered).api, 'salt-road', 'inn', intoThird);
+			later.text = 'Dark.';
+			expect(loaded().of(inn).tried).toBe(false);
+		});
+
+		it('takes a text that was never sent for no save that was tried', async () => {
+			const page = loaded();
+			page.of(inn).text = 'Closed.';
+			await page
+				.of(inn)
+				.save(server('user-zoe').api, 'salt-road', 'inn', () => Promise.resolve(undefined));
+
+			expect([page.of(inn).tried, loaded().of(inn).tried]).toEqual([false, false]);
+		});
+
+		it('says nothing of a try that never left the page once its text is emptied', async () => {
+			const page = loaded();
+			const text = page.of(inn);
+			text.text = 'Closed.';
+			await text.save(
+				createApi({ baseUrl: 'http://api.test', fetch: lost }),
+				'salt-road',
+				'inn',
+				intoThird
+			);
+			expect(text.problem).toBeDefined();
+
+			text.text = '';
+			text.text = 'Dark.';
+
+			expect([text.tried, text.problem, loaded().of(inn).tried]).toEqual([false, undefined, false]);
 		});
 
 		it('sends nothing as someone else, and keeps the text for who typed it', async () => {
@@ -516,6 +581,40 @@ describe('KeptTexts', { tags: ['small'] }, () => {
 			expect([here.of(inn).text, here.of(inn).problem]).toEqual(['Dark.', undefined]);
 		});
 
+		it('takes a text for a new one when it is the same as one that was saved there while this tab got no answer', async () => {
+			const { here, there, hear, typeThere } = tabs();
+			typeThere('Closed.');
+			const text = here.of(inn);
+			const api = createApi({
+				baseUrl: 'http://api.test',
+				fetch: async () => {
+					await save(there, server('user-zoe', answered));
+					hear();
+					return lost();
+				}
+			});
+			await text.save(api, 'salt-road', 'inn', intoThird);
+
+			text.text = 'Closed.';
+
+			expect(text.retries).toBe(false);
+		});
+
+		it('says that a save was tried there, until the text is saved', async () => {
+			const { here, there, hear, typeThere } = tabs();
+			typeThere('Closed.');
+			await save(there, server('user-zoe', lost));
+			hear();
+			const text = here.of(inn);
+			expect([text.tried, text.retries]).toEqual([true, true]);
+
+			await save(there, server('user-zoe', answered));
+			hear();
+			text.text = 'Dark.';
+
+			expect(text.tried).toBe(false);
+		});
+
 		it('says no longer where its last text went once the one after it is saved there', async () => {
 			const { here, there, hear } = tabs();
 			here.of(inn).text = 'Closed.';
@@ -628,6 +727,14 @@ describe('KeptTexts', { tags: ['small'] }, () => {
 			expect(loaded().of(inn).sentFor).toEqual(good.sent);
 		});
 
+		it('knows of one kept before tries were, by what was sent, that a save was tried', () => {
+			sessionStorage.setItem(KEY, JSON.stringify(good));
+			expect([loaded().of(inn).tried, loaded().of(inn).retries]).toEqual([true, true]);
+
+			sessionStorage.setItem(KEY, JSON.stringify({ ...good, sent: undefined }));
+			expect([loaded().of(inn).text, loaded().of(inn).tried]).toEqual(['Closed.', false]);
+		});
+
 		it.each(['.more', '.'])('takes and leaves nothing under a key that ends in %s', (more) => {
 			const page = loaded();
 			page.of(inn).text = 'Closed.';
@@ -650,6 +757,7 @@ describe('KeptTexts', { tags: ['small'] }, () => {
 			['a moment that is none', { ...good, typedAt: 'now' }],
 			['no word on an earlier try', { ...good, arrived: undefined }],
 			['a request that is none', { ...good, sent: 'Closed.' }],
+			['a try that is none', { ...good, tried: true }],
 			['another request', { ...good, sent: { ...good.sent, request_id: 'x' } }],
 			['a request without a session', { ...good, sent: { request_id: ID, text: 'Closed.' } }],
 			['a start that is none', { ...good, sent: { ...good.sent, start: { follows: 1 } } }]
