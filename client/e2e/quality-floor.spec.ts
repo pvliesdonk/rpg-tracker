@@ -669,6 +669,16 @@ async function correctEntry(page: Page, answer: (route: Route) => unknown): Prom
 	await sheet.getByRole('button', { name: m.correct_save() }).click();
 }
 
+/** Empties the open panel's entry of session 1 and chooses Save, which asks whether to remove it. */
+async function emptyEntry(page: Page): Promise<void> {
+	const name = m.entry_correct_session({ number: 1 });
+	await page.getByRole('button', { name }).click();
+	const sheet = page.getByRole('dialog', { name });
+	await sheet.getByRole('textbox', { name: m.correct_entry_text() }).fill('');
+	await sheet.getByRole('button', { name: m.correct_save() }).click();
+	await expect(page.getByRole('dialog', { name: m.remove_entry_question() })).toBeVisible();
+}
+
 /** Leaves a corrected entry that met someone else's text. */
 async function refuseEntryCorrection(page: Page): Promise<void> {
 	await correctEntry(page, (route) =>
@@ -695,16 +705,10 @@ const ENTRY_CORRECTIONS: State[] = [
 		reach: refuseEntryCorrection
 	},
 	{
-		name: 'the sheet with no text left in the entry',
+		name: 'the sheet that asks whether to remove an entry',
 		reach: async (page) => {
 			await openEntity(page);
-			const name = m.entry_correct_session({ number: 1 });
-			await page.getByRole('button', { name }).click();
-			await page
-				.getByRole('dialog', { name })
-				.getByRole('textbox', { name: m.correct_entry_text() })
-				.fill('');
-			await expect(page.getByText(m.correct_entry_empty())).toBeVisible();
+			await emptyEntry(page);
 			await atRest(page);
 		}
 	},
@@ -737,6 +741,24 @@ const ENTRY_CORRECTIONS: State[] = [
 			await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
 			await page.keyboard.press('Escape');
 			await expect(page.getByText(m.entry_correction_waits({ number: 1 }))).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: "an entity's panel saying that an entry was removed",
+		reach: async (page) => {
+			await openEntity(page, [entry(1, 'He paid for our rooms.', ['Joost'])]);
+			const [list] = (await servedCampaign(page.request)).lists;
+			const stranger = { ...TWO_ENTITIES[0], list_id: list.id };
+			await answerEntryCorrection(page, async (route) => {
+				await giveJournal(page, stranger, []);
+				await route.fulfill({
+					json: { position: 'a-position', data: { ...stranger, journal: [] } }
+				});
+			});
+			await emptyEntry(page);
+			await page.getByRole('button', { name: m.remove_entry() }).click();
+			await expect(page.getByText(m.entry_removed({ number: 1 }))).toBeVisible();
 			await atRest(page);
 		}
 	}

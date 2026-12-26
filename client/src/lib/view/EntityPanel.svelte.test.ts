@@ -252,7 +252,7 @@ describe("an entity's panel", { tags: ['medium'] }, () => {
 		});
 		const more = screen.getByRole('button', { name: m.panel_more() });
 
-		await shown.rerender({ aboutMove: 'Moved to Places.' });
+		await shown.rerender({ done: 'Moved to Places.' });
 
 		const said = screen.getByText('Moved to Places.');
 		expect(said.closest('header')?.contains(more)).toBe(true);

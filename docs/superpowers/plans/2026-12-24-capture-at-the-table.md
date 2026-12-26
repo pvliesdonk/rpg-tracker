@@ -655,7 +655,7 @@ Branch `feat/511-keep-entry-correction`. Refs #511. Done: [#582](https://github.
 
 ### 31d. feat(client): correct an entry
 
-Branch `feat/511-correct-entry`. Refs #511.
+Branch `feat/511-correct-entry`. Refs #511. Done: [#585](https://github.com/pvliesdonk/whatshisname/pull/585).
 
 Correct, its sheet, and the notebook that opens on it. `entryView` drops an entry's `id` and the position of the read, and a correction needs both: the journal's reader holds its entries and their position together. Until section 31e Save waits while the text is blank, and the sheet says why.
 
@@ -667,7 +667,9 @@ Correct, its sheet, and the notebook that opens on it. `entryView` drops an entr
 
 Branch `feat/511-remove-entry`. Refs #511.
 
-- **Blank text empties the entry**, spaces and line breaks included, so "Remove this entry?" is asked for those too.
+- **Blank text empties the entry**, spaces and line breaks included, so "Remove this entry?" is asked for those too. The question is in `CorrectEntrySheet.svelte`, which alone knows how far the user is with it (`removal`).
+- **For section 31f:** a removal that meets someone else's text ends in `changed`, with the sheet back at the empty field, their text above it and the page not knowing that the user said "Remove". The choice then has an empty text as the user's own, which needs words of its own, and a button that says that it removes the entry. `choose('mine')` and a save then remove it without the sheet's question, so that button is the question.
+- **For section 31f:** the panel says that an entry was removed by `removed` in the page, which `showCorrected` sets for any correction whose entry is not in the answer.
 
 ### 31f. feat(client): show both versions when an entry meets another
 

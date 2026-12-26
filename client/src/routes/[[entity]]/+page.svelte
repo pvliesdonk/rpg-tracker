@@ -634,6 +634,7 @@ SPDX-License-Identifier: MIT
 			onanswer: answerSession,
 			onsave: () => {
 				moved = undefined;
+				removed = undefined;
 				if (unsaved.choice) choosing = unsaved;
 				else void saveText(unsaved, entity, campaign);
 			}
@@ -746,7 +747,7 @@ SPDX-License-Identifier: MIT
 				: await orChoose(open.typed, () => open.typed.save(api, campaign, open.entity));
 		// Another user's page neither shows nor closes anything for it.
 		if (by !== user) return;
-		if (saved) showCorrected(saved, typed);
+		if (saved) showCorrected(saved, open);
 		// Without a problem it was saved, or changed by someone else or in another tab. What is
 		// typed stays on the screen when the read finds the entity gone. A sheet that Back
 		// closed during the save has read nothing yet.
@@ -762,10 +763,15 @@ SPDX-License-Identifier: MIT
 		if (open.typed.choose(version)) void saveCorrection(open, campaign);
 	}
 
-	/** Shows an entity and its journal as they are once one of them is corrected, and closes the sheet, unless another tab typed on in it. */
-	function showCorrected(saved: Read<EntityWithJournal>, typed: Correcting['typed']): void {
+	/** Shows an entity and its journal as they are once one of them is corrected, says that an entry was removed, and closes the sheet, unless another tab typed on in it. */
+	function showCorrected(saved: Read<EntityWithJournal>, open: Correcting): void {
+		const { typed } = open;
 		if (reader.content) corrected = alsoCorrected(reader.content, corrected, saved);
 		if (saved.data.id === openEntity) journal?.take(saved.data.journal, saved.position);
+		if ('entry' in open && !saved.data.journal.some(({ id }) => id === open.entry)) {
+			moved = undefined;
+			removed = open;
+		}
 		if (correction?.typed === typed && typed.isBlank) correctionSheet?.close();
 	}
 
@@ -806,7 +812,9 @@ SPDX-License-Identifier: MIT
 	/** The same as the sheet says it, and that the text is kept, for as long as the browser does. */
 	function notCorrected(typed: Correcting['typed']): string | undefined {
 		const why = typed.saving || versions ? undefined : whyNotCorrected(typed);
-		return why && typed.kept ? `${why} ${m.text_kept()}` : why;
+		// Of an entry that is to be removed there is no text.
+		const hasText = !('text' in typed) || typed.text.trim() !== '';
+		return why && typed.kept && hasText ? `${why} ${m.text_kept()}` : why;
 	}
 
 	/** What to say once the session of a text is not the one it can go into: which one is now, or that the user has to say it. */
@@ -848,6 +856,8 @@ SPDX-License-Identifier: MIT
 	let moveSheet: { close: () => void } | undefined = $state();
 	/** The move whose end the page says something of, until the user goes on: that it worked, or that it did not once its sheet had closed. */
 	let moved: EntityMove | undefined = $state.raw();
+	/** The entry that was removed last, which the panel of its entity says for as long. */
+	let removed: Pick<EntryPlace, 'entity' | 'session'> | undefined = $state.raw();
 	const nameOfList = (list: string) => content?.lists.data.find(({ id }) => id === list)?.name;
 
 	/** Where the page shows an entity, and by which read; one that is gone where it was. */
@@ -911,6 +921,12 @@ SPDX-License-Identifier: MIT
 		if (!met) return problem && whyNotAdded(problem);
 		const list = nameOfList(place.list);
 		return list === undefined ? m.move_met_elsewhere() : m.move_met({ list });
+	}
+
+	/** What the panel of an entity says of the last move of it, or of an entry of its journal that was removed. */
+	function whatWasDone(entity: string): string | undefined {
+		if (moved?.entity.id === entity) return whatBecame(moved, true);
+		return removed?.entity === entity ? m.entry_removed({ number: removed.session }) : undefined;
 	}
 
 	/** What to say of the move that ended last, with the entity's title where its panel does not show. */
@@ -1052,11 +1068,12 @@ SPDX-License-Identifier: MIT
 	let wroteOn: { title: string; session: number; wasThere: boolean } | undefined = $state.raw();
 	const addedTo = $derived(content?.lists.data.find((list) => list.id === added?.entity.list_id));
 
-	/** Stops saying what became of the last save from the sheet and of the last move, as the user goes on. */
+	/** Stops saying what became of the last save from the sheet, of the last move and of the last entry that was removed, as the user goes on. */
 	function stopSaying(): void {
 		added = undefined;
 		wroteOn = undefined;
 		moved = undefined;
+		removed = undefined;
 	}
 
 	// Nor does another user see what this one saved.
@@ -1512,7 +1529,7 @@ SPDX-License-Identifier: MIT
 			{...canCorrect && { onedit: openCorrection }}
 			{...content?.member && { onmove: openMove }}
 			{...canCorrectEntries && { oncorrect: correctEntryOf }}
-			aboutMove={moved?.entity.id === entity.id ? whatBecame(moved, true) : undefined}
+			done={whatWasDone(entity.id)}
 			{beside}
 			{onback}
 		/>
