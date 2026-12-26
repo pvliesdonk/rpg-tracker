@@ -20,9 +20,9 @@ from whatshisname.storage.reading import read_position
 from whatshisname.storage.tables import ENTITY, ENTITY_VERSION, ENTRY_VERSION, LIST
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
+    from collections.abc import Collection, Mapping, Sequence
 
-    from sqlalchemy import Connection, RowMapping
+    from sqlalchemy import Connection, RowMapping, Table
 
     from whatshisname.storage.changes import SentRequest, Write
     from whatshisname.storage.engines import Database
@@ -214,7 +214,6 @@ def correct_entity(database: Database, correction: EntityCorrection, *, user_id:
         sqlalchemy.exc.SQLAlchemyError: The database cannot be written.
     """
     campaign_id, entity_id = correction.campaign_id, correction.entity_id
-    based_on = correction.based_on
     with record_change(database, user_id=user_id, campaign_id=campaign_id) as write:
         present = find_entity(write.connection, campaign_id, entity_id)
         if present is None:
@@ -227,16 +226,43 @@ def correct_entity(database: Database, correction: EntityCorrection, *, user_id:
             return
         if "list_id" in differing:
             _check_list(write.connection, campaign_id, differing["list_id"])
-        now = read_position(write.connection)
-        unseen = (
-            fields_changed_since(write.connection, ENTITY_VERSION, entity_id, based_on.number)
-            if based_on is not None and now.knows(based_on)
-            else differing.keys()
+        refuse_what_changed_since(
+            write.connection, ENTITY_VERSION, present, differing.keys(), correction.based_on
         )
-        refused = {name: present[name] for name in differing if name in unseen}
-        if refused:
-            raise ChangedSinceError(refused, now)
         write.change(ENTITY, {"id": entity_id, **differing})
+
+
+def refuse_what_changed_since(
+    connection: Connection,
+    versions: Table,
+    present: Mapping[str, Any] | RowMapping,
+    differing: Collection[str],
+    based_on: Position | None,
+) -> None:
+    """Raise when a correction would overwrite what its user has not seen.
+
+    Args:
+        connection: The correction's own write, in which no other change comes
+            between this and what it goes on to write.
+        versions: The versions table of the kind of thing it corrects.
+        present: The thing as it is now, with its ``id`` and at least those fields.
+        differing: The fields the correction would make different.
+        based_on: The position of what the user had read, as in ``EntityCorrection``.
+
+    Raises:
+        ChangedSinceError: One of those fields was changed after that
+            position, or nobody can tell.
+        sqlalchemy.exc.SQLAlchemyError: The database cannot be read.
+    """
+    now = read_position(connection)
+    unseen = (
+        fields_changed_since(connection, versions, present["id"], based_on.number)
+        if based_on is not None and now.knows(based_on)
+        else differing
+    )
+    refused = {name: present[name] for name in differing if name in unseen}
+    if refused:
+        raise ChangedSinceError(refused, now)
 
 
 def find_entities(connection: Connection, campaign_id: UUID) -> Sequence[RowMapping]:

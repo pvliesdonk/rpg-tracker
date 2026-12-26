@@ -244,7 +244,9 @@ def fields_changed_since(
 ) -> frozenset[str]:
     """Tell which fields of a thing any change after a given one changed.
 
-    A field that was changed and changed back is among them.
+    A field that was changed and changed back is among them. So is every field
+    of a thing that was removed or brought back since, whose versions can have
+    the same values: what is recorded of it was gone in between.
 
     Args:
         connection: What to read with.
@@ -271,5 +273,7 @@ def fields_changed_since(
     since = connection.execute(statement).mappings().all()
     names = _fields(versions)
     if not since or since[0]["change_number"] > number:
+        return frozenset(names)
+    if any(was["removed"] != now["removed"] for was, now in pairwise(since)):
         return frozenset(names)
     return frozenset(name for was, now in pairwise(since) for name in _differing(names, was, now))

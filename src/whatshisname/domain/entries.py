@@ -1,9 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 # SPDX-License-Identifier: MIT
-"""How the text of an entry grows when someone adds to it, and who wrote it.
+"""How the text of an entry grows and is corrected, and who wrote it.
 
-What the rules are for is in ``docs/design/storage.md``, Adding text to an entry
-and Reading a journal.
+What the rules are for is in ``docs/design/storage.md``, Adding text to an entry,
+Correcting an entry and Reading a journal.
 """
 
 from typing import TYPE_CHECKING, Final
@@ -36,10 +36,28 @@ def with_text_added(present: str, added: str) -> str:
     Raises:
         BlankTextError: What is added is empty, or only spaces and line breaks.
     """
-    if not added.strip():
+    if _is_blank(added):
         message = "there is no text to add"
         raise BlankTextError(message)
     return f"{present}{BETWEEN_ADDITIONS}{added}" if present else added
+
+
+def corrected_text(typed: str) -> str:
+    """Tell what an entry holds once someone replaced its text.
+
+    Args:
+        typed: The whole text they gave instead.
+
+    Returns:
+        That text exactly as it was typed, or nothing when it is blank: the
+        entry is then left without text, and no longer exists.
+    """
+    return "" if _is_blank(typed) else typed
+
+
+def _is_blank(text: str) -> bool:
+    """Whether a text is empty, or only spaces and line breaks."""
+    return not text.strip()
 
 
 def writers(changed_by: Iterable[UUID | None]) -> list[UUID]:

@@ -564,7 +564,7 @@ Every place shows an entity as it is after a correction. Its row comes to the to
 
 ### 29b. feat(client): move an entity to another list
 
-Branch `feat/513-move-entity`. Closes #513.
+Branch `feat/513-move-entity`. Closes #513. Done: [#574](https://github.com/pvliesdonk/whatshisname/pull/574).
 
 Section 29 came to six source files, so it was split before it was coded. The design for this half:
 
@@ -586,17 +586,35 @@ What later sections can rely on or will meet:
 - **For sections 34 to 36:** a mention leads to an entity whatever list it is in, so a move changes nothing there.
 - **For section 37:** the sample's `onmove` does nothing and goes with the page.
 
-### 30. feat(api): correct an entry
+Section 30 came to eight source files, so it was split before it was coded: the write, and the route.
+
+### 30a. feat(storage): correct an entry, unless someone else did since
+
+Branch `feat/510-correct-entry-storage`. Refs #510.
+
+The write that replaces an entry's text, and empties it when the text is blank. An emptied entry no longer exists, and its versions stay. Writing there again continues the same entry ([ontology](../../design/ontology.md), Entry). How it works: [Storage](../../design/storage.md), Correcting an entry.
+
+- **For section 30b:** `correct_entry` gives the entity to answer with, and raises `NoSuchEntryError` and `ChangedSinceError`, whose `present` has the `text`, empty for an emptied entry. `add_text` raises `SavedAndRemovedError` for a repeat whose entry was emptied since, which no route answers yet: until section 30b nothing empties an entry.
+- **For section 32:** a text gets into an entry in two places now, `add_text_within` and `correct_entry`.
+- **For whoever takes back a session:** the session of an emptied entry has no key that keeps it.
+
+### 30b. feat(api): correct an entry
 
 Branch `feat/510-correct-entry`. Closes #510.
 
-`PATCH /entries/{entry_id}`; an emptied entry no longer exists, and its versions stay.
+`PATCH /entries/{entry_id}`, answered with the entity and its journal, and the refusal `saved-and-removed`.
 
-- **Writing again after that continues the same entry** ([ontology](../../design/ontology.md), Entry). The write of section 14b makes an entry with a new `id` where there is none, so from here on it has to look in `entry_version` first and bring back the `id` it had. A repeat of an addition whose entry was emptied since finds no entry (`find_entry_written_by` raises `NoResultFound`): that is `saved-and-removed`.
+- **`saved-and-removed` is for a repeat of adding text to a journal only.** What adding an entity makes is the entity, which is still there when its first entry was emptied since, so its repeat gets 200 with the entity as it is now ([API design](../specs/2026-12-23-api-design.md), section 4). [API](../../design/api.md) has to say so.
+- **The generated tests** need several known entries: with one, every correction after the first that succeeds is refused.
+- **An entry that is brought back with the text it had** has an empty `changed` in the history, and `removed` false. [API](../../design/api.md) has to say so.
 
 ### 31. feat(client): correct an entry
 
 Branch `feat/511-correct-entry`. Closes #511.
+
+- **Blank text empties the entry**, spaces and line breaks included, so "Remove this entry?" is asked for those too. The text of an emptied entry comes as an empty one in `changed-since`.
+- **A repeat that adds an entity with a first entry** is answered with 200 also when that entry was emptied since. The client takes that as saved, and the main screen then says which session the first entry went into (`entity_added_entry`), though that entry is gone.
+- **`entryView` drops an entry's `id`** and the position of the read, and a correction needs both.
 
 ## Mentions (#516, #517)
 
