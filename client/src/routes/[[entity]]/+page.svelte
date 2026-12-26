@@ -327,6 +327,7 @@ SPDX-License-Identifier: MIT
 		// Also when an earlier page tried to save it.
 		if (text.choice) return m.not_saved_text_before();
 		if (text.problem) return whyNotAdded(text.problem);
+		if (text.removed) return m.not_saved_text_removed();
 		// Why it failed is not said: that may be over, as an ended login is once this page is read.
 		return text.tried ? m.not_saved_unconfirmed() : undefined;
 	});
@@ -553,6 +554,7 @@ SPDX-License-Identifier: MIT
 			case 'session-moved-on':
 				showLatest(problem.latest ?? undefined);
 				break;
+			case 'saved-and-removed':
 			case 'not-a-member':
 			case 'no-such-list':
 			case 'no-such-session':
@@ -692,6 +694,12 @@ SPDX-License-Identifier: MIT
 		return why && typed.kept ? `${why} ${m.text_kept()}` : why;
 	}
 
+	/** What to say once the session of a text is not the one it can go into: which one is now, or that the user has to say it. */
+	function whichSession(movedOn: (into: { number: number }) => string): string {
+		if (entrySession === undefined) return m.not_saved_which_session();
+		return movedOn({ number: entrySession });
+	}
+
 	/** What to say of a text or a correction that is not saved, where it is typed in or from the panel. */
 	function whyNotAdded(problem: TextProblem): string | undefined {
 		switch (problem.reason) {
@@ -705,12 +713,12 @@ SPDX-License-Identifier: MIT
 				return m.not_saved_no_entity();
 			case 'saved-before':
 				return m.not_saved_text_before();
+			case 'saved-and-removed':
+				return m.not_saved_text_removed();
 			case 'session-moved-on':
 			case 'no-such-session':
 			case 'which-session':
-				return entrySession === undefined
-					? m.not_saved_which_session()
-					: m.not_saved_moved_on({ number: entrySession });
+				return whichSession(m.not_saved_moved_on);
 			default:
 				return whyFailed(problem);
 		}
@@ -1086,9 +1094,7 @@ SPDX-License-Identifier: MIT
 			case 'session-moved-on':
 			case 'no-such-session':
 			case 'which-session':
-				return entrySession === undefined
-					? m.not_saved_which_session()
-					: m.not_saved_entry_moved_on({ number: entrySession });
+				return whichSession(m.not_saved_entry_moved_on);
 			default:
 				return whyFailed(problem);
 		}
@@ -1101,12 +1107,12 @@ SPDX-License-Identifier: MIT
 				return m.not_saved_match_gone({ title });
 			case 'saved-before':
 				return m.not_saved_match_before({ title });
+			case 'saved-and-removed':
+				return m.not_saved_match_removed({ title });
 			case 'session-moved-on':
 			case 'no-such-session':
 			case 'which-session':
-				return entrySession === undefined
-					? m.not_saved_which_session()
-					: m.not_saved_match_moved_on({ number: entrySession });
+				return whichSession(m.not_saved_match_moved_on);
 			default:
 				return whyNotAdded(problem);
 		}
@@ -1120,6 +1126,7 @@ SPDX-License-Identifier: MIT
 			if (text.problem) return whyNotWritten(text.problem, title);
 			if (text.isBlank) return undefined;
 			if (text.choice) return m.not_saved_match_before({ title });
+			if (text.removed) return m.not_saved_match_removed({ title });
 			return text.tried ? m.not_saved_unconfirmed() : undefined;
 		}
 		if (problem) return whyNotSaved(problem);
@@ -1281,7 +1288,9 @@ SPDX-License-Identifier: MIT
 				{#if added && addedTo}
 					<p class="notice">
 						{m.entity_added({ title: added.entity.title, list: addedTo.name })}
-						{#if added.session}
+						{#if added.entryRemoved}
+							{m.entity_added_entry_removed()}
+						{:else if added.session}
 							{added.wasThere
 								? m.entity_added_entry_was_there({ number: added.session.number })
 								: m.entity_added_entry({ number: added.session.number })}

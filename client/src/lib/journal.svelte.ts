@@ -77,6 +77,7 @@ export type TextProblem = AddTextFailure | { reason: 'which-session' } | { reaso
 /** After these what was sent last is not saved, and is out of date, so it is not sent again as it was. */
 const NOT_AGAIN: ReadonlySet<TextProblem['reason']> = new Set<TextProblem['reason']>([
 	'saved-before',
+	'saved-and-removed',
 	'session-moved-on',
 	'no-such-session'
 ]);
@@ -105,6 +106,8 @@ export interface TextAsTyped {
 	readonly arrivedText?: string | undefined;
 	/** Whether the user chose to add this text too, after that try. */
 	readonly chosen?: boolean | undefined;
+	/** Whether an earlier try did arrive, into an entry that was removed since. A value kept before this was has none. */
+	readonly removed?: boolean | undefined;
 	/** The moment of the last input, in milliseconds since 1970: which text the user typed last. */
 	readonly typedAt: number;
 }
@@ -175,6 +178,8 @@ export class UnsavedText {
 	#arrivedText: string | undefined = $state();
 	/** Whether the user chose to add this text too, after that try. */
 	#chosen = $state(false);
+	/** Whether the text of an earlier request did arrive, into an entry that was removed since. */
+	#removed = $state(false);
 	/** Every text sent with this `request_id`, of which one may have arrived. */
 	#sentTexts: readonly string[] = [];
 	#text = $state('');
@@ -240,6 +245,7 @@ export class UnsavedText {
 		this.#arrivedText = typed.arrivedText;
 		// Whoever sent something after that try chose to, also before there was a choice.
 		this.#chosen = typed.chosen ?? (arrived && sent !== undefined);
+		this.#removed = typed.removed ?? false;
 	}
 
 	/** Start afresh, as when another tab saved the text or emptied it. */
@@ -261,15 +267,18 @@ export class UnsavedText {
 		this.#arrived = false;
 		this.#arrivedText = undefined;
 		this.#chosen = false;
+		this.#removed = false;
 	}
 
 	/**
 	 * Forgets that a try of a text failed once that is emptied and none of it was sent:
-	 * nothing of it can still arrive, so it says nothing of what is typed next.
+	 * nothing of it can still arrive, so it says nothing of what is typed next. Nor does
+	 * an entry that was removed, once its text is emptied here.
 	 */
 	#settleEmptied(): void {
 		if (!this.isBlank || this.#sent || this.#arrived) return;
 		this.#tried = undefined;
+		this.#removed = false;
 		this.problem = undefined;
 	}
 
@@ -284,6 +293,7 @@ export class UnsavedText {
 			arrived: this.#arrived,
 			arrivedText: this.#arrivedText,
 			chosen: this.#chosen || undefined,
+			removed: this.#removed || undefined,
 			typedAt: this.#typedAt
 		});
 	}
@@ -328,6 +338,15 @@ export class UnsavedText {
 	 */
 	get tried(): boolean {
 		return this.#tried !== undefined;
+	}
+
+	/**
+	 * Whether what was last heard of a try is that it did arrive, into an entry that was
+	 * removed since, also in an earlier page. The text is in no journal then, and a next
+	 * save adds it as a new one.
+	 */
+	get removed(): boolean {
+		return this.#removed && !this.tried;
 	}
 
 	/** Whether a next try sends again what was sent before, so that nobody has to say which session it is for. */
@@ -467,6 +486,13 @@ export class UnsavedText {
 			this.#startRequest();
 			this.#arrived = true;
 			this.#arrivedText = text;
+			this.#tried = undefined;
+		}
+		// This one was saved then. It stays, for a user who wants it in the journal all the
+		// same: only a new request can add it there (docs/design/errors.md, saved-and-removed).
+		if (problem.reason === 'saved-and-removed') {
+			this.#startRequest();
+			this.#removed = true;
 			this.#tried = undefined;
 		}
 		if (NOT_AGAIN.has(problem.reason)) this.#sent = undefined;

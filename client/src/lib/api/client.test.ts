@@ -9,6 +9,7 @@ import {
 	noSuchSession,
 	notAMember,
 	notLoggedIn,
+	savedAndRemoved,
 	savedBefore,
 	sessionMovedOn
 } from '../../../tests/support/problems.ts';
@@ -559,6 +560,7 @@ describe('addText', { tags: ['small'] }, () => {
 			() => savedBefore(mill),
 			{ reason: 'saved-before', saved: mill }
 		],
+		['the text was saved and removed since', savedAndRemoved, { reason: 'saved-and-removed' }],
 		['the login has ended', notLoggedIn, { reason: 'login-ended' }],
 		[
 			'something in front of the server knows no such address',

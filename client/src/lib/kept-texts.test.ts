@@ -3,7 +3,12 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { entry } from '../../tests/support/campaign.ts';
-import { noSuchSession, notLoggedIn, savedBefore } from '../../tests/support/problems.ts';
+import {
+	noSuchSession,
+	notLoggedIn,
+	savedAndRemoved,
+	savedBefore
+} from '../../tests/support/problems.ts';
 import { FakeWindow, full, refused } from '../../tests/support/storage.ts';
 import { createApi, type AddedText, type TextToAdd } from './api/client.ts';
 import { KeptTexts } from './kept-texts.svelte.ts';
@@ -271,6 +276,66 @@ describe('KeptTexts', { tags: ['small'] }, () => {
 				expect(keptOfInn()).toMatchObject({ text: 'Closed until spring.' });
 			}
 		);
+
+		describe('of a text whose entry was removed after it arrived', () => {
+			/** A page that learnt it from the answer to its second try, and what it sent. */
+			async function removedSince(page = loaded()) {
+				page.of(inn).text = 'Closed.';
+				const first = server('user-zoe', lost, savedAndRemoved);
+				await save(page, first);
+				await save(page, first);
+				return first.sent;
+			}
+
+			it('is still known after a reload, and adds it as another request', async () => {
+				const before = await removedSince();
+
+				const later = loaded();
+				const text = later.of(inn);
+				expect([text.text, text.removed, text.retries]).toEqual(['Closed.', true, false]);
+				const second = server('user-zoe', answered);
+				await save(later, second);
+
+				expect(second.sent[0]).toMatchObject({ text: 'Closed.' });
+				expect(second.sent[0]?.request_id).not.toBe(before[0]?.request_id);
+				expect(sessionStorage).toHaveLength(0);
+			});
+
+			it('says after a reload that the last try was not confirmed, once a next one got no answer', async () => {
+				const page = loaded();
+				await removedSince(page);
+				await save(page, server('user-zoe', lost));
+
+				const later = loaded().of(inn);
+
+				expect([later.removed, later.tried, later.repeats]).toEqual([false, true, true]);
+			});
+
+			it('leaves nothing once it is emptied', async () => {
+				const page = loaded();
+				await removedSince(page);
+
+				page.of(inn).text = '';
+
+				expect(sessionStorage).toHaveLength(0);
+				expect(loaded().of(inn).removed).toBe(false);
+			});
+
+			it('sends nothing from another tab that had not heard of it, and shows it there', async () => {
+				const page = loaded();
+				page.of(inn).text = 'Closed.';
+				await save(page, server('user-zoe', lost));
+				const other = loaded();
+				expect(other.of(inn).repeats).toBe(true);
+				await save(page, server('user-zoe', savedAndRemoved));
+
+				const there = server('user-zoe');
+				await save(other, there);
+
+				expect(there.sent).toEqual([]);
+				expect([other.of(inn).text, other.of(inn).removed]).toEqual(['Closed.', true]);
+			});
+		});
 
 		it('leaves nothing once the text is saved', async () => {
 			const page = loaded();
@@ -833,6 +898,7 @@ describe('KeptTexts', { tags: ['small'] }, () => {
 			['words sent that are none', { ...good, sentTexts: ['Closed.', 7] }],
 			['words that arrived and are none', { ...good, arrived: true, arrivedText: 7 }],
 			['a choice that is none', { ...good, arrived: true, chosen: 'yes' }],
+			['a word on its entry that is none', { ...good, sent: undefined, removed: 'yes' }],
 			['another request', { ...good, sent: { ...good.sent, request_id: 'x' } }],
 			['a request without a session', { ...good, sent: { request_id: ID, text: 'Closed.' } }],
 			['a start that is none', { ...good, sent: { ...good.sent, start: { follows: 1 } } }]

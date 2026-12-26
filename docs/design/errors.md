@@ -102,6 +102,8 @@ The notebook's own page does so in one sheet for all refused fields ([The look](
 
 `https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#saved-and-removed`, status 410. The request adds text to a journal, the same request was saved before, and the entry the text went into was emptied since ([API](api.md), Adding: `request_id`). Nothing is changed. The text did arrive, so there is nothing to send again: a client that still holds it can let go of it. A user who wants the text there all the same adds it with a new `request_id`, which continues the entry. Only adding text to a journal can answer it.
 
+The notebook's own page keeps the text and says so, and sends it again only when the user does ([The look](look.md), The panel, When the entry of an earlier try was removed).
+
 ### session-moved-on
 
 `https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#session-moved-on`, status 409. The request starts a session, and nobody can tell which one it means: two or more were started after the one it `follows`, or in all when that is null, or the campaign does not have that session ([API](api.md), Starting a session: `follows`). No session is started. A text that carries the start is not saved either, nor is the entity whose first entry it is, and the `request_id` is still free ([API](api.md), Adding text to a journal and An entity with its first entry).

@@ -11,6 +11,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 import { entry } from '../tests/support/campaign.ts';
 import { NOT_LOGGED_IN, sessionMovedOn } from '../tests/support/problems.ts';
 import {
+	answerAsRemoved,
 	answerCorrection,
 	answerStart,
 	answerText,
@@ -207,6 +208,16 @@ const WRITINGS: State[] = [
 		}
 	},
 	{
+		name: "an entity's panel with a text whose entry was removed after it arrived",
+		reach: async (page) => {
+			await failToWrite(page);
+			await answerAsRemoved(page);
+			await page.getByRole('button', { name: m.sheet_retry() }).click();
+			await expect(page.getByText(m.not_saved_text_removed())).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
 		name: "an entity's panel once a text was added",
 		reach: async (page) => {
 			const [list] = (await servedCampaign(page.request)).lists;
@@ -323,11 +334,16 @@ async function atRest(page: Page): Promise<void> {
 	await settled(page);
 }
 
-/** Adds an entity on the page `open` opens, with this first entry if any, whose row then stays highlighted. */
+/**
+ * Adds an entity on the page `open` opens, with this first entry if any, whose row then stays highlighted.
+ *
+ * @param journal - What its journal has by then.
+ */
 async function seeAdded(
 	page: Page,
 	open: (page: Page) => Promise<void>,
-	firstEntry = ''
+	firstEntry = '',
+	journal = firstEntry ? [entry(3, firstEntry)] : []
 ): Promise<void> {
 	const [list] = (await servedCampaign(page.request)).lists;
 	const data = {
@@ -335,7 +351,7 @@ async function seeAdded(
 		list_id: list.id,
 		title: 'The Ferry',
 		summary: 'By the inn.',
-		latest_session_number: firstEntry ? 3 : null
+		latest_session_number: journal.at(-1)?.session_number ?? null
 	};
 	await holdLongTimers(page);
 	const answer = async (route: Route) => {
@@ -347,7 +363,7 @@ async function seeAdded(
 			status: 201,
 			json: {
 				position: 'a-position',
-				data: { ...data, journal: firstEntry ? [entry(3, firstEntry)] : [] },
+				data: { ...data, journal },
 				session: firstEntry ? latestSession(3) : null,
 				session_started: false
 			}
@@ -491,6 +507,13 @@ const FIRST_ENTRIES: State[] = [
 			await seeAdded(page, openCampaign, FIRST_ENTRY);
 			await expect(page.getByText(m.entity_added_entry({ number: 3 }))).toBeVisible();
 		}
+	},
+	{
+		name: 'the main screen saying that the first entry of an entity just added was removed since',
+		reach: async (page) => {
+			await seeAdded(page, openCampaign, FIRST_ENTRY, []);
+			await expect(page.getByText(m.entity_added_entry_removed())).toBeVisible();
+		}
 	}
 ];
 
@@ -556,6 +579,17 @@ const WRITINGS_ON_MATCH: State[] = [
 	{
 		name: 'the sheet with a text for an entity that was not saved',
 		reach: failToWriteOnMatch
+	},
+	{
+		name: 'the sheet with a text for an entity whose entry was removed after it arrived',
+		reach: async (page) => {
+			await failToWriteOnMatch(page);
+			await answerAsRemoved(page);
+			await page.getByRole('button', { name: m.sheet_retry() }).click();
+			const said = m.not_saved_match_removed({ title: 'The hooded stranger' });
+			await expect(page.getByText(said)).toBeVisible();
+			await atRest(page);
+		}
 	}
 ];
 

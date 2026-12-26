@@ -2,9 +2,11 @@
 // SPDX-License-Identifier: MIT
 
 import { describe, expect, it, vi } from 'vitest';
+import { entry } from '../../tests/support/campaign.ts';
 import {
 	noSuchEntity,
 	noSuchSession,
+	savedAndRemoved,
 	savedBefore,
 	sessionMovedOn
 } from '../../tests/support/problems.ts';
@@ -44,10 +46,14 @@ const mill = {
 	latest_session_number: null,
 	journal: []
 };
+const millWithEntry = { ...mill, journal: [entry(13, 'Empty.\nSince the flood.')] };
 /** The answer to the mill being added, without a first entry or with one in session 13. */
 const added = (session: typeof session13 | null = null, started = false) =>
-	Response.json({ position: 'p', data: mill, session, session_started: started }, { status: 201 });
-const saved = { entity: mill, session: null, wasThere: false };
+	Response.json(
+		{ position: 'p', data: session ? millWithEntry : mill, session, session_started: started },
+		{ status: 201 }
+	);
+const saved = { entity: mill, session: null, wasThere: false, entryRemoved: false };
 
 function oldMill(): UnsavedEntity {
 	const entity = new UnsavedEntity('places');
@@ -186,14 +192,30 @@ describe('an entity that is not saved yet', { tags: ['small'] }, () => {
 			const { api, sent } = answeringInTurn(() => added(session13));
 
 			expect(await withEntry().save(api, 'salt-road', inSession13)).toEqual({
-				entity: mill,
+				entity: millWithEntry,
 				session: session13,
-				wasThere: false
+				wasThere: false,
+				entryRemoved: false
 			});
 
 			expect(sent[0]?.first_entry).toEqual({
 				text: 'Empty.\nSince the flood.',
 				session_id: 'session-13'
+			});
+		});
+
+		it('says that it is gone when a try whose answer was lost had arrived and it was removed since', async () => {
+			// Session 12 has an entry by now, which is another one.
+			const now = { ...mill, journal: [entry(12, 'Seen from afar.')] };
+			const { api } = answeringInTurn(lost, () =>
+				Response.json({ position: 'p', data: now, session: session13, session_started: false })
+			);
+			const entity = withEntry();
+			await entity.save(api, 'salt-road', inSession13);
+
+			expect(await entity.save(api, 'salt-road', inSession13)).toMatchObject({
+				entity: { id: 'mill' },
+				entryRemoved: true
 			});
 		});
 
@@ -386,7 +408,8 @@ describe('an entity that is not saved yet', { tags: ['small'] }, () => {
 		it.each([
 			['a lost answer', lost, false],
 			['the entity being gone', () => noSuchEntity(), true],
-			['its session being gone', () => noSuchSession(), true]
+			['its session being gone', () => noSuchSession(), true],
+			['its entry there being removed', () => savedAndRemoved(), true]
 		])('after %s goes back only if the text cannot be in that journal', async (_, answer, goes) => {
 			const { api } = answeringInTurn(answer);
 			const { entity, text } = onInn();

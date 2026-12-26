@@ -600,7 +600,7 @@ The write that replaces an entry's text, and empties it when the text is blank. 
 
 ### 30b. feat(api): correct an entry
 
-Branch `feat/510-correct-entry`. Closes #510.
+Branch `feat/510-correct-entry`. Closes #510. Done: [#576](https://github.com/pvliesdonk/whatshisname/pull/576).
 
 `PATCH /entries/{entry_id}`, answered with the entity and its journal, and the refusal `saved-and-removed`.
 
@@ -616,13 +616,50 @@ How it works: [API](../../design/api.md), Correcting an entry. What later sectio
 - **For sections 32, 33 and 36:** `EntryToCorrect` is the second request that carries a text for an entry, beside `TextForSession`. Its `text` has no pattern, since blank text means something there. `read_whole` in `whatshisname.api.entities` gives the answer of both corrections.
 - **For sections 34 and 35:** nothing here changes what they use.
 
-### 31. feat(client): correct an entry
+Section 31 came to about ten source files and more than a thousand lines, so it was split before it was coded: what a removed entry does to what the client has already, what an entry's correction shares with an entity's, what is kept of it, and the screen in three steps.
 
-Branch `feat/511-correct-entry`. Closes #511.
+### 31a. fix(client): say that a saved text was taken out since
 
-- **Blank text empties the entry**, spaces and line breaks included, so "Remove this entry?" is asked for those too. The text of an emptied entry comes as an empty one in `changed-since`.
-- **A repeat that adds an entity with a first entry** is answered with 200 also when that entry was emptied since. The client takes that as saved, and the main screen then says which session the first entry went into (`entity_added_entry`), though that entry is gone.
-- **`entryView` drops an entry's `id`** and the position of the read, and a correction needs both.
+Branch `fix/511-saved-and-removed`. Refs #511.
+
+What the client says once an entry that it added was removed: a text whose answer was lost, in the bar and in the sheet that writes on a match, and the first entry of an entity. How it works: [The look](../../design/look.md), The panel, When the entry of an earlier try was removed. Also: the campaign is read again as the sheet of a move or of Edit goes after a try that failed, by Back too.
+
+- **For section 31b:** `mayBeBehind` in the page says when what it shows may be out of date by a correction, for closing the sheet, Cancel and Back. A correction of an entry asks the same.
+- **For section 31c:** a text knows that its entry was `removed`, and a value kept before that has no such field. `savedAndRemoved()` in `client/tests/support/problems.ts` is the refusal.
+- **For section 31d:** `dropSheets` in the page takes a sheet off the page when Back leads elsewhere; the sheet for an entry goes there too.
+- **For section 31e:** emptying an entry can meet a text of the user's own that waits in the bar for the same entry. When that arrived before, it is refused as above; when not, it brings the entry back.
+
+### 31b. refactor(client): share what holds for every correction
+
+Branch `refactor/511-shared-correction`. Refs #511.
+
+What `UnsavedCorrection` does about a lost answer, a refusal and another tab, apart from the title and the summary. No behaviour and no test changes.
+
+### 31c. feat(client): keep a correction of an entry
+
+Branch `feat/511-keep-entry-correction`. Refs #511.
+
+`correctEntry` in the API client, and a correction of an entry that is kept until the server has it. No screen uses it before section 31d.
+
+- **Its key is its own,** `whatshisname.entry.<user>.<entity>.<entry>`: what reads the corrections of entities removes what it does not know under theirs.
+
+### 31d. feat(client): correct an entry
+
+Branch `feat/511-correct-entry`. Refs #511.
+
+Correct, its sheet, and the notebook that opens on it. `entryView` drops an entry's `id` and the position of the read, and a correction needs both: the journal's reader holds its entries and their position together. Until section 31e Save waits while the text is blank, and the sheet says why.
+
+### 31e. feat(client): remove an entry by clearing it
+
+Branch `feat/511-remove-entry`. Refs #511.
+
+- **Blank text empties the entry**, spaces and line breaks included, so "Remove this entry?" is asked for those too.
+
+### 31f. feat(client): show both versions when an entry meets another
+
+Branch `feat/511-entry-versions`. Closes #511.
+
+- **The text of an emptied entry** comes as an empty one in `changed-since`: that version is a removed entry.
 
 ## Mentions (#516, #517)
 

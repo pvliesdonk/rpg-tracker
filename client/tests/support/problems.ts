@@ -36,6 +36,16 @@ export function savedBefore(saved: components['schemas']['EntityWithJournal']): 
 	return Response.json(problem, { status: problem.status });
 }
 
+/** What the server answers to a text it had already, whose entry was removed since. */
+export function savedAndRemoved(): Response {
+	const problem: components['schemas']['SavedAndRemoved'] = {
+		type: 'https://github.com/pvliesdonk/whatshisname/blob/main/docs/design/errors.md#saved-and-removed',
+		title: 'This text was saved, and its entry was emptied since',
+		status: 410
+	};
+	return Response.json(problem, { status: problem.status });
+}
+
 /** What the server answers to a write by a user without a member in the campaign. */
 export function notAMember(): Response {
 	const problem: components['schemas']['NotAMember'] = {
