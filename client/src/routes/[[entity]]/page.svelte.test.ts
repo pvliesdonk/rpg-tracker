@@ -1338,6 +1338,8 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 	const state = () => within(screen.getByRole('article')).getByRole('status').textContent.trim();
 	const alert = () =>
 		within(screen.getByRole('article')).getByRole('alert').textContent.replace(/\s+/g, ' ').trim();
+	/** What the alert says of a text that is not saved, and that the browser keeps. */
+	const notSaved = (why: string) => `${m.sheet_not_saved()} ${why} ${m.text_kept()}`;
 	const asksFor = (number: number) =>
 		screen.findByRole('button', { name: m.session_add({ number }) });
 
@@ -1513,7 +1515,9 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			let silent = false;
 			const server = serving(notebook);
 			const { sent } = open(notebook, undefined, (request) =>
-				silent && request.method === 'GET' ? new Promise(() => undefined) : server(request)
+				silent && request.method === 'GET' && request.url.includes('/api/campaigns')
+					? new Promise(() => undefined)
+					: server(request)
 			);
 			await type('Dark by nine.');
 			await press(m.session_start({ number: 3 }));
@@ -1586,7 +1590,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 		await press(m.bar_send());
 
 		expect(await asksFor(2)).toBeTruthy();
-		expect(alert()).toBe(`${m.sheet_not_saved()} ${m.not_saved_which_session()}`);
+		expect(alert()).toBe(notSaved(m.not_saved_which_session()));
 		expect((await field()).value).toBe('Dark by nine.');
 		await press(m.session_add({ number: 2 }));
 		expect(within(screen.getByRole('article')).queryByRole('alert')).toBeNull();
@@ -1601,7 +1605,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 			m.server_error({ status: 503 })
 		],
 		['the entity is gone', noSuchEntity, m.not_saved_no_entity()],
-		['the login has ended', notLoggedIn, m.not_saved_login_ended()]
+		['the login has ended', notLoggedIn, m.login_ended()]
 	])('keeps the text and says why when %s, and sends the same again', async (_, refusal, why) => {
 		let first = true;
 		const { sent } = open(withJournal(), () => {
@@ -1613,7 +1617,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 		await write('Dark by nine.');
 
 		await vi.waitFor(() => {
-			expect(alert()).toBe(`${m.sheet_not_saved()} ${why}`);
+			expect(alert()).toBe(notSaved(why));
 		});
 		expect((await field()).value).toBe('Dark by nine.');
 		await press(m.sheet_retry());
@@ -1640,7 +1644,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 		await write('Dark by nine.');
 
 		await vi.waitFor(() => {
-			expect(alert()).toBe(`${m.sheet_not_saved()} ${m.not_saved_moved_on({ number: 3 })}`);
+			expect(alert()).toBe(notSaved(m.not_saved_moved_on({ number: 3 })));
 		});
 		await press(m.bar_send());
 		await vi.waitFor(() => {
@@ -1662,7 +1666,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 		await write('Dark by ten.');
 
 		expect(await journal().findByText('Dark by nine.')).toBeTruthy();
-		expect(alert()).toBe(`${m.sheet_not_saved()} ${m.not_saved_text_before()}`);
+		expect(alert()).toBe(notSaved(m.not_saved_text_before()));
 		expect((await field()).value).toBe('Dark by ten.');
 	});
 
@@ -1676,7 +1680,7 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 		await write('Dark by nine.');
 
 		expect(await screen.findByText(m.not_in_roster())).toBeTruthy();
-		expect(alert()).toBe(`${m.sheet_not_saved()} ${m.not_saved_not_in_roster()}`);
+		expect(alert()).toBe(notSaved(m.not_saved_not_in_roster()));
 		expect((await field()).value).toBe('Dark by nine.');
 	});
 
@@ -1697,8 +1701,214 @@ describe("adding to an entity's journal on the page", { tags: ['medium'] }, () =
 		leaveFor('inn');
 		await rerender({ params: { entity: 'inn' } });
 		expect((await field()).value).toBe('Dark by nine.');
-		expect(alert()).toBe(`${m.sheet_not_saved()} ${m.server_unreachable()}`);
+		expect(alert()).toBe(notSaved(m.server_unreachable()));
 		expect(screen.queryByText(said)).toBeNull();
+	});
+
+	describe('a text that is not saved', () => {
+		/** The page loaded afresh, on what the browser keeps. */
+		const loadAgain = () => {
+			cleanup();
+			return open(withJournal());
+		};
+
+		it('is in its field again once the page is loaded afresh, with send named Retry when it was sent', async () => {
+			open(withJournal(), () => Promise.reject(new TypeError()));
+			await write('Dark by nine.');
+			await screen.findByRole('alert');
+
+			loadAgain();
+
+			expect((await field()).value).toBe('Dark by nine.');
+			expect(screen.getByRole('button', { name: m.sheet_retry() })).toBeTruthy();
+		});
+
+		it('says after that too that an earlier try did arrive', async () => {
+			const notebook = withJournal();
+			const inn = notebook.entities[0];
+			if (!inn) throw new Error('the campaign has no inn');
+			open(notebook, () => savedBefore({ ...inn, journal: [entry(2, 'Dark.')] }));
+			await write('Dark by ten.');
+			await screen.findByRole('alert');
+
+			loadAgain();
+
+			await field();
+			expect(alert()).toBe(notSaved(m.not_saved_text_before()));
+		});
+
+		it('waits in its own field, also when it was never sent, and the lists say so', async () => {
+			const { rerender } = open(withJournal());
+			await type('Dark by nine.');
+
+			leaveFor('ferryman');
+			await rerender({ params: { entity: 'ferryman' } });
+			expect((await field()).value).toBe('');
+			await type('Gone since spring.');
+			leaveFor();
+			await rerender({ params: {} });
+
+			expect(screen.getByText(m.text_not_saved({ title: 'The Bitter Cup' }))).toBeTruthy();
+			expect(screen.getByText(m.text_not_saved({ title: 'Find the ferryman' }))).toBeTruthy();
+			leaveFor('inn');
+			await rerender({ params: { entity: 'inn' } });
+			expect((await field()).value).toBe('Dark by nine.');
+			expect(within(screen.getByRole('article')).queryByRole('alert')).toBeNull();
+		});
+
+		it('is hidden from another user who logs in, and is there again for its own', async () => {
+			const notebook = withJournal();
+			const { user, members } = notebook;
+			open(notebook);
+			await type('Dark by nine.');
+			notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j' };
+			notebook.members = [{ id: 'joost', name: 'Joost', user_id: 'user-joost', archived: false }];
+
+			returnToThePage();
+
+			await vi.waitFor(async () => {
+				expect((await field()).value).toBe('');
+			});
+			await type('Open late.');
+			Object.assign(notebook, { user, members });
+			returnToThePage();
+			await vi.waitFor(async () => {
+				expect((await field()).value).toBe('Dark by nine.');
+			});
+		});
+
+		it('is not sent, and says why, when another tab logged in as someone else, until the page is read as theirs', async () => {
+			const notebook = withJournal();
+			const { sent } = open(notebook);
+			await type('Dark by nine.');
+			notebook.user = { id: 'user-joost', name: 'Joost', subject: 'subject-j' };
+
+			await press(m.bar_send());
+
+			await vi.waitFor(() => {
+				expect(alert()).toBe(notSaved(m.not_saved_another_user()));
+			});
+			expect(sent).toEqual([]);
+			expect((await field()).value).toBe('Dark by nine.');
+
+			returnToThePage();
+
+			// Joost has no member here.
+			expect(await screen.findByText(m.not_in_roster())).toBeTruthy();
+			expect(screen.queryByText('Dark by nine.')).toBeNull();
+			expect(localStorage).toHaveLength(1);
+		});
+
+		it('leaves the screen when the user logs out, and stays in the browser', async () => {
+			open(withJournal());
+			await type('Dark by nine.');
+
+			login.ended = true;
+			login.loggedOut = true;
+			flushSync();
+
+			expect(screen.queryByRole('textbox', { name: m.bar_label() })).toBeNull();
+			expect(screen.queryByText(m.text_not_saved({ title: 'The Bitter Cup' }))).toBeNull();
+			expect(localStorage).toHaveLength(1);
+		});
+
+		it('shows over the lists once its entity is gone, until it is thrown away', async () => {
+			const notebook = withJournal();
+			open(notebook);
+			await type('Dark by nine.');
+			notebook.entities = notebook.entities.filter(({ id }) => id !== 'inn');
+
+			returnToThePage();
+
+			const left = await screen.findByRole<HTMLTextAreaElement>('textbox', {
+				name: m.text_left_over({ title: 'The Bitter Cup' })
+			});
+			expect(left.value).toBe('Dark by nine.');
+			await press(m.text_throw_away());
+			expect(screen.queryByText(m.text_left_over({ title: 'The Bitter Cup' }))).toBeNull();
+			expect(document.activeElement).toBe(screen.getByRole('main'));
+			expect(localStorage).toHaveLength(0);
+		});
+
+		it('stays in sight of a user who lost their member before sending it', async () => {
+			const notebook = withJournal();
+			open(notebook);
+			await type('Dark by nine.');
+			notebook.members = [];
+
+			returnToThePage();
+
+			expect(await screen.findByText(m.not_in_roster())).toBeTruthy();
+			expect((await field()).value).toBe('Dark by nine.');
+		});
+
+		it('is said not to be kept in a browser that refuses, and is saved all the same', async () => {
+			vi.stubGlobal('localStorage', undefined);
+			open(withJournal());
+
+			await type('Dark by nine.');
+
+			expect(screen.getByText(m.text_not_kept())).toBeTruthy();
+			await press(m.bar_send());
+			await vi.waitFor(() => {
+				expect(state()).toBe(m.bar_added({ number: 2 }));
+			});
+			expect(screen.queryByText(m.text_not_kept())).toBeNull();
+		});
+
+		it('is sent on Retry when the server could not be asked who is logged in', async () => {
+			const server = serving(withJournal());
+			let lost = false;
+			const { sent } = open(withJournal(), undefined, (request) =>
+				lost && request.url.endsWith('/api/me') ? Promise.reject(new TypeError()) : server(request)
+			);
+			await type('Dark by nine.');
+			lost = true;
+			await press(m.bar_send());
+			await vi.waitFor(() => {
+				expect(alert()).toBe(notSaved(m.server_unreachable()));
+			});
+			expect(sent).toEqual([]);
+
+			lost = false;
+			await press(m.sheet_retry());
+
+			await vi.waitFor(() => {
+				expect(sent).toHaveLength(1);
+			});
+		});
+
+		it('has what another tab typed as the page is shown again, before the campaign is read', async () => {
+			const server = serving(withJournal());
+			let silent = false;
+			open(withJournal(), undefined, (request) =>
+				silent ? new Promise(() => undefined) : server(request)
+			);
+			await type('Dark');
+			const key = localStorage.key(0) ?? '';
+			localStorage.setItem(key, (localStorage.getItem(key) ?? '').replace('Dark', 'Dark by nine.'));
+			silent = true;
+
+			returnToThePage();
+			flushSync();
+
+			expect((await field()).value).toBe('Dark by nine.');
+		});
+
+		it('follows what another tab types', async () => {
+			open(withJournal());
+			await type('Dark');
+			vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+			const key = localStorage.key(0) ?? '';
+			const newValue = (localStorage.getItem(key) ?? '').replace('Dark', 'Dark by nine.');
+			localStorage.setItem(key, newValue);
+
+			window.dispatchEvent(new StorageEvent('storage', { key, newValue }));
+
+			await vi.waitFor(async () => {
+				expect((await field()).value).toBe('Dark by nine.');
+			});
+		});
 	});
 
 	it("shows an answer that comes late for an entity the user has left in no other's panel", async () => {
@@ -2244,6 +2454,14 @@ describe('adding an entity on the page', { tags: ['medium'] }, () => {
 			await pressIn(m.sheet_retry());
 			expect(await screen.findByText(wroteIn(2))).toBeTruthy();
 			expect(sent[1]).toEqual(sent[0]);
+		});
+
+		it('asks to copy the text when the login has ended, since the sheet does not keep it', async () => {
+			await write(withJournal(), onlyFirst(notLoggedIn));
+
+			await pressIn(m.sheet_add());
+
+			expect(await alert()).toBe(`${m.sheet_not_saved()} ${m.not_saved_login_ended()}`);
 		});
 
 		it('says that the entity is gone, and lets the text go into a new one', async () => {

@@ -203,9 +203,13 @@ export function readVersion(api: Api): Promise<Answer<VersionInfo>> {
 	return answerOf(api.GET('/api/version'));
 }
 
-/** Ask the server who is logged in. */
-export function readCurrentUser(api: Api): Promise<Answer<User>> {
-	return answerOf(api.GET('/api/me'));
+/**
+ * Ask the server who is logged in.
+ *
+ * @param signal - Aborted when the answer is no longer waited for, which is then `unreachable`.
+ */
+export function readCurrentUser(api: Api, signal?: AbortSignal): Promise<Answer<User>> {
+	return answerOf(api.GET('/api/me', { signal: signal ?? null }));
 }
 
 /** Ask the server for every campaign, the oldest first. */

@@ -19,6 +19,7 @@ import {
 	giveMembers,
 	giveSessions,
 	latestSession,
+	refuseToKeep,
 	returnToPage,
 	servedCampaign
 } from './campaign.ts';
@@ -194,6 +195,14 @@ const WRITINGS: State[] = [
 		}
 	},
 	{ name: "an entity's panel with a text that was not saved", reach: failToWrite },
+	{
+		name: "an entity's panel with a text that was not saved and that the browser does not keep",
+		reach: async (page) => {
+			await refuseToKeep(page);
+			await failToWrite(page);
+			await expect(page.getByText(m.text_not_kept())).toBeVisible();
+		}
+	},
 	{
 		name: "an entity's panel once a text was added",
 		reach: async (page) => {
@@ -550,6 +559,19 @@ const STATES: State[] = [
 			await expect(
 				page.getByText(m.text_not_saved({ title: 'The hooded stranger' }))
 			).toBeVisible();
+			await atRest(page);
+		}
+	},
+	{
+		name: 'the main screen with a text about an entity that is gone',
+		reach: async (page) => {
+			await openEntity(page);
+			await page
+				.getByRole('textbox', { name: m.bar_label() })
+				.fill('He left his cloak.\nIt is wet.');
+			await giveEntities(page, []);
+			await returnToPage(page);
+			await expect(page.getByRole('button', { name: m.text_throw_away() })).toBeVisible();
 			await atRest(page);
 		}
 	},

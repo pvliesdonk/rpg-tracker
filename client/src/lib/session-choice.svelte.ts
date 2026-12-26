@@ -4,7 +4,8 @@
 // Which session a new entry goes into, and the user's answer when that has to
 // be asked (docs/design/look.md, Asking a while later). The answer is kept on
 // the phone; what is kept, and what becomes of it: docs/design/threat-model.md,
-// Assets.
+// Assets. What a browser keeps, and how it refuses:
+// docs/design/reference/kept-text.md.
 
 import type { Session } from '#lib/api/client.ts';
 import { takesEntries } from '#lib/campaign.svelte.ts';
