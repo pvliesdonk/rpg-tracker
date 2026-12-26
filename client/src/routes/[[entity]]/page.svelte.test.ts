@@ -5381,19 +5381,272 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 		expect(sent).toEqual([]);
 	});
 
-	it.each(['', ' \n'])('waits for a text, and says so, once it is %j', async (blank) => {
-		openJournal(withJournal());
-		await chooseCorrect();
-		const save = within(await entrySheet()).getByRole('button', { name: m.correct_save() });
-		expect(screen.queryByText(m.correct_entry_empty())).toBeNull();
+	describe('whose text is emptied', () => {
+		const question = { name: m.remove_entry_question() };
+		const asked = () => screen.findByRole<HTMLDialogElement>('dialog', question);
+		const notAsked = () => screen.queryByRole('dialog', question);
+		const answer = async (name: string) =>
+			fireEvent.click(within(await asked()).getByRole('button', { name }));
+		/** What the panel's bar says, politely. */
+		const said = async () =>
+			(await screen.findByRole('article', { name: cup.title }))
+				.querySelector('header [aria-live]')
+				?.textContent.trim();
+		const gone = m.entry_removed({ number: 2 });
 
-		await typeEntry(blank);
+		/** The page with the second session's entry emptied, and Save chosen. */
+		async function emptyIt(...[notebook, answers]: Parameters<typeof openJournal>) {
+			const page = openJournal(notebook, answers);
+			await chooseCorrect();
+			await typeEntry('');
+			await pressThere(m.correct_save());
+			return page;
+		}
 
-		expect(screen.getByText(m.correct_entry_empty())).toBeTruthy();
-		expect(save).toHaveProperty('disabled', true);
-		await typeEntry('Dark by nine.');
-		expect(screen.queryByText(m.correct_entry_empty())).toBeNull();
-		expect(save).toHaveProperty('disabled', false);
+		it.each(['', ' \n'])('is removed after one question, once it is %j', async (blank) => {
+			const notebook = withJournal();
+			const { sent } = openJournal(notebook);
+			await chooseCorrect();
+			await typeEntry(blank);
+			await pressThere(m.correct_save());
+			expect((await asked()).textContent).toContain(m.remove_entry_about({ number: 2 }));
+			expect(document.activeElement?.textContent.trim()).toBe(m.sheet_cancel());
+			expect(sent).toEqual([]);
+
+			await answer(m.remove_entry());
+
+			await vi.waitFor(() => {
+				expect(screen.queryByRole('dialog')).toBeNull();
+			});
+			expect(sent).toEqual([{ based_on: 'position-9', text: '' }]);
+			expect(textOf(notebook)).toBeUndefined();
+			expect(screen.queryByText('Open again.')).toBeNull();
+			expect(screen.queryByRole('button', ofSecond)).toBeNull();
+			expect(await said()).toBe(gone);
+			expect(document.activeElement).toBe(screen.getByRole('article'));
+			expect(localStorage).toHaveLength(0);
+			// Until the user goes on.
+			await fireEvent.click(
+				screen.getByRole('button', { name: m.entry_correct_session({ number: 1 }) })
+			);
+			expect(await said()).toBe('');
+		});
+
+		it('leaves an empty journal that says so when it was the last one, also when nothing can be read after it', async () => {
+			const notebook = withJournal();
+			notebook.journals['inn'] = [entry(2, 'Open again.', ['Zoë'])];
+			let isRemoved = false;
+			await emptyIt(notebook, ({ method, url }) => {
+				if (method === 'PATCH') isRemoved = true;
+				else if (isRemoved && !url.endsWith('/me')) return new Response(null, { status: 503 });
+				return undefined;
+			});
+
+			await answer(m.remove_entry());
+
+			expect(await screen.findByText(m.panel_no_entries())).toBeTruthy();
+			expect(await said()).toBe(gone);
+		});
+
+		it('goes back to the empty field on Cancel, and asks again', async () => {
+			const { sent } = await emptyIt(withJournal());
+
+			await answer(m.sheet_cancel());
+
+			expect((await entryText()).value).toBe('');
+			await vi.waitFor(async () => {
+				expect(document.activeElement).toBe(await entryText());
+			});
+			await pressThere(m.correct_save());
+			expect(await asked()).toBeTruthy();
+			expect(sent).toEqual([]);
+		});
+
+		it.each([
+			['Back', true],
+			['Esc', false]
+		])('is not removed when %s closes the question, and waits', async (_, isBack) => {
+			const notebook = withJournal();
+			const page = await emptyIt(notebook);
+
+			if (isBack) {
+				leaveFor();
+				await page.rerender({ params: {} });
+			} else (await asked()).close();
+
+			await vi.waitFor(() => {
+				expect(screen.queryByRole('dialog')).toBeNull();
+			});
+			expect(page.sent).toEqual([]);
+			expect(textOf(notebook)).toBe('Open again.');
+			expect(await screen.findByText(m.entry_correction_not_saved(named))).toBeTruthy();
+			if (isBack) await page.rerender({ params: { entity: 'inn' } });
+			await chooseCorrect();
+			expect((await entryText()).value).toBe('');
+			await pressThere(m.correct_save());
+			expect(await asked()).toBeTruthy();
+		});
+
+		it('asks nothing more after a try whose answer was lost, and is removed by the next', async () => {
+			const notebook = withJournal();
+			let isFirst = true;
+			const { sent } = await emptyIt(notebook, ({ method }) => {
+				if (method !== 'PATCH' || !isFirst) return undefined;
+				isFirst = false;
+				correctText(notebook, 'entry-2', '');
+				return losing();
+			});
+			await answer(m.remove_entry());
+			// Nothing is said of a text that is kept: there is none.
+			expect(await refused()).toBe(`${m.sheet_not_saved()} ${m.server_unreachable()}`);
+			expect(notAsked()).toBeNull();
+
+			await pressThere(m.sheet_retry());
+
+			expect(notAsked()).toBeNull();
+			expect(within(await entrySheet()).getByText(m.sheet_saving())).toBeTruthy();
+			await noEntrySheet();
+			expect(notAsked()).toBeNull();
+			expect(await said()).toBe(gone);
+			expect(sent).toHaveLength(2);
+		});
+
+		it('asks again once there was text in between', async () => {
+			await emptyIt(withJournal(), patches(losing));
+			await answer(m.remove_entry());
+			await refused();
+			await typeEntry('Dark by nine.');
+			await typeEntry('');
+
+			await pressThere(m.sheet_retry());
+
+			expect(await asked()).toBeTruthy();
+		});
+
+		it('asks again in a page loaded afresh after a try that failed', async () => {
+			const { sent } = await emptyIt(withJournal(), patches(losing));
+			await answer(m.remove_entry());
+			await refused();
+			loadAt();
+			expect(await refused()).toBe(`${m.sheet_not_saved()} ${m.correct_unconfirmed()}`);
+			expect((await entryText()).value).toBe('');
+
+			await pressThere(m.sheet_retry());
+
+			expect(await asked()).toBeTruthy();
+			expect(sent).toHaveLength(1);
+		});
+
+		it('is not removed when someone else changed it meanwhile, and shows their text', async () => {
+			const notebook = withJournal();
+			await emptyIt(notebook);
+			correctText(notebook, 'entry-2', 'Sold.');
+
+			await answer(m.remove_entry());
+
+			expect(await refused()).toBe(`${m.sheet_not_saved()} ${m.correct_entry_changed()}`);
+			const theirs = screen.getByRole<HTMLTextAreaElement>('textbox', { name: m.versions_now() });
+			expect(theirs.value).toBe('Sold.');
+			await pressThere(m.correct_save());
+			await vi.waitFor(async () => {
+				expect(await refused()).toBe(`${m.sheet_not_saved()} ${m.correct_entry_changed()}`);
+			});
+			expect(textOf(notebook)).toBe('Sold.');
+			expect(await said()).toBe('');
+		});
+
+		it('is as removed when someone else did that already', async () => {
+			const notebook = withJournal();
+			await emptyIt(notebook);
+			correctText(notebook, 'entry-2', '');
+
+			await answer(m.remove_entry());
+
+			await vi.waitFor(() => {
+				expect(screen.queryByRole('dialog')).toBeNull();
+			});
+			expect(await said()).toBe(gone);
+			expect(localStorage).toHaveLength(0);
+		});
+
+		it('is not removed when another tab typed on in it, whose text shows', async () => {
+			const { sent } = await emptyIt(withJournal());
+			await asked();
+			const key = localStorage.key(0) ?? '';
+			const kept = JSON.parse(localStorage.getItem(key) ?? '') as object;
+			localStorage.setItem(key, JSON.stringify({ ...kept, words: { text: 'Dark by eight.' } }));
+
+			await answer(m.remove_entry());
+
+			expect((await entryText()).value).toBe('Dark by eight.');
+			expect(notAsked()).toBeNull();
+			expect(sent).toEqual([]);
+		});
+
+		it('says that it is being removed, once however often Remove is chosen', async () => {
+			const removing = Promise.withResolvers<Response>();
+			const { sent } = await emptyIt(
+				withJournal(),
+				patches(() => removing.promise as Promise<never>)
+			);
+			await answer(m.remove_entry());
+			await answer(m.remove_entry());
+
+			expect(
+				within(await asked())
+					.getByRole('status')
+					.textContent.trim()
+			).toBe(m.sheet_saving());
+			await vi.waitFor(() => {
+				expect(sent).toHaveLength(1);
+			});
+			removing.resolve(notAMember());
+			expect(await refused()).toBe(`${m.sheet_not_saved()} ${m.not_saved_not_in_roster()}`);
+			expect(sent).toHaveLength(1);
+		});
+
+		it("is not said to be removed in another entity's panel, opened while it was", async () => {
+			const arriving = Promise.withResolvers<undefined>();
+			const page = await emptyIt(withJournal(), ({ method }) =>
+				method === 'PATCH' ? arriving.promise : undefined
+			);
+			await answer(m.remove_entry());
+			leaveFor();
+			await page.rerender({ params: {} });
+			await page.rerender({ params: { entity: 'ferryman' } });
+			const other = await screen.findByRole('article', { name: 'Find the ferryman' });
+
+			arriving.resolve(undefined);
+
+			await vi.waitFor(() => {
+				expect(localStorage).toHaveLength(0);
+			});
+			await tick();
+			expect(other.textContent).not.toContain(gone);
+		});
+
+		it('leaves a text in the bar for the same entry, which then makes it anew', async () => {
+			const notebook = withJournal();
+			openJournal(notebook);
+			await screen.findByText('Open again.');
+			const bar = screen.getByRole<HTMLTextAreaElement>('textbox', { name: m.bar_label() });
+			await fireEvent.input(bar, { target: { value: 'The beer is flat.' } });
+			await chooseCorrect();
+			await typeEntry('');
+			await pressThere(m.correct_save());
+			await answer(m.remove_entry());
+			await vi.waitFor(() => {
+				expect(textOf(notebook)).toBeUndefined();
+			});
+			expect(await said()).toBe(gone);
+			expect(bar.value).toBe('The beer is flat.');
+
+			await fireEvent.click(screen.getByRole('button', { name: m.bar_send() }));
+
+			await showsText('The beer is flat.');
+			expect(textOf(notebook)).toBe('The beer is flat.');
+			expect(await said()).toBe('');
+		});
 	});
 
 	describe('beside a text in the bar for the same entry', () => {
@@ -5843,6 +6096,9 @@ describe('correcting an entry on the page', { tags: ['medium'] }, () => {
 		vi.stubGlobal('localStorage', undefined);
 		await typeDark(withJournal());
 		expect(within(await entrySheet()).getByText(m.text_not_kept())).toBeTruthy();
+		await typeEntry('');
+		expect(screen.queryByText(m.text_not_kept())).toBeNull();
+		await typeEntry('Dark by nine.');
 
 		await pressThere(m.correct_save());
 

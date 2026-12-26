@@ -278,6 +278,10 @@ async function append(id: string, request: Request, notebook: Notebook): Promise
 	const written = journal.find(({ session_id }) => session_id === means.session.id);
 	// Text that is added to an entry changes it, as a correction does.
 	if (written) notebook.corrections.push({ entry: written.id });
+	// An entry that was removed is there again, with this text alone.
+	notebook.removed = Object.fromEntries(
+		Object.entries(notebook.removed).filter(([each]) => each !== written?.id)
+	);
 	notebook.entities = [changed, ...notebook.entities.filter((each) => each !== entity)];
 	const body: Schemas['AnswerWithSession'] = {
 		position: afterCorrections('position-10', notebook),

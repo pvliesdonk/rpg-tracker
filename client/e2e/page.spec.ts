@@ -2137,8 +2137,6 @@ test(
 		await correct.click();
 		await expect(field).toBeFocused();
 		await expect(field).toHaveValue('Empty.');
-		await field.fill('');
-		await expect(save).toBeDisabled();
 		await field.fill('Empty since the flood.');
 		// An entry has lines, unlike a summary.
 		await field.press('Enter');
@@ -2155,6 +2153,47 @@ test(
 		await page.reload();
 		await expect(panel.getByText(/Empty since the flood\.\s+So they say\./)).toBeVisible();
 		await expect(panel.getByText('Nobody dares to go in.')).toBeVisible();
+	}
+);
+
+// On the real server, as above.
+test(
+	'an entry whose text is emptied is removed after a question, with focus on the panel, and a text in the bar makes it anew',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const { panel, sheet, correct, field, save } = await openWithEntry(page, 'Empty.');
+		const bar = panel.getByRole('textbox', { name: m.bar_label() });
+		await bar.fill('Nobody dares to go in.');
+		await correct.click();
+		await field.fill('');
+		await save.click();
+		const question = page.getByRole('dialog', { name: m.remove_entry_question() });
+		await expect(question.getByRole('button', { name: m.sheet_cancel() })).toBeFocused();
+		await page.keyboard.press('Enter');
+		await expect(field).toBeFocused();
+		await save.click();
+		await expect(question).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(question).toHaveCount(0);
+		await expect(panel.getByText('Empty.')).toBeVisible();
+		await correct.click();
+		await expect(field).toHaveValue('');
+		await save.click();
+
+		await question.getByRole('button', { name: m.remove_entry() }).click();
+
+		await expect(question).toHaveCount(0);
+		await expect(sheet).toHaveCount(0);
+		await expect(panel.getByText(/^The entry of Session \d+ was removed\.$/)).toBeVisible();
+		await expect(panel.getByText(m.panel_no_entries())).toBeVisible();
+		await expect(correct).toHaveCount(0);
+		await expect(panel).toBeFocused();
+		await expect(bar).toHaveValue('Nobody dares to go in.');
+		await panel.getByRole('button', { name: m.bar_send() }).click();
+		await expect(panel.getByRole('status')).toHaveText(/^Added to Session \d+/);
+		await page.reload();
+		await expect(panel.getByText('Nobody dares to go in.')).toBeVisible();
+		await expect(panel.getByText('Empty.')).toHaveCount(0);
 	}
 );
 
@@ -2246,6 +2285,10 @@ for (const { width, height } of WINDOWS)
 			await page.keyboard.press('ControlOrMeta+End');
 			await page.keyboard.type(' Or not.');
 			await expect.poll(inSight).toBe(true);
+			await field.fill('');
+			await save.click();
+			const remove = page.getByRole('button', { name: m.remove_entry(), exact: true });
+			await expect.poll(() => isClear(remove, height)).toBe(true);
 		}
 	);
 

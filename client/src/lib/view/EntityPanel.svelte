@@ -42,7 +42,7 @@ SPDX-License-Identifier: MIT
 		onsave,
 		onedit,
 		onmove,
-		aboutMove,
+		done,
 		oncorrect,
 		beside,
 		onback
@@ -71,8 +71,8 @@ SPDX-License-Identifier: MIT
 		onedit?: () => void;
 		/** Called when "Move to another list" is chosen under More; without it there is no More. */
 		onmove?: (() => void) | undefined;
-		/** What became of the last move of this entity, if there is something to say of it. */
-		aboutMove?: string | undefined;
+		/** What became of the last move of this entity, or that an entry of its journal was removed, if there is something to say of it. */
+		done?: string | undefined;
 		/** Called with the number of its session when an entry's Correct is chosen; without it there is no Correct. */
 		oncorrect?: ((session: number) => void) | undefined;
 		/** Whether the panel stands beside the list, which is then in view, so the panel has no Back. */
@@ -147,7 +147,7 @@ SPDX-License-Identifier: MIT
 	}}
 	bind:this={panel}
 >
-	{#if !beside || onedit !== undefined || onmove !== undefined || aboutMove !== undefined}
+	{#if !beside || onedit !== undefined || onmove !== undefined || done !== undefined}
 		<header>
 			{#if !beside}
 				<Button
@@ -161,7 +161,7 @@ SPDX-License-Identifier: MIT
 			{/if}
 			<!-- Here and not on the main screen, which this panel covers on a phone. Kept while
 			     it is empty, so that what it says is announced. -->
-			<p class="about-move type-body-medium" aria-live="polite">{aboutMove}</p>
+			<p class="done type-body-medium" aria-live="polite">{done}</p>
 			{#if onedit}
 				<Button variant="text" iconType="full" aria-label={m.panel_edit()} onclick={onedit}>
 					<Icon icon={iconEdit} />
@@ -312,7 +312,7 @@ SPDX-License-Identifier: MIT
 	}
 
 	/* Between Back and Edit, or, beside the list, in line with the text below; a long list's name wraps. */
-	.about-move {
+	.done {
 		flex: 1;
 		min-width: 0;
 		margin: 0;

@@ -3,6 +3,7 @@ SPDX-FileCopyrightText: 2026 Peter van Liesdonk
 SPDX-License-Identifier: MIT
 -->
 <script lang="ts">
+	import { Button } from 'm3-svelte';
 	import type { UnsavedEntryCorrection } from '#lib/entry-correction.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -13,9 +14,13 @@ SPDX-License-Identifier: MIT
 	 * The sheet that Correct at an entry opens, as the canvas draws "Correct an entry": who
 	 * wrote the entry, that saving replaces the whole text, a field with that text, Cancel and
 	 * Save. It opens with the field focused, and is otherwise as the sheet that corrects an
-	 * entity (EditEntitySheet.svelte). Save waits while there is no text, and the sheet says
-	 * so. When someone else changed the entry meanwhile, it has their text above the field,
-	 * to read and to copy from.
+	 * entity (EditEntitySheet.svelte). When someone else changed the entry meanwhile, it has
+	 * their text above the field, to read and to copy from.
+	 *
+	 * Saving without text removes the entry, so Save then asks once, in the same sheet, as the
+	 * start of a session does (SessionSheet.svelte). When the removal fails the sheet is back
+	 * at the field, which says why, and saving again asks nothing more while it stays open and
+	 * the field stays empty.
 	 */
 	let {
 		unsaved,
@@ -34,7 +39,7 @@ SPDX-License-Identifier: MIT
 		writtenBy: readonly string[];
 		/** Why the last save failed, in the user's words, if it did. */
 		notSaved?: string | undefined;
-		/** Called to save what is typed, after which the caller closes the sheet. */
+		/** Called to save what is typed, or to remove the entry once the user said so, after which the caller closes the sheet. */
 		onsave: () => void;
 		/** Called when Cancel is chosen, before the sheet closes: what is typed is to be thrown away. */
 		oncancel: () => void;
@@ -45,7 +50,15 @@ SPDX-License-Identifier: MIT
 	const aboutId = $props.id();
 	const theirsId = `${aboutId}-theirs`;
 	const names = $derived(new Intl.ListFormat(getLocale()).format(writtenBy));
-	const isEmpty = $derived(unsaved.text.trim() === '');
+	/**
+	 * How far the user is with removing the entry. It starts over when there is text again, also
+	 * by another tab, and when the sheet opens.
+	 */
+	let removal = $derived<'not-asked' | 'asked' | 'under-way' | 'confirmed' | undefined>(
+		unsaved.text.trim() === '' ? 'not-asked' : undefined
+	);
+	/** Whether the question shows: until it is answered, and then while the entry is being removed. */
+	const asks = $derived(removal === 'asked' || (removal === 'under-way' && unsaved.saving));
 	/** The text as someone else made it since the user began. */
 	const theirs = $derived(unsaved.changed?.now.text);
 
@@ -59,8 +72,29 @@ SPDX-License-Identifier: MIT
 	let fields: { keepFieldInSight: () => void } | undefined = $state();
 	// What comes in above the field pushes it down under the hands of who types in it.
 	$effect(() => {
-		if (unsaved.kept === false || isEmpty || theirs) fields?.keepFieldInSight();
+		if (unsaved.kept === false || theirs) fields?.keepFieldInSight();
 	});
+
+	/** Saves what is typed, once the user has said that an entry without text is to go. */
+	function save(): void {
+		if (removal === 'not-asked') {
+			removal = 'asked';
+			return;
+		}
+		// After a try that failed, which the field and not the question then waits for.
+		if (removal) removal = 'confirmed';
+		onsave();
+	}
+
+	function remove(): void {
+		if (unsaved.saving) return;
+		removal = 'under-way';
+		onsave();
+	}
+
+	function focus(element: HTMLElement): void {
+		element.focus();
+	}
 
 	function cancel(): void {
 		oncancel();
@@ -70,46 +104,87 @@ SPDX-License-Identifier: MIT
 
 <Sheet
 	bind:this={sheet}
-	heading={m.entry_correct_session({ number: session })}
+	heading={asks ? m.remove_entry_question() : m.entry_correct_session({ number: session })}
 	held={unsaved.saving}
 	{onclose}
 >
-	<p class="about type-body-medium" id={aboutId}>
-		{#if names}{m.correct_entry_by({ names })}{/if}
-		{m.correct_entry_whole()}
-	</p>
-	<!-- Kept while it is empty, so that what it says is announced, once and not at each letter. -->
-	<div class="said type-body-medium" aria-live="polite">
-		{#if unsaved.kept === false}<p>{m.text_not_kept()}</p>{/if}
-		{#if isEmpty}<p>{m.correct_entry_empty()}</p>{/if}
-	</div>
-	{#if theirs}
-		<div class="theirs">
-			<label class="type-label-medium" for={theirsId}>{m.versions_now()}</label>
-			<!-- A field, which a keyboard can scroll and copy from. -->
-			<textarea id={theirsId} class="type-body-large" readonly rows="3">{theirs}</textarea>
+	{#if asks}
+		<p class="about type-body-large" id={aboutId}>{m.remove_entry_about({ number: session })}</p>
+		<div class="actions">
+			<!-- Kept while it is empty, so that what it says is announced. -->
+			<p class="saving type-body-medium" role="status">
+				{#if unsaved.saving}{m.sheet_saving()}{/if}
+			</p>
+			<!-- Has focus, so that a key held down removes nothing. What is on its way to the
+			     server cannot be called back. -->
+			<Button
+				variant="text"
+				disabled={unsaved.saving}
+				aria-describedby={aboutId}
+				{@attach focus}
+				onclick={() => {
+					removal = 'not-asked';
+				}}
+			>
+				{m.sheet_cancel()}
+			</Button>
+			<!-- Not disabled while it saves, which would take its focus. -->
+			<Button variant="filled" aria-disabled={unsaved.saving} onclick={remove}>
+				{m.remove_entry()}
+			</Button>
 		</div>
+	{:else}
+		<p class="about type-body-medium" id={aboutId}>
+			{#if names}{m.correct_entry_by({ names })}{/if}
+			{m.correct_entry_whole()}
+		</p>
+		<!-- Kept while it is empty, so that what it says is announced, once and not at each letter. -->
+		<div class="said type-body-medium" aria-live="polite">
+			{#if unsaved.kept === false && removal === undefined}<p>{m.text_not_kept()}</p>{/if}
+		</div>
+		{#if theirs}
+			<div class="theirs">
+				<label class="type-label-medium" for={theirsId}>{m.versions_now()}</label>
+				<!-- A field, which a keyboard can scroll and copy from. -->
+				<textarea id={theirsId} class="type-body-large" readonly rows="3">{theirs}</textarea>
+			</div>
+		{/if}
+		<!-- An entry stays in its session, so nothing is asked, nor answered. -->
+		<SheetEntry
+			bind:this={fields}
+			label={m.correct_entry_text()}
+			bind:text={unsaved.text}
+			field={{ autofocus: true, 'aria-describedby': aboutId }}
+			saving={unsaved.saving}
+			{notSaved}
+			session={undefined}
+			asks={undefined}
+			onanswer={() => undefined}
+			action={unsaved.retries ? m.sheet_retry() : m.correct_save()}
+			ready
+			oncancel={cancel}
+			onsave={save}
+		/>
 	{/if}
-	<!-- An entry stays in its session, so nothing is asked, nor answered. -->
-	<SheetEntry
-		bind:this={fields}
-		label={m.correct_entry_text()}
-		bind:text={unsaved.text}
-		field={{ autofocus: true, 'aria-describedby': aboutId }}
-		saving={unsaved.saving}
-		{notSaved}
-		session={undefined}
-		asks={undefined}
-		onanswer={() => undefined}
-		action={unsaved.retries ? m.sheet_retry() : m.correct_save()}
-		ready={!isEmpty}
-		oncancel={cancel}
-		{onsave}
-	/>
 </Sheet>
 
 <style>
 	.about {
+		margin: 0;
+		color: var(--m3c-on-surface-variant);
+	}
+
+	/* As in the sheet that starts a session. */
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 0.5rem;
+	}
+
+	.saving {
+		flex: 1;
 		margin: 0;
 		color: var(--m3c-on-surface-variant);
 	}
