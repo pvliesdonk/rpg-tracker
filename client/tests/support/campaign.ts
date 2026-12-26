@@ -8,7 +8,7 @@
 // types, so one that no longer matches the API's description fails the type check.
 
 import type { components } from '#lib/api/generated/schema.ts';
-import { noSuchEntity, noSuchSession, sessionMovedOn } from './problems.ts';
+import { noSuchEntity, noSuchSession, savedBefore, sessionMovedOn } from './problems.ts';
 
 type Schemas = components['schemas'];
 
@@ -371,5 +371,27 @@ export function serving(
 		const reads = request.method === 'GET' ? answerTo(url, notebook) : undefined;
 		const writes = request.method === 'POST' ? await write(path, request, notebook) : undefined;
 		return reads ?? writes ?? new Response(null, { status: 404 });
+	};
+}
+
+/**
+ * A server that holds `notebook` and has the first save, though its answer is lost, so that
+ * another one with that `request_id` is refused with what the first one wrote.
+ */
+export function losingFirstAnswer(notebook: Notebook): (request: Request) => Promise<Response> {
+	const server = serving(notebook);
+	let first: string | undefined;
+	return async (request) => {
+		if (request.method !== 'POST') return server(request);
+		const { request_id: id } = (await request.clone().json()) as { request_id: string };
+		if (id !== first && first !== undefined) return server(request);
+		if (first === undefined) {
+			first = id;
+			await server(request);
+			throw new TypeError('connection lost');
+		}
+		const [written] = notebook.entities;
+		if (!written) throw new Error('the first save wrote nothing');
+		return savedBefore({ ...written, journal: notebook.journals[written.id] ?? [] });
 	};
 }

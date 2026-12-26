@@ -7,6 +7,7 @@ SPDX-License-Identifier: MIT
 	import { onMount, tick, untrack } from 'svelte';
 	import { goto, onNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import BothTexts from '#lib/view/BothTexts.svelte';
 	import EntityPanel from '#lib/view/EntityPanel.svelte';
 	import MainAndPanel from '#lib/view/MainAndPanel.svelte';
 	import MainScreen from '#lib/view/MainScreen.svelte';
@@ -31,11 +32,18 @@ SPDX-License-Identifier: MIT
 	import { apiBaseUrl } from '#lib/config.ts';
 	import { endLogin, endLoginByLoggingOut, login, onShownAgain } from '#lib/login.svelte.ts';
 	import {
+		type EntityChoice,
+		type EntityContent,
 		type UnsavedEntity,
 		type EntityProblem,
 		type SavedEntity
 	} from '#lib/new-entity.svelte.ts';
-	import { JournalReader, type TextProblem, type UnsavedText } from '#lib/journal.svelte.ts';
+	import {
+		JournalReader,
+		type TextChoice,
+		type TextProblem,
+		type UnsavedText
+	} from '#lib/journal.svelte.ts';
 	import {
 		KeptSheets,
 		KeptTexts,
@@ -104,6 +112,7 @@ SPDX-License-Identifier: MIT
 		// This page went there itself, on what it has just read.
 		if (reader.content && !hasOpened) return undefined;
 		stopSaying();
+		choosing = undefined;
 		// With the sheet open, only the browser's own Back and Forward lead there. What
 		// is typed stays, for ＋.
 		if (!inSheet?.toSave.saving) sheet?.close();
@@ -218,10 +227,9 @@ SPDX-License-Identifier: MIT
 		hasOpened = true;
 		if (!last) return;
 		if ('sheet' in last) openSheet(last.sheet.list);
-		else {
-			await tick();
-			if (params.entity === last.entity) openPanel?.focusField();
-		}
+		await tick();
+		if ('entity' in last && params.entity === last.entity) openPanel?.focusField();
+		chooseIfAny();
 	}
 
 	/** Keeps the answer to the question, for whatever is written next. */
@@ -280,13 +288,92 @@ SPDX-License-Identifier: MIT
 		return untrack(() => keptTexts.of({ ...place, title: titleOf(entity) }));
 	});
 	const notSaved = $derived.by(() => {
-		if (!text || text.isBlank || text.saving) return undefined;
+		if (!text || text.isBlank || text.saving || versions) return undefined;
+		// Also when an earlier page tried to save it.
+		if (text.choice) return m.not_saved_text_before();
 		if (text.problem) return whyNotAdded(text.problem);
-		// Of a text that an earlier page tried to save: the next try would add it twice.
-		if (text.arrivedBefore) return m.not_saved_text_before();
 		// Why it failed is not said: that may be over, as an ended login is once this page is read.
 		return text.tried ? m.not_saved_unconfirmed() : undefined;
 	});
+
+	/** What is typed where the user is: in the sheet, or else in the open panel. */
+	const inFront = $derived(inSheet?.toSave ?? text);
+	/**
+	 * Where the user is to choose between what an earlier try saved and what they typed since:
+	 * the sheet for that opens as soon as there is something to choose there, also when a save ends so.
+	 */
+	let choosing: UnsavedText | UnsavedEntity | undefined = $state.raw();
+	/** The two versions to choose from, while the sheet for that is open. */
+	const versions = $derived.by(() => {
+		if (!inFront?.choice || inFront !== choosing) return undefined;
+		const { choice } = inFront;
+		return 'title' in choice ? versionsOfEntity(choice) : versionsOfText(choice);
+	});
+
+	function versionsOfText({ saved, isSame }: TextChoice) {
+		const title = inSheet?.writingOn?.entity.title ?? titleOf(openEntity ?? '');
+		return {
+			about: m.both_about_text({ title }),
+			savedLabel: m.both_in_journal(),
+			saved: saved === undefined ? undefined : { text: saved },
+			notKnown: m.both_text_not_known(),
+			isSame,
+			add: m.both_add_text()
+		};
+	}
+
+	function versionsOfEntity({ title, saved, isSame }: EntityChoice) {
+		return {
+			about: m.both_about_entity({ title }),
+			savedLabel: m.both_in_notebook(),
+			saved: saved && versionOf(saved),
+			notKnown: m.both_entity_not_known(),
+			typed: inSheet && versionOf(inSheet),
+			isSame,
+			add: m.both_add_entity()
+		};
+	}
+
+	// Once there is nothing to choose any more, as when another tab chose, the sheet does not
+	// open by itself for a next time, and focus goes to the field if nothing has it.
+	const isChoosing = $derived(versions !== undefined);
+	$effect(() => {
+		if (!isChoosing) return undefined;
+		return () => {
+			void tick().then(() => {
+				stopChoosing();
+				if (document.activeElement === document.body) openPanel?.focusField();
+			});
+		};
+	});
+
+	/** Opens the sheet with both versions if there is something to choose where the user is. */
+	function chooseIfAny(): void {
+		if (inFront?.choice) choosing = inFront;
+	}
+
+	/** Closes the sheet with both versions, unless a save is under way that may open it again. */
+	function stopChoosing(): void {
+		if (!choosing?.saving) choosing = undefined;
+	}
+
+	/** An entity's content as the user reads it. */
+	function versionOf({ title, list, entry }: EntityContent) {
+		const name = content?.lists.data.find(({ id }) => id === list)?.name;
+		return { title, list: name, text: entry };
+	}
+
+	/** Has a save open the sheet with both versions when it ends in a choice, and not for anything later. */
+	async function orChoose<Saved>(
+		typed: UnsavedText | UnsavedEntity,
+		save: () => Promise<Saved>
+	): Promise<Saved> {
+		choosing = typed;
+		const saved = await save();
+		// A second tap while a save is under way ends at once, and leaves that one its sheet.
+		if (choosing === typed && !typed.choice) stopChoosing();
+		return saved;
+	}
 
 	function titleOf(entity: string): string {
 		return content?.entities.data.find(({ id }) => id === entity)?.title ?? '';
@@ -323,7 +410,7 @@ SPDX-License-Identifier: MIT
 	 * and when a refusal says that what this page shows is out of date.
 	 */
 	async function saveText(text: UnsavedText, entity: string, campaign: string): Promise<void> {
-		const saved = await text.save(api, campaign, entity, sessionOfText);
+		const saved = await orChoose(text, () => text.save(api, campaign, entity, sessionOfText));
 		if (saved) await showWritten(saved);
 		else if (text.problem) await learnFrom(text.problem);
 		else read(); // Another tab may have saved it.
@@ -386,7 +473,10 @@ SPDX-License-Identifier: MIT
 			session: entrySession,
 			asks: unsaved.repeats ? undefined : asks,
 			onanswer: answerSession,
-			onsave: () => void saveText(unsaved, entity, campaign)
+			onsave: () => {
+				if (unsaved.choice) choosing = unsaved;
+				else void saveText(unsaved, entity, campaign);
+			}
 		};
 	});
 
@@ -578,7 +668,7 @@ SPDX-License-Identifier: MIT
 	 * page shows of it is out of date.
 	 */
 	async function save(entity: UnsavedEntity, campaign: string, by: string): Promise<void> {
-		const saved = await entity.save(api, campaign, sessionOfText);
+		const saved = await orChoose(entity, () => entity.save(api, campaign, sessionOfText));
 		if (saved) {
 			keptSheets.letGoOf(by);
 			// Another user's page neither says nor closes anything for it.
@@ -602,7 +692,7 @@ SPDX-License-Identifier: MIT
 		campaign: string,
 		by: string
 	): Promise<void> {
-		const saved = await entity.saveText(api, campaign, sessionOfText);
+		const saved = await orChoose(text, () => entity.saveText(api, campaign, sessionOfText));
 		if (saved) {
 			keptSheets.letGoOf(by);
 			if (by !== user) return;
@@ -611,6 +701,33 @@ SPDX-License-Identifier: MIT
 			await showWritten(saved);
 		} else if (text.problem) await learnFrom(text.problem);
 		else read(); // As above.
+	}
+
+	/** Saves what the sheet holds, once there is nothing to choose about it. */
+	function saveSheet(entity: UnsavedEntity, campaign: string, by: string): void {
+		const { toSave, writingOn } = entity;
+		if (toSave.choice) choosing = toSave;
+		else
+			void (writingOn
+				? saveWritingOn(entity, writingOn.text, campaign, by)
+				: save(entity, campaign, by));
+	}
+
+	/** Adds what is typed where the user is too, beside what an earlier try saved. */
+	function addToo(campaign: string, by: string): void {
+		const sheetOpen = inSheet;
+		if (!inFront?.addToo()) return;
+		if (sheetOpen) saveSheet(sheetOpen, campaign, by);
+		else if (text && openEntity !== undefined) void saveText(text, openEntity, campaign);
+	}
+
+	/** Leaves it at what an earlier try saved: what is typed where the user is goes. */
+	function leaveIt(by: string): void {
+		if (!inSheet) text?.leave();
+		else if (inSheet.leave()) {
+			keptSheets.letGoOf(by);
+			sheet?.close();
+		}
 	}
 
 	/**
@@ -693,28 +810,23 @@ SPDX-License-Identifier: MIT
 	}
 
 	/** Why what the sheet holds is not saved, if a save failed, also in an earlier page, or an earlier try arrived. */
-	function whyNotInSheet({
-		problem,
-		writingOn,
-		arrivedBefore,
-		tried
-	}: UnsavedEntity): string | undefined {
+	function whyNotInSheet({ problem, writingOn, choice, tried }: UnsavedEntity): string | undefined {
 		if (writingOn) {
 			const { text, entity } = writingOn;
 			if (text.problem) return whyNotWritten(text.problem, entity.title);
 			if (text.isBlank) return undefined;
-			if (text.arrivedBefore) return m.not_saved_match_before({ title: entity.title });
+			if (text.choice) return m.not_saved_match_before({ title: entity.title });
 			return text.tried ? m.not_saved_unconfirmed() : undefined;
 		}
 		if (problem) return whyNotSaved(problem);
-		// Also of a try from an earlier page: the next one would add another entity.
-		if (arrivedBefore !== undefined) return m.not_saved_before({ title: arrivedBefore });
+		// Also of a try from an earlier page.
+		if (choice) return m.not_saved_before({ title: choice.title });
 		return tried ? m.not_saved_unconfirmed() : undefined;
 	}
 
 	/** The same as the sheet says it, and that the text is kept, for as long as the browser does. */
 	function notSavedInSheet(entity: UnsavedEntity): string | undefined {
-		const why = entity.toSave.saving ? undefined : whyNotInSheet(entity);
+		const why = entity.toSave.saving || versions ? undefined : whyNotInSheet(entity);
 		return why && entity.kept ? `${why} ${m.text_kept()}` : why;
 	}
 
@@ -977,14 +1089,36 @@ SPDX-License-Identifier: MIT
 		notSaved={notSavedInSheet(entity)}
 		{...sheetText}
 		matches={matches.entities}
-		onsave={() =>
-			void (entity.writingOn
-				? saveWritingOn(entity, entity.writingOn.text, campaign, by)
-				: save(entity, campaign, by))}
+		onsave={() => {
+			saveSheet(entity, campaign, by);
+		}}
 		oncancel={() => {
 			discard(entity, by);
 		}}
 		onclose={() => void leaveSheet()}
+	/>
+{/if}
+
+{#if versions && inFront && content && user !== undefined}
+	{const typed = $derived(inFront)}
+	{const campaign = $derived(content.campaign.id)}
+	{const by = $derived(user)}
+	<BothTexts
+		heading={m.both_heading()}
+		{...versions}
+		bind:text={
+			() => ('text' in typed ? typed.text : undefined),
+			(changed) => {
+				if ('text' in typed) typed.text = changed ?? '';
+			}
+		}
+		onadd={() => {
+			addToo(campaign, by);
+		}}
+		onleave={() => {
+			leaveIt(by);
+		}}
+		onclose={stopChoosing}
 	/>
 {/if}
 

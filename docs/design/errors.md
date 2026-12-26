@@ -74,7 +74,7 @@ One more member, `errors`, lists each mistake:
 
 Two more members show what was saved then: `data`, the entity that request added or wrote about, with its journal, as it is now, and `position`, up to which change that is true. They are as in the answer to a read. `data` can be in another campaign than the address, when that is where the first request went. It is the same whether the first request added an entity, a text or both, and does not say which.
 
-The client can offer the edited text as a correction of what is there, or as a new addition elsewhere, with a new `request_id`. It should not send it with a new one unasked, nor make a new one whenever the text is edited: the notebook would then have both texts.
+The client can offer the edited text as a correction of what is there, or as a new addition elsewhere, with a new `request_id`. It should not send it with a new one unasked, nor make a new one whenever the text is edited: the notebook would then have both texts. The notebook's own page shows both and lets the user choose ([The look](look.md), The panel, When an earlier try did arrive).
 
 ### changed-since
 

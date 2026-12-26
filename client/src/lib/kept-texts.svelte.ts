@@ -10,7 +10,12 @@
 import { SvelteMap } from 'svelte/reactivity';
 import type { EntityToAdd, TextToAdd } from '#lib/api/client.ts';
 import { UnsavedText, type TextAsTyped } from '#lib/journal.svelte.ts';
-import { UnsavedEntity, type EntityAsTyped, type EntityKeeper } from '#lib/new-entity.svelte.ts';
+import {
+	UnsavedEntity,
+	type EntityAsTyped,
+	type EntityContent,
+	type EntityKeeper
+} from '#lib/new-entity.svelte.ts';
 
 /** What is kept under one key, so that no crash can part it, by a title to name it by. */
 type Kept<Typed> = Typed & { readonly title: string };
@@ -401,27 +406,44 @@ function isKeptText(value: unknown): value is Kept<TextAsTyped> {
 
 function isTextAsTyped(value: unknown): value is TextAsTyped {
 	if (!isRecord(value) || !isRequested(value)) return false;
-	const { text, requestId, sent, tried, arrived } = value;
+	const { text, requestId, sent, tried, sentTexts, arrived, arrivedText, chosen } = value;
 	return (
 		isText(text) &&
 		isAbsentOr(sent, (request) => isSentText(request, requestId)) &&
 		isAbsentOr(tried, isText) &&
-		typeof arrived === 'boolean'
+		isAbsentOr(sentTexts, (texts) => Array.isArray(texts) && texts.every(isText)) &&
+		typeof arrived === 'boolean' &&
+		isAbsentOr(arrivedText, isText) &&
+		isAbsentOr(chosen, isFlag)
 	);
 }
 
 function isKeptSheet(value: unknown): value is EntityAsTyped {
 	if (!isRecord(value) || !isRequested(value)) return false;
-	const { title, list, entry, requestId, sent, tried, arrived, beside, writingOn } = value;
+	const { title, list, entry, requestId, sent, tried, beside, writingOn } = value;
 	return (
 		[title, list, entry].every(isText) &&
 		([title, entry].some(isFilled) || writingOn !== undefined) &&
 		isAbsentOr(sent, (request) => isSentEntity(request, requestId)) &&
-		isAbsentOr(tried, (was) => typeof was === 'boolean') &&
-		isAbsentOr(arrived, isText) &&
+		isAbsentOr(tried, isFlag) &&
+		isArrival(value) &&
 		isAbsentOr(beside, isText) &&
 		isAbsentOr(writingOn, isWritingOn)
 	);
+}
+
+/** Whether what a value has of an earlier try to add an entity is of the right kind. */
+function isArrival({ sentContents, arrived, arrivedContent, chosen }: Record<string, unknown>) {
+	return (
+		isAbsentOr(sentContents, (all) => Array.isArray(all) && all.every(isContent)) &&
+		isAbsentOr(arrived, isText) &&
+		isAbsentOr(arrivedContent, isContent) &&
+		isAbsentOr(chosen, isFlag)
+	);
+}
+
+function isContent(value: unknown): value is EntityContent {
+	return isRecord(value) && [value['title'], value['list'], value['entry']].every(isText);
 }
 
 /** Whether a value is an entity to write on and the text for it. */
@@ -433,6 +455,10 @@ function isWritingOn(value: unknown): boolean {
 
 function isText(value: unknown): value is string {
 	return typeof value === 'string';
+}
+
+function isFlag(value: unknown): value is boolean {
+	return typeof value === 'boolean';
 }
 
 function isAbsentOr(value: unknown, is: (value: unknown) => boolean): boolean {

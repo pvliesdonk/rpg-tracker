@@ -97,8 +97,14 @@ export interface TextAsTyped {
 	readonly sent?: TextToAdd | undefined;
 	/** The text of the last try, while no answer said that it was saved. A value kept before this was has only `sent`. */
 	readonly tried?: string | undefined;
+	/** Every text that was sent with this `requestId`: any one of them may have arrived. A value kept before this was has only `sent`. */
+	readonly sentTexts?: readonly string[] | undefined;
 	/** Whether an earlier try did arrive, with another text. */
 	readonly arrived: boolean;
+	/** The words of that try, where they are known. */
+	readonly arrivedText?: string | undefined;
+	/** Whether the user chose to add this text too, after that try. */
+	readonly chosen?: boolean | undefined;
 	/** The moment of the last input, in milliseconds since 1970: which text the user typed last. */
 	readonly typedAt: number;
 }
@@ -123,6 +129,28 @@ export async function notTheirs(
 	return answer.value.id === user ? undefined : { ok: false, reason: 'another-user' };
 }
 
+/** What someone has to choose about once an earlier try did arrive: to add what is typed too, or to leave it. */
+export interface TextChoice {
+	/** The words of the try that arrived; `undefined` when they are not known. */
+	readonly saved: string | undefined;
+	/** Whether just those words are typed, so that there is nothing left to add. */
+	readonly isSame: boolean;
+}
+
+/**
+ * Which of the texts sent with one `request_id` is in a journal: the server says that one
+ * arrived, not which. It adds a text as it was typed, with an empty line between two (docs/design/storage.md),
+ * so a shorter one that another begins with is in there too: the longest is the one.
+ */
+export function arrivedAmong(
+	texts: readonly string[],
+	journal: readonly Entry[]
+): string | undefined {
+	return texts
+		.filter((text) => journal.some((entry) => `\n\n${entry.text}\n\n`.includes(`\n\n${text}\n\n`)))
+		.toSorted((a, b) => b.length - a.length)[0];
+}
+
 /** What is typed to add to one entity's journal, and what became of saving it. */
 export class UnsavedText {
 	/** Whether a save is under way. */
@@ -143,6 +171,12 @@ export class UnsavedText {
 	#sent: TextToAdd | undefined = $state.raw();
 	/** Whether an earlier try did arrive, with another text: that one is in the journal, whatever becomes of a next try. */
 	#arrived = $state(false);
+	/** The words of that try, where they are known. */
+	#arrivedText: string | undefined = $state();
+	/** Whether the user chose to add this text too, after that try. */
+	#chosen = $state(false);
+	/** Every text sent with this `request_id`, of which one may have arrived. */
+	#sentTexts: readonly string[] = [];
 	#text = $state('');
 	#typedAt = 0;
 	/** The text of the last try, while no answer said that it was saved, also when it never left the page. */
@@ -180,7 +214,8 @@ export class UnsavedText {
 	}
 
 	/** Go on from what was kept, by an earlier page or another tab. */
-	take({ text, requestId, sent, tried, arrived, typedAt }: TextAsTyped): void {
+	take(typed: TextAsTyped): void {
+		const { text, requestId, sent, tried, typedAt } = typed;
 		const isSame = requestId === this.#requestId;
 		// Why the text before this one was not saved says nothing of the next.
 		if (!isSame) this.problem = undefined;
@@ -188,12 +223,23 @@ export class UnsavedText {
 		this.#tried = tried ?? sent?.text ?? (isSame ? this.#tried : undefined);
 		this.#text = text;
 		this.#requestId = requestId;
-		this.#sent = sent;
-		this.#arrived = arrived;
+		this.#takeSent(typed, isSame);
 		this.#typedAt = typedAt;
 		this.kept = true;
 		this.added = undefined;
 		this.#settleEmptied();
+	}
+
+	/** Takes what was sent and what of it arrived. Of the same text, the other tab may not have heard yet what this one sent. */
+	#takeSent(typed: TextAsTyped, isSame: boolean): void {
+		const { sent, arrived } = typed;
+		const before = isSame ? this.#sentTexts : [];
+		this.#sent = sent;
+		this.#sentTexts = withAdded(before, typed.sentTexts ?? (sent ? [sent.text] : []));
+		this.#arrived = arrived;
+		this.#arrivedText = typed.arrivedText;
+		// Whoever sent something after that try chose to, also before there was a choice.
+		this.#chosen = typed.chosen ?? (arrived && sent !== undefined);
 	}
 
 	/** Start afresh, as when another tab saved the text or emptied it. */
@@ -201,12 +247,20 @@ export class UnsavedText {
 		// With nothing here to drop, what is said is of a text this page saved itself.
 		if (!this.isBlank) this.added = undefined;
 		this.#text = '';
-		this.#requestId = crypto.randomUUID();
-		this.#sent = undefined;
-		this.#arrived = false;
+		this.#startRequest();
 		this.#tried = undefined;
 		this.kept = undefined;
 		this.problem = undefined;
+	}
+
+	/** Has the next save be another request, with nothing known of earlier tries. */
+	#startRequest(): void {
+		this.#requestId = crypto.randomUUID();
+		this.#sent = undefined;
+		this.#sentTexts = [];
+		this.#arrived = false;
+		this.#arrivedText = undefined;
+		this.#chosen = false;
 	}
 
 	/**
@@ -226,14 +280,46 @@ export class UnsavedText {
 			requestId: this.#requestId,
 			sent: this.#sent,
 			tried: this.#tried,
+			sentTexts: this.#sentTexts.length > 0 ? this.#sentTexts : undefined,
 			arrived: this.#arrived,
+			arrivedText: this.#arrivedText,
+			chosen: this.#chosen || undefined,
 			typedAt: this.#typedAt
 		});
 	}
 
-	/** Whether an earlier try did arrive, with another text, which the field may still hold too. */
-	get arrivedBefore(): boolean {
-		return this.#arrived;
+	/**
+	 * What the user has to choose about, before anything more of it is saved: an earlier
+	 * try did arrive, with another text. None once they chose, nor while a save is under way.
+	 */
+	get choice(): TextChoice | undefined {
+		if (!this.#arrived || this.#chosen || this.saving) return undefined;
+		return { saved: this.#arrivedText, isSame: isSameText(this.#text, this.#arrivedText) };
+	}
+
+	/**
+	 * Choose to add what is typed too, which a save then does.
+	 *
+	 * @returns Whether that holds: not when another tab has made something else of it, which then shows here.
+	 */
+	addToo(): boolean {
+		if (this.#catchUp()) return false;
+		this.#chosen = true;
+		this.problem = undefined;
+		this.#keep();
+		return true;
+	}
+
+	/**
+	 * Choose to leave it at what arrived: what is typed is thrown away.
+	 *
+	 * @returns As for `addToo`.
+	 */
+	leave(): boolean {
+		if (this.#catchUp()) return false;
+		this.drop();
+		this.#keep();
+		return true;
 	}
 
 	/**
@@ -326,11 +412,12 @@ export class UnsavedText {
 
 	/**
 	 * Takes what another tab wrote while this one waited, before this one writes over
-	 * it: that is newer than what is here, unless the browser refused that.
+	 * it: that is newer than what is here, unless the browser refused that. Gives whether there was anything.
 	 */
-	#catchUp(): void {
+	#catchUp(): boolean {
 		const news = this.kept === false ? undefined : this.#keeper?.news();
 		if (news) this.take(news);
+		return news !== undefined;
 	}
 
 	/**
@@ -341,6 +428,7 @@ export class UnsavedText {
 	#keepSent(request: TextToAdd): boolean {
 		if (request.request_id !== this.#requestId) return false;
 		this.#sent = request;
+		this.#sentTexts = withAdded(this.#sentTexts, [request.text]);
 		this.#keep();
 		return true;
 	}
@@ -348,10 +436,8 @@ export class UnsavedText {
 	/** Takes what was saved from the field, unless another tab has gone on to a next text already. */
 	#confirm(request: TextToAdd): void {
 		if (request.request_id !== this.#requestId) return;
-		this.#sent = undefined;
+		this.#startRequest();
 		this.#tried = undefined;
-		this.#arrived = false;
-		this.#requestId = crypto.randomUUID();
 		// What was added goes from the field, and what was typed after it stays. Of a
 		// text changed in the middle meanwhile, everything stays: nothing typed is lost.
 		if (this.#text.startsWith(request.text))
@@ -377,11 +463,22 @@ export class UnsavedText {
 		// The value belongs to what was saved then. The user is told so, and a save
 		// they still ask for is of another text.
 		if (problem.reason === 'saved-before') {
-			this.#requestId = crypto.randomUUID();
+			const text = arrivedAmong(this.#sentTexts, problem.saved.journal);
+			this.#startRequest();
 			this.#arrived = true;
+			this.#arrivedText = text;
 			this.#tried = undefined;
 		}
 		if (NOT_AGAIN.has(problem.reason)) this.#sent = undefined;
 		this.#keep();
 	}
+}
+
+/** Whether two texts say the same: a blank at an end makes another request, and no other text. */
+export function isSameText(text: string, other: string | undefined): boolean {
+	return text.trim() === other?.trim();
+}
+
+function withAdded(texts: readonly string[], more: readonly string[]): readonly string[] {
+	return [...new Set([...texts, ...more])];
 }

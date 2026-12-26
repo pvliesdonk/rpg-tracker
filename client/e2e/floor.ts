@@ -127,10 +127,11 @@ export async function settled(page: Page): Promise<void> {
  * Every visible control that keyboard Tab should reach and does not, or that, once reached, does
  * not match :focus-visible or draws no ring of its own: an outline, or a box shadow's spread, of
  * at least FOCUS_RING that the control does not show while unfocused. A control drawn transparent
- * behind its label shows its ring on the label, so the label's ring is the one read. Tab passes over a disabled
- * control, one inside an inert subtree, one outside a modal dialog while it is open (showModal()
- * makes the rest of the page inert without an inert attribute), and every radio button of a
- * group but one (the checked one, or the first), so those are not expected.
+ * behind its label shows its ring on the label, so the label's ring is the one read. Tab passes
+ * over a disabled control, one inside an inert subtree, one outside the modal dialog on top while
+ * one is open (showModal() makes the rest of the page inert without an inert attribute, a dialog
+ * beneath too), and every radio button of a group but one (the checked one, or the first), so
+ * those are not expected.
  */
 export async function focusWithoutRing(page: Page): Promise<string[]> {
 	await page.evaluate(() => {
@@ -165,6 +166,9 @@ export async function focusWithoutRing(page: Page): Promise<string[]> {
 			];
 			return radio === (group.find((other) => other.checked) ?? group[0]);
 		};
+		// A sheet that opens over another stands after it in the page. Were it before it, the
+		// controls expected here would be the covered ones, which Tab does not reach.
+		const onTop = [...document.querySelectorAll(':modal')].at(-1);
 		return [...document.querySelectorAll<HTMLElement>(selector)]
 			.filter(
 				(element) =>
@@ -172,7 +176,7 @@ export async function focusWithoutRing(page: Page): Promise<string[]> {
 					element.tabIndex >= 0 &&
 					!element.matches(':disabled') &&
 					!element.closest('[inert]') &&
-					(document.querySelector(':modal') === null || element.closest(':modal') !== null) &&
+					(onTop === undefined || onTop.contains(element)) &&
 					!(element instanceof HTMLInputElement && element.type === 'radio' && !radioStop(element))
 			)
 			.map((element, index) => {

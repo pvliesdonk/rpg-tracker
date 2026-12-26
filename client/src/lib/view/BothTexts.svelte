@@ -1,0 +1,220 @@
+<!--
+SPDX-FileCopyrightText: 2026 Peter van Liesdonk
+SPDX-License-Identifier: MIT
+-->
+<script lang="ts" module>
+	/** One of two versions of what a user wrote: a text, and for an entity its title and its list's name. */
+	export interface Version {
+		readonly title?: string;
+		readonly list?: string | undefined;
+		/** Empty for an entity without a first entry. */
+		readonly text: string;
+	}
+</script>
+
+<script lang="ts">
+	import { Button, TextFieldMultiline } from 'm3-svelte';
+	import { onMount } from 'svelte';
+	import { m } from '#lib/paraglide/messages.js';
+	import Sheet from './Sheet.svelte';
+
+	/**
+	 * The sheet that shows two versions of what a user wrote, for them to choose
+	 * (capture flow, section 12), as the canvas draws "Two versions of an entry":
+	 * what the notebook has, and what is typed and not saved. Its caller says what
+	 * happened and what the choice to add does. Nothing is thrown away without the
+	 * choice that says so: Esc and a tap on the scrim only close the sheet.
+	 *
+	 * It opens with focus on what it has to say, and not on a choice. A text can
+	 * still be changed in it, as when it repeats words that are there already.
+	 */
+	let {
+		heading,
+		about,
+		savedLabel,
+		saved,
+		notKnown,
+		typed,
+		text = $bindable(),
+		isSame,
+		add,
+		onadd,
+		onleave,
+		onclose
+	}: {
+		/** What happened, which names the sheet. */
+		heading: string;
+		/** Where the saved version is, and that the typed one is not saved. */
+		about: string;
+		/** What to call the saved version. */
+		savedLabel: string;
+		/** The saved version; `undefined` when its words are not known. */
+		saved: Version | undefined;
+		/** What to say then. */
+		notKnown: string;
+		/** What is typed, when it is more than a text; it is changed where it was typed. */
+		typed?: Version | undefined;
+		/** The text that is typed, when it is only that. */
+		text?: string | undefined;
+		/** Whether what is typed is in the saved version already, so that there is nothing to choose. */
+		isSame: boolean;
+		/** The words of the choice to add what is typed too. */
+		add: string;
+		/** Called when that is chosen. */
+		onadd: () => void;
+		/** Called when what is typed is to be thrown away. */
+		onleave: () => void;
+		/** Called once the sheet has closed, whichever way. */
+		onclose: () => void;
+	} = $props();
+
+	const id = $props.id();
+	let sheet: { close: () => void } | undefined;
+	let said: HTMLElement | undefined;
+
+	// Once the dialog is open, which itself would give focus to a choice.
+	onMount(() => said?.focus());
+
+	/** Closes the sheet first: the browser then gives focus back to where it was. */
+	function choose(done: () => void): void {
+		sheet?.close();
+		done();
+	}
+</script>
+
+{#snippet version({ title, list, text: words }: Version)}
+	{#if title !== undefined}<p class="title">{title}</p>{/if}
+	{#if list !== undefined}<p class="list type-body-medium">{list}</p>{/if}
+	{#if words}<p class="words">{words}</p>{/if}
+{/snippet}
+
+<Sheet bind:this={sheet} {heading} {onclose}>
+	<p class="said type-body-medium" tabindex="-1" bind:this={said}>
+		{isSame ? m.both_same() : about}
+	</p>
+	<!-- In reach of Tab, so that a keyboard can scroll a long one. -->
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+	<div class="version" role="group" aria-labelledby="{id}-saved" tabindex="0">
+		<p id="{id}-saved" class="label type-label-medium">{savedLabel}</p>
+		{#if saved}{@render version(saved)}{:else}<p>{notKnown}</p>{/if}
+	</div>
+	{#if text !== undefined}
+		<TextFieldMultiline label={m.both_yours()} bind:value={text} />
+	{:else if typed}
+		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+		<div class="version" role="group" aria-labelledby="{id}-typed" tabindex="0">
+			<p id="{id}-typed" class="label type-label-medium">{m.both_yours()}</p>
+			{@render version(typed)}
+		</div>
+	{/if}
+	<div class="actions">
+		{#if isSame}
+			<Button
+				variant="filled"
+				onclick={() => {
+					choose(onleave);
+				}}
+			>
+				{m.both_done()}
+			</Button>
+		{:else}
+			<Button
+				variant="text"
+				onclick={() => {
+					choose(onleave);
+				}}
+			>
+				{m.both_leave()}
+			</Button>
+			<Button
+				variant="filled"
+				disabled={(text ?? typed?.title)?.trim() === ''}
+				onclick={() => {
+					choose(onadd);
+				}}
+			>
+				{add}
+			</Button>
+		{/if}
+	</div>
+</Sheet>
+
+<style>
+	p {
+		overflow-wrap: anywhere;
+		margin: 0;
+	}
+
+	/* No control, so no ring: it takes focus for a screen reader to begin at. */
+	.said:focus {
+		outline: none;
+		animation: none;
+	}
+
+	.said,
+	.label,
+	.list {
+		color: var(--m3c-on-surface-variant);
+	}
+
+	/* A long one scrolls by itself, so that both stand in view. */
+	.version {
+		flex-shrink: 0;
+		box-sizing: border-box;
+		max-height: max(5rem, 0.25 * var(--sheet-room));
+		padding: 0.75rem 1rem;
+		overflow-y: auto;
+		border: 1px solid var(--m3c-outline-variant);
+		border-radius: var(--m3-shape-medium);
+	}
+
+	.version:focus-visible {
+		outline: 3px solid var(--m3c-secondary);
+		outline-offset: -3px;
+	}
+
+	.label {
+		margin-block-end: 0.25rem;
+	}
+
+	.title {
+		font-weight: 500;
+	}
+
+	/* A line break the writer typed stays. */
+	.words {
+		white-space: pre-line;
+	}
+
+	/* In reach at the foot of the sheet when what is above scrolls. */
+	.actions {
+		position: sticky;
+		bottom: 0;
+		display: flex;
+		flex-grow: 1;
+		flex-wrap: wrap;
+		align-content: end;
+		justify-content: flex-end;
+		gap: 0.5rem;
+		margin-block: -0.5rem -0.75rem;
+		padding-block: 0.5rem 0.75rem;
+		background-color: var(--m3c-surface-container-low);
+	}
+
+	/* With little height it fills all of it, as a sheet with a field does (Sheet.svelte),
+	   also when both versions are only read. */
+	:global(dialog):has(.version) {
+		--sheet-tight: max(0px, (30rem - var(--on-screen)) * 999);
+	}
+
+	:global(dialog):has(.actions) {
+		overflow-wrap: anywhere;
+		scroll-padding-bottom: 5rem;
+	}
+
+	/* As in the sheet that adds an entity: a field is as wide as the sheet, and no wider. */
+	:global(dialog):has(.version) :global(.m3-container:has(> textarea)) {
+		flex-shrink: 0;
+		min-width: 0;
+	}
+</style>

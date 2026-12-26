@@ -173,6 +173,20 @@ test(
 );
 
 test(
+	'the focus check expects no stop in a modal dialog that lies under another',
+	{ tag: '@large' },
+	async ({ page }) => {
+		const dialog = (name: string) => `<dialog><button>${name}</button></dialog>`;
+		await page.setContent(PAGE(dialog('Covered') + dialog('On top')));
+		await page.evaluate(() => {
+			for (const each of document.querySelectorAll('dialog')) each.showModal();
+		});
+
+		expect(await focusWithoutRing(page)).toEqual([]);
+	}
+);
+
+test(
 	'the focus check does not wait for an animation that never ends',
 	{ tag: '@large' },
 	async ({ page }) => {

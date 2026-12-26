@@ -195,6 +195,72 @@ describe('a text that is not saved yet', { tags: ['small'] }, () => {
 		expect(another?.request_id).not.toBe(first?.request_id);
 	});
 
+	describe('once an earlier try did arrive', () => {
+		const holding = (text: string) => () =>
+			savedBefore({ ...inn, journal: [entry(2, 'Open.'), entry(3, text)] });
+		/** Three texts under one request, of which the answers to the first two were lost. */
+		async function thirdRefused(journal: string, first = 'Dark.', second = 'Dark by nine.') {
+			const texts = typed(first, lost, lost, holding(journal), lost);
+			await texts.save();
+			texts.unsaved.text = second;
+			await texts.save();
+			texts.unsaved.text = 'Dark by ten.';
+			await texts.save();
+			return texts;
+		}
+
+		it.each([
+			['the first', 'Closed.\n\nDark.\n\nBar shut.', 'Dark.'],
+			['the second', 'Dark by nine.', 'Dark by nine.'],
+			['none that it knows of', 'Dark at dawn.', undefined]
+		])('tells from the journal that it was %s of several', async (_, journal, saved) => {
+			const { unsaved } = await thirdRefused(journal);
+
+			expect(unsaved.choice).toEqual({ saved, isSame: false });
+		});
+
+		it('takes the longer of two that begin alike', async () => {
+			const { unsaved } = await thirdRefused('Dark.\n\nBar shut.', 'Dark.', 'Dark.\n\nBar shut.');
+
+			expect(unsaved.choice?.saved).toBe('Dark.\n\nBar shut.');
+		});
+
+		it('has nothing to choose of the same words, whatever blanks stand around them', async () => {
+			const { unsaved } = await thirdRefused('Dark.');
+
+			unsaved.text = ' Dark.\n';
+
+			expect(unsaved.choice).toEqual({ saved: 'Dark.', isSame: true });
+		});
+
+		it('asks once: a save that fails after the choice is sent again as the same request', async () => {
+			const { unsaved, sent, save } = await thirdRefused('Dark.');
+
+			expect(unsaved.addToo()).toBe(true);
+			await save();
+
+			expect(unsaved.choice).toBeUndefined();
+			expect(unsaved.problem).toMatchObject({ reason: 'unreachable' });
+			expect([unsaved.text, unsaved.repeats]).toEqual(['Dark by ten.', true]);
+			// It may be in the journal twice over by now, so it goes nowhere else.
+			expect(unsaved.mayHaveArrived).toBe(true);
+			expect(sent[3]?.request_id).not.toBe(sent[2]?.request_id);
+		});
+
+		it('leaves nothing of it when it is thrown away', async () => {
+			const { unsaved, sent } = await thirdRefused('Dark.');
+
+			expect(unsaved.leave()).toBe(true);
+
+			expect([unsaved.text, unsaved.choice, unsaved.mayHaveArrived]).toEqual([
+				'',
+				undefined,
+				false
+			]);
+			expect(sent).toHaveLength(3);
+		});
+	});
+
 	it('gives the next text another request_id', async () => {
 		const { unsaved, sent, save } = typed(
 			'Closed.',
