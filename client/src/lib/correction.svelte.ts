@@ -464,8 +464,8 @@ export class UnsavedCorrection {
 export interface CorrectedSince {
 	/** The campaign as it was read before those answers. */
 	readonly content: CampaignContent;
-	/** By an entity's id. */
-	readonly entities: Readonly<Record<string, Read<Entity>>>;
+	/** Each corrected entity once, by its last answer, the last one first. */
+	readonly entities: readonly Read<Entity>[];
 }
 
 /** What was corrected since a read, with one more answer. */
@@ -474,15 +474,23 @@ export function alsoCorrected(
 	since: CorrectedSince | undefined,
 	{ position, data }: Read<EntityWithJournal>
 ): CorrectedSince {
-	const before = since?.content === content ? since.entities : {};
-	return { content, entities: { ...before, [data.id]: { position, data } } };
+	const before = since?.content === content ? since.entities : [];
+	const others = before.filter((each) => each.data.id !== data.id);
+	return { content, entities: [{ position, data }, ...others] };
 }
 
-/** A campaign as it was read, with each entity that was corrected since as it is now. */
+/**
+ * A campaign as it was read, with each entity that was corrected since as it is now. Those
+ * come first, as in the next read: most recently changed first (docs/design/api.md, Resources).
+ */
 export function withCorrected(content: CampaignContent, since?: CorrectedSince): CampaignContent {
 	if (since?.content !== content) return content;
-	const data = content.entities.data.map((each) => since.entities[each.id]?.data ?? each);
-	return { ...content, entities: { ...content.entities, data } };
+	const read = content.entities.data;
+	const corrected = since.entities
+		.map(({ data }) => data)
+		.filter(({ id }) => read.some((each) => each.id === id));
+	const others = read.filter(({ id }) => !corrected.some((each) => each.id === id));
+	return { ...content, entities: { ...content.entities, data: [...corrected, ...others] } };
 }
 
 /** What a user starts from who corrects an entity as `withCorrected` shows it. */
@@ -491,6 +499,7 @@ export function startOf(
 	content: CampaignContent,
 	since?: CorrectedSince
 ): CorrectionStart {
-	const corrected = since?.content === content ? since.entities[id] : undefined;
+	const corrected =
+		since?.content === content ? since.entities.find(({ data }) => data.id === id) : undefined;
 	return { position: (corrected ?? content.entities).position, title, summary };
 }

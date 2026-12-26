@@ -4137,6 +4137,24 @@ describe('correcting an entity on the page', { tags: ['medium'] }, () => {
 		expect(await screen.findByRole('dialog', { name: m.sheet_heading_write_on(mug) })).toBeTruthy();
 	});
 
+	it('names the list the entity is in now where the sheet of ＋ writes on it', async () => {
+		const notebook = withJournal();
+		open(notebook);
+		await fireEvent.click(await screen.findByRole('button', { name: m.add_entity() }));
+		await fireEvent.input(screen.getByRole('textbox', { name: m.sheet_title() }), {
+			target: { value: 'cup' }
+		});
+		await fireEvent.click(await screen.findByRole('button', { name: /Write on it/ }));
+		const writing = within(screen.getByRole('dialog', { name: m.sheet_heading_write_on(cup) }));
+		expect(writing.getByText('Places')).toBeTruthy();
+		correct(notebook, 'inn', { list_id: 'quests' });
+
+		returnToThePage();
+
+		expect(await writing.findByText('Quests')).toBeTruthy();
+		expect(writing.queryByText('Places')).toBeNull();
+	});
+
 	describe('that someone else came before', () => {
 		const better = { title: 'The Better Cup' };
 		/** The sheet with both versions over the one with the fields, once it is there. */
